@@ -10,7 +10,7 @@ formally verified, and default theorem output does not require `--self-check`.
 
 The audit baseline (`bd04ae44`) modeled semantic domains as `Set<u64>` and
 denotations as `u64`: its no-model theorem quantified over finite,
-machine-bounded carriers. The main semantic core now uses **`ISet<int>`** and
+machine-bounded carriers. The first repair used **`ISet<int>`** and
 mathematical integer denotations, retaining `u64` syntax identifiers. Its domain
 may be an arbitrarily large finite or countably infinite nonempty subset.
 `infinite_semantic_carrier_regression` constructs a successor model for the
@@ -21,8 +21,26 @@ mutations. The exact log and checked-source identities are retained in
 `docs/results/formal-audit-20261121/`; the dated audit records the dirty-tree
 identity and unchanged limits.
 
-This does **not** prove arbitrary-carrier transport or an unrestricted standard
-first-order all-model theorem; that is explicit remaining F1 roadmap work.
+The following F1 slice now parameterizes the main semantic core by arbitrary
+carrier **`D`**, including interpretation/valuation, substitution, equality,
+local replay, DAG induction and `certify_dag<D>`. Domains are nonempty `ISet<D>`;
+total interpretation maps and identity equality remain required. There is no
+numeric, ordering, `Copy`, `Clone` or Rust `Eq` bound on denotations. The declared
+Verus datatype-recursion restrictions prevent inadmissible recursive type use,
+not infinite or nonnumeric carriers.
+
+Opaque enum and integer-set denotations have semantic regression proofs; both
+also execute the full regression aggregation and wire dispatch controls. The
+native wire host uses `int` as a phantom semantic specialization and transmits
+no model values. Generic source verification uses arbitrary `D`, not an
+unproved countable-model/Löwenheim–Skolem transport. The full follow-up gate
+passes with 581 main-core checks, zero module errors, reproducible runtime,
+actual bridge controls and all 59/50 mutations. Evidence is recorded separately
+in the dated arbitrary-carrier report. The original
+578/58/50 evidence above remains the first repair's history.
+
+This does **not** verify original TPTP/model-signature lowering or the compiler /
+erasure boundary, nor implement new FOF/AVATAR/model rules.
 The older ground/schema pilot modules retain their narrower machine-denotation
 semantics. The core's `dag_inputs_unsatisfiable` statement is relative to its
 declared semantic universe and supplied decoded clauses, not to arbitrary
@@ -138,7 +156,7 @@ checked. A two-independent-runner same-image comparison is configured, but its
 result is pending; cross-distribution reproducibility and verified TPTP lowering
 remain open.
 
-The mutation inventory is now fifty-eight verifier-negative checks and fifty
+The mutation inventory is now fifty-nine verifier-negative checks and fifty
 compiled-runtime checks plus one valid assumption probe (accepted without strict mode,
 rejected with `--no-cheating`). Prior claims that the redundant target-freshening
 guard mutation failed were incorrect; the actual forbidden-image check is now
@@ -371,7 +389,7 @@ for both artifacts. This checks independent-host reproducibility for the same
 pinned OS/toolchain, not cross-distribution reproducibility; it remains
 unestablished until that CI comparison passes.
 
-The verification gate enforces 58 verifier-negative mutations across inference
+The verification gate enforces 59 verifier-negative mutations across inference
 replay, DAG dispatch and wire tokenization. Each mutated temporary source must
 fail Verus verification. This samples key executable/model refinement
 contracts; it is not comprehensive threat-model coverage. Fifty
@@ -404,6 +422,11 @@ The standalone literal-permutation regression checks reordering with repeated
 literals, duplicate and out-of-range witnesses, mismatched clauses, zero work,
 and the exact cumulative cutoff; a compiled mutant removes the inverse-witness
 scan charge.
+
+The semantic carrier guard additionally mutates well-formedness to require a
+singleton domain. Its explicit verification root is the opaque-carrier semantic
+regression, so the changed definition is tested through a caller that proves a
+valid nonsingleton model, not only as a postcondition-free spec definition.
 
 ## Re-audit triggers
 

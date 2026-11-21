@@ -493,6 +493,10 @@ struct VerifierMutation {
     name: String,
     anchor: String,
     replacement: String,
+    /// Definition-level changes are checked at a semantic regression caller,
+    /// rather than verifying only a spec definition that has no postcondition.
+    #[serde(default)]
+    verify_root: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -530,39 +534,60 @@ fn enclosing_function_name(source: &str, position: usize) -> ToolResult<String> 
         .ok_or("mutation anchor is not on a UTF-8 boundary")?;
     let mut enclosing = None;
     for line in prefix.lines() {
-        let line = line.trim_start();
-        let tokens: Vec<_> = line.split_whitespace().collect();
-        let Some(fn_index) = tokens.iter().position(|token| *token == "fn") else {
-            continue;
-        };
-        if !tokens[..fn_index].iter().all(|token| {
-            matches!(
-                *token,
-                "pub"
-                    | "proof"
-                    | "spec"
-                    | "open"
-                    | "closed"
-                    | "broadcast"
-                    | "tracked"
-                    | "unsafe"
-                    | "async"
-            ) || token.starts_with("pub(")
-        }) {
-            continue;
-        }
-        let Some(declaration) = tokens.get(fn_index + 1) else {
-            continue;
-        };
-        let name = declaration
-            .split(|character: char| !character.is_ascii_alphanumeric() && character != '_')
-            .next()
-            .unwrap_or_default();
-        if !name.is_empty() {
+        if let Some(name) = declared_function_name(line) {
             enclosing = Some(name.to_owned());
         }
     }
     enclosing.ok_or_else(|| format!("no enclosing function for mutation at byte {position}").into())
+}
+
+fn declared_function_name(line: &str) -> Option<&str> {
+    let tokens: Vec<_> = line.split_whitespace().collect();
+    let fn_index = tokens.iter().position(|token| *token == "fn")?;
+    if !tokens[..fn_index].iter().all(|token| {
+        matches!(
+            *token,
+            "pub"
+                | "proof"
+                | "spec"
+                | "open"
+                | "closed"
+                | "broadcast"
+                | "tracked"
+                | "unsafe"
+                | "async"
+        ) || token.starts_with("pub(")
+    }) {
+        return None;
+    }
+    let declaration = *tokens.get(fn_index + 1)?;
+    let name = declaration
+        .split(|character: char| !character.is_ascii_alphanumeric() && character != '_')
+        .next()?;
+    (!name.is_empty()).then_some(name)
+}
+
+fn verifier_mutation_root(
+    mutation: &VerifierMutation,
+    source: &str,
+    position: usize,
+) -> ToolResult<String> {
+    if let Some(root) = &mutation.verify_root {
+        if !source
+            .lines()
+            .filter_map(declared_function_name)
+            .any(|name| name == root)
+        {
+            return Err(format!(
+                "{}: unknown explicit verification root {root}",
+                mutation.name
+            )
+            .into());
+        }
+        Ok(root.clone())
+    } else {
+        enclosing_function_name(source, position)
+    }
 }
 
 fn run_runtime_mutation(
@@ -706,7 +731,7 @@ pub fn mutation_check(args: MutationCheckArgs) -> ToolResult<()> {
     let source = fs::read_to_string(&source_path)?;
     let verifier_mutations: Vec<VerifierMutation> = serde_json::from_str(VERIFIER_MUTATIONS)?;
     let runtime_mutations: Vec<RuntimeMutation> = serde_json::from_str(RUNTIME_MUTATIONS)?;
-    if verifier_mutations.len() != 58 || runtime_mutations.len() != 50 {
+    if verifier_mutations.len() != 59 || runtime_mutations.len() != 50 {
         return Err(format!(
             "mutation inventory changed: verifier-negative={}, compiled-runtime={}",
             verifier_mutations.len(),
@@ -767,7 +792,7 @@ pub fn mutation_check(args: MutationCheckArgs) -> ToolResult<()> {
                 let anchor_position = source
                     .find(&mutation.anchor)
                     .ok_or_else(|| format!("{}: mutation anchor disappeared", mutation.name))?;
-                let function = enclosing_function_name(&source, anchor_position)
+                let function = verifier_mutation_root(mutation, &source, anchor_position)
                     .map_err(|error| error.to_string())?;
                 let path = temp
                     .path()
@@ -814,7 +839,7 @@ pub fn mutation_check(args: MutationCheckArgs) -> ToolResult<()> {
     for result in runtime_results {
         result.map_err(|error| -> Box<dyn Error> { error.into() })?;
     }
-    println!("mutation gate passed: verifier_negative=58 compiled_runtime=50");
+    println!("mutation gate passed: verifier_negative=59 compiled_runtime=50");
     Ok(())
 }
 
@@ -984,6 +1009,34 @@ mod tests {
     use std::collections::HashSet;
 
     #[test]
+    fn mutation_roots_handle_generic_declarations_and_semantic_callers() {
+        let source = "spec fn definition<D>() -> bool { false }\nproof fn semantic_caller() { assert(false); }";
+        let position = source.find("false").unwrap();
+        let mut mutation = VerifierMutation {
+            name: "carrier".into(),
+            anchor: "false".into(),
+            replacement: "true".into(),
+            verify_root: None,
+        };
+        assert_eq!(
+            verifier_mutation_root(&mutation, source, position).unwrap(),
+            "definition"
+        );
+        mutation.verify_root = Some("semantic_caller".into());
+        assert_eq!(
+            verifier_mutation_root(&mutation, source, position).unwrap(),
+            "semantic_caller"
+        );
+        mutation.verify_root = Some("missing".into());
+        assert!(verifier_mutation_root(&mutation, source, position).is_err());
+        assert_eq!(
+            declared_function_name("pub proof fn theorem<D>("),
+            Some("theorem")
+        );
+        assert_eq!(declared_function_name("// proof fn bogus("), None);
+    }
+
+    #[test]
     fn mutation_compile_override_is_bounded_and_never_an_unbounded_fallback() {
         assert_eq!(mutation_compile_timeout(None).unwrap(), None);
         assert_eq!(
@@ -1132,10 +1185,11 @@ run_check "$VERUS_BIN" --no-cheating --triggers-mode silent \
     #[test]
     fn verifier_mutation_inventory_is_unique_and_complete() {
         let mutations: Vec<VerifierMutation> = serde_json::from_str(VERIFIER_MUTATIONS).unwrap();
-        assert_eq!(mutations.len(), 58);
+        assert_eq!(mutations.len(), 59);
         let source = formal_source();
         for mutation in mutations {
             let position = source.find(&mutation.anchor).unwrap();
+            assert!(verifier_mutation_root(&mutation, &source, position).is_ok());
             assert!(
                 !enclosing_function_name(&source, position)
                     .unwrap()

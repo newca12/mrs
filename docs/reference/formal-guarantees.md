@@ -47,7 +47,7 @@ Sources: `src/main.rs`, `src/coordinator.rs`,
 sequences, interpretations, valuations and simultaneous substitutions. Its
 `certify_dag` postcondition is:
 
-> `Certified` implies `dag_inputs_unsatisfiable`: no well-formed interpretation
+> `certify_dag<D>` returning `Certified` implies `dag_inputs_unsatisfiable<D>`: no well-formed interpretation
 > satisfies every supplied input clause under universal closure.
 
 The executable API takes syntax/certificates/bounds, not a supplied model or a
@@ -65,14 +65,24 @@ contract establishes unsatisfiability of the supplied decoded input set.
 **Carrier qualification matters.** At the audit baseline, semantic domains were
 `Set<u64>` and values were `u64`: only finite machine-bounded carriers were
 represented. That theorem alone was not an unrestricted first-order no-model
-theorem. The first repair changes the main semantics to **`ISet<int>`**, with
+theorem. The first repair changed the main semantics to **`ISet<int>`**, with
 mathematical integer values and unchanged `u64` syntax identifiers. It admits
 arbitrarily large finite and countably infinite domains. An infinite successor
 model and values above `u64::MAX` are explicit semantic regression obligations.
-The repair's verification state is recorded in the dated audit and assurance
-note. **Arbitrary carrier types and a formal transport theorem to unrestricted
-standard first-order semantics remain open.** No unproved model-transport or
-Löwenheim–Skolem argument is being inserted into the advertised theorem.
+The next F1 slice parameterizes `Interpretation<D>`, `Valuation<D>`, semantic
+evaluation, local replay, DAG induction and certification by **arbitrary carrier
+type `D`** and nonempty `ISet<D>` domains. No numeric, ordering, `Copy`, `Clone`
+or Rust `Eq` bound is assumed. Verus's datatype-recursion admissibility is
+declared explicitly; it is not a domain-cardinality restriction. The proof is
+generic, not obtained by embedding every model into integers or assuming a
+Löwenheim–Skolem theorem. The dated follow-up records the complete gate result.
+
+The native wire shim instantiates the generic functions with `int` solely for
+code generation; semantic values/models are never executable arguments or wire
+fields. The generic verified core and regression aggregation also compile/run
+with a nonnumeric enum and `ISet<int>` as denotation types. This removes the
+hard-coded semantic carrier limit, **not** the trusted TPTP/model-signature
+lowering boundary or the compiler/erasure TCB.
 
 Equality is identity on the semantic carrier. Function/predicate interpretations
 are total; functions return carrier elements. Valuations are total and range
@@ -81,9 +91,10 @@ The calculus uses a simultaneous **one-step** substitution; it does not require
 an MGU, recursive substitution closure, KBO/LPO maximality, or target-variable
 rigidity to justify individual steps.
 
-Mathematical integer denotations are **model-value labels**, not an implementation
-of TPTP integer arithmetic. The infinite successor example is a ghost semantic
-witness, not an infinite-model certificate generator or a new search algorithm.
+Denotations are **model values**, not syntax IDs or an implementation of TPTP
+integer arithmetic. The integer-successor, nonnumeric and powerset examples
+are ghost semantic witnesses, not runtime model generators or new search
+algorithms.
 
 ### Verified executable rule families
 
@@ -202,8 +213,8 @@ as an infinite-carrier or end-to-end certifier by the calling CLI.
 ## 5. Guarantees MRS does not currently have
 
 - end-to-end formal soundness from original selected TPTP bytes to emitted SZS;
-- a theorem over arbitrary semantic carrier types, or verified transport to
-  standard all-model first-order unsatisfiability;
+- verified transport from original TPTP/model-signature meaning to the generic
+  decoded-IR semantics (generic carrier soundness alone does not prove it);
 - complete formal verification of the ordinary Rust proof/model kernel;
 - verified general FOF clausification/Skolem extension, AVATAR/SAT roll-up,
   arithmetic, typed/higher-order/nonclassical input or general AC calculus;
@@ -225,7 +236,9 @@ such a proof.
 
 The pinned formal gate checks all four formal `.rs` modules, strict escape-hatch
 rejection, same-host reproducible runtime builds, runtime/DAG/bridge fixtures,
-58 verifier-negative and 50 compiled-runtime mutation cases. The fourteen-case
+59 verifier-negative and 50 compiled-runtime mutation cases. The extra semantic
+scope mutation rejects a silent singleton-only carrier restriction at its
+semantic caller. The fourteen-case
 dual-check corpus includes small generated and four public Prover9 proofs;
 it is **not** a representative competition archive. c502 is a local-step
 regression, not certification of the full SWV406+1 proof.
@@ -241,3 +254,5 @@ For every assurance change, update the support manifest, assurance note, this
 inventory and the roadmap. Verify before promoting a claim. The dated
 [audit](../reports/audits/formal-guarantees-2026-11-21.md) records the initial
 finding and the first repair's exact gate results.
+The [arbitrary-carrier follow-up](../reports/audits/arbitrary-carriers-2026-11-21.md)
+records the next F1 slice without rewriting that historical audit.

@@ -1529,17 +1529,25 @@ fn supported_dag_fixture_corpus_certifies_with_both_checkers() {
             serialized_report["support_manifest"]["checker_status"],
             "verified_decoded_ir_not_end_to_end_tptp"
         );
-        assert_eq!(support_manifest["semantic_carrier"]["domain"], "ISet<int>");
+        assert_eq!(support_manifest["semantic_carrier"]["domain"], "ISet<D>");
         assert_eq!(
             support_manifest["semantic_carrier"]["countably_infinite_domains"],
             true
         );
         assert_eq!(
             support_manifest["semantic_carrier"]["arbitrary_carrier_types"],
-            false
+            true
         );
         assert_eq!(
             support_manifest["semantic_carrier"]["standard_fol_all_models_transport_verified"],
+            false
+        );
+        assert_eq!(
+            support_manifest["semantic_carrier"]["generic_local_replay_and_dag_soundness"],
+            true
+        );
+        assert_eq!(
+            support_manifest["semantic_carrier"]["requires_countable_model_transport"],
             false
         );
         assert_eq!(

@@ -36,7 +36,7 @@
   ],
   [
     "DAG step skips verified replay",
-    "|| !check_superposition_and_replay_with_work(step, work, work_limit)",
+    "|| !check_superposition_and_replay_with_work::<D>(step, work, work_limit)",
     "|| false"
   ],
   [
@@ -46,12 +46,12 @@
   ],
   [
     "DAG node validation skips superposition replay",
-    "check_dag_superposition_step_with_work(node, &dag.nodes, work, work_limit)",
+    "check_dag_superposition_step_with_work::<D>(node, &dag.nodes, work, work_limit)",
     "true"
   ],
   [
     "certifier skips node validation",
-    "        if !validate_dag_node_with_work(dag, i, work, work_limit) {\n            return DagVerdict::Unknown;\n        }",
+    "        if !validate_dag_node_with_work::<D>(dag, i, work, work_limit) {\n            return DagVerdict::Unknown;\n        }",
     "if false { return DagVerdict::Unknown; }"
   ],
   [
@@ -86,8 +86,8 @@
   ],
   [
     "DAG resolution skips rule replay",
-    "let checked = check_nullary_resolution_with_work(",
-    "let checked = true || check_nullary_resolution_with_work("
+    "let checked = check_nullary_resolution_with_work::<D>(",
+    "let checked = true || check_nullary_resolution_with_work::<D>("
   ],
   [
     "DAG resolution checks a parent instead of the conclusion",
@@ -111,7 +111,7 @@
   ],
   [
     "DAG first-order resolution skips rule replay",
-    "|| !check_first_order_resolution_and_replay_with_work(step, work, work_limit)",
+    "|| !check_first_order_resolution_and_replay_with_work::<D>(step, work, work_limit)",
     "|| false"
   ],
   [
@@ -126,7 +126,7 @@
   ],
   [
     "DAG equality resolution skips rule replay",
-    "|| !check_equality_resolution_and_replay_with_work(step, work, work_limit)",
+    "|| !check_equality_resolution_and_replay_with_work::<D>(step, work, work_limit)",
     "|| false"
   ],
   [
@@ -141,7 +141,7 @@
   ],
   [
     "DAG clause factoring skips rule replay",
-    "|| !check_clause_factoring_and_replay_with_work(step, work, work_limit)",
+    "|| !check_clause_factoring_and_replay_with_work::<D>(step, work, work_limit)",
     "|| false"
   ],
   [
@@ -156,7 +156,7 @@
   ],
   [
     "DAG equality factoring skips rule replay",
-    "|| !check_equality_factoring_and_replay_with_work(step, work, work_limit)",
+    "|| !check_equality_factoring_and_replay_with_work::<D>(step, work, work_limit)",
     "|| false"
   ],
   [
@@ -176,7 +176,7 @@
   ],
   [
     "DAG subsumption resolution skips rule replay",
-    "|| !check_subsumption_resolution_and_replay_with_work(step, work, work_limit)",
+    "|| !check_subsumption_resolution_and_replay_with_work::<D>(step, work, work_limit)",
     "|| false"
   ],
   [
@@ -186,7 +186,7 @@
   ],
   [
     "DAG weakening skips rule replay",
-    "|| !check_weakening_and_replay_with_work(step, work, work_limit)",
+    "|| !check_weakening_and_replay_with_work::<D>(step, work, work_limit)",
     "|| false"
   ],
   [
@@ -201,7 +201,7 @@
   ],
   [
     "DAG demodulation skips rule replay",
-    "|| !check_demodulation_and_replay_with_work(step, work, work_limit)",
+    "|| !check_demodulation_and_replay_with_work::<D>(step, work, work_limit)",
     "|| false"
   ],
   [
@@ -211,7 +211,7 @@
   ],
   [
     "DAG instantiation skips rule replay",
-    "|| !check_instantiation_and_replay_with_work(step, work, work_limit)",
+    "|| !check_instantiation_and_replay_with_work::<D>(step, work, work_limit)",
     "|| false"
   ],
   [
@@ -221,7 +221,7 @@
   ],
   [
     "DAG condensation skips rule replay",
-    "|| !check_condensation_and_replay_with_work(step, work, work_limit)",
+    "|| !check_condensation_and_replay_with_work::<D>(step, work, work_limit)",
     "|| false"
   ],
   [
@@ -236,7 +236,7 @@
   ],
   [
     "DAG transitivity skips rule replay",
-    "    // Keep parent structure and all transitivity comparisons on the node meter.\n    if !check_transitivity_and_replay_with_work(\n        &nodes[node.parents[0]].clause,\n        &nodes[node.parents[1]].clause,\n        &node.clause,\n        work,\n        work_limit,\n    ) {\n        return false;\n    }",
+    "    // Keep parent structure and all transitivity comparisons on the node meter.\n    if !check_transitivity_and_replay_with_work::<D>(\n        &nodes[node.parents[0]].clause,\n        &nodes[node.parents[1]].clause,\n        &node.clause,\n        work,\n        work_limit,\n    ) {\n        return false;\n    }",
     "if false {\n        return false;\n    }"
   ],
   [
@@ -246,7 +246,7 @@
   ],
   [
     "DAG symmetry skips rule replay",
-    "    // Keep parent structure and all symmetry comparisons on the node meter.\n    if !check_symmetry_and_replay_with_work(\n        &nodes[node.parents[0]].clause,\n        &node.clause,\n        work,\n        work_limit,\n    ) {\n        return false;\n    }",
+    "    // Keep parent structure and all symmetry comparisons on the node meter.\n    if !check_symmetry_and_replay_with_work::<D>(\n        &nodes[node.parents[0]].clause,\n        &node.clause,\n        work,\n        work_limit,\n    ) {\n        return false;\n    }",
     "if false {\n        return false;\n    }"
   ],
   [
@@ -256,7 +256,7 @@
   ],
   [
     "DAG excluded middle skips rule replay",
-    "    // Continue per-node charges through the polarity and atom checks.\n    if !check_excluded_middle_and_replay_with_work(\n        &node.clause,\n        work,\n        work_limit,\n    ) {\n        return false;\n    }",
+    "    // Continue per-node charges through the polarity and atom checks.\n    if !check_excluded_middle_and_replay_with_work::<D>(\n        &node.clause,\n        work,\n        work_limit,\n    ) {\n        return false;\n    }",
     "if false {\n        return false;\n    }"
   ],
   [
@@ -276,7 +276,7 @@
   ],
   [
     "DAG congruence skips rule replay",
-    "    // Keep parent structure and recursive term comparisons on the node meter.\n    if !check_congruence_and_replay_with_work(\n        &nodes[node.parents[0]].clause,\n        &node.clause,\n        work,\n        work_limit,\n    ) {\n        return false;\n    }",
+    "    // Keep parent structure and recursive term comparisons on the node meter.\n    if !check_congruence_and_replay_with_work::<D>(\n        &nodes[node.parents[0]].clause,\n        &node.clause,\n        work,\n        work_limit,\n    ) {\n        return false;\n    }",
     "if false {\n        return false;\n    }"
   ],
   [
@@ -286,7 +286,13 @@
   ],
   [
     "DAG tautology skips rule replay",
-    "    // Keep the node counter through the bounded clause scan.\n    if !check_tautology_and_replay_with_work(\n        &node.clause,\n        work,\n        work_limit,\n    ) {\n        return false;\n    }",
+    "    // Keep the node counter through the bounded clause scan.\n    if !check_tautology_and_replay_with_work::<D>(\n        &node.clause,\n        work,\n        work_limit,\n    ) {\n        return false;\n    }",
     "if false {\n        return false;\n    }"
+  ],
+  [
+    "semantic carrier silently restricted to singleton",
+    "(exists|x: D| interp.domain.contains(x))",
+    "(exists|x: D| interp.domain.contains(x)) && (forall|left: D, right: D| interp.domain.contains(left) && interp.domain.contains(right) ==> left == right)",
+    "opaque_carrier_semantics_regression"
   ]
 ]

@@ -8,7 +8,10 @@ for current F0–F8 status and acceptance gates. The older M0–M7 checkpoints
 below are history, not a blanket current guarantee. The first new repair widens
 the main carrier from `Set<u64>`/`u64` to `ISet<int>`/mathematical integers and
 adds an infinite successor model regression. Full gate evidence belongs in the
-dated audit; arbitrary-carrier transport, verified TPTP lowering, permutation
+dated audit. The following F1 slice now parameterizes the semantic/replay/DAG
+core by arbitrary `D`, with opaque and integer-set carrier regressions and no
+assumed countable-model transport. The narrower pilot modules remain a separate
+alignment/retirement task. Verified TPTP lowering, permutation
 dispatch, FOF conservative extensions, AVATAR/SAT and finite-model assurance
 remain distinct open work packages.
 

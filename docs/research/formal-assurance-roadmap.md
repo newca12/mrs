@@ -74,12 +74,17 @@ can find its implementation and validation. This phase does not expand logic.
 - [x] Complete the full pinned proof/runtime/bridge/mutation gate for that
   repair: 578 main-core checks, zero module errors, reproducible runtime,
   real bridge tests and the complete 58/50 mutation inventories pass.
-- [ ] Parameterize semantic interpretations by an arbitrary carrier type, or
-  prove an explicit sound model transport. A countable carrier must not silently
-  acquire an unproved all-cardinality/Löwenheim–Skolem bridge.
-- [ ] Re-prove substitution, equality/context replacement, all local replay and
-  whole-DAG induction over that carrier. Document totality/nonemptiness and
-  syntax-ID assumptions separately.
+- [x] Parameterize semantic interpretations by arbitrary carrier type `D`:
+  `Interpretation<D>` / `Valuation<D>` and `ISet<D>` domains, without a numeric
+  or countability restriction. This uses direct generic semantics, not an
+  assumed all-cardinality/Löwenheim–Skolem bridge.
+- [x] Re-prove substitution, equality/context replacement, all local replay and
+  whole-DAG induction/certification over `D`. The focused core has 581 verified
+  checks and compiled nonnumeric/powerset regression aggregations pass. The full
+  pinned reproducible-runtime/real-bridge/59+50-mutation gate also passes, with
+  evidence recorded by the arbitrary-carrier follow-up. Totality/nonemptiness,
+  type admissibility, ghost specialization and syntax-ID assumptions remain
+  explicit.
 - [ ] Align or explicitly retire the narrow machine-denotation pilot modules;
   do not mistake the target-rigidity pilot for the general soundness theorem.
 
@@ -254,11 +259,13 @@ paired held-out eight-core campaign gate.
 
 ## First delivered slice and hand-off
 
-This change begins F1 after the F0 audit: the `u64`/finite-set carrier restriction
-is replaced in the main semantic core, and an infinite model regression is
-added. It does **not** implement arbitrary-carrier transport, a verified TPTP
-parser, FOF/AVATAR/model semantics, permutation dispatch or search completeness.
-Next logical work is the remaining F1 transport proof, then a bounded F2/F3
-vertical slice. Full evidence and unresolved boundaries belong in the dated
-[audit](../reports/audits/formal-guarantees-2026-11-21.md), not in a checked box
-claiming the entire roadmap is finished.
+The initial F1 slice replaced `u64`/finite-set semantic carriers with infinite
+integer domains; its [audit](../reports/audits/formal-guarantees-2026-11-21.md)
+and evidence remain historical. The next
+[arbitrary-carrier slice](../reports/audits/arbitrary-carriers-2026-11-21.md)
+generalizes the semantic core and all replay/DAG contracts to `D`, rather than
+assuming a transport from integers. The remaining F1 item is explicit alignment
+or retirement of the narrower pilot modules. F0's machine-readable claim ledger
+is also still open. A bounded F2/F3 input-fidelity/normalization vertical slice
+follows. Verified TPTP parsing, FOF/AVATAR/model evaluation, permutation dispatch
+and dynamic completeness are not claimed complete.

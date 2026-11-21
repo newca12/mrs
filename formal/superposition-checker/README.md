@@ -3,13 +3,17 @@
 The cross-project [guarantee audit](../../docs/reference/formal-guarantees.md)
 and [formal roadmap](../../docs/research/formal-assurance-roadmap.md) distinguish
 machine-checked IR theorems from ordinary kernel checks and trusted TPTP input.
-The main core now uses nonempty **`ISet<int>`** domains with mathematical integer
-denotations, admitting arbitrarily large finite and countably infinite carriers;
-syntax identifiers remain `u64`. An infinite successor model is a new semantic
-regression. The earlier `Set<u64>`/`u64` carrier was machine-finite. Generic
-arbitrary-carrier transport remains open; no unstated all-model theorem or
-end-to-end TPTP claim follows from this repair. Gate evidence is recorded in the
-[dated audit](../../docs/reports/audits/formal-guarantees-2026-11-21.md).
+The main core uses arbitrary semantic carrier **`D`** with nonempty `ISet<D>`
+domains; interpretation, substitution/equality, all local replay and the DAG
+certifier are generic. No numeric/countability or `Copy`/`Clone`/Rust `Eq`
+restriction is assumed. Syntax identifiers remain `u64` and model values are
+ghost-only; the wire host instantiates `int` without model-valued inputs.
+Opaque enum and integer-set carriers have semantic proofs and compiled runtime
+regressions. The earlier `Set<u64>` and subsequent `ISet<int>` steps are recorded
+by the [initial audit](../../docs/reports/audits/formal-guarantees-2026-11-21.md)
+and [generic follow-up](../../docs/reports/audits/arbitrary-carriers-2026-11-21.md).
+Direct generic semantics needs no unproved countable-model transport and does
+not establish end-to-end TPTP fidelity or verify the compiler/erasure TCB.
 
 ## TPTP interchange and MRS integration
 
@@ -122,7 +126,7 @@ It also runs `mrs-tools verus-mutation-check`, which mutates replay and DAG-vali
 conditions across superposition, resolution, equality resolution, factoring,
 subsumption resolution, weakening, demodulation, instantiation, condensation,
 reflexivity, transitivity, and wire
-tokenization. The verification gate requires Verus to reject all 58 broken
+tokenization. The verification gate requires Verus to reject all 59 broken
 refinements, including skipped node validation, forged input membership,
 forward parents, and nonempty-root acceptance. Fifty compiled-runtime mutations
 remove the root-ancestor closure guard, repeated input-comparison node charge,
@@ -158,6 +162,11 @@ Two verifier-negative congruence mutations also remove the unchanged binary-sibl
 and nested unary function-symbol checks; Verus must reject both.
 The
 source tree is not modified by these negative checks.
+
+The added semantic-scope mutation restricts domains to singletons. It verifies
+the opaque-carrier regression caller explicitly so a changed spec definition
+without postconditions cannot evade the negative gate. All earlier 58 verifier
+mutations and 50 compiled-runtime mutations remain required.
 The mutation inventory is declarative data in
 `crates/mrs-bench/src/tooling/verifier_mutations.json` and
 `runtime_mutations.json`; the Rust runner validates the inventory size and each

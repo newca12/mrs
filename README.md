@@ -36,10 +36,14 @@ deliberately separate:
 | Ordinary search | Produces candidate proofs; no proved whole-engine soundness/completeness or strict certification requirement by default. |
 | `--self-check` / standalone strict verifier | A separate **ordinary Rust** kernel checks supported refutations against the supplied problem. Strong runtime/regression evidence, not formal verification of that kernel. |
 | Finite models / bounded ground-EPR closure | Separate runtime-checked routes; not a formally proved model evaluator or grounding/closure completeness theorem. |
-| Verus checker | Machine-checked supported inference replay, proof-DAG refutation and wire/token decoding **over decoded IR**. Main semantic domains use nonempty `ISet<int>` carriers, including infinite domains; arbitrary-carrier transport remains open. |
+| Verus checker | Machine-checked supported inference replay, proof-DAG refutation and wire/token decoding **over decoded IR**. The main theorem is parameterized by arbitrary semantic carrier `D`, with a nonempty `ISet<D>` domain; no numeric/countability restriction is required. |
 | TPTP-to-Verus bridge | Trusted parsing/lowering, source/role handling, normalization and certificate discovery. Opt-in dual checking requires both kernels, but does not verify original TPTP bytes end to end. |
 
-The main semantic carrier was audited and widened from finite `u64` domains;
+The main semantic carrier was audited, widened from finite `u64` domains and
+then generalized to arbitrary carrier types. Nonnumeric and integer-set carrier
+regressions exercise the generic checker; the wire contains syntax IDs, not
+semantic model values. This uses direct parametric semantics rather than an
+unproved countable-model transport theorem;
 this does not add FOF/AVATAR/AC/arithmetic rules to the verified checker. A
 successful local c502 check is not certification of the complete SWV406+1 proof.
 Formal evidence does not replace the normal strict policy or prove search

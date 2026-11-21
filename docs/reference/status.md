@@ -37,8 +37,9 @@ and [formal implementation roadmap](../research/formal-assurance-roadmap.md).
 - Model certificates are validated separately; the normal `mrs` output path is
   not a general finite-model generator.
 - Strict self-check is off by default; the ordinary proof/model kernels are
-  runtime checks, not formally verified implementations. The formal carrier
-  repair does not prove arbitrary-carrier transport or original-TPTP semantics.
+  runtime checks, not formally verified implementations. The main formal carrier
+  is now generic, but original-TPTP/signature fidelity and the compiler/erasure
+  boundary are not proved by that parameterization.
 
 ## Evidence status
 
