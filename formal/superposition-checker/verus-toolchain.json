@@ -1,7 +1,8 @@
 {
-  "verus": "0.2026.11.18.a95764f",
-  "release_tag": "release/rolling/0.2026.11.18.a95764f",
+  "verus": "0.2026.11.21.cc615f2",
+  "release_tag": "release/rolling/0.2026.11.21.cc615f2",
+  "release_commit": "cc615f27c3d3dec80a83324ed333e48f32d8686c",
   "rust_toolchain": "1.100.0-x86_64-unknown-linux-gnu",
-  "linux_x86_64_asset": "verus-0.2026.11.18.a95764f-x86-linux.zip",
-  "linux_x86_64_sha256": "3e9d7152a609ff2d6dc6c263997d7e3d84ee78be8546700de10cd23fbf8e83c9"
+  "linux_x86_64_asset": "verus-0.2026.11.21.cc615f2-x86-linux.zip",
+  "linux_x86_64_sha256": "4b0b59b00050413d9c7bd96246ff6ddb3b1981c3390c28d8ed02f9bdc1aa0e97"
 }

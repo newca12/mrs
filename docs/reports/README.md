@@ -13,6 +13,10 @@ the current commit and has been rerun under current controls.
 - [Arbitrary-carrier verification](audits/arbitrary-carriers-2026-11-21.md):
   generic semantic/replay/DAG contracts, nonnumeric carrier regressions and
   the complete pinned verification gate, without changing the TPTP trust boundary.
+- [Verus release asset 404](audits/verus-release-asset-404-2026-11-21.md):
+  failed CI installer root cause, pinned published binary correction and URL
+  path-encoding fix; the new pin's full verification/runtime/bridge/mutation
+  gate passed and its evidence is archived.
 - [Term traversal and index cleanup](benchmarks/term-transforms-2026-11-21.md):
   lazy-copy transformations, exact-order retrieval tests and identity-bound
   fixed-work diagnostics; instruction reduction with mixed wall-clock results.

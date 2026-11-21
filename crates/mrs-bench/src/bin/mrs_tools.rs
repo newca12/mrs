@@ -71,6 +71,8 @@ enum Command {
     VerusRuntimeEvidence(formal::RuntimeEvidenceArgs),
     /// Require a Verus executable to match the pinned version and toolchain.
     VerusCheckVersion(formal::VerusCheckVersionArgs),
+    /// Print the correctly path-encoded binary URL from a Verus release pin.
+    VerusReleaseUrl(formal::VerusReleaseUrlArgs),
     /// Read one field from the pinned Verus toolchain manifest.
     VerusPinField(VerusPinFieldArgs),
     /// Extract Verus's effective Rust toolchain from its version output.
@@ -129,6 +131,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             mrs_bench::tooling::formal::write_runtime_evidence(args)
         }
         Command::VerusCheckVersion(args) => mrs_bench::tooling::formal::check_verus_version(args),
+        Command::VerusReleaseUrl(args) => {
+            println!("{}", mrs_bench::tooling::formal::verus_release_url(args)?);
+            Ok(())
+        }
         Command::VerusPinField(args) => {
             println!(
                 "{}",
