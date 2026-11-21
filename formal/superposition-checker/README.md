@@ -185,17 +185,25 @@ forbidden-image freshness mutation; removing a redundant check alone is not a
 valid negative test. Separately, the compiled target-parent collision mutant
 must fail the collision-specific runtime assertion.
 
-The checks use pinned Verus rolling release `0.2026.11.18.a95764f`.
-This release declares Rust `1.100.0` in
-[`verus/rust-toolchain.toml`](https://github.com/verus-lang/verus/blob/release/rolling/0.2026.11.18.a95764f/rust-toolchain.toml),
-matching the requested toolchain. The verification log records both requested
-and effective toolchains. The first-order core, reproducible runtime builds, and
+The current gate uses pinned rolling Verus release `0.2026.11.21.cc615f2` and its
+Linux x86_64 asset, whose SHA-256 and source commit are recorded in
+[`verus-toolchain.json`](verus-toolchain.json). The pin requests Rust
+`1.100.0-x86_64-unknown-linux-gnu`, as declared by the release's
+[`rust-toolchain.toml`](https://github.com/verus-lang/verus/blob/release/rolling/0.2026.11.21.cc615f2/rust-toolchain.toml).
+The verification log records requested and effective toolchains. GitHub release
+tags contain slashes, so the installer percent-encodes the tag as one URL path
+component and tests that URL construction. The prior 2026-11-18 rolling tag was
+source-only (no Linux binary asset); the 2026-11-21 rolling release has the
+published Linux artifact and is used by CI. The first-order core, reproducible
+runtime builds, and
 compiled-runtime mutants use `--rlimit 30`; verifier-negative mutants keep Verus's
 default limit so they reject promptly. Mutation jobs use one solver thread each
-and share the `VERUS_MUTATION_WORKERS` Rayon pool. Verus uses its bundled Z3. Results:
-`5 verified, 0 errors` for the original pilot, `577 verified, 0 errors` for
-the first-order core, `5 verified, 0 errors` for the ground superposition
-checker, and `5 verified, 0 errors` for the variable two-literal schema.
+and share the `VERUS_MUTATION_WORKERS` Rayon pool. Verus uses its bundled Z3. The
+full 2026-11-21 pin-specific gate passed with module results `5 / 581 / 5 / 5`
+(zero errors), reproducible runtime/DAG checks, real bridge and CLI controls, and
+all 59 verifier-negative plus 50 compiled-runtime mutations. Its evidence is
+archived at
+[`docs/results/verus-release-asset-404-20261121/`](../../docs/results/verus-release-asset-404-20261121/).
 
 ## Scope and limitations
 
@@ -360,10 +368,10 @@ ancestry, nor the full refutation, whose final proof uses unsupported AVATAR/SAT
 rules. The compiled runtime suite also accepts a distinct certificate that
 binds a freshened source variable to a ground target subterm.
 
-Verus rolling release `0.2026.11.18.a95764f` is pinned in
-[`verus-toolchain.json`](verus-toolchain.json); CI downloads and checksum-checks
-the corresponding Linux binary. CI runs this as a regular required project
-check. See [`DEVELOPMENT_PLAN.md`](DEVELOPMENT_PLAN.md)
+Verus rolling release `0.2026.11.21.cc615f2` is pinned in
+[`verus-toolchain.json`](verus-toolchain.json); CI downloads the published Linux
+binary and verifies its recorded archive SHA-256 before extraction. CI runs this
+as a regular required project check. See [`DEVELOPMENT_PLAN.md`](DEVELOPMENT_PLAN.md)
 for the staged scope. Remaining obligations include complete hygiene/resource
 refinement, broader calculus coverage, independent adapter review, and a
 default-certification enablement gate.

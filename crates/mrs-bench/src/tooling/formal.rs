@@ -69,10 +69,21 @@ pub struct VerusCheckVersionArgs {
     verus: PathBuf,
 }
 
+#[derive(Args, Debug)]
+pub struct VerusReleaseUrlArgs {
+    manifest: PathBuf,
+}
+
 #[derive(Debug, Deserialize)]
 struct VerusToolchainPin {
     verus: String,
     rust_toolchain: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct VerusReleasePin {
+    release_tag: String,
+    linux_x86_64_asset: String,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -934,6 +945,44 @@ pub fn check_verus_version(args: VerusCheckVersionArgs) -> ToolResult<()> {
     Ok(())
 }
 
+/// Print the binary-asset URL for a Verus release pin.
+///
+/// GitHub release tags containing `/` must be encoded as one path component
+/// (`release%2F...`) in the download URL. The human-readable manifest retains
+/// the real tag; URL encoding belongs at this transport boundary.
+pub fn verus_release_url(args: VerusReleaseUrlArgs) -> ToolResult<String> {
+    let pin: VerusReleasePin = serde_json::from_slice(&fs::read(args.manifest)?)?;
+    if pin.release_tag.is_empty() || pin.linux_x86_64_asset.is_empty() {
+        return Err("Verus release tag and Linux asset must be nonempty".into());
+    }
+    Ok(github_release_asset_url(
+        &pin.release_tag,
+        &pin.linux_x86_64_asset,
+    ))
+}
+
+fn github_release_asset_url(tag: &str, asset: &str) -> String {
+    format!(
+        "https://github.com/verus-lang/verus/releases/download/{}/{}",
+        encode_url_path_component(tag),
+        encode_url_path_component(asset),
+    )
+}
+
+fn encode_url_path_component(value: &str) -> String {
+    use std::fmt::Write as _;
+
+    let mut encoded = String::with_capacity(value.len());
+    for &byte in value.as_bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
+            encoded.push(byte as char);
+        } else {
+            write!(encoded, "%{byte:02X}").expect("writing to String cannot fail");
+        }
+    }
+    encoded
+}
+
 fn inspect_verus(verus: &Path, pin: &VerusToolchainPin) -> ToolResult<(VerusIdentity, String)> {
     let output = run_capture(
         Command::new(verus).arg("--version"),
@@ -1088,15 +1137,15 @@ mod tests {
     #[test]
     fn verus_runtime_evidence_matches_the_pinned_verifier_and_toolchain() {
         let pin = VerusToolchainPin {
-            verus: "0.2026.11.18.a95764f".into(),
+            verus: "0.2026.11.21.cc615f2".into(),
             rust_toolchain: "1.100.0-x86_64-unknown-linux-gnu".into(),
         };
-        let output = "Verus\n  Version: 0.2026.11.18.a95764f\n  Profile: release\n  Toolchain: 1.100.0-x86_64-unknown-linux-gnu (overridden by environment variable RUSTUP_TOOLCHAIN)\n";
+        let output = "Verus\n  Version: 0.2026.11.21.cc615f2\n  Profile: release\n  Toolchain: 1.100.0-x86_64-unknown-linux-gnu (overridden by environment variable RUSTUP_TOOLCHAIN)\n";
         let identity = validate_verus_identity(output, &pin).unwrap();
         assert_eq!(identity.version, pin.verus);
         assert_eq!(identity.rust_toolchain, pin.rust_toolchain);
 
-        let wrong_version = output.replace("0.2026.11.18.a95764f", "0.2026.11.19.other");
+        let wrong_version = output.replace("0.2026.11.21.cc615f2", "0.2026.11.19.other");
         assert!(
             validate_verus_identity(&wrong_version, &pin)
                 .unwrap_err()
@@ -1111,6 +1160,35 @@ mod tests {
                 .contains("Verus Rust toolchain mismatch")
         );
         assert!(parse_verus_identity("Verus\n  Profile: release\n").is_err());
+    }
+
+    #[test]
+    fn github_release_download_url_encodes_tag_slashes_as_one_component() {
+        assert_eq!(
+            github_release_asset_url(
+                "release/rolling/0.2026.11.21.cc615f2",
+                "verus-0.2026.11.21.cc615f2-x86-linux.zip",
+            ),
+            "https://github.com/verus-lang/verus/releases/download/release%2Frolling%2F0.2026.11.21.cc615f2/verus-0.2026.11.21.cc615f2-x86-linux.zip",
+        );
+        assert_eq!(encode_url_path_component("a/b c%"), "a%2Fb%20c%25",);
+    }
+
+    #[test]
+    fn release_url_comes_from_the_pinned_manifest() {
+        let directory = tempfile::tempdir().unwrap();
+        let manifest = directory.path().join("verus-toolchain.json");
+        fs::write(
+            &manifest,
+            r#"{"release_tag":"release/rolling/0.2026.11.21.cc615f2","linux_x86_64_asset":"verus-0.2026.11.21.cc615f2-x86-linux.zip"}"#,
+        ).unwrap();
+        assert_eq!(
+            verus_release_url(VerusReleaseUrlArgs { manifest }).unwrap(),
+            github_release_asset_url(
+                "release/rolling/0.2026.11.21.cc615f2",
+                "verus-0.2026.11.21.cc615f2-x86-linux.zip",
+            ),
+        );
     }
 
     #[test]

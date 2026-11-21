@@ -1,0 +1,12 @@
+{
+  "verus": {
+    "profile": "release",
+    "version": "0.2026.11.21.cc615f2",
+    "platform": {
+      "os": "linux",
+      "arch": "x86_64"
+    },
+    "toolchain": "1.100.0-x86_64-unknown-linux-gnu (overridden by environment variable RUSTUP_TOOLCHAIN)",
+    "commit": "cc615f27c3d3dec80a83324ed333e48f32d8686c"
+  }
+}
