@@ -1,0 +1,2 @@
+# Preserve the diagnostic runner's byte-exact terminal blank line.
+verus-initial-failure.log whitespace=-blank-at-eof

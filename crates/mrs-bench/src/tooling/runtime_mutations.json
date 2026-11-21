@@ -77,8 +77,8 @@
     "binary_name": "first-order-core-resets-work-at-dag-condensation",
     "edits": [
       {
-        "anchor": "    // Keep parent and conclusion structure comparisons in condensation's meter.\n    if !conclusion_matches\n        || !check_condensation_and_replay_with_work(step, work, work_limit)\n",
-        "replacement": "    // Mutant isolates condensation replay from DAG work.\n    let mut isolated_condensation_work: usize = 0;\n    if !conclusion_matches\n        || !check_condensation_and_replay_with_work(\n            step, &mut isolated_condensation_work, work_limit,\n        )\n"
+        "anchor": "    // Keep parent and conclusion structure comparisons in condensation's meter.\n    if !conclusion_matches\n        || !check_condensation_and_replay_with_work::<D>(step, work, work_limit)\n",
+        "replacement": "    // Mutant isolates condensation replay from DAG work.\n    let mut isolated_condensation_work: usize = 0;\n    if !conclusion_matches\n        || !check_condensation_and_replay_with_work::<D>(\n            step, &mut isolated_condensation_work, work_limit,\n        )\n"
       }
     ],
     "expected_failure": "DAG condensation shared work regression failed",
@@ -97,8 +97,8 @@
         "replacement": "    // Mutant isolates congruence replay from DAG work.\n    let mut isolated_congruence_work: usize = 0;\n"
       },
       {
-        "anchor": "    if !check_congruence_and_replay_with_work(\n        &nodes[node.parents[0]].clause,\n        &node.clause,\n        work,\n",
-        "replacement": "    if !check_congruence_and_replay_with_work(\n        &nodes[node.parents[0]].clause,\n        &node.clause,\n        &mut isolated_congruence_work,\n"
+        "anchor": "    if !check_congruence_and_replay_with_work::<D>(\n        &nodes[node.parents[0]].clause,\n        &node.clause,\n        work,\n",
+        "replacement": "    if !check_congruence_and_replay_with_work::<D>(\n        &nodes[node.parents[0]].clause,\n        &node.clause,\n        &mut isolated_congruence_work,\n"
       }
     ],
     "expected_failure": "DAG congruence shared work regression failed",
@@ -113,8 +113,8 @@
     "binary_name": "first-order-core-resets-work-at-dag-demodulation",
     "edits": [
       {
-        "anchor": "    // Keep parent and conclusion structure comparisons in the demodulation meter.\n    if !conclusion_matches\n        || !check_demodulation_and_replay_with_work(step, work, work_limit)\n",
-        "replacement": "    // Mutant isolates demodulation replay from DAG work.\n    let mut isolated_demodulation_work: usize = 0;\n    if !conclusion_matches\n        || !check_demodulation_and_replay_with_work(\n            step, &mut isolated_demodulation_work, work_limit,\n        )\n"
+        "anchor": "    // Keep parent and conclusion structure comparisons in the demodulation meter.\n    if !conclusion_matches\n        || !check_demodulation_and_replay_with_work::<D>(step, work, work_limit)\n",
+        "replacement": "    // Mutant isolates demodulation replay from DAG work.\n    let mut isolated_demodulation_work: usize = 0;\n    if !conclusion_matches\n        || !check_demodulation_and_replay_with_work::<D>(\n            step, &mut isolated_demodulation_work, work_limit,\n        )\n"
       }
     ],
     "expected_failure": "DAG demodulation shared work regression failed",
@@ -129,8 +129,8 @@
     "binary_name": "first-order-core-resets-work-at-dag-equality-factoring",
     "edits": [
       {
-        "anchor": "    // Keep DAG node and cited-parent charges in equality factoring replay.\n    if !conclusion_matches\n        || !check_equality_factoring_and_replay_with_work(step, work, work_limit)\n",
-        "replacement": "    // Mutant isolates equality factoring from DAG work.\n    let mut isolated_equality_factoring_work: usize = 0;\n    if !conclusion_matches\n        || !check_equality_factoring_and_replay_with_work(\n            step, &mut isolated_equality_factoring_work, work_limit,\n        )\n"
+        "anchor": "    // Keep DAG node and cited-parent charges in equality factoring replay.\n    if !conclusion_matches\n        || !check_equality_factoring_and_replay_with_work::<D>(step, work, work_limit)\n",
+        "replacement": "    // Mutant isolates equality factoring from DAG work.\n    let mut isolated_equality_factoring_work: usize = 0;\n    if !conclusion_matches\n        || !check_equality_factoring_and_replay_with_work::<D>(\n            step, &mut isolated_equality_factoring_work, work_limit,\n        )\n"
       }
     ],
     "expected_failure": "DAG equality factoring shared work regression failed",
@@ -145,8 +145,8 @@
     "binary_name": "first-order-core-resets-work-at-dag-equality-resolution",
     "edits": [
       {
-        "anchor": "    // Keep DAG node and cited-parent charges in equality-resolution replay.\n    if !conclusion_matches\n        || !check_equality_resolution_and_replay_with_work(step, work, work_limit)\n",
-        "replacement": "    // Mutant isolates equality-resolution replay from DAG work.\n    let mut isolated_equality_work: usize = 0;\n    if !conclusion_matches\n        || !check_equality_resolution_and_replay_with_work(\n            step, &mut isolated_equality_work, work_limit,\n        )\n"
+        "anchor": "    // Keep DAG node and cited-parent charges in equality-resolution replay.\n    if !conclusion_matches\n        || !check_equality_resolution_and_replay_with_work::<D>(step, work, work_limit)\n",
+        "replacement": "    // Mutant isolates equality-resolution replay from DAG work.\n    let mut isolated_equality_work: usize = 0;\n    if !conclusion_matches\n        || !check_equality_resolution_and_replay_with_work::<D>(\n            step, &mut isolated_equality_work, work_limit,\n        )\n"
       }
     ],
     "expected_failure": "DAG equality resolution shared work regression failed",
@@ -185,8 +185,8 @@
         "replacement": "    // Mutant isolates excluded-middle replay from DAG work.\n    let mut isolated_excluded_middle_work: usize = 0;\n"
       },
       {
-        "anchor": "    if !check_excluded_middle_and_replay_with_work(\n        &node.clause,\n        work,\n",
-        "replacement": "    if !check_excluded_middle_and_replay_with_work(\n        &node.clause,\n        &mut isolated_excluded_middle_work,\n"
+        "anchor": "    if !check_excluded_middle_and_replay_with_work::<D>(\n        &node.clause,\n        work,\n",
+        "replacement": "    if !check_excluded_middle_and_replay_with_work::<D>(\n        &node.clause,\n        &mut isolated_excluded_middle_work,\n"
       }
     ],
     "expected_failure": "DAG excluded middle shared work regression failed",
@@ -201,8 +201,8 @@
     "binary_name": "first-order-core-resets-work-at-dag-factoring",
     "edits": [
       {
-        "anchor": "    // Keep DAG node and cited-parent charges in clause factoring replay.\n    if !conclusion_matches\n        || !check_clause_factoring_and_replay_with_work(step, work, work_limit)\n",
-        "replacement": "    // Mutant isolates clause factoring from DAG work.\n    let mut isolated_factoring_work: usize = 0;\n    if !conclusion_matches\n        || !check_clause_factoring_and_replay_with_work(\n            step, &mut isolated_factoring_work, work_limit,\n        )\n"
+        "anchor": "    // Keep DAG node and cited-parent charges in clause factoring replay.\n    if !conclusion_matches\n        || !check_clause_factoring_and_replay_with_work::<D>(step, work, work_limit)\n",
+        "replacement": "    // Mutant isolates clause factoring from DAG work.\n    let mut isolated_factoring_work: usize = 0;\n    if !conclusion_matches\n        || !check_clause_factoring_and_replay_with_work::<D>(\n            step, &mut isolated_factoring_work, work_limit,\n        )\n"
       }
     ],
     "expected_failure": "DAG clause factoring shared work regression failed",
@@ -217,8 +217,8 @@
     "binary_name": "first-order-core-resets-work-at-dag-first-order-resolution",
     "edits": [
       {
-        "anchor": "    // Keep DAG node and cited-parent charges in first-order resolution replay.\n    if !conclusion_matches\n        || !check_first_order_resolution_and_replay_with_work(step, work, work_limit)\n",
-        "replacement": "    // Mutant isolates first-order replay from DAG work.\n    let mut isolated_resolution_work: usize = 0;\n    if !conclusion_matches\n        || !check_first_order_resolution_and_replay_with_work(\n            step, &mut isolated_resolution_work, work_limit,\n        )\n"
+        "anchor": "    // Keep DAG node and cited-parent charges in first-order resolution replay.\n    if !conclusion_matches\n        || !check_first_order_resolution_and_replay_with_work::<D>(step, work, work_limit)\n",
+        "replacement": "    // Mutant isolates first-order replay from DAG work.\n    let mut isolated_resolution_work: usize = 0;\n    if !conclusion_matches\n        || !check_first_order_resolution_and_replay_with_work::<D>(\n            step, &mut isolated_resolution_work, work_limit,\n        )\n"
       }
     ],
     "expected_failure": "DAG first-order resolution shared work regression failed",
@@ -233,8 +233,8 @@
     "binary_name": "first-order-core-resets-work-at-dag-instantiation",
     "edits": [
       {
-        "anchor": "    // Keep parent and conclusion structure comparisons in instantiation's meter.\n    if !conclusion_matches\n        || !check_instantiation_and_replay_with_work(step, work, work_limit)\n",
-        "replacement": "    // Mutant isolates instantiation replay from DAG work.\n    let mut isolated_instantiation_work: usize = 0;\n    if !conclusion_matches\n        || !check_instantiation_and_replay_with_work(\n            step, &mut isolated_instantiation_work, work_limit,\n        )\n"
+        "anchor": "    // Keep parent and conclusion structure comparisons in instantiation's meter.\n    if !conclusion_matches\n        || !check_instantiation_and_replay_with_work::<D>(step, work, work_limit)\n",
+        "replacement": "    // Mutant isolates instantiation replay from DAG work.\n    let mut isolated_instantiation_work: usize = 0;\n    if !conclusion_matches\n        || !check_instantiation_and_replay_with_work::<D>(\n            step, &mut isolated_instantiation_work, work_limit,\n        )\n"
       }
     ],
     "expected_failure": "DAG instantiation shared work regression failed",
@@ -269,8 +269,8 @@
     "binary_name": "first-order-core-resets-work-at-dag-reflexivity",
     "edits": [
       {
-        "anchor": "    // Continue per-node work through reflexivity's equality comparison.\n    if !check_reflexivity_and_replay_with_work(&node.clause, work, work_limit) {\n",
-        "replacement": "    // Mutant isolates reflexivity replay from DAG work.\n    let mut isolated_reflexivity_work: usize = 0;\n    if !check_reflexivity_and_replay_with_work(\n        &node.clause, &mut isolated_reflexivity_work, work_limit,\n    ) {\n"
+        "anchor": "    // Continue per-node work through reflexivity's equality comparison.\n    if !check_reflexivity_and_replay_with_work::<D>(&node.clause, work, work_limit) {\n",
+        "replacement": "    // Mutant isolates reflexivity replay from DAG work.\n    let mut isolated_reflexivity_work: usize = 0;\n    if !check_reflexivity_and_replay_with_work::<D>(\n        &node.clause, &mut isolated_reflexivity_work, work_limit,\n    ) {\n"
       }
     ],
     "expected_failure": "DAG reflexivity shared work regression failed",
@@ -285,8 +285,8 @@
     "binary_name": "first-order-core-resets-work-at-dag-subsumption",
     "edits": [
       {
-        "anchor": "    // Keep cited-parent comparisons in subsumption-resolution replay's meter.\n    if !conclusion_matches\n        || !check_subsumption_resolution_and_replay_with_work(step, work, work_limit)\n",
-        "replacement": "    // Mutant isolates subsumption replay from DAG work.\n    let mut isolated_subsumption_work: usize = 0;\n    if !conclusion_matches\n        || !check_subsumption_resolution_and_replay_with_work(\n            step, &mut isolated_subsumption_work, work_limit,\n        )\n"
+        "anchor": "    // Keep cited-parent comparisons in subsumption-resolution replay's meter.\n    if !conclusion_matches\n        || !check_subsumption_resolution_and_replay_with_work::<D>(step, work, work_limit)\n",
+        "replacement": "    // Mutant isolates subsumption replay from DAG work.\n    let mut isolated_subsumption_work: usize = 0;\n    if !conclusion_matches\n        || !check_subsumption_resolution_and_replay_with_work::<D>(\n            step, &mut isolated_subsumption_work, work_limit,\n        )\n"
       }
     ],
     "expected_failure": "DAG subsumption resolution shared work regression failed",
@@ -301,8 +301,8 @@
     "binary_name": "first-order-core-resets-work-at-dag-superposition",
     "edits": [
       {
-        "anchor": "    // Keep all DAG structure and parent-comparison charges in local replay.\n    if !conclusion_matches\n        || !check_superposition_and_replay_with_work(step, work, work_limit)\n",
-        "replacement": "    // Mutant isolates local replay from DAG work.\n    let mut isolated_replay_work: usize = 0;\n    if !conclusion_matches\n        || !check_superposition_and_replay_with_work(\n            step, &mut isolated_replay_work, work_limit,\n        )\n"
+        "anchor": "    // Keep all DAG structure and parent-comparison charges in local replay.\n    if !conclusion_matches\n        || !check_superposition_and_replay_with_work::<D>(step, work, work_limit)\n",
+        "replacement": "    // Mutant isolates local replay from DAG work.\n    let mut isolated_replay_work: usize = 0;\n    if !conclusion_matches\n        || !check_superposition_and_replay_with_work::<D>(\n            step, &mut isolated_replay_work, work_limit,\n        )\n"
       }
     ],
     "expected_failure": "DAG superposition shared work regression failed",
@@ -321,8 +321,8 @@
         "replacement": "    // Mutant isolates symmetry replay from DAG work.\n    let mut isolated_symmetry_work: usize = 0;\n"
       },
       {
-        "anchor": "    if !check_symmetry_and_replay_with_work(\n        &nodes[node.parents[0]].clause,\n        &node.clause,\n        work,\n",
-        "replacement": "    if !check_symmetry_and_replay_with_work(\n        &nodes[node.parents[0]].clause,\n        &node.clause,\n        &mut isolated_symmetry_work,\n"
+        "anchor": "    if !check_symmetry_and_replay_with_work::<D>(\n        &nodes[node.parents[0]].clause,\n        &node.clause,\n        work,\n",
+        "replacement": "    if !check_symmetry_and_replay_with_work::<D>(\n        &nodes[node.parents[0]].clause,\n        &node.clause,\n        &mut isolated_symmetry_work,\n"
       }
     ],
     "expected_failure": "DAG symmetry shared work regression failed",
@@ -341,8 +341,8 @@
         "replacement": "    // Mutant isolates tautology replay from DAG work.\n    let mut isolated_tautology_work: usize = 0;\n"
       },
       {
-        "anchor": "    if !check_tautology_and_replay_with_work(\n        &node.clause,\n        work,\n",
-        "replacement": "    if !check_tautology_and_replay_with_work(\n        &node.clause,\n        &mut isolated_tautology_work,\n"
+        "anchor": "    if !check_tautology_and_replay_with_work::<D>(\n        &node.clause,\n        work,\n",
+        "replacement": "    if !check_tautology_and_replay_with_work::<D>(\n        &node.clause,\n        &mut isolated_tautology_work,\n"
       }
     ],
     "expected_failure": "DAG tautology shared work regression failed",
@@ -377,8 +377,8 @@
     "binary_name": "first-order-core-resets-work-at-dag-weakening",
     "edits": [
       {
-        "anchor": "    // Keep parent and conclusion structure comparisons in the weakening meter.\n    if !conclusion_matches\n        || !check_weakening_and_replay_with_work(step, work, work_limit)\n",
-        "replacement": "    // Mutant isolates weakening replay from DAG work.\n    let mut isolated_weakening_work: usize = 0;\n    if !conclusion_matches\n        || !check_weakening_and_replay_with_work(\n            step, &mut isolated_weakening_work, work_limit,\n        )\n"
+        "anchor": "    // Keep parent and conclusion structure comparisons in the weakening meter.\n    if !conclusion_matches\n        || !check_weakening_and_replay_with_work::<D>(step, work, work_limit)\n",
+        "replacement": "    // Mutant isolates weakening replay from DAG work.\n    let mut isolated_weakening_work: usize = 0;\n    if !conclusion_matches\n        || !check_weakening_and_replay_with_work::<D>(\n            step, &mut isolated_weakening_work, work_limit,\n        )\n"
       }
     ],
     "expected_failure": "DAG weakening shared work regression failed",
@@ -409,8 +409,8 @@
     "binary_name": "first-order-core-resets-work-for-dag-nodes",
     "edits": [
       {
-        "anchor": "        if !validate_dag_node_with_work(dag, i, work, work_limit) {\n",
-        "replacement": "        let mut isolated_node_work: usize = 0;\n        if !validate_dag_node_with_work(dag, i, &mut isolated_node_work, work_limit) {\n"
+        "anchor": "        if !validate_dag_node_with_work::<D>(dag, i, work, work_limit) {\n",
+        "replacement": "        let mut isolated_node_work: usize = 0;\n        if !validate_dag_node_with_work::<D>(dag, i, &mut isolated_node_work, work_limit) {\n"
       }
     ],
     "expected_failure": "DAG cumulative work composition regression failed",

@@ -73,12 +73,15 @@ These APIs do not change the default strict kernel or prover output behavior.
 
 ## Trust boundary and supported subset
 
-The main theorem's semantic domains are nonempty `ISet<int>` subsets with
-mathematical integer denotations, admitting arbitrarily large finite and
-countably infinite carriers. The wire's `u64` values identify symbols/variables;
-they are not a bound on semantic denotations. Formal transport to arbitrary
-carrier types / unrestricted standard first-order models remains open. This
-semantic repair adds no wire tag or runtime syntax support.
+The main theorem and supported rule/DAG checks are generic over arbitrary
+semantic carrier `D`, with nonempty `ISet<D>` domains and total interpretation
+maps. No numeric/cardinality/`Copy`/`Clone`/Rust `Eq` bound is imposed. The wire's
+`u64` values identify symbols/variables, not denotations. The native host uses
+the `int` specialization of the same generic functions, but no semantic model
+values occur in executable inputs. Nonnumeric enum and integer-set carriers run
+the regression aggregation and dispatch tests. Direct parametric semantics
+requires no countable-model transport; original TPTP/signature lowering remains
+trusted. No wire tag or runtime syntax support is added.
 
 The Verus theorem covers the **decoded IR**. Wire-v1 version/tag/field/count
 validation, recursive term/clause/certificate/DAG decoding, command dispatch,

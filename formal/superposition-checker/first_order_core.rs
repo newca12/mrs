@@ -66,39 +66,38 @@ spec fn literal_permutation_inverse_at(
         && (order[(inverse[original_index] as int)] as int) == original_index
 }
 
-pub struct Interpretation {
-    // Semantic values are mathematical integers, not machine-width IDs.
-    // Nonempty subsets may be finite of any size or countably infinite.
-    // General transport from arbitrary carrier types remains a separate proof.
-    domain: ISet<int>,
-    // These finite maps act as total interpretations only when their domains
-    // contain every signature application used by the formula. Semantic
-    // lemmas state those definedness preconditions explicitly.
-    functions: IMap<(u64, Seq<int>), int>,
-    predicates: IMap<(u64, Seq<int>), bool>,
+#[verifier::reject_recursive_types(D)]
+pub struct Interpretation<D> {
+    // Denotations belong to an arbitrary semantic carrier D, not syntax IDs.
+    // ISet and total IMap interpretations impose no cardinality ceiling.
+    domain: ISet<D>,
+    functions: IMap<(u64, Seq<D>), D>,
+    predicates: IMap<(u64, Seq<D>), bool>,
 }
 
-pub struct Valuation {
-    values: IMap<u64, int>,
+#[verifier::reject_recursive_types(D)]
+pub struct Valuation<D> {
+    values: IMap<u64, D>,
 }
 
-pub struct Model {
-    interp: Interpretation,
-    valuation: Valuation,
+#[verifier::reject_recursive_types(D)]
+pub struct Model<D> {
+    interp: Interpretation<D>,
+    valuation: Valuation<D>,
 }
 
 /// The semantic carrier is non-empty and all signature interpretations are
 /// total and return carrier elements. Predicate interpretations are total as
 /// well, so substituted argument tuples are always defined.
-spec fn interpretation_well_formed(interp: Interpretation) -> bool {
-    (exists|x: int| interp.domain.contains(x))
+spec fn interpretation_well_formed<D>(interp: Interpretation<D>) -> bool {
+    (exists|x: D| interp.domain.contains(x))
         && interp.functions.is_full()
         && interp.predicates.is_full()
-        && forall|f: u64, args: Seq<int>|
+        && forall|f: u64, args: Seq<D>|
             interp.domain.contains(interp.functions[(f, args)])
 }
 
-spec fn valuation_well_formed(interp: Interpretation, valuation: Valuation) -> bool {
+spec fn valuation_well_formed<D>(interp: Interpretation<D>, valuation: Valuation<D>) -> bool {
     valuation.values.is_full()
         && forall|x: u64| interp.domain.contains(valuation.values[x])
 }
@@ -159,7 +158,7 @@ spec fn apply(term: Term, sigma: Substitution) -> Term
     }
 }
 
-spec fn eval(term: Term, interp: Interpretation, valuation: Valuation) -> int
+spec fn eval<D>(term: Term, interp: Interpretation<D>, valuation: Valuation<D>) -> D
     decreases term
 {
     match term {
@@ -403,12 +402,12 @@ proof fn replacement_commutes_with_substitution_at_position(
     }
 }
 
-proof fn position_replacement_preserves_evaluation(
+proof fn position_replacement_preserves_evaluation<D>(
     term: Term,
     position: TermPosition,
     replacement: Term,
-    interp: Interpretation,
-    valuation: Valuation,
+    interp: Interpretation<D>,
+    valuation: Valuation<D>,
     depth: nat,
 )
     requires
@@ -464,12 +463,12 @@ proof fn position_replacement_preserves_evaluation(
 
 /// First-order function interpretations are congruent: replacing an
 /// occurrence by a term with the same denotation preserves the whole term.
-proof fn eval_after_replacing_equal_subterm(
+proof fn eval_after_replacing_equal_subterm<D>(
     term: Term,
     needle: Term,
     replacement: Term,
-    interp: Interpretation,
-    valuation: Valuation,
+    interp: Interpretation<D>,
+    valuation: Valuation<D>,
 )
     requires
         interp.functions.is_full(),
@@ -515,7 +514,7 @@ proof fn eval_after_replacing_equal_subterm(
     }
 }
 
-proof fn eval_in_domain(term: Term, interp: Interpretation, valuation: Valuation)
+proof fn eval_in_domain<D>(term: Term, interp: Interpretation<D>, valuation: Valuation<D>)
     requires
         interpretation_well_formed(interp),
         valuation_well_formed(interp, valuation),
@@ -547,11 +546,11 @@ proof fn eval_in_domain(term: Term, interp: Interpretation, valuation: Valuation
 
 /// Update variables simultaneously: each replacement is interpreted using
 /// the original valuation and unmapped variables retain their original value.
-spec fn valuation_after(
-    interp: Interpretation,
-    valuation: Valuation,
+spec fn valuation_after<D>(
+    interp: Interpretation<D>,
+    valuation: Valuation<D>,
     sigma: Substitution,
-) -> Valuation {
+) -> Valuation<D> {
     Valuation {
         values: IMap::total(|x: u64| match lookup(sigma, x) {
             Some(replacement) => eval(replacement, interp, valuation),
@@ -563,8 +562,8 @@ spec fn valuation_after(
 /// A model pointwise updated by the simultaneous substitution. Keeping the
 /// denotation as a total IMap makes instance semantics available for every
 /// variable in a parent clause.
-spec fn update_valuation(interp: Interpretation, valuation: Valuation, sigma: Substitution)
-    -> Valuation
+spec fn update_valuation<D>(interp: Interpretation<D>, valuation: Valuation<D>, sigma: Substitution)
+    -> Valuation<D>
 {
     Valuation {
         values: IMap::total(|x: u64| match lookup(sigma, x) {
@@ -574,9 +573,9 @@ spec fn update_valuation(interp: Interpretation, valuation: Valuation, sigma: Su
     }
 }
 
-proof fn updated_valuation_well_formed(
-    interp: Interpretation,
-    valuation: Valuation,
+proof fn updated_valuation_well_formed<D>(
+    interp: Interpretation<D>,
+    valuation: Valuation<D>,
     sigma: Substitution,
 )
     requires
@@ -600,11 +599,11 @@ proof fn updated_valuation_well_formed(
 /// Applying a simultaneous substitution to a term and then evaluating it is
 /// equivalent to evaluating the original term under the substitution-updated
 /// valuation. This is the general semantic bridge used by inference proofs.
-proof fn eval_after_substitution(
+proof fn eval_after_substitution<D>(
     term: Term,
     sigma: Substitution,
-    interp: Interpretation,
-    valuation: Valuation,
+    interp: Interpretation<D>,
+    valuation: Valuation<D>,
 )
     requires
         interp.functions.is_full(),
@@ -639,7 +638,7 @@ proof fn eval_after_substitution(
     }
 }
 
-spec fn atom_holds(atom: Atom, interp: Interpretation, valuation: Valuation) -> bool
+spec fn atom_holds<D>(atom: Atom, interp: Interpretation<D>, valuation: Valuation<D>) -> bool
     decreases atom
 {
     match atom {
@@ -685,12 +684,12 @@ spec fn replace_atom(atom: Atom, needle: Term, replacement: Term) -> (Atom, bool
     }
 }
 
-proof fn atom_holds_after_equal_subterm_replacement(
+proof fn atom_holds_after_equal_subterm_replacement<D>(
     atom: Atom,
     needle: Term,
     replacement: Term,
-    interp: Interpretation,
-    valuation: Valuation,
+    interp: Interpretation<D>,
+    valuation: Valuation<D>,
 )
     requires
         interp.functions.is_full(),
@@ -1139,13 +1138,13 @@ spec fn replace_literal_at_position(
     }
 }
 
-proof fn atom_holds_after_position_replacement(
+proof fn atom_holds_after_position_replacement<D>(
     atom: Atom,
     slot: nat,
     position: TermPosition,
     replacement: Term,
-    interp: Interpretation,
-    valuation: Valuation,
+    interp: Interpretation<D>,
+    valuation: Valuation<D>,
 )
     requires
         interp.functions.is_full(),
@@ -1194,13 +1193,13 @@ proof fn atom_holds_after_position_replacement(
     }
 }
 
-proof fn literal_holds_after_position_replacement(
+proof fn literal_holds_after_position_replacement<D>(
     literal: Literal,
     slot: nat,
     position: TermPosition,
     replacement: Term,
-    interp: Interpretation,
-    valuation: Valuation,
+    interp: Interpretation<D>,
+    valuation: Valuation<D>,
 )
     requires
         interp.functions.is_full(),
@@ -1448,12 +1447,12 @@ proof fn target_literal_replacement_commutes_through_freshening_then_unifier(
     );
 }
 
-proof fn literal_holds_after_equal_subterm_replacement(
+proof fn literal_holds_after_equal_subterm_replacement<D>(
     literal: Literal,
     needle: Term,
     replacement: Term,
-    interp: Interpretation,
-    valuation: Valuation,
+    interp: Interpretation<D>,
+    valuation: Valuation<D>,
 )
     requires
         interp.functions.is_full(),
@@ -1476,7 +1475,7 @@ proof fn literal_holds_after_equal_subterm_replacement(
 /// equal denotation, and the equality holds, replacing that occurrence by the
 /// right side preserves the target literal. Therefore the conclusion context
 /// is entailed by the two instantiated parents.
-proof fn superposition_context_sound(
+proof fn superposition_context_sound<D>(
     source_context: Clause,
     source_equality: Literal,
     target_context: Clause,
@@ -1484,8 +1483,8 @@ proof fn superposition_context_sound(
     target_subterm: Term,
     source_left: Term,
     source_right: Term,
-    interp: Interpretation,
-    valuation: Valuation,
+    interp: Interpretation<D>,
+    valuation: Valuation<D>,
 )
     requires
         interp.functions.is_full(),
@@ -1529,11 +1528,11 @@ proof fn superposition_context_sound(
 /// Substitution preserves atom truth when the valuation is updated
 /// simultaneously. Total predicate interpretations are essential here: they
 /// guarantee meaning for every substituted argument tuple.
-proof fn atom_holds_after_substitution(
+proof fn atom_holds_after_substitution<D>(
     atom: Atom,
     sigma: Substitution,
-    interp: Interpretation,
-    valuation: Valuation,
+    interp: Interpretation<D>,
+    valuation: Valuation<D>,
 )
     requires
         interp.functions.is_full(),
@@ -1603,11 +1602,11 @@ spec fn replace_clause_literal(
     }
 }
 
-spec fn literal_holds(literal: Literal, interp: Interpretation, valuation: Valuation) -> bool {
+spec fn literal_holds<D>(literal: Literal, interp: Interpretation<D>, valuation: Valuation<D>) -> bool {
     literal.positive == atom_holds(literal.atom, interp, valuation)
 }
 
-spec fn clause_holds(clause: Clause, interp: Interpretation, valuation: Valuation) -> bool {
+spec fn clause_holds<D>(clause: Clause, interp: Interpretation<D>, valuation: Valuation<D>) -> bool {
     exists|i: int| 0 <= i < clause.literals.len()
         && literal_holds(clause.literals[i], interp, valuation)
 }
@@ -1615,8 +1614,8 @@ spec fn clause_holds(clause: Clause, interp: Interpretation, valuation: Valuatio
 /// Universal closure semantics: a clause is true in an interpretation when
 /// it holds for every valuation of its universally quantified variables into
 /// the non-empty carrier.
-spec fn clause_valid(clause: Clause, interp: Interpretation) -> bool {
-    forall|valuation: Valuation|
+spec fn clause_valid<D>(clause: Clause, interp: Interpretation<D>) -> bool {
+    forall|valuation: Valuation<D>|
         valuation_well_formed(interp, valuation)
             ==> clause_holds(clause, interp, valuation)
 }
@@ -1624,7 +1623,7 @@ spec fn clause_valid(clause: Clause, interp: Interpretation) -> bool {
 /// A countably infinite model: constant 0 denotes zero; unary symbol 1 is
 /// successor on the nonnegative carrier. Out-of-carrier argument tuples have
 /// an arbitrary total extension, as required by interpretation_well_formed.
-spec fn infinite_successor_interpretation() -> Interpretation {
+spec fn infinite_successor_interpretation() -> Interpretation<int> {
     Interpretation {
         domain: ISet::new(|value: int| value >= 0),
         functions: IMap::total(|key: (u64, Seq<int>)|
@@ -1665,7 +1664,7 @@ proof fn infinite_semantic_carrier_regression()
         clause_valid(successor_injectivity_clause(), infinite_successor_interpretation()),
         clause_valid(zero_outside_successor_range_clause(), infinite_successor_interpretation()),
 {
-    reveal_with_fuel(eval, 2);
+    reveal_with_fuel(eval::<int>, 2);
     let interp = infinite_successor_interpretation();
     assert(interp.domain.contains(0));
     assert(interp.functions.is_full());
@@ -1681,7 +1680,7 @@ proof fn infinite_semantic_carrier_regression()
         implies interp.domain.contains(value) by {}
     assert(interp.domain.contains(u64::MAX as int + 1));
 
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<int>| valuation_well_formed(interp, valuation)
         implies clause_holds(successor_injectivity_clause(), interp, valuation) by {
         let x = valuation.values[0];
         let y = valuation.values[1];
@@ -1696,7 +1695,7 @@ proof fn infinite_semantic_carrier_regression()
             assert(literal_holds(clause.literals[0], interp, valuation));
         }
     }
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<int>| valuation_well_formed(interp, valuation)
         implies clause_holds(zero_outside_successor_range_clause(), interp, valuation) by {
         let x = valuation.values[0];
         assert(x >= 0);
@@ -1707,11 +1706,78 @@ proof fn infinite_semantic_carrier_regression()
     }
 }
 
-proof fn literal_holds_after_substitution(
+/// A nonnumeric carrier deliberately has no Copy/Clone/Ord/Eq bounds.
+pub enum OpaqueCarrier {
+    Left,
+    Right,
+}
+
+spec fn opaque_interpretation() -> Interpretation<OpaqueCarrier> {
+    Interpretation {
+        domain: ISet::full(),
+        functions: IMap::total(|key: (u64, Seq<OpaqueCarrier>)|
+            if key.0 == 1 { OpaqueCarrier::Right } else { OpaqueCarrier::Left }),
+        predicates: IMap::total(|_key: (u64, Seq<OpaqueCarrier>)| false),
+    }
+}
+
+spec fn powerset_interpretation() -> Interpretation<ISet<int>> {
+    Interpretation {
+        domain: ISet::full(),
+        functions: IMap::total(|key: (u64, Seq<ISet<int>>)|
+            if key.0 == 1 { ISet::full() } else { ISet::empty() }),
+        predicates: IMap::total(|_key: (u64, Seq<ISet<int>>)| false),
+    }
+}
+
+/// Exercise evaluation/substitution with constructor-valued denotations, not
+/// integers or runtime term IDs, and reject the empty semantic domain.
+proof fn opaque_carrier_semantics_regression()
+    ensures interpretation_well_formed(opaque_interpretation()),
+        eval(Term::Const(0), opaque_interpretation(), Valuation {
+            values: IMap::total(|_variable: u64| OpaqueCarrier::Left),
+        }) == OpaqueCarrier::Left,
+        eval(Term::Const(1), opaque_interpretation(), Valuation {
+            values: IMap::total(|_variable: u64| OpaqueCarrier::Left),
+        }) == OpaqueCarrier::Right,
+{
+    let interp = opaque_interpretation();
+    assert(interp.domain.contains(OpaqueCarrier::Left));
+    assert(interpretation_well_formed(interp));
+    let valuation = Valuation { values: IMap::total(|_variable: u64| OpaqueCarrier::Left) };
+    assert(valuation_well_formed(interp, valuation));
+    let substitution = Substitution { bindings: seq![(0u64, Term::Const(1))] };
+    eval_after_substitution(Term::Var(0), substitution, interp, valuation);
+    assert(eval(apply(Term::Var(0), substitution), interp, valuation) == OpaqueCarrier::Right);
+    assert(eval(Term::Var(0), interp, update_valuation(interp, valuation, substitution))
+        == OpaqueCarrier::Right);
+    let empty = Interpretation { domain: ISet::<OpaqueCarrier>::empty(), ..interp };
+    assert(!interpretation_well_formed(empty));
+}
+
+/// A semantic carrier may itself contain every integer set. This requires no
+/// numeric coding or countable-model transport, and no cardinal-arithmetic
+/// theorem is assumed by the generic checker.
+proof fn powerset_carrier_semantics_regression()
+    ensures interpretation_well_formed(powerset_interpretation()),
+        forall|set: ISet<int>| powerset_interpretation().domain.contains(set),
+{
+    let interp = powerset_interpretation();
+    assert(interp.domain.contains(ISet::<int>::empty()));
+    assert(interpretation_well_formed(interp));
+    let valuation = Valuation { values: IMap::total(|_variable: u64| ISet::<int>::empty()) };
+    assert(valuation_well_formed(interp, valuation));
+    let substitution = Substitution { bindings: seq![(0u64, Term::Const(1))] };
+    eval_after_substitution(Term::Var(0), substitution, interp, valuation);
+    assert(eval(apply(Term::Var(0), substitution), interp, valuation) == ISet::<int>::full());
+    assert forall|set: ISet<int>| interp.domain.contains(set) by {}
+}
+
+proof fn literal_holds_after_substitution<D>(
     literal: Literal,
     sigma: Substitution,
-    interp: Interpretation,
-    valuation: Valuation,
+    interp: Interpretation<D>,
+    valuation: Valuation<D>,
 )
     requires
         interp.functions.is_full(),
@@ -1723,11 +1789,11 @@ proof fn literal_holds_after_substitution(
     atom_holds_after_substitution(literal.atom, sigma, interp, valuation);
 }
 
-proof fn clause_holds_after_substitution(
+proof fn clause_holds_after_substitution<D>(
     clause: Clause,
     sigma: Substitution,
-    interp: Interpretation,
-    valuation: Valuation,
+    interp: Interpretation<D>,
+    valuation: Valuation<D>,
 )
     requires
         interp.functions.is_full(),
@@ -1749,11 +1815,11 @@ proof fn clause_holds_after_substitution(
 /// Every simultaneous substitution instance of a universally closed clause
 /// is entailed by that clause. This is the semantic fact that permits a
 /// unifier to instantiate variables from either standardized-apart parent.
-proof fn universal_clause_substitution_instance(
+proof fn universal_clause_substitution_instance<D>(
     clause: Clause,
     sigma: Substitution,
-    interp: Interpretation,
-    valuation: Valuation,
+    interp: Interpretation<D>,
+    valuation: Valuation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -1788,9 +1854,9 @@ spec fn resolution_conclusion(left: Clause, right: Clause,
     clause_concat(delete_literal(left, left_pivot), delete_literal(right, right_pivot))
 }
 
-proof fn nullary_predicate_resolution_sound(
+proof fn nullary_predicate_resolution_sound<D>(
     left: Clause, right: Clause, left_pivot: int, right_pivot: int,
-    interp: Interpretation, valuation: Valuation,
+    interp: Interpretation<D>, valuation: Valuation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -1832,9 +1898,9 @@ proof fn nullary_predicate_resolution_sound(
 /// Exact syntactic pivots need no unification: both parents hold under the
 /// same valuation, so complementary occurrences of the same atom cannot both
 /// be their only true literal. This includes equality atoms and variables.
-proof fn exact_atom_resolution_sound(
+proof fn exact_atom_resolution_sound<D>(
     left: Clause, right: Clause, left_pivot: int, right_pivot: int,
-    interp: Interpretation, valuation: Valuation,
+    interp: Interpretation<D>, valuation: Valuation<D>,
 )
     requires
         clause_holds(left, interp, valuation), clause_holds(right, interp, valuation),
@@ -1865,9 +1931,9 @@ proof fn exact_atom_resolution_sound(
 /// Soundness theorem for exact resolution with symmetric equality pivots:
 /// if positive left pivot has equality s = t and negative right pivot has
 /// equality u != v where s == v and t == u, the concatenated resolvent is sound.
-proof fn exact_resolution_symmetric_sound(
+proof fn exact_resolution_symmetric_sound<D>(
     left: Clause, right: Clause, left_pivot: int, right_pivot: int,
-    interp: Interpretation, valuation: Valuation,
+    interp: Interpretation<D>, valuation: Valuation<D>,
 )
     requires
         clause_holds(left, interp, valuation), clause_holds(right, interp, valuation),
@@ -1907,8 +1973,8 @@ proof fn exact_resolution_symmetric_sound(
         interp, valuation);
 }
 
-proof fn clause_holds_concat(left: Clause, right: Clause, interp: Interpretation,
-    valuation: Valuation)
+proof fn clause_holds_concat<D>(left: Clause, right: Clause, interp: Interpretation<D>,
+    valuation: Valuation<D>)
     ensures clause_holds(clause_concat(left, right), interp, valuation)
         == (clause_holds(left, interp, valuation) || clause_holds(right, interp, valuation))
 {
@@ -1941,7 +2007,7 @@ proof fn clause_holds_concat(left: Clause, right: Clause, interp: Interpretation
     }
 }
 
-proof fn clause_holds_singleton(literal: Literal, interp: Interpretation, valuation: Valuation)
+proof fn clause_holds_singleton<D>(literal: Literal, interp: Interpretation<D>, valuation: Valuation<D>)
     ensures clause_holds(singleton_clause(literal), interp, valuation)
         == literal_holds(literal, interp, valuation)
 {
@@ -1961,7 +2027,7 @@ proof fn clause_holds_singleton(literal: Literal, interp: Interpretation, valuat
 /// is the concatenation of the non-equality source context and the rewritten
 /// target parent. This converts the semantic disjunction theorem into ordinary
 /// clause validity for the emitted binary resolvent.
-proof fn standardized_superposition_resolvent_valid(
+proof fn standardized_superposition_resolvent_valid<D>(
     source_context: Clause,
     source_equality: Literal,
     target_context: Clause,
@@ -1974,7 +2040,7 @@ proof fn standardized_superposition_resolvent_valid(
     source_freshening: Substitution,
     target_freshening: Substitution,
     unifier: Substitution,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -2011,7 +2077,7 @@ proof fn standardized_superposition_resolvent_valid(
         }),
     ), interp)
 {
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         implies clause_holds(clause_concat(
             clause_concat(
                 substitute_clause(substitute_clause(source_context, source_freshening), unifier),
@@ -2071,17 +2137,17 @@ proof fn standardized_superposition_resolvent_valid(
     }
 }
 
-proof fn clause_valid_from_context_concatenation(
+proof fn clause_valid_from_context_concatenation<D>(
     left: Clause,
     right: Clause,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires interpretation_well_formed(interp),
         clause_valid(clause_concat(left, right), interp),
-    ensures forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    ensures forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         ==> clause_holds(left, interp, valuation) || clause_holds(right, interp, valuation)
 {
-    assert forall|valuation: Valuation|
+    assert forall|valuation: Valuation<D>|
         valuation_well_formed(interp, valuation)
         implies clause_holds(left, interp, valuation)
             || clause_holds(right, interp, valuation) by {
@@ -2092,10 +2158,10 @@ proof fn clause_valid_from_context_concatenation(
     }
 }
 
-proof fn clause_validity_is_stable_under_literal_permutation(
+proof fn clause_validity_is_stable_under_literal_permutation<D>(
     original: Clause,
     reordered: Clause,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -2118,7 +2184,7 @@ proof fn clause_validity_is_stable_under_literal_permutation(
             ==> j == i,
     ensures clause_valid(original, interp) == clause_valid(reordered, interp)
 {
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         implies clause_holds(original, interp, valuation)
             == clause_holds(reordered, interp, valuation) by {
         if clause_holds(original, interp, valuation) {
@@ -2137,12 +2203,12 @@ proof fn clause_validity_is_stable_under_literal_permutation(
     }
 }
 
-proof fn clause_validity_is_stable_under_certified_literal_permutation(
+proof fn clause_validity_is_stable_under_certified_literal_permutation<D>(
     original: Clause,
     reordered: Clause,
     order: Seq<usize>,
     inverse: Seq<usize>,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         original.literals.len() == reordered.literals.len(),
@@ -2154,7 +2220,7 @@ proof fn clause_validity_is_stable_under_certified_literal_permutation(
             ==> #[trigger] literal_permutation_inverse_at(order, inverse, i),
     ensures clause_valid(original, interp) == clause_valid(reordered, interp)
 {
-    assert forall|valuation: Valuation|
+    assert forall|valuation: Valuation<D>|
         valuation_well_formed(interp, valuation)
         implies clause_holds(original, interp, valuation)
             == clause_holds(reordered, interp, valuation) by {
@@ -2199,12 +2265,12 @@ proof fn clause_validity_is_stable_under_certified_literal_permutation(
     assert(clause_valid(original, interp) == clause_valid(reordered, interp));
 }
 
-proof fn accepted_exec_clause_permutation_preserves_validity(
+proof fn accepted_exec_clause_permutation_preserves_validity<D>(
     original: ExecClause,
     reordered: ExecClause,
     order: Seq<usize>,
     inverse: Seq<usize>,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         view_clause(original).literals.len() == view_clause(reordered).literals.len(),
@@ -2228,14 +2294,14 @@ proof fn accepted_exec_clause_permutation_preserves_validity(
 /// preserves universal clause validity. This composes the two equivalences
 /// needed by alpha-normalized clause comparison; it does not implement a
 /// runtime alpha-renaming discovery procedure.
-proof fn alpha_and_literal_permutation_preserve_clause_validity(
+proof fn alpha_and_literal_permutation_preserve_clause_validity<D>(
     original: Clause,
     reordered: Clause,
     renaming: Substitution,
     inverse_renaming: Substitution,
     order: Seq<usize>,
     inverse_order: Seq<usize>,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -2301,7 +2367,7 @@ proof fn permutation_reindexed_sequence(
     ));
 }
 
-proof fn superposition_rewrite_is_locally_entailed(
+proof fn superposition_rewrite_is_locally_entailed<D>(
     source_equality: Literal,
     target_literal: Literal,
     source_left: Term,
@@ -2309,7 +2375,7 @@ proof fn superposition_rewrite_is_locally_entailed(
     target_subterm: Term,
     slot: nat,
     position: TermPosition,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -2331,7 +2397,7 @@ proof fn superposition_rewrite_is_locally_entailed(
         Some(rewritten) => rewritten,
         None => target_literal,
     };
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         implies literal_holds(rewritten, interp, valuation) by {
         assert(clause_holds(singleton_clause(source_equality), interp, valuation));
         assert(clause_holds(singleton_clause(target_literal), interp, valuation));
@@ -2349,7 +2415,7 @@ proof fn superposition_rewrite_is_locally_entailed(
             == literal_holds(target_literal, interp, valuation));
     }
     assert(clause_valid(singleton_clause(rewritten), interp)) by {
-        assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+        assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
             implies clause_holds(singleton_clause(rewritten), interp, valuation) by {
             clause_holds_singleton(rewritten, interp, valuation);
             assert(literal_holds(rewritten, interp, valuation));
@@ -2357,11 +2423,11 @@ proof fn superposition_rewrite_is_locally_entailed(
     }
 }
 
-proof fn clause_holds_after_appending_literal(
+proof fn clause_holds_after_appending_literal<D>(
     clause: Clause,
     literal: Literal,
-    interp: Interpretation,
-    valuation: Valuation,
+    interp: Interpretation<D>,
+    valuation: Valuation<D>,
 )
     ensures clause_holds(append_literal(clause, literal), interp, valuation)
         == (clause_holds(clause, interp, valuation)
@@ -2395,12 +2461,12 @@ proof fn clause_holds_after_appending_literal(
     }
 }
 
-spec fn superposition_resolvent_holds(
+spec fn superposition_resolvent_holds<D>(
     source_context: Clause,
     target_context: Clause,
     rewritten_target: Literal,
-    interp: Interpretation,
-    valuation: Valuation,
+    interp: Interpretation<D>,
+    valuation: Valuation<D>,
 ) -> bool {
     clause_holds(source_context, interp, valuation)
         || clause_holds(target_context, interp, valuation)
@@ -2415,7 +2481,7 @@ spec fn superposition_resolvent_holds(
 /// subterm have the same denotation under every valuation. The result is the
 /// standard resolvent shape: both parent contexts plus the rewritten target
 /// literal.
-proof fn universally_closed_superposition_sound(
+proof fn universally_closed_superposition_sound<D>(
     source_context: Clause,
     source_equality: Literal,
     target_context: Clause,
@@ -2426,8 +2492,8 @@ proof fn universally_closed_superposition_sound(
     target_slot: nat,
     target_position: TermPosition,
     sigma: Substitution,
-    interp: Interpretation,
-    valuation: Valuation,
+    interp: Interpretation<D>,
+    valuation: Valuation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -2549,7 +2615,7 @@ proof fn universally_closed_superposition_sound(
 /// Freshening is proved as an instance of each universally closed parent;
 /// the unifier is then applied to both entire standardized clauses before the
 /// selected target occurrence is replaced.
-proof fn standardized_superposition_sound(
+proof fn standardized_superposition_sound<D>(
     source_context: Clause,
     source_equality: Literal,
     target_context: Clause,
@@ -2562,8 +2628,8 @@ proof fn standardized_superposition_sound(
     source_freshening: Substitution,
     target_freshening: Substitution,
     unifier: Substitution,
-    interp: Interpretation,
-    valuation: Valuation,
+    interp: Interpretation<D>,
+    valuation: Valuation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -2657,17 +2723,17 @@ proof fn standardized_superposition_sound(
 /// universally quantified clause to fresh variable IDs cannot invalidate it.
 /// (A converse requires an inverse renaming and is not needed for inference
 /// soundness.)
-proof fn clause_valid_after_substitution(
+proof fn clause_valid_after_substitution<D>(
     clause: Clause,
     renaming: Substitution,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
         clause_valid(clause, interp),
     ensures clause_valid(substitute_clause(clause, renaming), interp)
 {
-    assert forall|valuation: Valuation|
+    assert forall|valuation: Valuation<D>|
         valuation_well_formed(interp, valuation)
             implies clause_holds(substitute_clause(clause, renaming), interp, valuation) by {
         universal_clause_substitution_instance(clause, renaming, interp, valuation);
@@ -2679,10 +2745,10 @@ proof fn clause_valid_after_substitution(
 /// are renamed independently. Injectivity and disjointness are certificate
 /// hygiene properties checked separately; they do not need to be assumed as
 /// semantic axioms for this direction of the proof.
-proof fn standardized_parent_valid(
+proof fn standardized_parent_valid<D>(
     parent: Clause,
     freshening: Substitution,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -2695,10 +2761,10 @@ proof fn standardized_parent_valid(
 /// Soundness theorem for universal clause instantiation:
 /// from universally valid clause C and arbitrary simultaneous substitution sigma,
 /// the instantiated clause C sigma is universally valid.
-proof fn instantiation_sound(
+proof fn instantiation_sound<D>(
     clause: Clause,
     substitution: Substitution,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -2713,12 +2779,12 @@ proof fn instantiation_sound(
 /// is the semantic bridge for the front end of a checker; subsequent
 /// certificate refinement must connect its executable maps to these
 /// substitutions.
-proof fn standardized_superposition_parents_are_valid(
+proof fn standardized_superposition_parents_are_valid<D>(
     source_parent: Clause,
     target_parent: Clause,
     source_freshening: Substitution,
     target_freshening: Substitution,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -2733,7 +2799,7 @@ proof fn standardized_superposition_parents_are_valid(
 
 /// Soundness theorem for first-order binary resolution with independent
 /// parent standardization and a common simultaneous one-step unifier.
-proof fn standardized_first_order_resolution_sound(
+proof fn standardized_first_order_resolution_sound<D>(
     left: Clause,
     right: Clause,
     left_pivot: int,
@@ -2741,7 +2807,7 @@ proof fn standardized_first_order_resolution_sound(
     left_freshening: Substitution,
     right_freshening: Substitution,
     unifier: Substitution,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -2770,7 +2836,7 @@ proof fn standardized_first_order_resolution_sound(
     clause_valid_after_substitution(substitute_clause(left, left_freshening), unifier, interp);
     standardized_parent_valid(right, right_freshening, interp);
     clause_valid_after_substitution(substitute_clause(right, right_freshening), unifier, interp);
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         implies clause_holds(resolution_conclusion(left_inst, right_inst, left_pivot, right_pivot),
             interp, valuation) by {
         assert(clause_holds(left_inst, interp, valuation));
@@ -2785,7 +2851,7 @@ proof fn standardized_first_order_resolution_sound(
 /// Soundness theorem for first-order binary resolution with symmetric equality pivots:
 /// if positive left pivot has equality s = t and negative right pivot has
 /// equality u != v where (s\sigma == v\sigma and t\sigma == u\sigma), the resolvent is sound.
-proof fn standardized_first_order_resolution_symmetric_sound(
+proof fn standardized_first_order_resolution_symmetric_sound<D>(
     left: Clause,
     right: Clause,
     left_pivot: int,
@@ -2793,7 +2859,7 @@ proof fn standardized_first_order_resolution_symmetric_sound(
     left_freshening: Substitution,
     right_freshening: Substitution,
     unifier: Substitution,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -2827,7 +2893,7 @@ proof fn standardized_first_order_resolution_symmetric_sound(
     clause_valid_after_substitution(substitute_clause(left, left_freshening), unifier, interp);
     standardized_parent_valid(right, right_freshening, interp);
     clause_valid_after_substitution(substitute_clause(right, right_freshening), unifier, interp);
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         implies clause_holds(resolution_conclusion(left_inst, right_inst, left_pivot, right_pivot),
             interp, valuation) by {
         assert(clause_holds(left_inst, interp, valuation));
@@ -2840,11 +2906,11 @@ proof fn standardized_first_order_resolution_symmetric_sound(
 
 /// Soundness theorem for equality resolution (reflexivity resolution):
 /// from C | (s != t), where s and t unify under unifier sigma, derive C sigma.
-proof fn equality_resolution_sound(
+proof fn equality_resolution_sound<D>(
     clause: Clause,
     pivot: int,
     unifier: Substitution,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -2863,7 +2929,7 @@ proof fn equality_resolution_sound(
 {
     let inst = substitute_clause(clause, unifier);
     clause_valid_after_substitution(clause, unifier, interp);
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         implies clause_holds(delete_literal(inst, pivot), interp, valuation) by {
         assert(clause_holds(inst, interp, valuation));
         let i = choose|i: int| 0 <= i < inst.literals.len()
@@ -2890,12 +2956,12 @@ proof fn equality_resolution_sound(
 /// Soundness theorem for first-order clause factoring:
 /// from C | L1 | L2, where L1 and L2 have the same polarity and their atoms
 /// unify under unifier sigma, derive (C | L1) sigma.
-proof fn clause_factoring_sound(
+proof fn clause_factoring_sound<D>(
     clause: Clause,
     first: int,
     second: int,
     unifier: Substitution,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -2912,7 +2978,7 @@ proof fn clause_factoring_sound(
 {
     let inst = substitute_clause(clause, unifier);
     clause_valid_after_substitution(clause, unifier, interp);
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         implies clause_holds(delete_literal(inst, second), interp, valuation) by {
         assert(clause_holds(inst, interp, valuation));
         let i = choose|i: int| 0 <= i < inst.literals.len()
@@ -2945,12 +3011,12 @@ spec fn equality_factoring_conclusion(
 /// Soundness theorem for equality factoring:
 /// from C | s = t | u = v where s and u unify under sigma,
 /// derive (C | t != v | s = t) sigma.
-proof fn equality_factoring_sound(
+proof fn equality_factoring_sound<D>(
     clause: Clause,
     first: int,
     second: int,
     unifier: Substitution,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -2983,7 +3049,7 @@ proof fn equality_factoring_sound(
     let concl = equality_factoring_conclusion(inst, first, second, t_inst, v_inst);
     let c1 = delete_literal(inst, second);
     let c2 = delete_literal(c1, first);
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         implies clause_holds(concl, interp, valuation) by {
         assert(clause_holds(inst, interp, valuation));
         let i = choose|i: int| 0 <= i < inst.literals.len()
@@ -3019,7 +3085,7 @@ proof fn equality_factoring_sound(
 /// Soundness theorem for subsumption resolution (contextual literal elimination):
 /// from target clause C | L and active clause A | ~L sigma where (A sigma) is a subset of C,
 /// derive C.
-proof fn subsumption_resolution_sound(
+proof fn subsumption_resolution_sound<D>(
     target: Clause,
     active: Clause,
     target_pivot: int,
@@ -3027,7 +3093,7 @@ proof fn subsumption_resolution_sound(
     active_freshening: Substitution,
     unifier: Substitution,
     matches: Seq<int>,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -3053,7 +3119,7 @@ proof fn subsumption_resolution_sound(
     standardized_parent_valid(active, active_freshening, interp);
     clause_valid_after_substitution(substitute_clause(active, active_freshening), unifier, interp);
     let concl = delete_literal(target, target_pivot);
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         implies clause_holds(concl, interp, valuation) by {
         assert(clause_holds(target, interp, valuation));
         assert(clause_holds(active_inst, interp, valuation));
@@ -3089,11 +3155,11 @@ proof fn subsumption_resolution_sound(
 
 /// Soundness theorem for clause weakening:
 /// from universally valid clause C, any clause D containing all literals of C is universally valid.
-proof fn clause_weakening_sound(
+proof fn clause_weakening_sound<D>(
     parent: Clause,
     conclusion: Clause,
     inclusions: Seq<int>,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -3106,7 +3172,7 @@ proof fn clause_weakening_sound(
     ensures
         clause_valid(conclusion, interp),
 {
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         implies clause_holds(conclusion, interp, valuation) by {
         assert(clause_holds(parent, interp, valuation));
         let i = choose|i: int| 0 <= i < parent.literals.len()
@@ -3123,12 +3189,12 @@ proof fn clause_weakening_sound(
 /// from universally valid parent clause C, simultaneous substitution sigma,
 /// and conclusion clause D containing all literals of C sigma (witnessed by
 /// inclusions mapping each literal of C to an index in D), D is universally valid.
-proof fn condensation_sound(
+proof fn condensation_sound<D>(
     parent: Clause,
     substitution: Substitution,
     conclusion: Clause,
     inclusions: Seq<int>,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -3143,7 +3209,7 @@ proof fn condensation_sound(
 {
     let inst = substitute_clause(parent, substitution);
     clause_valid_after_substitution(parent, substitution, interp);
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         implies clause_holds(conclusion, interp, valuation) by {
         assert(clause_holds(inst, interp, valuation));
         let i = choose|i: int| 0 <= i < inst.literals.len()
@@ -3159,9 +3225,9 @@ proof fn condensation_sound(
 
 /// Soundness theorem for equality reflexivity:
 /// the unit equality clause t = t is universally valid in every interpretation.
-proof fn equality_reflexivity_sound(
+proof fn equality_reflexivity_sound<D>(
     term: Term,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -3182,7 +3248,7 @@ proof fn equality_reflexivity_sound(
             atom: Atom::Eq(term, term),
         }),
     };
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         implies clause_holds(concl, interp, valuation) by {
         assert(concl.literals[0] == Literal { positive: true, atom: Atom::Eq(term, term) });
         assert(literal_holds(concl.literals[0], interp, valuation));
@@ -3205,14 +3271,14 @@ spec fn valid_transitivity_step(
 /// from universally valid unit equality parents s1 = s2 and t1 = t2,
 /// any chained conclusion u1 = u2 matching one of the transitive orientations
 /// is universally valid.
-proof fn equality_transitivity_sound(
+proof fn equality_transitivity_sound<D>(
     left: Clause,
     right: Clause,
     conclusion: Clause,
     s1: Term, s2: Term,
     t1: Term, t2: Term,
     u1: Term, u2: Term,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -3228,7 +3294,7 @@ proof fn equality_transitivity_sound(
     ensures
         clause_valid(conclusion, interp),
 {
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         implies clause_holds(conclusion, interp, valuation) by {
         assert(clause_holds(left, interp, valuation));
         assert(clause_holds(right, interp, valuation));
@@ -3267,12 +3333,12 @@ spec fn valid_clause_transitivity(
 /// and universally valid unit positive equality parent t1 = t2,
 /// replacing the equality literal with a transitive consequence while preserving all other literals
 /// preserves universal validity of the clause.
-proof fn clause_transitivity_sound(
+proof fn clause_transitivity_sound<D>(
     clause: Clause,
     unit_eq: Clause,
     conclusion: Clause,
     k: int,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -3282,7 +3348,7 @@ proof fn clause_transitivity_sound(
     ensures
         clause_valid(conclusion, interp),
 {
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         implies clause_holds(conclusion, interp, valuation) by {
         assert(clause_holds(clause, interp, valuation));
         assert(clause_holds(unit_eq, interp, valuation));
@@ -3322,13 +3388,13 @@ spec fn valid_symmetry_step(
 /// from universally valid unit equality parent s = t (or s != t),
 /// the commuted conclusion u = v (or u != v) matching the symmetric orientation
 /// is universally valid.
-proof fn equality_symmetry_sound(
+proof fn equality_symmetry_sound<D>(
     parent: Clause,
     conclusion: Clause,
     s: Term, t: Term,
     u: Term, v: Term,
     positive: bool,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -3341,7 +3407,7 @@ proof fn equality_symmetry_sound(
     ensures
         clause_valid(conclusion, interp),
 {
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         implies clause_holds(conclusion, interp, valuation) by {
         assert(clause_holds(parent, interp, valuation));
         assert(literal_holds(parent.literals[0], interp, valuation));
@@ -3365,11 +3431,11 @@ spec fn valid_clause_symmetry(parent: Clause, conclusion: Clause, k: int) -> boo
 /// Soundness theorem for clause-level equality symmetry:
 /// from universally valid parent clause C, commuting an equality literal
 /// at index k (positive or negative) preserves universal validity of the clause.
-proof fn clause_symmetry_sound(
+proof fn clause_symmetry_sound<D>(
     parent: Clause,
     conclusion: Clause,
     k: int,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -3378,7 +3444,7 @@ proof fn clause_symmetry_sound(
     ensures
         clause_valid(conclusion, interp),
 {
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         implies clause_holds(conclusion, interp, valuation) by {
         assert(clause_holds(parent, interp, valuation));
         let pos = choose|j: int| 0 <= j < parent.literals.len()
@@ -3413,10 +3479,10 @@ spec fn valid_excluded_middle_step(
 /// Soundness theorem for the law of excluded middle:
 /// for any first-order atom, the binary clause A | ~A (or ~A | A)
 /// is universally valid in every interpretation.
-proof fn excluded_middle_sound(
+proof fn excluded_middle_sound<D>(
     conclusion: Clause,
     atom: Atom,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -3428,7 +3494,7 @@ proof fn excluded_middle_sound(
     ensures
         clause_valid(conclusion, interp),
 {
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         implies clause_holds(conclusion, interp, valuation) by {
         if atom_holds(atom, interp, valuation) {
             let idx: int = if conclusion.literals[0].positive { 0 } else { 1 };
@@ -3474,9 +3540,9 @@ spec fn valid_oriented_congruence(
 }
 
 /// Congruence through a nonempty, single-hole unary/binary term context.
-proof fn oriented_congruence_preserves_value(
+proof fn oriented_congruence_preserves_value<D>(
     s: Term, t: Term, u: Term, v: Term,
-    interp: Interpretation, valuation: Valuation,
+    interp: Interpretation<D>, valuation: Valuation<D>,
 )
     requires
         valid_oriented_congruence(s, t, u, v),
@@ -3515,12 +3581,12 @@ spec fn valid_congruence_step(
 /// from universally valid unit equality parent s = t, any congruent
 /// unit equality conclusion C[s] = C[t] in a nonempty single-hole term context
 /// is universally valid.
-proof fn equality_congruence_sound(
+proof fn equality_congruence_sound<D>(
     parent: Clause,
     conclusion: Clause,
     s: Term, t: Term,
     u: Term, v: Term,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -3533,7 +3599,7 @@ proof fn equality_congruence_sound(
     ensures
         clause_valid(conclusion, interp),
 {
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         implies clause_holds(conclusion, interp, valuation) by {
         assert(clause_holds(parent, interp, valuation));
         assert(literal_holds(parent.literals[0], interp, valuation));
@@ -3566,11 +3632,11 @@ spec fn valid_clause_congruence(parent: Clause, conclusion: Clause, k: int) -> b
 /// from universally valid parent clause C, deriving C with a positive equality literal
 /// at index k replaced by a congruent equality in a nonempty single-hole term context
 /// while preserving all other literals preserves universal validity of the clause.
-proof fn clause_congruence_sound(
+proof fn clause_congruence_sound<D>(
     parent: Clause,
     conclusion: Clause,
     k: int,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -3579,7 +3645,7 @@ proof fn clause_congruence_sound(
     ensures
         clause_valid(conclusion, interp),
 {
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         implies clause_holds(conclusion, interp, valuation) by {
         assert(clause_holds(parent, interp, valuation));
         let pos = choose|j: int| 0 <= j < parent.literals.len()
@@ -3624,9 +3690,9 @@ spec fn valid_clause_tautology(clause: Clause) -> bool {
 /// Soundness theorem for clause tautology:
 /// any clause containing a reflexive equality literal s = s or a complementary pair of literals A and ~A
 /// is universally valid in every interpretation.
-proof fn clause_tautology_sound(
+proof fn clause_tautology_sound<D>(
     clause: Clause,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -3634,7 +3700,7 @@ proof fn clause_tautology_sound(
     ensures
         clause_valid(clause, interp),
 {
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         implies clause_holds(clause, interp, valuation) by {
         if exists|idx: int| 0 <= idx < clause.literals.len()
             && clause.literals[idx].positive
@@ -3687,7 +3753,7 @@ proof fn clause_tautology_sound(
 /// from universally valid target clause C and universally valid unit equality clause s = t (or t = s),
 /// replacing an occurrence of s\sigma (or t\sigma) at position p in literal k of C by t\sigma (or s\sigma)
 /// yields a universally valid conclusion clause without instantiating C.
-proof fn demodulation_sound(
+proof fn demodulation_sound<D>(
     target: Clause,
     equality: Clause,
     equality_freshening: Substitution,
@@ -3696,7 +3762,7 @@ proof fn demodulation_sound(
     slot: nat,
     position: TermPosition,
     reversed: bool,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -3765,7 +3831,7 @@ proof fn demodulation_sound(
     let inst_eq = substitute_clause(fresh_eq, unifier);
     clause_valid_after_substitution(fresh_eq, unifier, interp);
 
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         implies clause_holds(concl, interp, valuation) by {
         assert(clause_holds(target, interp, valuation));
         assert(clause_holds(inst_eq, interp, valuation));
@@ -3817,9 +3883,9 @@ spec fn inverse_renamings(sigma: Substitution, inverse: Substitution) -> bool {
         && apply(apply(Term::Var(x), inverse), sigma) == Term::Var(x)
 }
 
-proof fn updated_valuation_composition_identity(
-    interp: Interpretation,
-    valuation: Valuation,
+proof fn updated_valuation_composition_identity<D>(
+    interp: Interpretation<D>,
+    valuation: Valuation<D>,
     first: Substitution,
     second: Substitution,
 )
@@ -3853,11 +3919,11 @@ proof fn updated_valuation_composition_identity(
 /// A bijective variable renaming preserves universal clause meaning in both
 /// directions. This is the semantic standardization-apart theorem; freshness
 /// of the chosen IDs is an executable syntactic side condition for the caller.
-proof fn standardization_apart_preserves_clause_validity(
+proof fn standardization_apart_preserves_clause_validity<D>(
     clause: Clause,
     renaming: Substitution,
     inverse: Substitution,
-    interp: Interpretation,
+    interp: Interpretation<D>,
 )
     requires
         interpretation_well_formed(interp),
@@ -3874,7 +3940,7 @@ proof fn standardization_apart_preserves_clause_validity(
     assert(clause_valid(substitute_clause(clause, renaming), interp)
         ==> clause_valid(clause, interp)) by {
         if clause_valid(substitute_clause(clause, renaming), interp) {
-            assert forall|valuation: Valuation|
+            assert forall|valuation: Valuation<D>|
                 valuation_well_formed(interp, valuation)
                     implies clause_holds(clause, interp, valuation) by {
                 updated_valuation_well_formed(interp, valuation, inverse);
@@ -3908,10 +3974,10 @@ proof fn universal_clause_instance(p: IMap<int, bool>, instance: int)
     assert(p[instance]);
 }
 
-spec fn positive_clause_holds_after(
+spec fn positive_clause_holds_after<D>(
     clause: Clause,
-    interp: Interpretation,
-    valuation: Valuation,
+    interp: Interpretation<D>,
+    valuation: Valuation<D>,
 ) -> bool {
     exists|i: int| 0 <= i < clause.literals.len()
         && clause.literals[i].positive
@@ -4187,7 +4253,7 @@ pub enum DagVerdict {
 
 /// A checked node has earlier parents and either an exact input witness or a
 /// semantic local-step contract. No Boolean supplied by the proof is trusted.
-spec fn validated_dag_node(dag: ProofDag, i: int) -> bool {
+spec fn validated_dag_node<D>(dag: ProofDag, i: int) -> bool {
     0 <= i < dag.nodes@.len()
         && (forall|j: int| 0 <= j < dag.nodes@[i].parents@.len()
             ==> dag.nodes@[i].parents@[j] < i)
@@ -4195,21 +4261,21 @@ spec fn validated_dag_node(dag: ProofDag, i: int) -> bool {
                 && dag.nodes@[i].parents@.len() == 0
                 && input_leaf_is_validated(dag.nodes@[i], dag.input_clauses@)
             || supported_inference(dag.nodes@[i].kind)
-                && (forall|interp: Interpretation| interpretation_well_formed(interp)
+                && (forall|interp: Interpretation<D>| interpretation_well_formed(interp)
                     ==> local_node_entails_from_parents(dag.nodes@[i], dag.nodes@, interp)))
 }
 
-spec fn dag_inputs_unsatisfiable(dag: ProofDag) -> bool {
-    !exists|interp: Interpretation| interpretation_well_formed(interp)
+spec fn dag_inputs_unsatisfiable<D>(dag: ProofDag) -> bool {
+    !exists|interp: Interpretation<D>| interpretation_well_formed(interp)
         && (forall|i: int| 0 <= i < dag.input_clauses@.len()
             ==> clause_valid(view_clause(dag.input_clauses@[i]), interp))
 }
 
-spec fn node_parent_clauses_hold(
+spec fn node_parent_clauses_hold<D>(
     node: ProofNode,
     nodes: Seq<ProofNode>,
-    interp: Interpretation,
-    valuation: Valuation,
+    interp: Interpretation<D>,
+    valuation: Valuation<D>,
 ) -> bool {
     forall|j: int| 0 <= j < node.parents@.len()
         ==> clause_holds(view_clause(nodes[node.parents@[j] as int].clause), interp, valuation)
@@ -4218,8 +4284,8 @@ spec fn node_parent_clauses_hold(
 /// Inference consumes universally closed parents, not their truth at just one
 /// valuation: a supplied substitution can change the valuation at which a
 /// parent must hold.
-spec fn local_node_entails_from_parents(node: ProofNode, nodes: Seq<ProofNode>,
-    interp: Interpretation) -> bool {
+spec fn local_node_entails_from_parents<D>(node: ProofNode, nodes: Seq<ProofNode>,
+    interp: Interpretation<D>) -> bool {
     (forall|j: int| 0 <= j < node.parents@.len()
         ==> clause_valid(view_clause(nodes[node.parents@[j] as int].clause), interp))
         ==> clause_valid(view_clause(node.clause), interp)
@@ -4240,10 +4306,10 @@ spec fn dag_proves_empty(dag: ProofDag) -> bool {
         && empty_clause(view_clause(dag.nodes@[dag.root as int].clause))
 }
 
-proof fn proof_dag_nodes_follow_from_local_rule_soundness(
+proof fn proof_dag_nodes_follow_from_local_rule_soundness<D>(
     nodes: Seq<ProofNode>,
     inputs: Seq<ExecClause>,
-    interp: Interpretation,
+    interp: Interpretation<D>,
     count: nat,
 )
     requires
@@ -4271,7 +4337,7 @@ proof fn proof_dag_nodes_follow_from_local_rule_soundness(
         if node.kind == ProofNodeKind::Input {
             let input_index = choose|k: int| 0 <= k < inputs.len()
                 && clause_equal(view_clause(node.clause), view_clause(inputs[k]));
-            assert forall|valuation: Valuation|
+            assert forall|valuation: Valuation<D>|
                 valuation_well_formed(interp, valuation)
                     implies clause_holds(view_clause(node.clause), interp, valuation) by {
                 assert(clause_holds(view_clause(inputs[input_index]), interp, valuation));
@@ -4284,7 +4350,7 @@ proof fn proof_dag_nodes_follow_from_local_rule_soundness(
                 let parent = node.parents@[j] as int;
                 assert(parent < last as int);
             }
-            assert forall|valuation: Valuation|
+            assert forall|valuation: Valuation<D>|
                 valuation_well_formed(interp, valuation)
                     implies clause_holds(view_clause(node.clause), interp, valuation) by {
                 assert forall|j: int| 0 <= j < node.parents@.len()
@@ -4301,10 +4367,10 @@ proof fn proof_dag_nodes_follow_from_local_rule_soundness(
     }
 }
 
-proof fn certified_empty_dag_implies_unsatisfiable(
+proof fn certified_empty_dag_implies_unsatisfiable<D>(
     nodes: Seq<ProofNode>,
     inputs: Seq<ExecClause>,
-    interp: Interpretation,
+    interp: Interpretation<D>,
     root: nat,
 )
     requires
@@ -4321,13 +4387,13 @@ proof fn certified_empty_dag_implies_unsatisfiable(
             ==> nodes[i].parents@[j] < i as usize,
         forall|i: int| 0 <= i < inputs.len()
             ==> clause_valid(view_clause(inputs[i]), interp),
-    ensures !exists|valuation: Valuation| valuation_well_formed(interp, valuation)
+    ensures !exists|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         && forall|i: int| 0 <= i < inputs.len()
             ==> clause_holds(view_clause(inputs[i]), interp, valuation)
 {
     proof_dag_nodes_follow_from_local_rule_soundness(nodes, inputs, interp, root + 1);
     assert(clause_valid(view_clause(nodes[root as int].clause), interp));
-    assert forall|valuation: Valuation|
+    assert forall|valuation: Valuation<D>|
         valuation_well_formed(interp, valuation)
             && forall|i: int| 0 <= i < inputs.len()
                 ==> clause_holds(view_clause(inputs[i]), interp, valuation)
@@ -6673,16 +6739,16 @@ fn executable_atom_comparison_work_accounting_example() -> bool
     exact == Some(true) && exact_work == 4 && short.is_none() && short_work == 3
 }
 
-fn executable_reflexivity_work_meter_example() -> bool
+fn executable_reflexivity_work_meter_example<D>() -> bool
 {
     let clause = ExecClause { literals: vec![ExecLiteral {
         positive: true,
         atom: ExecAtom::Eq(ExecTerm::Const(1), ExecTerm::Const(1)),
     }] };
     let mut exact_work: usize = 0;
-    let exact = check_reflexivity_and_replay_with_work(&clause, &mut exact_work, 5);
+    let exact = check_reflexivity_and_replay_with_work::<D>(&clause, &mut exact_work, 5);
     let mut short_work: usize = 0;
-    let short = check_reflexivity_and_replay_with_work(&clause, &mut short_work, 4);
+    let short = check_reflexivity_and_replay_with_work::<D>(&clause, &mut short_work, 4);
     exact && exact_work == 5 && !short && short_work == 4
 }
 
@@ -6719,7 +6785,7 @@ fn executable_clause_deletion_work_accounting_example() -> bool
     exact && exact_work == 4 && short.is_none() && short_work == 3
 }
 
-fn executable_superposition_preflight_replay_shared_work_example() -> bool
+fn executable_superposition_preflight_replay_shared_work_example<D>() -> bool
 {
     let certificate = parent_variable_superposition_certificate(
         200,
@@ -6758,13 +6824,13 @@ fn executable_superposition_preflight_replay_shared_work_example() -> bool
     if preflight_work > usize::MAX - structural_work { return false; }
     let combined_preflight_work = structural_work + preflight_work;
     let mut total_work: usize = 0;
-    let accepted = check_superposition_and_replay_with_work(
+    let accepted = check_superposition_and_replay_with_work::<D>(
         &certificate, &mut total_work, combined_preflight_work,
     );
     !accepted && total_work == combined_preflight_work
 }
 
-fn executable_dag_superposition_shared_work_example() -> bool
+fn executable_dag_superposition_shared_work_example<D>() -> bool
 {
     let certificate = parent_variable_superposition_certificate(
         200,
@@ -6891,18 +6957,18 @@ fn executable_dag_superposition_shared_work_example() -> bool
     if !source_matches || !target_matches || !conclusion_matches { return false; }
 
     let mut standalone_work: usize = 0;
-    if !check_superposition_and_replay_with_work(step, &mut standalone_work, 100000) {
+    if !check_superposition_and_replay_with_work::<D>(step, &mut standalone_work, 100000) {
         return false;
     }
     if standalone_work > usize::MAX - dag_preflight_work { return false; }
     let exact_limit = dag_preflight_work + standalone_work;
     if exact_limit == 0 { return false; }
     let mut exact_work: usize = 0;
-    let exact_accepted = validate_dag_node_with_work(
+    let exact_accepted = validate_dag_node_with_work::<D>(
         &dag, 2, &mut exact_work, exact_limit,
     );
     let mut short_work: usize = 0;
-    let short_accepted = validate_dag_node_with_work(
+    let short_accepted = validate_dag_node_with_work::<D>(
         &dag, 2, &mut short_work, exact_limit - 1,
     );
     if !exact_accepted || exact_work != exact_limit || short_accepted { return false; }
@@ -6925,7 +6991,7 @@ fn executable_dag_superposition_shared_work_example() -> bool
         && short_structural_work == 127
 }
 
-fn executable_dag_first_order_resolution_shared_work_example() -> bool
+fn executable_dag_first_order_resolution_shared_work_example<D>() -> bool
 {
     let certificate = FirstOrderResolutionCertificate {
         left: res_fo_in1(),
@@ -7017,7 +7083,7 @@ fn executable_dag_first_order_resolution_shared_work_example() -> bool
     if !left_matches || !right_matches || !conclusion_matches { return false; }
 
     let mut standalone_work: usize = 0;
-    if !check_first_order_resolution_and_replay_with_work(
+    if !check_first_order_resolution_and_replay_with_work::<D>(
         step, &mut standalone_work, 100000,
     ) {
         return false;
@@ -7026,13 +7092,13 @@ fn executable_dag_first_order_resolution_shared_work_example() -> bool
     let exact_limit = dag_preflight_work + standalone_work;
     if exact_limit == 0 { return false; }
     let mut exact_work: usize = 0;
-    let exact_accepted = validate_dag_node_with_work(&dag, 2, &mut exact_work, exact_limit);
+    let exact_accepted = validate_dag_node_with_work::<D>(&dag, 2, &mut exact_work, exact_limit);
     let mut short_work: usize = 0;
-    let short_accepted = validate_dag_node_with_work(&dag, 2, &mut short_work, exact_limit - 1);
+    let short_accepted = validate_dag_node_with_work::<D>(&dag, 2, &mut short_work, exact_limit - 1);
     exact_accepted && exact_work == exact_limit && !short_accepted
 }
 
-fn executable_dag_equality_resolution_shared_work_example() -> bool
+fn executable_dag_equality_resolution_shared_work_example<D>() -> bool
 {
     let certificate = EqualityResolutionCertificate {
         clause: eq_res_in1(),
@@ -7099,7 +7165,7 @@ fn executable_dag_equality_resolution_shared_work_example() -> bool
     if !parent_matches || !conclusion_matches { return false; }
 
     let mut standalone_work: usize = 0;
-    if !check_equality_resolution_and_replay_with_work(
+    if !check_equality_resolution_and_replay_with_work::<D>(
         step, &mut standalone_work, 100000,
     ) {
         return false;
@@ -7108,13 +7174,13 @@ fn executable_dag_equality_resolution_shared_work_example() -> bool
     let exact_limit = dag_preflight_work + standalone_work;
     if exact_limit == 0 { return false; }
     let mut exact_work: usize = 0;
-    let exact_accepted = validate_dag_node_with_work(&dag, 1, &mut exact_work, exact_limit);
+    let exact_accepted = validate_dag_node_with_work::<D>(&dag, 1, &mut exact_work, exact_limit);
     let mut short_work: usize = 0;
-    let short_accepted = validate_dag_node_with_work(&dag, 1, &mut short_work, exact_limit - 1);
+    let short_accepted = validate_dag_node_with_work::<D>(&dag, 1, &mut short_work, exact_limit - 1);
     exact_accepted && exact_work == exact_limit && !short_accepted
 }
 
-fn executable_dag_clause_factoring_shared_work_example() -> bool
+fn executable_dag_clause_factoring_shared_work_example<D>() -> bool
 {
     let certificate = ClauseFactoringCertificate {
         clause: fact_in1(),
@@ -7182,20 +7248,20 @@ fn executable_dag_clause_factoring_shared_work_example() -> bool
     if !parent_matches || !conclusion_matches { return false; }
 
     let mut standalone_work: usize = 0;
-    if !check_clause_factoring_and_replay_with_work(step, &mut standalone_work, 100000) {
+    if !check_clause_factoring_and_replay_with_work::<D>(step, &mut standalone_work, 100000) {
         return false;
     }
     if standalone_work > usize::MAX - dag_preflight_work { return false; }
     let exact_limit = dag_preflight_work + standalone_work;
     if exact_limit == 0 { return false; }
     let mut exact_work: usize = 0;
-    let exact_accepted = validate_dag_node_with_work(&dag, 1, &mut exact_work, exact_limit);
+    let exact_accepted = validate_dag_node_with_work::<D>(&dag, 1, &mut exact_work, exact_limit);
     let mut short_work: usize = 0;
-    let short_accepted = validate_dag_node_with_work(&dag, 1, &mut short_work, exact_limit - 1);
+    let short_accepted = validate_dag_node_with_work::<D>(&dag, 1, &mut short_work, exact_limit - 1);
     exact_accepted && exact_work == exact_limit && !short_accepted
 }
 
-fn executable_dag_subsumption_resolution_shared_work_example() -> bool
+fn executable_dag_subsumption_resolution_shared_work_example<D>() -> bool
 {
     let certificate = SubsumptionResolutionCertificate {
         target: sub_res_in1(),
@@ -7266,7 +7332,7 @@ fn executable_dag_subsumption_resolution_shared_work_example() -> bool
     if !consume_work(&mut measured_work, 100_000)
         || !consume_work(&mut measured_work, 100_000)
         || !charge_clause_structure(&node.clause, &mut measured_work, 100_000)
-        || !check_dag_subsumption_resolution_step_with_work(
+        || !check_dag_subsumption_resolution_step_with_work::<D>(
             node, &dag.nodes, &mut measured_work, 100_000,
         )
     {
@@ -7275,13 +7341,13 @@ fn executable_dag_subsumption_resolution_shared_work_example() -> bool
     if measured_work == 0 { return false; }
     let exact_limit = measured_work;
     let mut exact_work: usize = 0;
-    let exact = validate_dag_node_with_work(&dag, 2, &mut exact_work, exact_limit);
+    let exact = validate_dag_node_with_work::<D>(&dag, 2, &mut exact_work, exact_limit);
     let mut short_work: usize = 0;
-    let short = validate_dag_node_with_work(&dag, 2, &mut short_work, exact_limit - 1);
+    let short = validate_dag_node_with_work::<D>(&dag, 2, &mut short_work, exact_limit - 1);
     exact && exact_work == exact_limit && !short && short_work == exact_limit - 1
 }
 
-fn executable_dag_weakening_shared_work_example() -> bool
+fn executable_dag_weakening_shared_work_example<D>() -> bool
 {
     let certificate = WeakeningCertificate {
         parent: weaken_in1(),
@@ -7346,20 +7412,20 @@ fn executable_dag_weakening_shared_work_example() -> bool
     if !parent_matches || !conclusion_matches { return false; }
 
     let mut replay_work: usize = 0;
-    if !check_weakening_and_replay_with_work(step, &mut replay_work, 100_000) {
+    if !check_weakening_and_replay_with_work::<D>(step, &mut replay_work, 100_000) {
         return false;
     }
     if replay_work > usize::MAX - dag_preflight_work { return false; }
     let exact_limit = dag_preflight_work + replay_work;
     if exact_limit == 0 { return false; }
     let mut exact_work: usize = 0;
-    let exact = validate_dag_node_with_work(&dag, 1, &mut exact_work, exact_limit);
+    let exact = validate_dag_node_with_work::<D>(&dag, 1, &mut exact_work, exact_limit);
     let mut short_work: usize = 0;
-    let short = validate_dag_node_with_work(&dag, 1, &mut short_work, exact_limit - 1);
+    let short = validate_dag_node_with_work::<D>(&dag, 1, &mut short_work, exact_limit - 1);
     exact && exact_work == exact_limit && !short && short_work == exact_limit - 1
 }
 
-fn executable_dag_instantiation_shared_work_example() -> bool
+fn executable_dag_instantiation_shared_work_example<D>() -> bool
 {
     let certificate = InstantiationCertificate {
         parent: inst_in1(),
@@ -7426,20 +7492,20 @@ fn executable_dag_instantiation_shared_work_example() -> bool
     ) else { return false; };
     if !parent_matches || !conclusion_matches { return false; }
     let mut replay_work: usize = 0;
-    if !check_instantiation_and_replay_with_work(step, &mut replay_work, 100_000) {
+    if !check_instantiation_and_replay_with_work::<D>(step, &mut replay_work, 100_000) {
         return false;
     }
     if replay_work > usize::MAX - dag_preflight_work { return false; }
     let exact_limit = dag_preflight_work + replay_work;
     if exact_limit == 0 { return false; }
     let mut exact_work: usize = 0;
-    let exact = validate_dag_node_with_work(&dag, 1, &mut exact_work, exact_limit);
+    let exact = validate_dag_node_with_work::<D>(&dag, 1, &mut exact_work, exact_limit);
     let mut short_work: usize = 0;
-    let short = validate_dag_node_with_work(&dag, 1, &mut short_work, exact_limit - 1);
+    let short = validate_dag_node_with_work::<D>(&dag, 1, &mut short_work, exact_limit - 1);
     exact && exact_work == exact_limit && !short && short_work == exact_limit - 1
 }
 
-fn executable_dag_condensation_shared_work_example() -> bool
+fn executable_dag_condensation_shared_work_example<D>() -> bool
 {
     let certificate = CondensationCertificate {
         parent: cond_in1(),
@@ -7504,20 +7570,20 @@ fn executable_dag_condensation_shared_work_example() -> bool
     ) else { return false; };
     if !parent_matches || !conclusion_matches { return false; }
     let mut replay_work: usize = 0;
-    if !check_condensation_and_replay_with_work(step, &mut replay_work, 100_000) {
+    if !check_condensation_and_replay_with_work::<D>(step, &mut replay_work, 100_000) {
         return false;
     }
     if replay_work > usize::MAX - dag_preflight_work { return false; }
     let exact_limit = dag_preflight_work + replay_work;
     if exact_limit == 0 { return false; }
     let mut exact_work: usize = 0;
-    let exact = validate_dag_node_with_work(&dag, 1, &mut exact_work, exact_limit);
+    let exact = validate_dag_node_with_work::<D>(&dag, 1, &mut exact_work, exact_limit);
     let mut short_work: usize = 0;
-    let short = validate_dag_node_with_work(&dag, 1, &mut short_work, exact_limit - 1);
+    let short = validate_dag_node_with_work::<D>(&dag, 1, &mut short_work, exact_limit - 1);
     exact && exact_work == exact_limit && !short && short_work == exact_limit - 1
 }
 
-fn executable_dag_demodulation_shared_work_example() -> bool
+fn executable_dag_demodulation_shared_work_example<D>() -> bool
 {
     let certificate = DemodulationCertificate {
         target: demod_in_target(),
@@ -7609,20 +7675,20 @@ fn executable_dag_demodulation_shared_work_example() -> bool
     ) else { return false; };
     if !target_matches || !equality_matches || !conclusion_matches { return false; }
     let mut replay_work: usize = 0;
-    if !check_demodulation_and_replay_with_work(step, &mut replay_work, 100_000) {
+    if !check_demodulation_and_replay_with_work::<D>(step, &mut replay_work, 100_000) {
         return false;
     }
     if replay_work > usize::MAX - dag_preflight_work { return false; }
     let exact_limit = dag_preflight_work + replay_work;
     if exact_limit == 0 { return false; }
     let mut exact_work: usize = 0;
-    let exact = validate_dag_node_with_work(&dag, 2, &mut exact_work, exact_limit);
+    let exact = validate_dag_node_with_work::<D>(&dag, 2, &mut exact_work, exact_limit);
     let mut short_work: usize = 0;
-    let short = validate_dag_node_with_work(&dag, 2, &mut short_work, exact_limit - 1);
+    let short = validate_dag_node_with_work::<D>(&dag, 2, &mut short_work, exact_limit - 1);
     exact && exact_work == exact_limit && !short && short_work == exact_limit - 1
 }
 
-fn executable_dag_reflexivity_shared_work_example() -> bool
+fn executable_dag_reflexivity_shared_work_example<D>() -> bool
 {
     let clause = ExecClause { literals: vec![ExecLiteral {
         positive: true,
@@ -7656,20 +7722,20 @@ fn executable_dag_reflexivity_shared_work_example() -> bool
         return false;
     }
     let mut replay_work: usize = 0;
-    if !check_reflexivity_and_replay_with_work(&node.clause, &mut replay_work, 100_000) {
+    if !check_reflexivity_and_replay_with_work::<D>(&node.clause, &mut replay_work, 100_000) {
         return false;
     }
     if replay_work > usize::MAX - dag_preflight_work { return false; }
     let exact_limit = dag_preflight_work + replay_work;
     if exact_limit == 0 { return false; }
     let mut exact_work: usize = 0;
-    let exact = validate_dag_node_with_work(&dag, 0, &mut exact_work, exact_limit);
+    let exact = validate_dag_node_with_work::<D>(&dag, 0, &mut exact_work, exact_limit);
     let mut short_work: usize = 0;
-    let short = validate_dag_node_with_work(&dag, 0, &mut short_work, exact_limit - 1);
+    let short = validate_dag_node_with_work::<D>(&dag, 0, &mut short_work, exact_limit - 1);
     exact && exact_work == exact_limit && !short && short_work == exact_limit - 1
 }
 
-fn executable_dag_nullary_resolution_shared_work_example() -> bool
+fn executable_dag_nullary_resolution_shared_work_example<D>() -> bool
 {
     let left = ExecClause { literals: vec![ExecLiteral {
         positive: true, atom: ExecAtom::Pred0(1),
@@ -7744,7 +7810,7 @@ fn executable_dag_nullary_resolution_shared_work_example() -> bool
         return false;
     }
     let mut replay_work: usize = 0;
-    if !check_nullary_resolution_with_work(
+    if !check_nullary_resolution_with_work::<D>(
         &dag.nodes[0].clause, &dag.nodes[1].clause, 0, 0, &node.clause,
         &mut replay_work, 100_000,
     ) {
@@ -7754,13 +7820,13 @@ fn executable_dag_nullary_resolution_shared_work_example() -> bool
     let exact_limit = dag_preflight_work + replay_work;
     if exact_limit == 0 { return false; }
     let mut exact_work: usize = 0;
-    let exact = validate_dag_node_with_work(&dag, 2, &mut exact_work, exact_limit);
+    let exact = validate_dag_node_with_work::<D>(&dag, 2, &mut exact_work, exact_limit);
     let mut short_work: usize = 0;
-    let short = validate_dag_node_with_work(&dag, 2, &mut short_work, exact_limit - 1);
+    let short = validate_dag_node_with_work::<D>(&dag, 2, &mut short_work, exact_limit - 1);
     exact && exact_work == exact_limit && !short && short_work == exact_limit - 1
 }
 
-fn executable_dag_exact_resolution_shared_work_example() -> bool
+fn executable_dag_exact_resolution_shared_work_example<D>() -> bool
 {
     let left = ExecClause { literals: vec![ExecLiteral {
         positive: true, atom: ExecAtom::Pred0(1),
@@ -7835,7 +7901,7 @@ fn executable_dag_exact_resolution_shared_work_example() -> bool
         return false;
     }
     let mut replay_work: usize = 0;
-    if !check_exact_resolution_with_work(
+    if !check_exact_resolution_with_work::<D>(
         &dag.nodes[0].clause, &dag.nodes[1].clause, 0, 0, &node.clause,
         &mut replay_work, 100_000,
     ) {
@@ -7845,9 +7911,9 @@ fn executable_dag_exact_resolution_shared_work_example() -> bool
     let exact_limit = dag_preflight_work + replay_work;
     if exact_limit == 0 { return false; }
     let mut exact_work: usize = 0;
-    let exact = validate_dag_node_with_work(&dag, 2, &mut exact_work, exact_limit);
+    let exact = validate_dag_node_with_work::<D>(&dag, 2, &mut exact_work, exact_limit);
     let mut short_work: usize = 0;
-    let short = validate_dag_node_with_work(&dag, 2, &mut short_work, exact_limit - 1);
+    let short = validate_dag_node_with_work::<D>(&dag, 2, &mut short_work, exact_limit - 1);
     exact && exact_work == exact_limit && !short && short_work == exact_limit - 1
 }
 
@@ -7897,25 +7963,25 @@ fn parent_variable_superposition_certificate(
     }
 }
 
-fn executable_disjoint_parent_freshening_example() -> bool
+fn executable_disjoint_parent_freshening_example<D>() -> bool
 {
     // The target variable is first renamed to 200, then unified with source 100.
     let certificate = parent_variable_superposition_certificate(
         200,
         vec![ExecBinding { variable: 200, replacement: ExecTerm::Var(100) }],
     );
-    check_superposition_and_replay(&certificate, 1000)
+    check_superposition_and_replay::<D>(&certificate, 1000)
 }
 
-fn executable_parent_variable_freshening_collision_rejected_example() -> bool
+fn executable_parent_variable_freshening_collision_rejected_example<D>() -> bool
 {
     // Mapping the target variable directly to the source fresh ID violates
     // the checker’s standardized-apart certificate policy.
     let certificate = parent_variable_superposition_certificate(100, Vec::new());
-    !check_superposition_and_replay(&certificate, 1000)
+    !check_superposition_and_replay::<D>(&certificate, 1000)
 }
 
-fn executable_superposition_certificate_example() -> bool
+fn executable_superposition_certificate_example<D>() -> bool
 {
     let source = ExecClause {
         literals: vec![ExecLiteral {
@@ -7950,7 +8016,7 @@ fn executable_superposition_certificate_example() -> bool
             atom: ExecAtom::Pred1(8, Box::new(ExecTerm::Const(2))),
         }] },
     };
-    if !check_superposition_and_replay(&certificate, 1000) { return false; }
+    if !check_superposition_and_replay::<D>(&certificate, 1000) { return false; }
 
     // Differing raw/fresh paths must fail even when the structural path itself
     // remains valid; an invalid continuation below a leaf must also fail.
@@ -7997,7 +8063,7 @@ fn executable_superposition_certificate_example() -> bool
 
     certificate.conclusion.literals[0].atom = ExecAtom::Pred1(8,
         Box::new(ExecTerm::Const(3)));
-    !check_superposition_and_replay(&certificate, 1000)
+    !check_superposition_and_replay::<D>(&certificate, 1000)
 }
 
 fn c502_exec_certificate(forge_conclusion: bool) -> SuperpositionCertificate {
@@ -8091,18 +8157,18 @@ fn c502_exec_certificate(forge_conclusion: bool) -> SuperpositionCertificate {
     }
 }
 
-fn executable_c502_certificate_example() -> bool {
+fn executable_c502_certificate_example<D>() -> bool {
     let certificate = c502_exec_certificate(false);
-    let accepted = check_superposition_and_replay(&certificate, 10000);
+    let accepted = check_superposition_and_replay::<D>(&certificate, 10000);
     if !accepted { return false; }
 
     // A forged c502 equality is rejected even though all parent and unifier
     // data is unchanged.
     let forged = c502_exec_certificate(true);
-    !check_superposition_and_replay(&forged, 10000)
+    !check_superposition_and_replay::<D>(&forged, 10000)
 }
 
-fn executable_source_variable_superposition_example() -> bool {
+fn executable_source_variable_superposition_example<D>() -> bool {
     let source = ExecClause { literals: vec![ExecLiteral {
         positive: true,
         atom: ExecAtom::Eq(
@@ -8135,7 +8201,7 @@ fn executable_source_variable_superposition_example() -> bool {
             atom: ExecAtom::Pred1(41, Box::new(ExecTerm::Const(7))),
         }] },
     };
-    check_superposition_and_replay(&certificate, 1000)
+    check_superposition_and_replay::<D>(&certificate, 1000)
 }
 
 fn copy_literal(literal: &ExecLiteral) -> (copy: ExecLiteral)
@@ -9418,7 +9484,7 @@ fn build_nullary_resolution_conclusion_with_work(
     Some(build_nullary_resolution_conclusion(left, right, left_pivot, right_pivot))
 }
 
-fn check_nullary_resolution_with_work(
+fn check_nullary_resolution_with_work<D>(
     left: &ExecClause,
     right: &ExecClause,
     left_pivot: usize,
@@ -9440,7 +9506,7 @@ fn check_nullary_resolution_with_work(
         accepted ==> left.literals@[left_pivot as int].positive
             && !right.literals@[right_pivot as int].positive,
         accepted ==> left_pivot < left.literals.len() && right_pivot < right.literals.len(),
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(*left), interp)
             && clause_valid(view_clause(*right), interp)
             ==> clause_valid(view_clause(*conclusion), interp),
@@ -9472,11 +9538,11 @@ fn check_nullary_resolution_with_work(
     ) else { return false; };
     if !same { return false; }
     proof {
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(*left), interp)
             && clause_valid(view_clause(*right), interp)
             implies clause_valid(view_clause(*conclusion), interp) by {
-            assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+            assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
                 implies clause_holds(view_clause(*conclusion), interp, valuation) by {
                 assert(clause_holds(view_clause(*left), interp, valuation));
                 assert(clause_holds(view_clause(*right), interp, valuation));
@@ -9491,7 +9557,7 @@ fn check_nullary_resolution_with_work(
     true
 }
 
-fn check_nullary_resolution(left: &ExecClause, right: &ExecClause,
+fn check_nullary_resolution<D>(left: &ExecClause, right: &ExecClause,
     left_pivot: usize, right_pivot: usize, conclusion: &ExecClause, work_limit: usize)
     -> (accepted: bool)
     ensures accepted ==> clause_equal(view_clause(*conclusion), resolution_conclusion(
@@ -9504,18 +9570,18 @@ fn check_nullary_resolution(left: &ExecClause, right: &ExecClause,
         accepted ==> left.literals@[left_pivot as int].positive
             && !right.literals@[right_pivot as int].positive,
         accepted ==> left_pivot < left.literals.len() && right_pivot < right.literals.len(),
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(*left), interp)
             && clause_valid(view_clause(*right), interp)
             ==> clause_valid(view_clause(*conclusion), interp)
 {
     let mut work: usize = 0;
-    check_nullary_resolution_with_work(
+    check_nullary_resolution_with_work::<D>(
         left, right, left_pivot, right_pivot, conclusion, &mut work, work_limit,
     )
 }
 
-fn check_exact_resolution_with_work(
+fn check_exact_resolution_with_work<D>(
     left: &ExecClause,
     right: &ExecClause,
     lp: usize,
@@ -9525,7 +9591,7 @@ fn check_exact_resolution_with_work(
     work_limit: usize,
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         && clause_valid(view_clause(*left), interp) && clause_valid(view_clause(*right), interp)
         ==> clause_valid(view_clause(*conclusion), interp),
         *final(work) <= work_limit,
@@ -9555,10 +9621,10 @@ fn check_exact_resolution_with_work(
     ) else { return false; };
     if !conclusion_matches { return false; }
     proof {
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(*left), interp) && clause_valid(view_clause(*right), interp)
             implies clause_valid(view_clause(*conclusion), interp) by {
-            assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+            assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
                 implies clause_holds(view_clause(*conclusion), interp, valuation) by {
                 if view_atom(left.literals@[lp as int].atom)
                     == view_atom(right.literals@[rp as int].atom)
@@ -9577,17 +9643,17 @@ fn check_exact_resolution_with_work(
     true
 }
 
-fn check_exact_resolution(left: &ExecClause, right: &ExecClause,
+fn check_exact_resolution<D>(left: &ExecClause, right: &ExecClause,
     lp: usize, rp: usize, conclusion: &ExecClause, work_limit: usize) -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         && clause_valid(view_clause(*left), interp) && clause_valid(view_clause(*right), interp)
         ==> clause_valid(view_clause(*conclusion), interp)
 {
     let mut work: usize = 0;
-    check_exact_resolution_with_work(left, right, lp, rp, conclusion, &mut work, work_limit)
+    check_exact_resolution_with_work::<D>(left, right, lp, rp, conclusion, &mut work, work_limit)
 }
 
-fn check_dag_exact_resolution_step_with_work(
+fn check_dag_exact_resolution_step_with_work<D>(
     node: &ProofNode,
     nodes: &Vec<ProofNode>,
     work: &mut usize,
@@ -9595,7 +9661,7 @@ fn check_dag_exact_resolution_step_with_work(
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
     ensures *final(work) <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     let ProofNodeKind::ExactResolution(lp, rp) = node.kind else { return false; };
@@ -9606,12 +9672,12 @@ fn check_dag_exact_resolution_step_with_work(
         || !charge_clause_structure(&nodes[node.parents[1]].clause, work, work_limit)
     { return false; }
     // Keep node and cited-parent charges in exact-resolution replay's meter.
-    if !check_exact_resolution_with_work(
+    if !check_exact_resolution_with_work::<D>(
         &nodes[node.parents[0]].clause, &nodes[node.parents[1]].clause,
         lp, rp, &node.clause, work, work_limit,
     ) { return false; }
     proof {
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             implies local_node_entails_from_parents(*node, nodes@, interp) by {
             if forall|j: int| 0 <= j < node.parents@.len()
                 ==> clause_valid(view_clause(nodes@[node.parents@[j] as int].clause), interp) {
@@ -9623,16 +9689,16 @@ fn check_dag_exact_resolution_step_with_work(
     true
 }
 
-fn check_dag_exact_resolution_step(node: &ProofNode, nodes: &Vec<ProofNode>, work_limit: usize)
+fn check_dag_exact_resolution_step<D>(node: &ProofNode, nodes: &Vec<ProofNode>, work_limit: usize)
     -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     let mut work: usize = 0;
-    check_dag_exact_resolution_step_with_work(node, nodes, &mut work, work_limit)
+    check_dag_exact_resolution_step_with_work::<D>(node, nodes, &mut work, work_limit)
 }
 
-fn check_dag_resolution_step_with_work(
+fn check_dag_resolution_step_with_work<D>(
     node: &ProofNode,
     nodes: &Vec<ProofNode>,
     work: &mut usize,
@@ -9640,7 +9706,7 @@ fn check_dag_resolution_step_with_work(
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
     ensures *final(work) <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     let ProofNodeKind::Resolution(lp, rp) = node.kind else { return false; };
@@ -9651,7 +9717,7 @@ fn check_dag_resolution_step_with_work(
         || !charge_clause_structure(&nodes[node.parents[1]].clause, work, work_limit)
     { return false; }
     // Keep node and cited-parent charges in nullary-resolution replay's meter.
-    let checked = check_nullary_resolution_with_work(
+    let checked = check_nullary_resolution_with_work::<D>(
         &nodes[node.parents[0]].clause,
         &nodes[node.parents[1]].clause,
         lp,
@@ -9662,7 +9728,7 @@ fn check_dag_resolution_step_with_work(
     );
     if !checked { return false; }
     proof {
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             implies local_node_entails_from_parents(*node, nodes@, interp) by {
             if forall|j: int| 0 <= j < node.parents@.len()
                 ==> clause_valid(view_clause(nodes@[node.parents@[j] as int].clause), interp) {
@@ -9675,16 +9741,16 @@ fn check_dag_resolution_step_with_work(
     true
 }
 
-fn check_dag_resolution_step(node: &ProofNode, nodes: &Vec<ProofNode>, work_limit: usize)
+fn check_dag_resolution_step<D>(node: &ProofNode, nodes: &Vec<ProofNode>, work_limit: usize)
     -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     let mut work: usize = 0;
-    check_dag_resolution_step_with_work(node, nodes, &mut work, work_limit)
+    check_dag_resolution_step_with_work::<D>(node, nodes, &mut work, work_limit)
 }
 
-fn check_first_order_resolution_and_replay_with_work(
+fn check_first_order_resolution_and_replay_with_work<D>(
     certificate: &FirstOrderResolutionCertificate,
     work: &mut usize,
     work_limit: usize,
@@ -9695,7 +9761,7 @@ fn check_first_order_resolution_and_replay_with_work(
         accepted ==> certificate.left.literals.len()
             + certificate.right.literals.len()
             + certificate.conclusion.literals.len() <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.left), interp)
             && clause_valid(view_clause(certificate.right), interp)
             ==> clause_valid(view_clause(certificate.conclusion), interp),
@@ -9804,7 +9870,7 @@ fn check_first_order_resolution_and_replay_with_work(
             == view_atom(inst_left.literals@[certificate.left_pivot as int].atom));
         assert(view_clause(inst_right).literals[certificate.right_pivot as int].atom
             == view_atom(inst_right.literals@[certificate.right_pivot as int].atom));
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.left), interp)
             && clause_valid(view_clause(certificate.right), interp)
             implies clause_valid(view_clause(certificate.conclusion), interp) by {
@@ -9850,7 +9916,7 @@ fn check_first_order_resolution_and_replay_with_work(
     true
 }
 
-fn check_first_order_resolution_and_replay(
+fn check_first_order_resolution_and_replay<D>(
     certificate: &FirstOrderResolutionCertificate,
     work_limit: usize,
 ) -> (accepted: bool)
@@ -9858,13 +9924,13 @@ fn check_first_order_resolution_and_replay(
         accepted ==> certificate.left.literals.len()
             + certificate.right.literals.len()
             + certificate.conclusion.literals.len() <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.left), interp)
             && clause_valid(view_clause(certificate.right), interp)
             ==> clause_valid(view_clause(certificate.conclusion), interp)
 {
     let mut work: usize = 0;
-    check_first_order_resolution_and_replay_with_work(certificate, &mut work, work_limit)
+    check_first_order_resolution_and_replay_with_work::<D>(certificate, &mut work, work_limit)
 }
 
 fn delete_clause_literal_exec(clause: &ExecClause, pivot: usize) -> (result: ExecClause)
@@ -9905,7 +9971,7 @@ fn delete_clause_literal_exec_with_work(
     Some(delete_clause_literal_exec(clause, pivot))
 }
 
-fn check_equality_resolution_and_replay_with_work(
+fn check_equality_resolution_and_replay_with_work<D>(
     certificate: &EqualityResolutionCertificate,
     work: &mut usize,
     work_limit: usize,
@@ -9915,11 +9981,11 @@ fn check_equality_resolution_and_replay_with_work(
         *final(work) <= work_limit,
         accepted ==> certificate.clause.literals.len()
             + certificate.conclusion.literals.len() <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.clause), interp)
             && clause_valid(view_clause(certificate.conclusion), interp)
             ==> clause_valid(view_clause(certificate.conclusion), interp),
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.clause), interp)
             ==> clause_valid(view_clause(certificate.conclusion), interp),
 {
@@ -9974,7 +10040,7 @@ fn check_equality_resolution_and_replay_with_work(
     proof {
         assert(apply(view(*left), view_subst(certificate.unifier@))
             == apply(view(*right), view_subst(certificate.unifier@)));
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.clause), interp)
             implies clause_valid(view_clause(certificate.conclusion), interp) by {
             equality_resolution_sound(
@@ -9993,26 +10059,26 @@ fn check_equality_resolution_and_replay_with_work(
     true
 }
 
-fn check_equality_resolution_and_replay(
+fn check_equality_resolution_and_replay<D>(
     certificate: &EqualityResolutionCertificate,
     work_limit: usize,
 ) -> (accepted: bool)
     ensures
         accepted ==> certificate.clause.literals.len()
             + certificate.conclusion.literals.len() <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.clause), interp)
             && clause_valid(view_clause(certificate.conclusion), interp)
             ==> clause_valid(view_clause(certificate.conclusion), interp),
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.clause), interp)
             ==> clause_valid(view_clause(certificate.conclusion), interp)
 {
     let mut work: usize = 0;
-    check_equality_resolution_and_replay_with_work(certificate, &mut work, work_limit)
+    check_equality_resolution_and_replay_with_work::<D>(certificate, &mut work, work_limit)
 }
 
-fn check_clause_factoring_and_replay_with_work(
+fn check_clause_factoring_and_replay_with_work<D>(
     certificate: &ClauseFactoringCertificate,
     work: &mut usize,
     work_limit: usize,
@@ -10022,7 +10088,7 @@ fn check_clause_factoring_and_replay_with_work(
         *final(work) <= work_limit,
         accepted ==> certificate.clause.literals.len()
             + certificate.conclusion.literals.len() <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.clause), interp)
             ==> clause_valid(view_clause(certificate.conclusion), interp),
 {
@@ -10076,7 +10142,7 @@ fn check_clause_factoring_and_replay_with_work(
             == view_atom(inst_clause.literals@[certificate.first as int].atom));
         assert(view_clause(inst_clause).literals[certificate.second as int].atom
             == view_atom(inst_clause.literals@[certificate.second as int].atom));
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.clause), interp)
             implies clause_valid(view_clause(certificate.conclusion), interp) by {
             clause_factoring_sound(
@@ -10096,19 +10162,19 @@ fn check_clause_factoring_and_replay_with_work(
     true
 }
 
-fn check_clause_factoring_and_replay(
+fn check_clause_factoring_and_replay<D>(
     certificate: &ClauseFactoringCertificate,
     work_limit: usize,
 ) -> (accepted: bool)
     ensures
         accepted ==> certificate.clause.literals.len()
             + certificate.conclusion.literals.len() <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.clause), interp)
             ==> clause_valid(view_clause(certificate.conclusion), interp)
 {
     let mut work: usize = 0;
-    check_clause_factoring_and_replay_with_work(certificate, &mut work, work_limit)
+    check_clause_factoring_and_replay_with_work::<D>(certificate, &mut work, work_limit)
 }
 
 fn build_equality_factoring_conclusion_exec(
@@ -10245,7 +10311,7 @@ fn equality_factoring_left_unifier_with_work(
     Some((left_instance, right_instance))
 }
 
-fn check_equality_factoring_and_replay_with_work(
+fn check_equality_factoring_and_replay_with_work<D>(
     certificate: &EqualityFactoringCertificate,
     work: &mut usize,
     work_limit: usize,
@@ -10255,7 +10321,7 @@ fn check_equality_factoring_and_replay_with_work(
         *final(work) <= work_limit,
         accepted ==> certificate.clause.literals.len()
             + certificate.conclusion.literals.len() <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.clause), interp)
             ==> clause_valid(view_clause(certificate.conclusion), interp),
 {
@@ -10308,7 +10374,7 @@ fn check_equality_factoring_and_replay_with_work(
     proof {
         assert(apply(view(*s), view_subst(certificate.unifier@))
             == apply(view(*u), view_subst(certificate.unifier@)));
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.clause), interp)
             implies clause_valid(view_clause(certificate.conclusion), interp) by {
             equality_factoring_sound(
@@ -10332,22 +10398,22 @@ fn check_equality_factoring_and_replay_with_work(
     true
 }
 
-fn check_equality_factoring_and_replay(
+fn check_equality_factoring_and_replay<D>(
     certificate: &EqualityFactoringCertificate,
     work_limit: usize,
 ) -> (accepted: bool)
     ensures
         accepted ==> certificate.clause.literals.len()
             + certificate.conclusion.literals.len() <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.clause), interp)
             ==> clause_valid(view_clause(certificate.conclusion), interp)
 {
     let mut work: usize = 0;
-    check_equality_factoring_and_replay_with_work(certificate, &mut work, work_limit)
+    check_equality_factoring_and_replay_with_work::<D>(certificate, &mut work, work_limit)
 }
 
-fn check_subsumption_resolution_and_replay_with_work(
+fn check_subsumption_resolution_and_replay_with_work<D>(
     certificate: &SubsumptionResolutionCertificate,
     work: &mut usize,
     work_limit: usize,
@@ -10358,7 +10424,7 @@ fn check_subsumption_resolution_and_replay_with_work(
         accepted ==> certificate.target.literals.len()
             + certificate.active.literals.len()
             + certificate.conclusion.literals.len() <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.target), interp)
             && clause_valid(view_clause(certificate.active), interp)
             ==> clause_valid(view_clause(certificate.conclusion), interp),
@@ -10475,7 +10541,7 @@ fn check_subsumption_resolution_and_replay_with_work(
             assert(view_clause(inst_active).literals[k] == view_literal(inst_active.literals@[k]));
             assert(view_clause(certificate.target).literals[spec_matches[k]] == view_literal(certificate.target.literals@[spec_matches[k]]));
         };
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.target), interp)
             && clause_valid(view_clause(certificate.active), interp)
             implies clause_valid(view_clause(certificate.conclusion), interp) by {
@@ -10497,7 +10563,7 @@ fn check_subsumption_resolution_and_replay_with_work(
     true
 }
 
-fn check_subsumption_resolution_and_replay(
+fn check_subsumption_resolution_and_replay<D>(
     certificate: &SubsumptionResolutionCertificate,
     work_limit: usize,
 ) -> (accepted: bool)
@@ -10505,16 +10571,16 @@ fn check_subsumption_resolution_and_replay(
         accepted ==> certificate.target.literals.len()
             + certificate.active.literals.len()
             + certificate.conclusion.literals.len() <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.target), interp)
             && clause_valid(view_clause(certificate.active), interp)
             ==> clause_valid(view_clause(certificate.conclusion), interp)
 {
     let mut work: usize = 0;
-    check_subsumption_resolution_and_replay_with_work(certificate, &mut work, work_limit)
+    check_subsumption_resolution_and_replay_with_work::<D>(certificate, &mut work, work_limit)
 }
 
-fn check_weakening_and_replay_with_work(
+fn check_weakening_and_replay_with_work<D>(
     certificate: &WeakeningCertificate,
     work: &mut usize,
     work_limit: usize,
@@ -10524,7 +10590,7 @@ fn check_weakening_and_replay_with_work(
         *final(work) <= work_limit,
         accepted ==> certificate.parent.literals.len()
             + certificate.conclusion.literals.len() <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.parent), interp)
             ==> clause_valid(view_clause(certificate.conclusion), interp),
 {
@@ -10577,7 +10643,7 @@ fn check_weakening_and_replay_with_work(
             assert(view_clause(certificate.parent).literals[k] == view_literal(certificate.parent.literals@[k]));
             assert(view_clause(certificate.conclusion).literals[spec_inclusions[k]] == view_literal(certificate.conclusion.literals@[spec_inclusions[k]]));
         };
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.parent), interp)
             implies clause_valid(view_clause(certificate.conclusion), interp) by {
             clause_weakening_sound(
@@ -10591,22 +10657,22 @@ fn check_weakening_and_replay_with_work(
     true
 }
 
-fn check_weakening_and_replay(
+fn check_weakening_and_replay<D>(
     certificate: &WeakeningCertificate,
     work_limit: usize,
 ) -> (accepted: bool)
     ensures
         accepted ==> certificate.parent.literals.len()
             + certificate.conclusion.literals.len() <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.parent), interp)
             ==> clause_valid(view_clause(certificate.conclusion), interp)
 {
     let mut work: usize = 0;
-    check_weakening_and_replay_with_work(certificate, &mut work, work_limit)
+    check_weakening_and_replay_with_work::<D>(certificate, &mut work, work_limit)
 }
 
-fn check_demodulation_and_replay_with_work(
+fn check_demodulation_and_replay_with_work<D>(
     certificate: &DemodulationCertificate,
     work: &mut usize,
     work_limit: usize,
@@ -10616,7 +10682,7 @@ fn check_demodulation_and_replay_with_work(
         *final(work) <= work_limit,
         accepted ==> certificate.target.literals.len()
             + certificate.conclusion.literals.len() <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.target), interp)
             && clause_valid(view_clause(certificate.equality), interp)
             ==> clause_valid(view_clause(certificate.conclusion), interp),
@@ -10755,7 +10821,7 @@ fn check_demodulation_and_replay_with_work(
         assert(clause_equal(view_clause(expected), view_clause(certificate.conclusion)));
         assert(view_clause(certificate.conclusion).literals =~= view_clause(expected).literals);
 
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(spec_target, interp)
             && clause_valid(spec_equality, interp)
             implies clause_valid(view_clause(certificate.conclusion), interp) by {
@@ -10775,23 +10841,23 @@ fn check_demodulation_and_replay_with_work(
     true
 }
 
-fn check_demodulation_and_replay(
+fn check_demodulation_and_replay<D>(
     certificate: &DemodulationCertificate,
     work_limit: usize,
 ) -> (accepted: bool)
     ensures
         accepted ==> certificate.target.literals.len()
             + certificate.conclusion.literals.len() <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.target), interp)
             && clause_valid(view_clause(certificate.equality), interp)
             ==> clause_valid(view_clause(certificate.conclusion), interp)
 {
     let mut work: usize = 0;
-    check_demodulation_and_replay_with_work(certificate, &mut work, work_limit)
+    check_demodulation_and_replay_with_work::<D>(certificate, &mut work, work_limit)
 }
 
-fn check_instantiation_and_replay_with_work(
+fn check_instantiation_and_replay_with_work<D>(
     certificate: &InstantiationCertificate,
     work: &mut usize,
     work_limit: usize,
@@ -10801,7 +10867,7 @@ fn check_instantiation_and_replay_with_work(
         *final(work) <= work_limit,
         accepted ==> certificate.parent.literals.len()
             + certificate.conclusion.literals.len() <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.parent), interp)
             ==> clause_valid(view_clause(certificate.conclusion), interp),
 {
@@ -10828,7 +10894,7 @@ fn check_instantiation_and_replay_with_work(
     proof {
         assert(view_clause(expected)
             == substitute_clause(view_clause(certificate.parent), view_subst(certificate.substitution@)));
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.parent), interp)
             implies clause_valid(view_clause(certificate.conclusion), interp) by {
             instantiation_sound(
@@ -10843,22 +10909,22 @@ fn check_instantiation_and_replay_with_work(
     true
 }
 
-fn check_instantiation_and_replay(
+fn check_instantiation_and_replay<D>(
     certificate: &InstantiationCertificate,
     work_limit: usize,
 ) -> (accepted: bool)
     ensures
         accepted ==> certificate.parent.literals.len()
             + certificate.conclusion.literals.len() <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.parent), interp)
             ==> clause_valid(view_clause(certificate.conclusion), interp)
 {
     let mut work: usize = 0;
-    check_instantiation_and_replay_with_work(certificate, &mut work, work_limit)
+    check_instantiation_and_replay_with_work::<D>(certificate, &mut work, work_limit)
 }
 
-fn check_condensation_and_replay_with_work(
+fn check_condensation_and_replay_with_work<D>(
     certificate: &CondensationCertificate,
     work: &mut usize,
     work_limit: usize,
@@ -10868,7 +10934,7 @@ fn check_condensation_and_replay_with_work(
         *final(work) <= work_limit,
         accepted ==> certificate.parent.literals.len()
             + certificate.conclusion.literals.len() <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.parent), interp)
             ==> clause_valid(view_clause(certificate.conclusion), interp),
 {
@@ -10929,7 +10995,7 @@ fn check_condensation_and_replay_with_work(
         } by {
             assert(0 <= spec_inclusions[k] < certificate.conclusion.literals@.len());
         };
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.parent), interp)
             implies clause_valid(view_clause(certificate.conclusion), interp) by {
             condensation_sound(
@@ -10944,29 +11010,29 @@ fn check_condensation_and_replay_with_work(
     true
 }
 
-fn check_condensation_and_replay(
+fn check_condensation_and_replay<D>(
     certificate: &CondensationCertificate,
     work_limit: usize,
 ) -> (accepted: bool)
     ensures
         accepted ==> certificate.parent.literals.len()
             + certificate.conclusion.literals.len() <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.parent), interp)
             ==> clause_valid(view_clause(certificate.conclusion), interp)
 {
     let mut work: usize = 0;
-    check_condensation_and_replay_with_work(certificate, &mut work, work_limit)
+    check_condensation_and_replay_with_work::<D>(certificate, &mut work, work_limit)
 }
 
-fn check_reflexivity_and_replay_with_work(
+fn check_reflexivity_and_replay_with_work<D>(
     conclusion: &ExecClause,
     work: &mut usize,
     work_limit: usize,
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
     ensures *final(work) <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             ==> clause_valid(view_clause(*conclusion), interp),
 {
     if !charge_clause_structure(conclusion, work, work_limit) { return false; }
@@ -10979,7 +11045,7 @@ fn check_reflexivity_and_replay_with_work(
     };
     if !terms_match { return false; }
     proof {
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             implies clause_valid(view_clause(*conclusion), interp) by {
             assert(view(*s) == view(*t));
             equality_reflexivity_sound(view(*s), interp);
@@ -10995,12 +11061,12 @@ fn check_reflexivity_and_replay_with_work(
     true
 }
 
-fn check_reflexivity_and_replay(conclusion: &ExecClause, work_limit: usize) -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+fn check_reflexivity_and_replay<D>(conclusion: &ExecClause, work_limit: usize) -> (accepted: bool)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         ==> clause_valid(view_clause(*conclusion), interp),
 {
     let mut work: usize = 0;
-    check_reflexivity_and_replay_with_work(conclusion, &mut work, work_limit)
+    check_reflexivity_and_replay_with_work::<D>(conclusion, &mut work, work_limit)
 }
 
 fn same_unordered_pair_with_work(
@@ -11235,7 +11301,7 @@ fn check_clause_transitivity_exec(
     check_clause_transitivity_exec_with_work(clause, unit_eq, conclusion, &mut work, usize::MAX)
 }
 
-fn check_transitivity_and_replay_with_work(
+fn check_transitivity_and_replay_with_work<D>(
     left: &ExecClause,
     right: &ExecClause,
     conclusion: &ExecClause,
@@ -11243,7 +11309,7 @@ fn check_transitivity_and_replay_with_work(
     work_limit: usize,
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         && clause_valid(view_clause(*left), interp)
         && clause_valid(view_clause(*right), interp)
         ==> clause_valid(view_clause(*conclusion), interp),
@@ -11260,7 +11326,7 @@ fn check_transitivity_and_replay_with_work(
             left, right, conclusion, work, work_limit,
         ) {
             proof {
-                assert forall|interp: Interpretation| interpretation_well_formed(interp)
+                assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
                     && clause_valid(view_clause(*left), interp)
                     && clause_valid(view_clause(*right), interp)
                     implies clause_valid(view_clause(*conclusion), interp) by {
@@ -11281,7 +11347,7 @@ fn check_transitivity_and_replay_with_work(
             right, left, conclusion, work, work_limit,
         ) {
             proof {
-                assert forall|interp: Interpretation| interpretation_well_formed(interp)
+                assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
                     && clause_valid(view_clause(*left), interp)
                     && clause_valid(view_clause(*right), interp)
                     implies clause_valid(view_clause(*conclusion), interp) by {
@@ -11300,19 +11366,19 @@ fn check_transitivity_and_replay_with_work(
     false
 }
 
-fn check_transitivity_and_replay(
+fn check_transitivity_and_replay<D>(
     left: &ExecClause,
     right: &ExecClause,
     conclusion: &ExecClause,
     work_limit: usize,
 ) -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         && clause_valid(view_clause(*left), interp)
         && clause_valid(view_clause(*right), interp)
         ==> clause_valid(view_clause(*conclusion), interp),
 {
     let mut work: usize = 0;
-    check_transitivity_and_replay_with_work(left, right, conclusion, &mut work, work_limit)
+    check_transitivity_and_replay_with_work::<D>(left, right, conclusion, &mut work, work_limit)
 }
 
 fn check_symmetry_step_exec_with_work(
@@ -11440,14 +11506,14 @@ fn check_clause_symmetry_exec(
     check_clause_symmetry_exec_with_work(parent, conclusion, &mut work, usize::MAX)
 }
 
-fn check_symmetry_and_replay_with_work(
+fn check_symmetry_and_replay_with_work<D>(
     parent: &ExecClause,
     conclusion: &ExecClause,
     work: &mut usize,
     work_limit: usize,
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         && clause_valid(view_clause(*parent), interp)
         ==> clause_valid(view_clause(*conclusion), interp),
         *final(work) <= work_limit,
@@ -11464,7 +11530,7 @@ fn check_symmetry_and_replay_with_work(
     };
 
     proof {
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(*parent), interp)
             implies clause_valid(view_clause(*conclusion), interp) by {
             clause_symmetry_sound(
@@ -11478,17 +11544,17 @@ fn check_symmetry_and_replay_with_work(
     true
 }
 
-fn check_symmetry_and_replay(
+fn check_symmetry_and_replay<D>(
     parent: &ExecClause,
     conclusion: &ExecClause,
     work_limit: usize,
 ) -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         && clause_valid(view_clause(*parent), interp)
         ==> clause_valid(view_clause(*conclusion), interp)
 {
     let mut work: usize = 0;
-    check_symmetry_and_replay_with_work(parent, conclusion, &mut work, work_limit)
+    check_symmetry_and_replay_with_work::<D>(parent, conclusion, &mut work, work_limit)
 }
 
 fn check_excluded_middle_step_exec_with_work(
@@ -11521,13 +11587,13 @@ fn check_excluded_middle_step_exec(
     check_excluded_middle_step_exec_with_work(l1, l2, &mut work, usize::MAX) == Some(true)
 }
 
-fn check_excluded_middle_and_replay_with_work(
+fn check_excluded_middle_and_replay_with_work<D>(
     conclusion: &ExecClause,
     work: &mut usize,
     work_limit: usize,
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         ==> clause_valid(view_clause(*conclusion), interp),
         *final(work) <= work_limit,
 {
@@ -11548,7 +11614,7 @@ fn check_excluded_middle_and_replay_with_work(
     }
 
     proof {
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             implies clause_valid(view_clause(*conclusion), interp) by {
             let spec_atom = view_literal(*l1).atom;
             assert(valid_excluded_middle_step(view_literal(*l1), view_literal(*l2)));
@@ -11565,15 +11631,15 @@ fn check_excluded_middle_and_replay_with_work(
     true
 }
 
-fn check_excluded_middle_and_replay(
+fn check_excluded_middle_and_replay<D>(
     conclusion: &ExecClause,
     work_limit: usize,
 ) -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         ==> clause_valid(view_clause(*conclusion), interp)
 {
     let mut work: usize = 0;
-    check_excluded_middle_and_replay_with_work(conclusion, &mut work, work_limit)
+    check_excluded_middle_and_replay_with_work::<D>(conclusion, &mut work, work_limit)
 }
 
 fn same_or_commuted_exec_with_work(
@@ -11767,14 +11833,14 @@ fn check_clause_congruence_exec(
     check_clause_congruence_exec_with_work(parent, conclusion, &mut work, usize::MAX)
 }
 
-fn check_congruence_and_replay_with_work(
+fn check_congruence_and_replay_with_work<D>(
     parent: &ExecClause,
     conclusion: &ExecClause,
     work: &mut usize,
     work_limit: usize,
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         && clause_valid(view_clause(*parent), interp)
         ==> clause_valid(view_clause(*conclusion), interp),
         *final(work) <= work_limit,
@@ -11791,7 +11857,7 @@ fn check_congruence_and_replay_with_work(
     };
 
     proof {
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(*parent), interp)
             implies clause_valid(view_clause(*conclusion), interp) by {
             clause_congruence_sound(
@@ -11805,17 +11871,17 @@ fn check_congruence_and_replay_with_work(
     true
 }
 
-fn check_congruence_and_replay(
+fn check_congruence_and_replay<D>(
     parent: &ExecClause,
     conclusion: &ExecClause,
     work_limit: usize,
 ) -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         && clause_valid(view_clause(*parent), interp)
         ==> clause_valid(view_clause(*conclusion), interp)
 {
     let mut work: usize = 0;
-    check_congruence_and_replay_with_work(parent, conclusion, &mut work, work_limit)
+    check_congruence_and_replay_with_work::<D>(parent, conclusion, &mut work, work_limit)
 }
 
 fn check_clause_tautology_exec_with_work(
@@ -11883,13 +11949,13 @@ fn check_clause_tautology_exec_with_work(
     Some(false)
 }
 
-fn check_tautology_and_replay_with_work(
+fn check_tautology_and_replay_with_work<D>(
     conclusion: &ExecClause,
     work: &mut usize,
     work_limit: usize,
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         ==> clause_valid(view_clause(*conclusion), interp),
         *final(work) <= work_limit,
 {
@@ -11903,7 +11969,7 @@ fn check_tautology_and_replay_with_work(
         return false;
     }
     proof {
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             implies clause_valid(view_clause(*conclusion), interp) by {
             clause_tautology_sound(view_clause(*conclusion), interp);
         };
@@ -11911,15 +11977,15 @@ fn check_tautology_and_replay_with_work(
     true
 }
 
-fn check_tautology_and_replay(
+fn check_tautology_and_replay<D>(
     conclusion: &ExecClause,
     work_limit: usize,
 ) -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         ==> clause_valid(view_clause(*conclusion), interp)
 {
     let mut work: usize = 0;
-    check_tautology_and_replay_with_work(conclusion, &mut work, work_limit)
+    check_tautology_and_replay_with_work::<D>(conclusion, &mut work, work_limit)
 }
 
 fn replace_literal_position_exec_refines_substitution(
@@ -12772,8 +12838,8 @@ spec fn parent_context(parent: Clause, selected: int) -> Clause {
         + parent.literals.subrange(selected + 1, parent.literals.len() as int) }
 }
 
-proof fn parent_context_facts(parent: Clause, selected: int, sigma: Substitution,
-    interp: Interpretation)
+proof fn parent_context_facts<D>(parent: Clause, selected: int, sigma: Substitution,
+    interp: Interpretation<D>)
     requires 0 <= selected < parent.literals.len(),
     ensures
         parent_context(substitute_clause(parent, sigma), selected)
@@ -12785,7 +12851,7 @@ proof fn parent_context_facts(parent: Clause, selected: int, sigma: Substitution
     let context = parent_context(parent, selected);
     assert(parent_context(substitute_clause(parent, sigma), selected).literals
         =~= substitute_clause(context, sigma).literals);
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         && clause_valid(parent, interp)
         implies clause_holds(append_literal(context, parent.literals[selected]),
             interp, valuation) by {
@@ -12835,8 +12901,8 @@ spec fn replay_semantic_premises(c: SuperpositionCertificate) -> bool {
 
 /// Bridge arbitrary selected indices and exact executable sequence order to
 /// the context-based standardized superposition theorem.
-proof fn accepted_replay_preserves_validity(c: SuperpositionCertificate,
-    work_limit: nat, interp: Interpretation)
+proof fn accepted_replay_preserves_validity<D>(c: SuperpositionCertificate,
+    work_limit: nat, interp: Interpretation<D>)
     requires interpretation_well_formed(interp), replay_semantic_premises(c),
         view_clause(c.conclusion).literals == expected_superposition_conclusion(c, work_limit),
         clause_valid(view_clause(c.source), interp),
@@ -12871,7 +12937,7 @@ proof fn accepted_replay_preserves_validity(c: SuperpositionCertificate,
     let conclusion = view_clause(c.conclusion);
     assert(conclusion.literals == parent_context(source_instance, si).literals
         + target_instance.literals.update(ti, rewritten));
-    assert forall|valuation: Valuation| valuation_well_formed(interp, valuation)
+    assert forall|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
         implies clause_holds(conclusion, interp, valuation) by {
         standardized_superposition_sound(sc, source.literals[si], tc,
             target.literals[ti], left, right, raw, c.target_argument_slot as nat,
@@ -12894,7 +12960,7 @@ proof fn accepted_replay_preserves_validity(c: SuperpositionCertificate,
     }
 }
 
-fn check_superposition_and_replay_with_work(
+fn check_superposition_and_replay_with_work<D>(
     certificate: &SuperpositionCertificate,
     work: &mut usize,
     work_limit: usize,
@@ -12908,7 +12974,7 @@ fn check_superposition_and_replay_with_work(
             Clause { literals: expected_superposition_conclusion(
                 *certificate, work_limit as nat) }),
         accepted ==> replay_semantic_premises(*certificate),
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.source), interp)
             && clause_valid(view_clause(certificate.target), interp)
             ==> clause_valid(view_clause(certificate.conclusion), interp),
@@ -13035,7 +13101,7 @@ fn check_superposition_and_replay_with_work(
     assert(view_clause(certificate.conclusion).literals
         =~= expected_superposition_conclusion(*certificate, work_limit as nat));
     assert(replay_semantic_premises(*certificate));
-    assert forall|interp: Interpretation| interpretation_well_formed(interp)
+    assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         && clause_valid(view_clause(certificate.source), interp)
         && clause_valid(view_clause(certificate.target), interp)
         implies clause_valid(view_clause(certificate.conclusion), interp) by {
@@ -13044,7 +13110,7 @@ fn check_superposition_and_replay_with_work(
     true
 }
 
-fn check_superposition_and_replay(certificate: &SuperpositionCertificate, work_limit: usize)
+fn check_superposition_and_replay<D>(certificate: &SuperpositionCertificate, work_limit: usize)
     -> (accepted: bool)
     ensures accepted ==> certificate.source.literals.len()
             + certificate.target.literals.len()
@@ -13053,18 +13119,18 @@ fn check_superposition_and_replay(certificate: &SuperpositionCertificate, work_l
             Clause { literals: expected_superposition_conclusion(
                 *certificate, work_limit as nat) }),
         accepted ==> replay_semantic_premises(*certificate),
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             && clause_valid(view_clause(certificate.source), interp)
             && clause_valid(view_clause(certificate.target), interp)
             ==> clause_valid(view_clause(certificate.conclusion), interp)
 {
     let mut work: usize = 0;
-    check_superposition_and_replay_with_work(certificate, &mut work, work_limit)
+    check_superposition_and_replay_with_work::<D>(certificate, &mut work, work_limit)
 }
 
 /// An executable DAG-step boundary: bind the certificate to the actual two
 /// parent nodes and conclusion, then consume the proved replay postcondition.
-fn check_dag_superposition_step_with_work(
+fn check_dag_superposition_step_with_work<D>(
     node: &ProofNode,
     nodes: &Vec<ProofNode>,
     work: &mut usize,
@@ -13072,7 +13138,7 @@ fn check_dag_superposition_step_with_work(
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
     ensures *final(work) <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     if node.kind != ProofNodeKind::Superposition || node.parents.len() != 2 {
@@ -13103,7 +13169,7 @@ fn check_dag_superposition_step_with_work(
     ) else { return false; };
     // Keep all DAG structure and parent-comparison charges in local replay.
     if !conclusion_matches
-        || !check_superposition_and_replay_with_work(step, work, work_limit)
+        || !check_superposition_and_replay_with_work::<D>(step, work, work_limit)
     {
         return false;
     }
@@ -13113,7 +13179,7 @@ fn check_dag_superposition_step_with_work(
         assert(view_clause(step.target).literals
             =~= view_clause(nodes@[node.parents@[1] as int].clause).literals);
         assert(view_clause(step.conclusion).literals =~= view_clause(node.clause).literals);
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             implies local_node_entails_from_parents(*node, nodes@, interp) by {
             if forall|j: int| 0 <= j < node.parents@.len()
                 ==> clause_valid(view_clause(nodes@[node.parents@[j] as int].clause), interp) {
@@ -13126,16 +13192,16 @@ fn check_dag_superposition_step_with_work(
     true
 }
 
-fn check_dag_superposition_step(node: &ProofNode, nodes: &Vec<ProofNode>,
+fn check_dag_superposition_step<D>(node: &ProofNode, nodes: &Vec<ProofNode>,
     work_limit: usize) -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     let mut work: usize = 0;
-    check_dag_superposition_step_with_work(node, nodes, &mut work, work_limit)
+    check_dag_superposition_step_with_work::<D>(node, nodes, &mut work, work_limit)
 }
 
-fn check_dag_first_order_resolution_step_with_work(
+fn check_dag_first_order_resolution_step_with_work<D>(
     node: &ProofNode,
     nodes: &Vec<ProofNode>,
     work: &mut usize,
@@ -13143,7 +13209,7 @@ fn check_dag_first_order_resolution_step_with_work(
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
     ensures *final(work) <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     if node.kind != ProofNodeKind::FirstOrderResolution || node.parents.len() != 2 {
@@ -13173,7 +13239,7 @@ fn check_dag_first_order_resolution_step_with_work(
     ) else { return false; };
     // Keep DAG node and cited-parent charges in first-order resolution replay.
     if !conclusion_matches
-        || !check_first_order_resolution_and_replay_with_work(step, work, work_limit)
+        || !check_first_order_resolution_and_replay_with_work::<D>(step, work, work_limit)
     {
         return false;
     }
@@ -13183,7 +13249,7 @@ fn check_dag_first_order_resolution_step_with_work(
         assert(view_clause(step.right).literals
             =~= view_clause(nodes@[node.parents@[1] as int].clause).literals);
         assert(view_clause(step.conclusion).literals =~= view_clause(node.clause).literals);
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             implies local_node_entails_from_parents(*node, nodes@, interp) by {
             if forall|j: int| 0 <= j < node.parents@.len()
                 ==> clause_valid(view_clause(nodes@[node.parents@[j] as int].clause), interp) {
@@ -13196,16 +13262,16 @@ fn check_dag_first_order_resolution_step_with_work(
     true
 }
 
-fn check_dag_first_order_resolution_step(node: &ProofNode, nodes: &Vec<ProofNode>,
+fn check_dag_first_order_resolution_step<D>(node: &ProofNode, nodes: &Vec<ProofNode>,
     work_limit: usize) -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     let mut work: usize = 0;
-    check_dag_first_order_resolution_step_with_work(node, nodes, &mut work, work_limit)
+    check_dag_first_order_resolution_step_with_work::<D>(node, nodes, &mut work, work_limit)
 }
 
-fn check_dag_equality_resolution_step_with_work(
+fn check_dag_equality_resolution_step_with_work<D>(
     node: &ProofNode,
     nodes: &Vec<ProofNode>,
     work: &mut usize,
@@ -13213,7 +13279,7 @@ fn check_dag_equality_resolution_step_with_work(
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
     ensures *final(work) <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     if node.kind != ProofNodeKind::EqualityResolution || node.parents.len() != 1 {
@@ -13238,7 +13304,7 @@ fn check_dag_equality_resolution_step_with_work(
     ) else { return false; };
     // Keep DAG node and cited-parent charges in equality-resolution replay.
     if !conclusion_matches
-        || !check_equality_resolution_and_replay_with_work(step, work, work_limit)
+        || !check_equality_resolution_and_replay_with_work::<D>(step, work, work_limit)
     {
         return false;
     }
@@ -13246,7 +13312,7 @@ fn check_dag_equality_resolution_step_with_work(
         assert(view_clause(step.clause).literals
             =~= view_clause(nodes@[node.parents@[0] as int].clause).literals);
         assert(view_clause(step.conclusion).literals =~= view_clause(node.clause).literals);
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             implies local_node_entails_from_parents(*node, nodes@, interp) by {
             if forall|j: int| 0 <= j < node.parents@.len()
                 ==> clause_valid(view_clause(nodes@[node.parents@[j] as int].clause), interp) {
@@ -13258,16 +13324,16 @@ fn check_dag_equality_resolution_step_with_work(
     true
 }
 
-fn check_dag_equality_resolution_step(node: &ProofNode, nodes: &Vec<ProofNode>,
+fn check_dag_equality_resolution_step<D>(node: &ProofNode, nodes: &Vec<ProofNode>,
     work_limit: usize) -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     let mut work: usize = 0;
-    check_dag_equality_resolution_step_with_work(node, nodes, &mut work, work_limit)
+    check_dag_equality_resolution_step_with_work::<D>(node, nodes, &mut work, work_limit)
 }
 
-fn check_dag_factoring_step_with_work(
+fn check_dag_factoring_step_with_work<D>(
     node: &ProofNode,
     nodes: &Vec<ProofNode>,
     work: &mut usize,
@@ -13275,7 +13341,7 @@ fn check_dag_factoring_step_with_work(
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
     ensures *final(work) <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     if node.kind != ProofNodeKind::Factoring || node.parents.len() != 1 {
@@ -13300,7 +13366,7 @@ fn check_dag_factoring_step_with_work(
     ) else { return false; };
     // Keep DAG node and cited-parent charges in clause factoring replay.
     if !conclusion_matches
-        || !check_clause_factoring_and_replay_with_work(step, work, work_limit)
+        || !check_clause_factoring_and_replay_with_work::<D>(step, work, work_limit)
     {
         return false;
     }
@@ -13308,7 +13374,7 @@ fn check_dag_factoring_step_with_work(
         assert(view_clause(step.clause).literals
             =~= view_clause(nodes@[node.parents@[0] as int].clause).literals);
         assert(view_clause(step.conclusion).literals =~= view_clause(node.clause).literals);
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             implies local_node_entails_from_parents(*node, nodes@, interp) by {
             if forall|j: int| 0 <= j < node.parents@.len()
                 ==> clause_valid(view_clause(nodes@[node.parents@[j] as int].clause), interp) {
@@ -13320,16 +13386,16 @@ fn check_dag_factoring_step_with_work(
     true
 }
 
-fn check_dag_factoring_step(node: &ProofNode, nodes: &Vec<ProofNode>,
+fn check_dag_factoring_step<D>(node: &ProofNode, nodes: &Vec<ProofNode>,
     work_limit: usize) -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     let mut work: usize = 0;
-    check_dag_factoring_step_with_work(node, nodes, &mut work, work_limit)
+    check_dag_factoring_step_with_work::<D>(node, nodes, &mut work, work_limit)
 }
 
-fn check_dag_equality_factoring_step_with_work(
+fn check_dag_equality_factoring_step_with_work<D>(
     node: &ProofNode,
     nodes: &Vec<ProofNode>,
     work: &mut usize,
@@ -13337,7 +13403,7 @@ fn check_dag_equality_factoring_step_with_work(
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
     ensures *final(work) <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     if node.kind != ProofNodeKind::EqualityFactoring || node.parents.len() != 1 {
@@ -13362,7 +13428,7 @@ fn check_dag_equality_factoring_step_with_work(
     ) else { return false; };
     // Keep DAG node and cited-parent charges in equality factoring replay.
     if !conclusion_matches
-        || !check_equality_factoring_and_replay_with_work(step, work, work_limit)
+        || !check_equality_factoring_and_replay_with_work::<D>(step, work, work_limit)
     {
         return false;
     }
@@ -13370,7 +13436,7 @@ fn check_dag_equality_factoring_step_with_work(
         assert(view_clause(step.clause).literals
             =~= view_clause(nodes@[node.parents@[0] as int].clause).literals);
         assert(view_clause(step.conclusion).literals =~= view_clause(node.clause).literals);
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             implies local_node_entails_from_parents(*node, nodes@, interp) by {
             if forall|j: int| 0 <= j < node.parents@.len()
                 ==> clause_valid(view_clause(nodes@[node.parents@[j] as int].clause), interp) {
@@ -13382,16 +13448,16 @@ fn check_dag_equality_factoring_step_with_work(
     true
 }
 
-fn check_dag_equality_factoring_step(node: &ProofNode, nodes: &Vec<ProofNode>,
+fn check_dag_equality_factoring_step<D>(node: &ProofNode, nodes: &Vec<ProofNode>,
     work_limit: usize) -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     let mut work: usize = 0;
-    check_dag_equality_factoring_step_with_work(node, nodes, &mut work, work_limit)
+    check_dag_equality_factoring_step_with_work::<D>(node, nodes, &mut work, work_limit)
 }
 
-fn check_dag_subsumption_resolution_step_with_work(
+fn check_dag_subsumption_resolution_step_with_work<D>(
     node: &ProofNode,
     nodes: &Vec<ProofNode>,
     work: &mut usize,
@@ -13399,7 +13465,7 @@ fn check_dag_subsumption_resolution_step_with_work(
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
     ensures *final(work) <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     if node.kind != ProofNodeKind::SubsumptionResolution || node.parents.len() != 2 {
@@ -13429,7 +13495,7 @@ fn check_dag_subsumption_resolution_step_with_work(
     ) else { return false; };
     // Keep cited-parent comparisons in subsumption-resolution replay's meter.
     if !conclusion_matches
-        || !check_subsumption_resolution_and_replay_with_work(step, work, work_limit)
+        || !check_subsumption_resolution_and_replay_with_work::<D>(step, work, work_limit)
     {
         return false;
     }
@@ -13439,7 +13505,7 @@ fn check_dag_subsumption_resolution_step_with_work(
         assert(view_clause(step.active).literals
             =~= view_clause(nodes@[node.parents@[1] as int].clause).literals);
         assert(view_clause(step.conclusion).literals =~= view_clause(node.clause).literals);
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             implies local_node_entails_from_parents(*node, nodes@, interp) by {
             if forall|j: int| 0 <= j < node.parents@.len()
                 ==> clause_valid(view_clause(nodes@[node.parents@[j] as int].clause), interp) {
@@ -13452,16 +13518,16 @@ fn check_dag_subsumption_resolution_step_with_work(
     true
 }
 
-fn check_dag_subsumption_resolution_step(node: &ProofNode, nodes: &Vec<ProofNode>,
+fn check_dag_subsumption_resolution_step<D>(node: &ProofNode, nodes: &Vec<ProofNode>,
     work_limit: usize) -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     let mut work: usize = 0;
-    check_dag_subsumption_resolution_step_with_work(node, nodes, &mut work, work_limit)
+    check_dag_subsumption_resolution_step_with_work::<D>(node, nodes, &mut work, work_limit)
 }
 
-fn check_dag_weakening_step_with_work(
+fn check_dag_weakening_step_with_work<D>(
     node: &ProofNode,
     nodes: &Vec<ProofNode>,
     work: &mut usize,
@@ -13469,7 +13535,7 @@ fn check_dag_weakening_step_with_work(
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
     ensures *final(work) <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     if node.kind != ProofNodeKind::Weakening || node.parents.len() != 1 {
@@ -13494,7 +13560,7 @@ fn check_dag_weakening_step_with_work(
     ) else { return false; };
     // Keep parent and conclusion structure comparisons in the weakening meter.
     if !conclusion_matches
-        || !check_weakening_and_replay_with_work(step, work, work_limit)
+        || !check_weakening_and_replay_with_work::<D>(step, work, work_limit)
     {
         return false;
     }
@@ -13502,7 +13568,7 @@ fn check_dag_weakening_step_with_work(
         assert(view_clause(step.parent).literals
             =~= view_clause(nodes@[node.parents@[0] as int].clause).literals);
         assert(view_clause(step.conclusion).literals =~= view_clause(node.clause).literals);
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             implies local_node_entails_from_parents(*node, nodes@, interp) by {
             if forall|j: int| 0 <= j < node.parents@.len()
                 ==> clause_valid(view_clause(nodes@[node.parents@[j] as int].clause), interp) {
@@ -13514,16 +13580,16 @@ fn check_dag_weakening_step_with_work(
     true
 }
 
-fn check_dag_weakening_step(node: &ProofNode, nodes: &Vec<ProofNode>,
+fn check_dag_weakening_step<D>(node: &ProofNode, nodes: &Vec<ProofNode>,
     work_limit: usize) -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     let mut work: usize = 0;
-    check_dag_weakening_step_with_work(node, nodes, &mut work, work_limit)
+    check_dag_weakening_step_with_work::<D>(node, nodes, &mut work, work_limit)
 }
 
-fn check_dag_demodulation_step_with_work(
+fn check_dag_demodulation_step_with_work<D>(
     node: &ProofNode,
     nodes: &Vec<ProofNode>,
     work: &mut usize,
@@ -13531,7 +13597,7 @@ fn check_dag_demodulation_step_with_work(
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
     ensures *final(work) <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     if node.kind != ProofNodeKind::Demodulation || node.parents.len() != 2 {
@@ -13561,7 +13627,7 @@ fn check_dag_demodulation_step_with_work(
     ) else { return false; };
     // Keep parent and conclusion structure comparisons in the demodulation meter.
     if !conclusion_matches
-        || !check_demodulation_and_replay_with_work(step, work, work_limit)
+        || !check_demodulation_and_replay_with_work::<D>(step, work, work_limit)
     {
         return false;
     }
@@ -13571,7 +13637,7 @@ fn check_dag_demodulation_step_with_work(
         assert(view_clause(step.equality).literals
             =~= view_clause(nodes@[node.parents@[1] as int].clause).literals);
         assert(view_clause(step.conclusion).literals =~= view_clause(node.clause).literals);
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             implies local_node_entails_from_parents(*node, nodes@, interp) by {
             if forall|j: int| 0 <= j < node.parents@.len()
                 ==> clause_valid(view_clause(nodes@[node.parents@[j] as int].clause), interp) {
@@ -13584,16 +13650,16 @@ fn check_dag_demodulation_step_with_work(
     true
 }
 
-fn check_dag_demodulation_step(node: &ProofNode, nodes: &Vec<ProofNode>,
+fn check_dag_demodulation_step<D>(node: &ProofNode, nodes: &Vec<ProofNode>,
     work_limit: usize) -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     let mut work: usize = 0;
-    check_dag_demodulation_step_with_work(node, nodes, &mut work, work_limit)
+    check_dag_demodulation_step_with_work::<D>(node, nodes, &mut work, work_limit)
 }
 
-fn check_dag_instantiation_step_with_work(
+fn check_dag_instantiation_step_with_work<D>(
     node: &ProofNode,
     nodes: &Vec<ProofNode>,
     work: &mut usize,
@@ -13601,7 +13667,7 @@ fn check_dag_instantiation_step_with_work(
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
     ensures *final(work) <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     if node.kind != ProofNodeKind::Instantiation || node.parents.len() != 1 {
@@ -13626,7 +13692,7 @@ fn check_dag_instantiation_step_with_work(
     ) else { return false; };
     // Keep parent and conclusion structure comparisons in instantiation's meter.
     if !conclusion_matches
-        || !check_instantiation_and_replay_with_work(step, work, work_limit)
+        || !check_instantiation_and_replay_with_work::<D>(step, work, work_limit)
     {
         return false;
     }
@@ -13634,7 +13700,7 @@ fn check_dag_instantiation_step_with_work(
         assert(view_clause(step.parent).literals
             =~= view_clause(nodes@[node.parents@[0] as int].clause).literals);
         assert(view_clause(step.conclusion).literals =~= view_clause(node.clause).literals);
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             implies local_node_entails_from_parents(*node, nodes@, interp) by {
             if forall|j: int| 0 <= j < node.parents@.len()
                 ==> clause_valid(view_clause(nodes@[node.parents@[j] as int].clause), interp) {
@@ -13646,16 +13712,16 @@ fn check_dag_instantiation_step_with_work(
     true
 }
 
-fn check_dag_instantiation_step(node: &ProofNode, nodes: &Vec<ProofNode>,
+fn check_dag_instantiation_step<D>(node: &ProofNode, nodes: &Vec<ProofNode>,
     work_limit: usize) -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     let mut work: usize = 0;
-    check_dag_instantiation_step_with_work(node, nodes, &mut work, work_limit)
+    check_dag_instantiation_step_with_work::<D>(node, nodes, &mut work, work_limit)
 }
 
-fn check_dag_condensation_step_with_work(
+fn check_dag_condensation_step_with_work<D>(
     node: &ProofNode,
     nodes: &Vec<ProofNode>,
     work: &mut usize,
@@ -13663,7 +13729,7 @@ fn check_dag_condensation_step_with_work(
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
     ensures *final(work) <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     if node.kind != ProofNodeKind::Condensation || node.parents.len() != 1 {
@@ -13688,7 +13754,7 @@ fn check_dag_condensation_step_with_work(
     ) else { return false; };
     // Keep parent and conclusion structure comparisons in condensation's meter.
     if !conclusion_matches
-        || !check_condensation_and_replay_with_work(step, work, work_limit)
+        || !check_condensation_and_replay_with_work::<D>(step, work, work_limit)
     {
         return false;
     }
@@ -13696,7 +13762,7 @@ fn check_dag_condensation_step_with_work(
         assert(view_clause(step.parent).literals
             =~= view_clause(nodes@[node.parents@[0] as int].clause).literals);
         assert(view_clause(step.conclusion).literals =~= view_clause(node.clause).literals);
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             implies local_node_entails_from_parents(*node, nodes@, interp) by {
             if forall|j: int| 0 <= j < node.parents@.len()
                 ==> clause_valid(view_clause(nodes@[node.parents@[j] as int].clause), interp) {
@@ -13708,16 +13774,16 @@ fn check_dag_condensation_step_with_work(
     true
 }
 
-fn check_dag_condensation_step(node: &ProofNode, nodes: &Vec<ProofNode>,
+fn check_dag_condensation_step<D>(node: &ProofNode, nodes: &Vec<ProofNode>,
     work_limit: usize) -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     let mut work: usize = 0;
-    check_dag_condensation_step_with_work(node, nodes, &mut work, work_limit)
+    check_dag_condensation_step_with_work::<D>(node, nodes, &mut work, work_limit)
 }
 
-fn check_dag_reflexivity_step_with_work(
+fn check_dag_reflexivity_step_with_work<D>(
     node: &ProofNode,
     nodes: &Vec<ProofNode>,
     work: &mut usize,
@@ -13725,7 +13791,7 @@ fn check_dag_reflexivity_step_with_work(
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
     ensures *final(work) <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     if node.kind != ProofNodeKind::Reflexivity || node.parents.len() > 1 {
@@ -13742,11 +13808,11 @@ fn check_dag_reflexivity_step_with_work(
         }
     }
     // Continue per-node work through reflexivity's equality comparison.
-    if !check_reflexivity_and_replay_with_work(&node.clause, work, work_limit) {
+    if !check_reflexivity_and_replay_with_work::<D>(&node.clause, work, work_limit) {
         return false;
     }
     proof {
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             implies local_node_entails_from_parents(*node, nodes@, interp) by {
             if forall|j: int| 0 <= j < node.parents@.len()
                 ==> clause_valid(view_clause(nodes@[node.parents@[j] as int].clause), interp) {
@@ -13757,16 +13823,16 @@ fn check_dag_reflexivity_step_with_work(
     true
 }
 
-fn check_dag_reflexivity_step(node: &ProofNode, nodes: &Vec<ProofNode>,
+fn check_dag_reflexivity_step<D>(node: &ProofNode, nodes: &Vec<ProofNode>,
     work_limit: usize) -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     let mut work: usize = 0;
-    check_dag_reflexivity_step_with_work(node, nodes, &mut work, work_limit)
+    check_dag_reflexivity_step_with_work::<D>(node, nodes, &mut work, work_limit)
 }
 
-fn check_dag_transitivity_step_with_work(
+fn check_dag_transitivity_step_with_work<D>(
     node: &ProofNode,
     nodes: &Vec<ProofNode>,
     work: &mut usize,
@@ -13774,7 +13840,7 @@ fn check_dag_transitivity_step_with_work(
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
     ensures *final(work) <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     if node.kind != ProofNodeKind::Transitivity || node.parents.len() != 2 {
@@ -13790,7 +13856,7 @@ fn check_dag_transitivity_step_with_work(
         return false;
     }
     // Keep parent structure and all transitivity comparisons on the node meter.
-    if !check_transitivity_and_replay_with_work(
+    if !check_transitivity_and_replay_with_work::<D>(
         &nodes[node.parents[0]].clause,
         &nodes[node.parents[1]].clause,
         &node.clause,
@@ -13800,7 +13866,7 @@ fn check_dag_transitivity_step_with_work(
         return false;
     }
     proof {
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             implies local_node_entails_from_parents(*node, nodes@, interp) by {
             if forall|j: int| 0 <= j < node.parents@.len()
                 ==> clause_valid(view_clause(nodes@[node.parents@[j] as int].clause), interp) {
@@ -13813,16 +13879,16 @@ fn check_dag_transitivity_step_with_work(
     true
 }
 
-fn check_dag_transitivity_step(node: &ProofNode, nodes: &Vec<ProofNode>,
+fn check_dag_transitivity_step<D>(node: &ProofNode, nodes: &Vec<ProofNode>,
     work_limit: usize) -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     let mut work: usize = 0;
-    check_dag_transitivity_step_with_work(node, nodes, &mut work, work_limit)
+    check_dag_transitivity_step_with_work::<D>(node, nodes, &mut work, work_limit)
 }
 
-fn check_dag_symmetry_step_with_work(
+fn check_dag_symmetry_step_with_work<D>(
     node: &ProofNode,
     nodes: &Vec<ProofNode>,
     work: &mut usize,
@@ -13830,7 +13896,7 @@ fn check_dag_symmetry_step_with_work(
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
     ensures *final(work) <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     if node.kind != ProofNodeKind::Symmetry || node.parents.len() != 1 {
@@ -13845,7 +13911,7 @@ fn check_dag_symmetry_step_with_work(
         return false;
     }
     // Keep parent structure and all symmetry comparisons on the node meter.
-    if !check_symmetry_and_replay_with_work(
+    if !check_symmetry_and_replay_with_work::<D>(
         &nodes[node.parents[0]].clause,
         &node.clause,
         work,
@@ -13854,7 +13920,7 @@ fn check_dag_symmetry_step_with_work(
         return false;
     }
     proof {
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             implies local_node_entails_from_parents(*node, nodes@, interp) by {
             if forall|j: int| 0 <= j < node.parents@.len()
                 ==> clause_valid(view_clause(nodes@[node.parents@[j] as int].clause), interp) {
@@ -13865,16 +13931,16 @@ fn check_dag_symmetry_step_with_work(
     true
 }
 
-fn check_dag_symmetry_step(node: &ProofNode, nodes: &Vec<ProofNode>,
+fn check_dag_symmetry_step<D>(node: &ProofNode, nodes: &Vec<ProofNode>,
     work_limit: usize) -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     let mut work: usize = 0;
-    check_dag_symmetry_step_with_work(node, nodes, &mut work, work_limit)
+    check_dag_symmetry_step_with_work::<D>(node, nodes, &mut work, work_limit)
 }
 
-fn check_dag_excluded_middle_step_with_work(
+fn check_dag_excluded_middle_step_with_work<D>(
     node: &ProofNode,
     nodes: &Vec<ProofNode>,
     work: &mut usize,
@@ -13882,7 +13948,7 @@ fn check_dag_excluded_middle_step_with_work(
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
     ensures *final(work) <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     if node.kind != ProofNodeKind::ExcludedMiddle || node.parents.len() > 1 {
@@ -13899,7 +13965,7 @@ fn check_dag_excluded_middle_step_with_work(
         }
     }
     // Continue per-node charges through the polarity and atom checks.
-    if !check_excluded_middle_and_replay_with_work(
+    if !check_excluded_middle_and_replay_with_work::<D>(
         &node.clause,
         work,
         work_limit,
@@ -13907,7 +13973,7 @@ fn check_dag_excluded_middle_step_with_work(
         return false;
     }
     proof {
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             implies local_node_entails_from_parents(*node, nodes@, interp) by {
             if forall|j: int| 0 <= j < node.parents@.len()
                 ==> clause_valid(view_clause(nodes@[node.parents@[j] as int].clause), interp) {
@@ -13918,16 +13984,16 @@ fn check_dag_excluded_middle_step_with_work(
     true
 }
 
-fn check_dag_excluded_middle_step(node: &ProofNode, nodes: &Vec<ProofNode>,
+fn check_dag_excluded_middle_step<D>(node: &ProofNode, nodes: &Vec<ProofNode>,
     work_limit: usize) -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     let mut work: usize = 0;
-    check_dag_excluded_middle_step_with_work(node, nodes, &mut work, work_limit)
+    check_dag_excluded_middle_step_with_work::<D>(node, nodes, &mut work, work_limit)
 }
 
-fn check_dag_congruence_step_with_work(
+fn check_dag_congruence_step_with_work<D>(
     node: &ProofNode,
     nodes: &Vec<ProofNode>,
     work: &mut usize,
@@ -13935,7 +14001,7 @@ fn check_dag_congruence_step_with_work(
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
     ensures *final(work) <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     if node.kind != ProofNodeKind::Congruence || node.parents.len() != 1 {
@@ -13950,7 +14016,7 @@ fn check_dag_congruence_step_with_work(
         return false;
     }
     // Keep parent structure and recursive term comparisons on the node meter.
-    if !check_congruence_and_replay_with_work(
+    if !check_congruence_and_replay_with_work::<D>(
         &nodes[node.parents[0]].clause,
         &node.clause,
         work,
@@ -13959,7 +14025,7 @@ fn check_dag_congruence_step_with_work(
         return false;
     }
     proof {
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             implies local_node_entails_from_parents(*node, nodes@, interp) by {
             if forall|j: int| 0 <= j < node.parents@.len()
                 ==> clause_valid(view_clause(nodes@[node.parents@[j] as int].clause), interp) {
@@ -13970,16 +14036,16 @@ fn check_dag_congruence_step_with_work(
     true
 }
 
-fn check_dag_congruence_step(node: &ProofNode, nodes: &Vec<ProofNode>,
+fn check_dag_congruence_step<D>(node: &ProofNode, nodes: &Vec<ProofNode>,
     work_limit: usize) -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     let mut work: usize = 0;
-    check_dag_congruence_step_with_work(node, nodes, &mut work, work_limit)
+    check_dag_congruence_step_with_work::<D>(node, nodes, &mut work, work_limit)
 }
 
-fn check_dag_tautology_step_with_work(
+fn check_dag_tautology_step_with_work<D>(
     node: &ProofNode,
     nodes: &Vec<ProofNode>,
     work: &mut usize,
@@ -13987,7 +14053,7 @@ fn check_dag_tautology_step_with_work(
 ) -> (accepted: bool)
     requires *old(work) <= work_limit,
     ensures *final(work) <= work_limit,
-        accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     if node.kind != ProofNodeKind::Tautology || node.parents.len() > 1 {
@@ -14004,7 +14070,7 @@ fn check_dag_tautology_step_with_work(
         }
     }
     // Keep the node counter through the bounded clause scan.
-    if !check_tautology_and_replay_with_work(
+    if !check_tautology_and_replay_with_work::<D>(
         &node.clause,
         work,
         work_limit,
@@ -14012,7 +14078,7 @@ fn check_dag_tautology_step_with_work(
         return false;
     }
     proof {
-        assert forall|interp: Interpretation| interpretation_well_formed(interp)
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             implies local_node_entails_from_parents(*node, nodes@, interp) by {
             if forall|j: int| 0 <= j < node.parents@.len()
                 ==> clause_valid(view_clause(nodes@[node.parents@[j] as int].clause), interp) {
@@ -14023,13 +14089,13 @@ fn check_dag_tautology_step_with_work(
     true
 }
 
-fn check_dag_tautology_step(node: &ProofNode, nodes: &Vec<ProofNode>,
+fn check_dag_tautology_step<D>(node: &ProofNode, nodes: &Vec<ProofNode>,
     work_limit: usize) -> (accepted: bool)
-    ensures accepted ==> forall|interp: Interpretation| interpretation_well_formed(interp)
+    ensures accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
     let mut work: usize = 0;
-    check_dag_tautology_step_with_work(node, nodes, &mut work, work_limit)
+    check_dag_tautology_step_with_work::<D>(node, nodes, &mut work, work_limit)
 }
 
 proof fn replayed_conclusion_has_source_target_context_split(
@@ -14236,9 +14302,11 @@ fn check_dag_structure_with_work(
                 None => false,
             }
 {
+    hide(valid_clause_symmetry);
     // This bounded pass checks global shape and budgets only. Local inference
-    // replay belongs to validate_dag_node, where each node receives its share
-    // of the certifier's replay budget.
+    // replay belongs to validate_dag_node under the shared cumulative meter.
+    // Symmetry's checked result/work bound suffice here; its clause relation
+    // need not expand into every unrelated node branch of this proof.
     if dag.nodes.len() > node_limit || dag.input_clauses.len() > node_limit {
         return DagVerdict::Rejected;
     }
@@ -14678,7 +14746,7 @@ fn check_dag_structure(dag: &ProofDag, node_limit: usize, literal_limit: usize)
 }
 
 /// Check one node with a postcondition that survives loop boundaries.
-fn validate_dag_node_with_work(
+fn validate_dag_node_with_work<D>(
     dag: &ProofDag,
     index: usize,
     work: &mut usize,
@@ -14686,7 +14754,7 @@ fn validate_dag_node_with_work(
 ) -> (ok: bool)
     requires index < dag.nodes.len(), *old(work) <= work_limit,
     ensures *final(work) <= work_limit,
-        ok ==> validated_dag_node(*dag, index as int),
+        ok ==> validated_dag_node::<D>(*dag, index as int),
 {
     let node = &dag.nodes[index];
     let mut parent: usize = 0;
@@ -14736,111 +14804,111 @@ fn validate_dag_node_with_work(
         ProofNodeKind::Superposition => {
         if node.parents.len() != 2 { return false; }
         if !charge_clause_structure(&node.clause, work, work_limit) { return false; }
-        check_dag_superposition_step_with_work(node, &dag.nodes, work, work_limit)
+        check_dag_superposition_step_with_work::<D>(node, &dag.nodes, work, work_limit)
         },
         ProofNodeKind::Resolution(_, _) => {
         if node.parents.len() != 2 { return false; }
         if !charge_clause_structure(&node.clause, work, work_limit) { return false; }
-        check_dag_resolution_step_with_work(node, &dag.nodes, work, work_limit)
+        check_dag_resolution_step_with_work::<D>(node, &dag.nodes, work, work_limit)
         },
         ProofNodeKind::ExactResolution(_, _) => {
         if node.parents.len() != 2 { return false; }
         if !charge_clause_structure(&node.clause, work, work_limit) { return false; }
-        check_dag_exact_resolution_step_with_work(node, &dag.nodes, work, work_limit)
+        check_dag_exact_resolution_step_with_work::<D>(node, &dag.nodes, work, work_limit)
         },
         ProofNodeKind::FirstOrderResolution => {
         if node.parents.len() != 2 { return false; }
         if !charge_clause_structure(&node.clause, work, work_limit) { return false; }
-        check_dag_first_order_resolution_step_with_work(node, &dag.nodes, work, work_limit)
+        check_dag_first_order_resolution_step_with_work::<D>(node, &dag.nodes, work, work_limit)
         },
         ProofNodeKind::EqualityResolution => {
         if node.parents.len() != 1 { return false; }
         if !charge_clause_structure(&node.clause, work, work_limit) { return false; }
-        check_dag_equality_resolution_step_with_work(node, &dag.nodes, work, work_limit)
+        check_dag_equality_resolution_step_with_work::<D>(node, &dag.nodes, work, work_limit)
         },
         ProofNodeKind::Factoring => {
         if node.parents.len() != 1 { return false; }
         if !charge_clause_structure(&node.clause, work, work_limit) { return false; }
-        check_dag_factoring_step_with_work(node, &dag.nodes, work, work_limit)
+        check_dag_factoring_step_with_work::<D>(node, &dag.nodes, work, work_limit)
         },
         ProofNodeKind::EqualityFactoring => {
         if node.parents.len() != 1 { return false; }
         if !charge_clause_structure(&node.clause, work, work_limit) { return false; }
-        check_dag_equality_factoring_step_with_work(node, &dag.nodes, work, work_limit)
+        check_dag_equality_factoring_step_with_work::<D>(node, &dag.nodes, work, work_limit)
         },
         ProofNodeKind::SubsumptionResolution => {
         if node.parents.len() != 2 { return false; }
         if !charge_clause_structure(&node.clause, work, work_limit) { return false; }
-        check_dag_subsumption_resolution_step_with_work(node, &dag.nodes, work, work_limit)
+        check_dag_subsumption_resolution_step_with_work::<D>(node, &dag.nodes, work, work_limit)
         },
         ProofNodeKind::Weakening => {
         if node.parents.len() != 1 { return false; }
         if !charge_clause_structure(&node.clause, work, work_limit) { return false; }
-        check_dag_weakening_step_with_work(node, &dag.nodes, work, work_limit)
+        check_dag_weakening_step_with_work::<D>(node, &dag.nodes, work, work_limit)
         },
         ProofNodeKind::Demodulation => {
         if node.parents.len() != 2 { return false; }
         if !charge_clause_structure(&node.clause, work, work_limit) { return false; }
-        check_dag_demodulation_step_with_work(node, &dag.nodes, work, work_limit)
+        check_dag_demodulation_step_with_work::<D>(node, &dag.nodes, work, work_limit)
         },
         ProofNodeKind::Instantiation => {
         if node.parents.len() != 1 { return false; }
         if !charge_clause_structure(&node.clause, work, work_limit) { return false; }
-        check_dag_instantiation_step_with_work(node, &dag.nodes, work, work_limit)
+        check_dag_instantiation_step_with_work::<D>(node, &dag.nodes, work, work_limit)
         },
         ProofNodeKind::Condensation => {
         if node.parents.len() != 1 { return false; }
         if !charge_clause_structure(&node.clause, work, work_limit) { return false; }
-        check_dag_condensation_step_with_work(node, &dag.nodes, work, work_limit)
+        check_dag_condensation_step_with_work::<D>(node, &dag.nodes, work, work_limit)
         },
         ProofNodeKind::Reflexivity => {
         if node.parents.len() > 1 { return false; }
         if !charge_clause_structure(&node.clause, work, work_limit) { return false; }
-        check_dag_reflexivity_step_with_work(node, &dag.nodes, work, work_limit)
+        check_dag_reflexivity_step_with_work::<D>(node, &dag.nodes, work, work_limit)
         },
         ProofNodeKind::Transitivity => {
         if node.parents.len() != 2 { return false; }
         if !charge_clause_structure(&node.clause, work, work_limit) { return false; }
-        check_dag_transitivity_step_with_work(node, &dag.nodes, work, work_limit)
+        check_dag_transitivity_step_with_work::<D>(node, &dag.nodes, work, work_limit)
         },
         ProofNodeKind::Symmetry => {
         if node.parents.len() != 1 { return false; }
         if !charge_clause_structure(&node.clause, work, work_limit) { return false; }
-        check_dag_symmetry_step_with_work(node, &dag.nodes, work, work_limit)
+        check_dag_symmetry_step_with_work::<D>(node, &dag.nodes, work, work_limit)
         },
         ProofNodeKind::ExcludedMiddle => {
         if node.parents.len() > 1 { return false; }
         if !charge_clause_structure(&node.clause, work, work_limit) { return false; }
-        check_dag_excluded_middle_step_with_work(node, &dag.nodes, work, work_limit)
+        check_dag_excluded_middle_step_with_work::<D>(node, &dag.nodes, work, work_limit)
         },
         ProofNodeKind::Congruence => {
         if node.parents.len() != 1 { return false; }
         if !charge_clause_structure(&node.clause, work, work_limit) { return false; }
-        check_dag_congruence_step_with_work(node, &dag.nodes, work, work_limit)
+        check_dag_congruence_step_with_work::<D>(node, &dag.nodes, work, work_limit)
         },
         ProofNodeKind::Tautology => {
         if node.parents.len() > 1 { return false; }
         if !charge_clause_structure(&node.clause, work, work_limit) { return false; }
-        check_dag_tautology_step_with_work(node, &dag.nodes, work, work_limit)
+        check_dag_tautology_step_with_work::<D>(node, &dag.nodes, work, work_limit)
         },
         ProofNodeKind::Unsupported => false,
     }
 }
 
-fn validate_dag_node(dag: &ProofDag, index: usize, work_limit: usize) -> (ok: bool)
+fn validate_dag_node<D>(dag: &ProofDag, index: usize, work_limit: usize) -> (ok: bool)
     requires index < dag.nodes.len(),
-    ensures ok ==> validated_dag_node(*dag, index as int),
+    ensures ok ==> validated_dag_node::<D>(*dag, index as int),
 {
     let mut work: usize = 0;
-    validate_dag_node_with_work(dag, index, &mut work, work_limit)
+    validate_dag_node_with_work::<D>(dag, index, &mut work, work_limit)
 }
 
-proof fn validated_dag_has_no_model(dag: ProofDag)
+proof fn validated_dag_has_no_model<D>(dag: ProofDag)
     requires dag_proves_empty(dag),
-        forall|i: int| 0 <= i < dag.nodes@.len() ==> validated_dag_node(dag, i),
-    ensures dag_inputs_unsatisfiable(dag),
+        forall|i: int| 0 <= i < dag.nodes@.len() ==> validated_dag_node::<D>(dag, i),
+    ensures dag_inputs_unsatisfiable::<D>(dag),
 {
-    assert forall|interp: Interpretation| interpretation_well_formed(interp)
+    assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
         && (forall|i: int| 0 <= i < dag.input_clauses@.len()
             ==> clause_valid(view_clause(dag.input_clauses@[i]), interp))
         implies false by {
@@ -14849,17 +14917,17 @@ proof fn validated_dag_has_no_model(dag: ProofDag)
                     && input_leaf_is_validated(dag.nodes@[i], dag.input_clauses@)
                 || supported_inference(dag.nodes@[i].kind)
                     && local_node_entails_from_parents(dag.nodes@[i], dag.nodes@, interp)) by {
-            assert(validated_dag_node(dag, i));
+            assert(validated_dag_node::<D>(dag, i));
         }
         assert forall|i: int, j: int| 0 <= i < dag.nodes@.len()
             && 0 <= j < dag.nodes@[i].parents@.len()
             implies dag.nodes@[i].parents@[j] < i as usize by {
-            assert(validated_dag_node(dag, i));
+            assert(validated_dag_node::<D>(dag, i));
         }
         proof_dag_nodes_follow_from_local_rule_soundness(
             dag.nodes@, dag.input_clauses@, interp, dag.nodes@.len(),
         );
-        let element = choose|element: int| interp.domain.contains(element);
+        let element = choose|element: D| interp.domain.contains(element);
         let valuation = Valuation { values: IMap::total(|v: u64| element) };
         assert(valuation.values.is_full());
         assert forall|v: u64| interp.domain.contains(valuation.values[v]) by {
@@ -14873,7 +14941,7 @@ proof fn validated_dag_has_no_model(dag: ProofDag)
 
 /// Certification is relative to the supplied finite input clause set. No
 /// interpretation or semantic validity decision is an executable argument.
-fn certify_dag_with_work(
+fn certify_dag_with_work<D>(
     dag: &ProofDag,
     node_limit: usize,
     work: &mut usize,
@@ -14881,7 +14949,7 @@ fn certify_dag_with_work(
 ) -> (verdict: DagVerdict)
     requires *old(work) <= work_limit,
     ensures *final(work) <= work_limit,
-        verdict == DagVerdict::Certified ==> dag_inputs_unsatisfiable(*dag),
+        verdict == DagVerdict::Certified ==> dag_inputs_unsatisfiable::<D>(*dag),
 {
     if dag.nodes.len() == 0 || dag.root >= dag.nodes.len() { return DagVerdict::Rejected; }
     if dag.nodes.len() > node_limit || dag.input_clauses.len() > node_limit {
@@ -14907,24 +14975,24 @@ fn certify_dag_with_work(
     while i < dag.nodes.len()
         invariant i <= dag.nodes.len(), dag_proves_empty(*dag),
             *work <= work_limit,
-            forall|j: int| 0 <= j < i as int ==> validated_dag_node(*dag, j),
+            forall|j: int| 0 <= j < i as int ==> validated_dag_node::<D>(*dag, j),
         decreases dag.nodes.len() - i
     {
         if !consume_work(work, work_limit) { return DagVerdict::Unknown; }
-        if !validate_dag_node_with_work(dag, i, work, work_limit) {
+        if !validate_dag_node_with_work::<D>(dag, i, work, work_limit) {
             return DagVerdict::Unknown;
         }
         i += 1;
     }
-    proof { validated_dag_has_no_model(*dag); }
+    proof { validated_dag_has_no_model::<D>(*dag); }
     DagVerdict::Certified
 }
 
-fn certify_dag(dag: &ProofDag, node_limit: usize, work_limit: usize) -> (verdict: DagVerdict)
-    ensures verdict == DagVerdict::Certified ==> dag_inputs_unsatisfiable(*dag),
+fn certify_dag<D>(dag: &ProofDag, node_limit: usize, work_limit: usize) -> (verdict: DagVerdict)
+    ensures verdict == DagVerdict::Certified ==> dag_inputs_unsatisfiable::<D>(*dag),
 {
     let mut work: usize = 0;
-    certify_dag_with_work(dag, node_limit, &mut work, work_limit)
+    certify_dag_with_work::<D>(dag, node_limit, &mut work, work_limit)
 }
 
 /// Require the proof to contain exactly the root's backward dependency closure.
@@ -15005,14 +15073,14 @@ fn check_root_ancestor_closure(dag: &ProofDag, work_limit: usize) -> (closed: Op
     check_root_ancestor_closure_with_work(dag, &mut work, work_limit)
 }
 
-fn executable_dag_certification_examples() -> bool {
+fn executable_dag_certification_examples<D>() -> bool {
     let mut dag = ProofDag {
         nodes: vec![ProofNode { id: 1, clause: ExecClause { literals: Vec::new() },
             kind: ProofNodeKind::Input, parents: Vec::new(), step: None, res_step: None, eq_step: None, fact_step: None, eq_fact_step: None, sub_step: None, weaken_step: None, demod_step: None, inst_step: None, cond_step: None }],
         input_clauses: vec![ExecClause { literals: Vec::new() }],
         root: 0,
     };
-    if certify_dag(&dag, 10, 1000) != DagVerdict::Certified {
+    if certify_dag::<D>(&dag, 10, 1000) != DagVerdict::Certified {
         return false;
     }
     if check_root_ancestor_closure(&dag, 2) != None
@@ -15034,58 +15102,58 @@ fn executable_dag_certification_examples() -> bool {
     ];
     dag.input_clauses = vec![positive, negative];
     dag.root = 2;
-    if certify_dag(&dag, 10, 1000) != DagVerdict::Certified { return false; }
+    if certify_dag::<D>(&dag, 10, 1000) != DagVerdict::Certified { return false; }
     // Node IDs are producer-facing identities; duplicate IDs must fail closed
     // even when the vector-index parent graph itself is otherwise valid.
     dag.nodes[1].id = dag.nodes[0].id;
-    if certify_dag(&dag, 10, 1000) != DagVerdict::Rejected { return false; }
+    if certify_dag::<D>(&dag, 10, 1000) != DagVerdict::Rejected { return false; }
     dag.nodes[1].id = 11;
-    if certify_dag(&dag, 10, 1000) != DagVerdict::Certified { return false; }
-    if certify_dag(&dag, 10, 2) == DagVerdict::Certified { return false; }
+    if certify_dag::<D>(&dag, 10, 1000) != DagVerdict::Certified { return false; }
+    if certify_dag::<D>(&dag, 10, 2) == DagVerdict::Certified { return false; }
     dag.nodes.push(ProofNode { id: 2, clause: resolution_unit(17, true),
         kind: ProofNodeKind::Input, parents: Vec::new(), step: None, res_step: None, eq_step: None, fact_step: None, eq_fact_step: None, sub_step: None, weaken_step: None, demod_step: None, inst_step: None, cond_step: None });
     dag.input_clauses.push(resolution_unit(17, true));
-    if certify_dag(&dag, 10, 1000) != DagVerdict::Rejected { return false; }
+    if certify_dag::<D>(&dag, 10, 1000) != DagVerdict::Rejected { return false; }
     dag.nodes.pop();
     dag.input_clauses.pop();
-    if certify_dag(&dag, 10, 1000) != DagVerdict::Certified { return false; }
+    if certify_dag::<D>(&dag, 10, 1000) != DagVerdict::Certified { return false; }
     dag.nodes = vec![ProofNode { id: 1, clause: ExecClause { literals: Vec::new() },
         kind: ProofNodeKind::Input, parents: Vec::new(), step: None, res_step: None, eq_step: None, fact_step: None, eq_fact_step: None, sub_step: None, weaken_step: None, demod_step: None, inst_step: None, cond_step: None }];
     dag.input_clauses = vec![ExecClause { literals: Vec::new() }];
     dag.root = 0;
     if check_root_ancestor_closure(&dag, 0) != None { return false; }
-    if certify_dag(&dag, 0, 1000) == DagVerdict::Certified
-        || certify_dag(&dag, 10, 0) == DagVerdict::Certified {
+    if certify_dag::<D>(&dag, 0, 1000) == DagVerdict::Certified
+        || certify_dag::<D>(&dag, 10, 0) == DagVerdict::Certified {
         return false;
     }
     dag.input_clauses = Vec::new();
-    if certify_dag(&dag, 10, 1000) == DagVerdict::Certified {
+    if certify_dag::<D>(&dag, 10, 1000) == DagVerdict::Certified {
         return false;
     }
     dag.input_clauses = vec![ExecClause { literals: Vec::new() }];
     dag.nodes[0].parents = vec![0usize];
-    if certify_dag(&dag, 10, 1000) == DagVerdict::Certified {
+    if certify_dag::<D>(&dag, 10, 1000) == DagVerdict::Certified {
         return false;
     }
     dag.nodes[0].parents = Vec::new();
     dag.nodes[0].kind = ProofNodeKind::Unsupported;
-    if certify_dag(&dag, 10, 1000) == DagVerdict::Certified {
+    if certify_dag::<D>(&dag, 10, 1000) == DagVerdict::Certified {
         return false;
     }
     dag.nodes[0].kind = ProofNodeKind::Input;
     dag.nodes[0].clause.literals = vec![ExecLiteral {
         positive: true, atom: ExecAtom::Pred0(1),
     }];
-    if certify_dag(&dag, 10, 1000) == DagVerdict::Certified { return false; }
+    if certify_dag::<D>(&dag, 10, 1000) == DagVerdict::Certified { return false; }
     dag.nodes[0].clause.literals = Vec::new();
     dag.root = 1;
-    if certify_dag(&dag, 10, 1000) == DagVerdict::Certified {
+    if certify_dag::<D>(&dag, 10, 1000) == DagVerdict::Certified {
         return false;
     }
     true
 }
 
-fn executable_dag_global_work_budget_example() -> bool
+fn executable_dag_global_work_budget_example<D>() -> bool
 {
     let positive = resolution_unit(17, true);
     let negative = resolution_unit(17, false);
@@ -15169,7 +15237,7 @@ fn executable_dag_global_work_budget_example() -> bool
         decreases dag.nodes.len() - index,
     {
         if !consume_work(&mut measured_work, 100_000)
-            || !validate_dag_node_with_work(&dag, index, &mut measured_work, 100_000)
+            || !validate_dag_node_with_work::<D>(&dag, index, &mut measured_work, 100_000)
         {
             return false;
         }
@@ -15178,16 +15246,16 @@ fn executable_dag_global_work_budget_example() -> bool
     if measured_work == 0 { return false; }
     let exact_limit = measured_work;
     let mut exact_work: usize = 0;
-    let exact = certify_dag_with_work(&dag, 10, &mut exact_work, exact_limit);
+    let exact = certify_dag_with_work::<D>(&dag, 10, &mut exact_work, exact_limit);
     let mut short_work: usize = 0;
-    let short = certify_dag_with_work(&dag, 10, &mut short_work, exact_limit - 1);
+    let short = certify_dag_with_work::<D>(&dag, 10, &mut short_work, exact_limit - 1);
     exact == DagVerdict::Certified
         && exact_work == exact_limit
         && short != DagVerdict::Certified
         && short_work == exact_limit - 1
 }
 
-fn executable_input_leaf_comparison_budget_example() -> bool {
+fn executable_input_leaf_comparison_budget_example<D>() -> bool {
     let accepted = resolution_unit(9, true);
     let empty = ExecClause { literals: Vec::new() };
     let dag = ProofDag {
@@ -15208,12 +15276,12 @@ fn executable_input_leaf_comparison_budget_example() -> bool {
     // Two failed comparisons and a matching third candidate charge one
     // candidate and both one-literal clauses: 3 * 5 = 15. Without the repeated
     // node charge, that scan would fit in 9.
-    let node_cutoff = !validate_dag_node(&dag, 0, 14) && validate_dag_node(&dag, 0, 15);
+    let node_cutoff = !validate_dag_node::<D>(&dag, 0, 14) && validate_dag_node::<D>(&dag, 0, 15);
     if !node_cutoff { return false; }
     check_dag_structure(&dag, 10, 1000) == DagVerdict::Unknown
 }
 
-fn executable_nullary_resolution_examples() -> bool {
+fn executable_nullary_resolution_examples<D>() -> bool {
     let positive = ExecClause { literals: vec![ExecLiteral {
         positive: true, atom: ExecAtom::Pred0(9),
     }] };
@@ -15221,29 +15289,29 @@ fn executable_nullary_resolution_examples() -> bool {
         positive: false, atom: ExecAtom::Pred0(9),
     }] };
     let empty = ExecClause { literals: Vec::new() };
-    if !check_nullary_resolution(&positive, &negative, 0, 0, &empty, 100) {
+    if !check_nullary_resolution::<D>(&positive, &negative, 0, 0, &empty, 100) {
         return false;
     }
     let wrong_pivot = ExecClause { literals: vec![ExecLiteral {
         positive: false, atom: ExecAtom::Pred0(10),
     }] };
-    if check_nullary_resolution(&positive, &wrong_pivot, 0, 0, &empty, 100) {
+    if check_nullary_resolution::<D>(&positive, &wrong_pivot, 0, 0, &empty, 100) {
         return false;
     }
     let wrong_conclusion = ExecClause { literals: vec![ExecLiteral {
         positive: true, atom: ExecAtom::Pred0(9),
     }] };
-    if check_nullary_resolution(&positive, &negative, 0, 0, &wrong_conclusion, 100) {
+    if check_nullary_resolution::<D>(&positive, &negative, 0, 0, &wrong_conclusion, 100) {
         return false;
     }
     let out_of_range = ExecClause { literals: Vec::new() };
-    if check_nullary_resolution(&positive, &negative, 1, 0, &out_of_range, 100) {
+    if check_nullary_resolution::<D>(&positive, &negative, 1, 0, &out_of_range, 100) {
         return false;
     }
     true
 }
 
-fn executable_first_order_resolution_examples() -> bool {
+fn executable_first_order_resolution_examples<D>() -> bool {
     // left: p(X) | q(X)
     let left = ExecClause { literals: vec![
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Var(7))) },
@@ -15269,7 +15337,7 @@ fn executable_first_order_resolution_examples() -> bool {
         right_pivot: 0,
         conclusion: conclusion,
     };
-    if !check_first_order_resolution_and_replay(&cert, 1000) {
+    if !check_first_order_resolution_and_replay::<D>(&cert, 1000) {
         return false;
     }
 
@@ -15306,7 +15374,7 @@ fn executable_first_order_resolution_examples() -> bool {
             atom: ExecAtom::Pred1(2, Box::new(ExecTerm::Const(1))),
         }] },
     };
-    if !check_first_order_resolution_and_replay(&symmetric_cert, 1000) {
+    if !check_first_order_resolution_and_replay::<D>(&symmetric_cert, 1000) {
         return false;
     }
     let mut forged_symmetric = symmetric_cert;
@@ -15314,7 +15382,7 @@ fn executable_first_order_resolution_examples() -> bool {
         ExecTerm::Const(2),
         ExecTerm::App1(1, Box::new(ExecTerm::Const(1))),
     );
-    if check_first_order_resolution_and_replay(&forged_symmetric, 1000) {
+    if check_first_order_resolution_and_replay::<D>(&forged_symmetric, 1000) {
         return false;
     }
 
@@ -15323,7 +15391,7 @@ fn executable_first_order_resolution_examples() -> bool {
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(2, Box::new(ExecTerm::Const(99))) },
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(3, Box::new(ExecTerm::Const(2))) },
     ] };
-    if check_first_order_resolution_and_replay(&cert, 1000) {
+    if check_first_order_resolution_and_replay::<D>(&cert, 1000) {
         return false;
     }
 
@@ -15333,14 +15401,14 @@ fn executable_first_order_resolution_examples() -> bool {
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(3, Box::new(ExecTerm::Const(2))) },
     ] };
     cert.right.literals[0].atom = ExecAtom::Pred1(99, Box::new(ExecTerm::Const(1)));
-    if check_first_order_resolution_and_replay(&cert, 1000) {
+    if check_first_order_resolution_and_replay::<D>(&cert, 1000) {
         return false;
     }
 
     // Wrong polarity (right pivot positive) fails closed.
     cert.right.literals[0].atom = ExecAtom::Pred1(1, Box::new(ExecTerm::Const(1)));
     cert.right.literals[0].positive = true;
-    if check_first_order_resolution_and_replay(&cert, 1000) {
+    if check_first_order_resolution_and_replay::<D>(&cert, 1000) {
         return false;
     }
 
@@ -15358,7 +15426,7 @@ fn resolution_pair(p: u64, positive: bool, q: u64) -> ExecClause {
     ] }
 }
 
-fn executable_resolution_chain_examples() -> bool {
+fn executable_resolution_chain_examples<D>() -> bool {
     // p | q, ~p, ~q -> q -> empty. The first pivot is not a unit parent.
     let mut dag = ProofDag {
         nodes: vec![
@@ -15376,15 +15444,15 @@ fn executable_resolution_chain_examples() -> bool {
         input_clauses: vec![resolution_pair(9, true, 10), resolution_unit(9, false),
             resolution_unit(10, false)], root: 4,
     };
-    if certify_dag(&dag, 10, 10000) != DagVerdict::Certified { return false; }
+    if certify_dag::<D>(&dag, 10, 10000) != DagVerdict::Certified { return false; }
     // Omitting the surviving context must not certify, even with an empty root.
     dag.nodes[3].clause = ExecClause { literals: Vec::new() };
-    if certify_dag(&dag, 10, 10000) == DagVerdict::Certified { return false; }
+    if certify_dag::<D>(&dag, 10, 10000) == DagVerdict::Certified { return false; }
     let left = resolution_pair(9, true, 9);
     let right = resolution_unit(9, false);
     let empty = ExecClause { literals: Vec::new() };
-    if check_nullary_resolution(&left, &right, 0, 0, &empty, 1000) { return false; }
-    check_nullary_resolution(&left, &right, 1, 0, &resolution_unit(9, true), 1000)
+    if check_nullary_resolution::<D>(&left, &right, 0, 0, &empty, 1000) { return false; }
+    check_nullary_resolution::<D>(&left, &right, 1, 0, &resolution_unit(9, true), 1000)
 }
 
 fn exact_symmetric_resolution_left() -> ExecClause {
@@ -15405,7 +15473,7 @@ fn exact_symmetric_resolution_right() -> ExecClause {
     }
 }
 
-fn executable_resolution_dag_examples() -> bool {
+fn executable_resolution_dag_examples<D>() -> bool {
     let mut dag = ProofDag {
         nodes: vec![
             ProofNode { id: 1, clause: resolution_unit(9, true), kind: ProofNodeKind::Input,
@@ -15417,32 +15485,32 @@ fn executable_resolution_dag_examples() -> bool {
         ],
         input_clauses: vec![resolution_unit(9, true), resolution_unit(9, false)], root: 2,
     };
-    if certify_dag(&dag, 10, 10000) != DagVerdict::Certified { return false; }
+    if certify_dag::<D>(&dag, 10, 10000) != DagVerdict::Certified { return false; }
     dag.nodes[2].kind = ProofNodeKind::Resolution(1, 0);
-    if certify_dag(&dag, 10, 10000) == DagVerdict::Certified { return false; }
+    if certify_dag::<D>(&dag, 10, 10000) == DagVerdict::Certified { return false; }
     dag.nodes[2].kind = ProofNodeKind::Resolution(0, 0);
     dag.nodes[1].clause = resolution_unit(10, false);
     dag.input_clauses[1] = resolution_unit(10, false);
-    if certify_dag(&dag, 10, 10000) == DagVerdict::Certified { return false; }
+    if certify_dag::<D>(&dag, 10, 10000) == DagVerdict::Certified { return false; }
     dag.nodes[1].clause = resolution_unit(9, false);
     dag.input_clauses[1] = resolution_unit(9, false);
     dag.nodes[2].parents = vec![1usize, 0usize];
-    if certify_dag(&dag, 10, 10000) == DagVerdict::Certified { return false; }
+    if certify_dag::<D>(&dag, 10, 10000) == DagVerdict::Certified { return false; }
     dag.nodes[2].parents = vec![0usize, 2usize];
-    if certify_dag(&dag, 10, 10000) == DagVerdict::Certified { return false; }
+    if certify_dag::<D>(&dag, 10, 10000) == DagVerdict::Certified { return false; }
     dag.nodes[2].parents = vec![0usize, 1usize];
-    if certify_dag(&dag, 10, 0) == DagVerdict::Certified { return false; }
-    if certify_dag(&dag, 10, 10000) != DagVerdict::Certified { return false; }
+    if certify_dag::<D>(&dag, 10, 0) == DagVerdict::Certified { return false; }
+    if certify_dag::<D>(&dag, 10, 10000) != DagVerdict::Certified { return false; }
 
     let left = exact_symmetric_resolution_left();
     let right = exact_symmetric_resolution_right();
     let empty = ExecClause { literals: Vec::new() };
-    if !check_exact_resolution(&left, &right, 0, 0, &empty, 10000) { return false; }
+    if !check_exact_resolution::<D>(&left, &right, 0, 0, &empty, 10000) { return false; }
     let wrong_right = ExecClause { literals: vec![ExecLiteral {
         positive: false,
         atom: ExecAtom::Eq(ExecTerm::Const(3), ExecTerm::Const(1)),
     }] };
-    if check_exact_resolution(&left, &wrong_right, 0, 0, &empty, 10000) { return false; }
+    if check_exact_resolution::<D>(&left, &wrong_right, 0, 0, &empty, 10000) { return false; }
     let symmetric_dag = ProofDag {
         nodes: vec![
             ProofNode { id: 1, clause: exact_symmetric_resolution_left(), kind: ProofNodeKind::Input,
@@ -15455,7 +15523,7 @@ fn executable_resolution_dag_examples() -> bool {
         input_clauses: vec![exact_symmetric_resolution_left(), exact_symmetric_resolution_right()],
         root: 2,
     };
-    certify_dag(&symmetric_dag, 10, 10000) == DagVerdict::Certified
+    certify_dag::<D>(&symmetric_dag, 10, 10000) == DagVerdict::Certified
 }
 
 fn res_fo_in1() -> ExecClause {
@@ -15523,7 +15591,7 @@ fn first_order_symmetric_resolution_negative_fact() -> ExecClause {
     }] }
 }
 
-fn executable_first_order_resolution_dag_examples() -> bool {
+fn executable_first_order_resolution_dag_examples<D>() -> bool {
     let cert = FirstOrderResolutionCertificate {
         left: res_fo_in1(),
         right: res_fo_in2(),
@@ -15551,7 +15619,7 @@ fn executable_first_order_resolution_dag_examples() -> bool {
         input_clauses: vec![res_fo_in1(), res_fo_in2(), res_fo_in3()],
         root: 4,
     };
-    if certify_dag(&dag, 10, 10000) != DagVerdict::Certified { return false; }
+    if certify_dag::<D>(&dag, 10, 10000) != DagVerdict::Certified { return false; }
 
     let symmetric_empty = ExecClause { literals: Vec::new() };
     let symmetric_cert = FirstOrderResolutionCertificate {
@@ -15584,7 +15652,7 @@ fn executable_first_order_resolution_dag_examples() -> bool {
         ],
         root: 4,
     };
-    certify_dag(&symmetric_dag, 10, 10000) == DagVerdict::Certified
+    certify_dag::<D>(&symmetric_dag, 10, 10000) == DagVerdict::Certified
 }
 
 fn eq_res_in1() -> ExecClause {
@@ -15606,14 +15674,14 @@ fn eq_res_n3() -> ExecClause {
     ] }
 }
 
-fn executable_equality_resolution_examples() -> bool {
+fn executable_equality_resolution_examples<D>() -> bool {
     let cert = EqualityResolutionCertificate {
         clause: eq_res_in1(),
         pivot: 0,
         unifier: vec![ExecBinding { variable: 7, replacement: ExecTerm::Const(1) }],
         conclusion: eq_res_n3(),
     };
-    if !check_equality_resolution_and_replay(&cert, 1000) {
+    if !check_equality_resolution_and_replay::<D>(&cert, 1000) {
         return false;
     }
 
@@ -15626,7 +15694,7 @@ fn executable_equality_resolution_examples() -> bool {
             ExecLiteral { positive: true, atom: ExecAtom::Pred1(2, Box::new(ExecTerm::Const(99))) },
         ] },
     };
-    if check_equality_resolution_and_replay(&forged_cert, 1000) {
+    if check_equality_resolution_and_replay::<D>(&forged_cert, 1000) {
         return false;
     }
 
@@ -15641,7 +15709,7 @@ fn executable_equality_resolution_examples() -> bool {
         unifier: vec![ExecBinding { variable: 7, replacement: ExecTerm::Const(1) }],
         conclusion: eq_res_n3(),
     };
-    if check_equality_resolution_and_replay(&pos_cert, 1000) {
+    if check_equality_resolution_and_replay::<D>(&pos_cert, 1000) {
         return false;
     }
 
@@ -15656,7 +15724,7 @@ fn executable_equality_resolution_examples() -> bool {
         unifier: vec![ExecBinding { variable: 7, replacement: ExecTerm::Const(1) }],
         conclusion: eq_res_n3(),
     };
-    if check_equality_resolution_and_replay(&pred_cert, 1000) {
+    if check_equality_resolution_and_replay::<D>(&pred_cert, 1000) {
         return false;
     }
 
@@ -15667,14 +15735,14 @@ fn executable_equality_resolution_examples() -> bool {
         unifier: vec![ExecBinding { variable: 7, replacement: ExecTerm::Const(99) }],
         conclusion: eq_res_n3(),
     };
-    if check_equality_resolution_and_replay(&non_unifying_cert, 1000) {
+    if check_equality_resolution_and_replay::<D>(&non_unifying_cert, 1000) {
         return false;
     }
 
     true
 }
 
-fn executable_equality_resolution_dag_examples() -> bool {
+fn executable_equality_resolution_dag_examples<D>() -> bool {
     let cert = EqualityResolutionCertificate {
         clause: eq_res_in1(),
         pivot: 0,
@@ -15696,7 +15764,7 @@ fn executable_equality_resolution_dag_examples() -> bool {
         input_clauses: vec![eq_res_in1(), eq_res_in2()],
         root: 3,
     };
-    certify_dag(&dag, 10, 10000) == DagVerdict::Certified
+    certify_dag::<D>(&dag, 10, 10000) == DagVerdict::Certified
 }
 
 fn fact_in1() -> ExecClause {
@@ -15714,7 +15782,7 @@ fn fact_n2() -> ExecClause {
     ] }
 }
 
-fn executable_clause_factoring_examples() -> bool {
+fn executable_clause_factoring_examples<D>() -> bool {
     let cert = ClauseFactoringCertificate {
         clause: fact_in1(),
         first: 0,
@@ -15722,7 +15790,7 @@ fn executable_clause_factoring_examples() -> bool {
         unifier: vec![ExecBinding { variable: 7, replacement: ExecTerm::Const(1) }],
         conclusion: fact_n2(),
     };
-    if !check_clause_factoring_and_replay(&cert, 1000) {
+    if !check_clause_factoring_and_replay::<D>(&cert, 1000) {
         return false;
     }
 
@@ -15737,7 +15805,7 @@ fn executable_clause_factoring_examples() -> bool {
             ExecLiteral { positive: true, atom: ExecAtom::Pred1(2, Box::new(ExecTerm::Const(1))) },
         ] },
     };
-    if check_clause_factoring_and_replay(&forged_cert, 1000) {
+    if check_clause_factoring_and_replay::<D>(&forged_cert, 1000) {
         return false;
     }
 
@@ -15754,7 +15822,7 @@ fn executable_clause_factoring_examples() -> bool {
         unifier: vec![ExecBinding { variable: 7, replacement: ExecTerm::Const(1) }],
         conclusion: fact_n2(),
     };
-    if check_clause_factoring_and_replay(&opp_cert, 1000) {
+    if check_clause_factoring_and_replay::<D>(&opp_cert, 1000) {
         return false;
     }
 
@@ -15771,7 +15839,7 @@ fn executable_clause_factoring_examples() -> bool {
         unifier: vec![ExecBinding { variable: 7, replacement: ExecTerm::Const(1) }],
         conclusion: fact_n2(),
     };
-    if check_clause_factoring_and_replay(&mismatch_cert, 1000) {
+    if check_clause_factoring_and_replay::<D>(&mismatch_cert, 1000) {
         return false;
     }
 
@@ -15783,7 +15851,7 @@ fn executable_clause_factoring_examples() -> bool {
         unifier: vec![ExecBinding { variable: 7, replacement: ExecTerm::Const(99) }],
         conclusion: fact_n2(),
     };
-    if check_clause_factoring_and_replay(&non_unifying_cert, 1000) {
+    if check_clause_factoring_and_replay::<D>(&non_unifying_cert, 1000) {
         return false;
     }
 
@@ -15802,7 +15870,7 @@ fn fact_in3() -> ExecClause {
     ] }
 }
 
-fn executable_clause_factoring_dag_examples() -> bool {
+fn executable_clause_factoring_dag_examples<D>() -> bool {
     let empty = ExecClause { literals: Vec::new() };
 
     let cert = ClauseFactoringCertificate {
@@ -15833,7 +15901,7 @@ fn executable_clause_factoring_dag_examples() -> bool {
         input_clauses: vec![fact_in1(), fact_in2(), fact_in3()],
         root: 5,
     };
-    certify_dag(&dag, 10, 10000) == DagVerdict::Certified
+    certify_dag::<D>(&dag, 10, 10000) == DagVerdict::Certified
 }
 
 fn eq_fact_in1() -> ExecClause {
@@ -15886,7 +15954,7 @@ fn executable_equality_factoring_pivot_work_meter_example() -> bool
     exact_ok && exact_work == 5 && short.is_none() && short_work == 4
 }
 
-fn executable_equality_factoring_examples() -> bool {
+fn executable_equality_factoring_examples<D>() -> bool {
     let cert = EqualityFactoringCertificate {
         clause: eq_fact_in1(),
         first: 0,
@@ -15894,7 +15962,7 @@ fn executable_equality_factoring_examples() -> bool {
         unifier: vec![ExecBinding { variable: 7, replacement: ExecTerm::Const(2) }],
         conclusion: eq_fact_n2(),
     };
-    if !check_equality_factoring_and_replay(&cert, 1000) {
+    if !check_equality_factoring_and_replay::<D>(&cert, 1000) {
         return false;
     }
 
@@ -15917,7 +15985,7 @@ fn executable_equality_factoring_examples() -> bool {
         unifier: vec![ExecBinding { variable: 7, replacement: ExecTerm::Const(2) }],
         conclusion: eq_fact_n2(),
     };
-    if check_equality_factoring_and_replay(&neg_cert, 1000) {
+    if check_equality_factoring_and_replay::<D>(&neg_cert, 1000) {
         return false;
     }
 
@@ -15940,7 +16008,7 @@ fn executable_equality_factoring_examples() -> bool {
         unifier: vec![ExecBinding { variable: 7, replacement: ExecTerm::Const(2) }],
         conclusion: eq_fact_n2(),
     };
-    if check_equality_factoring_and_replay(&mismatch_cert, 1000) {
+    if check_equality_factoring_and_replay::<D>(&mismatch_cert, 1000) {
         return false;
     }
 
@@ -15960,7 +16028,7 @@ fn executable_equality_factoring_examples() -> bool {
         unifier: vec![ExecBinding { variable: 7, replacement: ExecTerm::Const(2) }],
         conclusion: eq_fact_n2(),
     };
-    if check_equality_factoring_and_replay(&non_eq_cert, 1000) {
+    if check_equality_factoring_and_replay::<D>(&non_eq_cert, 1000) {
         return false;
     }
 
@@ -15972,7 +16040,7 @@ fn executable_equality_factoring_examples() -> bool {
         unifier: vec![ExecBinding { variable: 7, replacement: ExecTerm::Const(2) }],
         conclusion: eq_fact_n2(),
     };
-    if check_equality_factoring_and_replay(&out_of_order_cert, 1000) {
+    if check_equality_factoring_and_replay::<D>(&out_of_order_cert, 1000) {
         return false;
     }
 
@@ -16003,7 +16071,7 @@ fn eq_fact_in4() -> ExecClause {
     ] }
 }
 
-fn executable_equality_factoring_dag_examples() -> bool {
+fn executable_equality_factoring_dag_examples<D>() -> bool {
     let empty = ExecClause { literals: Vec::new() };
 
     let cert = EqualityFactoringCertificate {
@@ -16041,10 +16109,10 @@ fn executable_equality_factoring_dag_examples() -> bool {
         input_clauses: vec![eq_fact_in1(), eq_fact_in2(), eq_fact_in3(), eq_fact_in4()],
         root: 7,
     };
-    certify_dag(&dag, 10, 10000) == DagVerdict::Certified
+    certify_dag::<D>(&dag, 10, 10000) == DagVerdict::Certified
 }
 
-fn executable_dag_equality_factoring_shared_work_example() -> bool
+fn executable_dag_equality_factoring_shared_work_example<D>() -> bool
 {
     let certificate = EqualityFactoringCertificate {
         clause: eq_fact_in1(),
@@ -16095,7 +16163,7 @@ fn executable_dag_equality_factoring_shared_work_example() -> bool
     let mut measured_work: usize = 0;
     if !consume_work(&mut measured_work, 100_000)
         || !charge_clause_structure(&node.clause, &mut measured_work, 100_000)
-        || !check_dag_equality_factoring_step_with_work(
+        || !check_dag_equality_factoring_step_with_work::<D>(
             node, &dag.nodes, &mut measured_work, 100_000,
         )
     {
@@ -16104,9 +16172,9 @@ fn executable_dag_equality_factoring_shared_work_example() -> bool
     if measured_work == 0 { return false; }
     let exact_limit = measured_work;
     let mut exact_work: usize = 0;
-    let exact = validate_dag_node_with_work(&dag, 1, &mut exact_work, exact_limit);
+    let exact = validate_dag_node_with_work::<D>(&dag, 1, &mut exact_work, exact_limit);
     let mut short_work: usize = 0;
-    let short = validate_dag_node_with_work(&dag, 1, &mut short_work, exact_limit - 1);
+    let short = validate_dag_node_with_work::<D>(&dag, 1, &mut short_work, exact_limit - 1);
     exact && exact_work == exact_limit && !short && short_work == exact_limit - 1
 }
 
@@ -16144,7 +16212,7 @@ fn sub_res_concl() -> ExecClause {
     ] }
 }
 
-fn executable_subsumption_resolution_examples() -> bool {
+fn executable_subsumption_resolution_examples<D>() -> bool {
     let cert = SubsumptionResolutionCertificate {
         target: sub_res_in1(),
         active: sub_res_in2(),
@@ -16155,7 +16223,7 @@ fn executable_subsumption_resolution_examples() -> bool {
         matches: vec![0, 1],
         conclusion: sub_res_concl(),
     };
-    if !check_subsumption_resolution_and_replay(&cert, 1000) {
+    if !check_subsumption_resolution_and_replay::<D>(&cert, 1000) {
         return false;
     }
 
@@ -16173,7 +16241,7 @@ fn executable_subsumption_resolution_examples() -> bool {
             ExecLiteral { positive: true, atom: ExecAtom::Pred1(3, Box::new(ExecTerm::Const(1))) },
         ] },
     };
-    if check_subsumption_resolution_and_replay(&forged_cert, 1000) {
+    if check_subsumption_resolution_and_replay::<D>(&forged_cert, 1000) {
         return false;
     }
 
@@ -16190,7 +16258,7 @@ fn executable_subsumption_resolution_examples() -> bool {
             ExecLiteral { positive: true, atom: ExecAtom::Pred1(3, Box::new(ExecTerm::Const(1))) },
         ] },
     };
-    if check_subsumption_resolution_and_replay(&same_polarity_cert, 1000) {
+    if check_subsumption_resolution_and_replay::<D>(&same_polarity_cert, 1000) {
         return false;
     }
 
@@ -16209,7 +16277,7 @@ fn executable_subsumption_resolution_examples() -> bool {
         matches: vec![0, 1],
         conclusion: sub_res_concl(),
     };
-    if check_subsumption_resolution_and_replay(&atom_mismatch_cert, 1000) {
+    if check_subsumption_resolution_and_replay::<D>(&atom_mismatch_cert, 1000) {
         return false;
     }
 
@@ -16228,7 +16296,7 @@ fn executable_subsumption_resolution_examples() -> bool {
         matches: vec![0, 1],
         conclusion: sub_res_concl(),
     };
-    if check_subsumption_resolution_and_replay(&non_pivot_neg_cert, 1000) {
+    if check_subsumption_resolution_and_replay::<D>(&non_pivot_neg_cert, 1000) {
         return false;
     }
 
@@ -16247,7 +16315,7 @@ fn executable_subsumption_resolution_examples() -> bool {
         matches: vec![0, 1],
         conclusion: sub_res_concl(),
     };
-    if check_subsumption_resolution_and_replay(&non_pivot_mismatch_cert, 1000) {
+    if check_subsumption_resolution_and_replay::<D>(&non_pivot_mismatch_cert, 1000) {
         return false;
     }
 
@@ -16262,14 +16330,14 @@ fn executable_subsumption_resolution_examples() -> bool {
         matches: vec![0, 1],
         conclusion: sub_res_concl(),
     };
-    if check_subsumption_resolution_and_replay(&out_of_bounds_cert, 1000) {
+    if check_subsumption_resolution_and_replay::<D>(&out_of_bounds_cert, 1000) {
         return false;
     }
 
     true
 }
 
-fn executable_subsumption_resolution_dag_examples() -> bool {
+fn executable_subsumption_resolution_dag_examples<D>() -> bool {
     let empty = ExecClause { literals: Vec::new() };
 
     let cert = SubsumptionResolutionCertificate {
@@ -16305,7 +16373,7 @@ fn executable_subsumption_resolution_dag_examples() -> bool {
         input_clauses: vec![sub_res_in1(), sub_res_in2(), sub_res_in3(), sub_res_in4()],
         root: 6,
     };
-    certify_dag(&dag, 10, 10000) == DagVerdict::Certified
+    certify_dag::<D>(&dag, 10, 10000) == DagVerdict::Certified
 }
 
 fn weaken_in1() -> ExecClause {
@@ -16333,13 +16401,13 @@ fn weaken_concl() -> ExecClause {
     ] }
 }
 
-fn executable_weakening_examples() -> bool {
+fn executable_weakening_examples<D>() -> bool {
     let cert = WeakeningCertificate {
         parent: weaken_in1(),
         inclusions: vec![0],
         conclusion: weaken_concl(),
     };
-    if !check_weakening_and_replay(&cert, 1000) {
+    if !check_weakening_and_replay::<D>(&cert, 1000) {
         return false;
     }
 
@@ -16351,7 +16419,7 @@ fn executable_weakening_examples() -> bool {
             ExecLiteral { positive: true, atom: ExecAtom::Pred1(99, Box::new(ExecTerm::Const(1))) },
         ] },
     };
-    if check_weakening_and_replay(&forged_cert, 1000) {
+    if check_weakening_and_replay::<D>(&forged_cert, 1000) {
         return false;
     }
 
@@ -16361,14 +16429,14 @@ fn executable_weakening_examples() -> bool {
         inclusions: vec![5],
         conclusion: weaken_concl(),
     };
-    if check_weakening_and_replay(&out_of_bounds_cert, 1000) {
+    if check_weakening_and_replay::<D>(&out_of_bounds_cert, 1000) {
         return false;
     }
 
     true
 }
 
-fn executable_weakening_dag_examples() -> bool {
+fn executable_weakening_dag_examples<D>() -> bool {
     let empty = ExecClause { literals: Vec::new() };
 
     let cert = WeakeningCertificate {
@@ -16397,7 +16465,7 @@ fn executable_weakening_dag_examples() -> bool {
         input_clauses: vec![weaken_in1(), weaken_in2(), weaken_in3()],
         root: 5,
     };
-    certify_dag(&dag, 10, 10000) == DagVerdict::Certified
+    certify_dag::<D>(&dag, 10, 10000) == DagVerdict::Certified
 }
 
 fn demod_in_target() -> ExecClause {
@@ -16424,7 +16492,7 @@ fn demod_concl() -> ExecClause {
     ] }
 }
 
-fn executable_demodulation_examples() -> bool {
+fn executable_demodulation_examples<D>() -> bool {
     let cert = DemodulationCertificate {
         target: demod_in_target(),
         equality: demod_in_eq(),
@@ -16437,7 +16505,7 @@ fn executable_demodulation_examples() -> bool {
         reversed: false,
         conclusion: demod_concl(),
     };
-    if !check_demodulation_and_replay(&cert, 1000) {
+    if !check_demodulation_and_replay::<D>(&cert, 1000) {
         return false;
     }
 
@@ -16457,7 +16525,7 @@ fn executable_demodulation_examples() -> bool {
         reversed: true,
         conclusion: demod_concl(),
     };
-    if !check_demodulation_and_replay(&rev_cert, 1000) {
+    if !check_demodulation_and_replay::<D>(&rev_cert, 1000) {
         return false;
     }
 
@@ -16476,7 +16544,7 @@ fn executable_demodulation_examples() -> bool {
             ExecLiteral { positive: true, atom: ExecAtom::Pred1(99, Box::new(ExecTerm::Const(1))) },
         ] },
     };
-    if check_demodulation_and_replay(&forged_cert, 1000) {
+    if check_demodulation_and_replay::<D>(&forged_cert, 1000) {
         return false;
     }
 
@@ -16496,7 +16564,7 @@ fn executable_demodulation_examples() -> bool {
         reversed: false,
         conclusion: demod_concl(),
     };
-    if check_demodulation_and_replay(&neg_cert, 1000) {
+    if check_demodulation_and_replay::<D>(&neg_cert, 1000) {
         return false;
     }
 
@@ -16513,7 +16581,7 @@ fn executable_demodulation_examples() -> bool {
         reversed: false,
         conclusion: demod_concl(),
     };
-    if check_demodulation_and_replay(&out_of_bounds_cert, 1000) {
+    if check_demodulation_and_replay::<D>(&out_of_bounds_cert, 1000) {
         return false;
     }
 
@@ -16530,14 +16598,14 @@ fn executable_demodulation_examples() -> bool {
         reversed: false,
         conclusion: demod_concl(),
     };
-    if check_demodulation_and_replay(&mismatched_path_cert, 1000) {
+    if check_demodulation_and_replay::<D>(&mismatched_path_cert, 1000) {
         return false;
     }
 
     true
 }
 
-fn executable_demodulation_dag_examples() -> bool {
+fn executable_demodulation_dag_examples<D>() -> bool {
     let empty = ExecClause { literals: Vec::new() };
 
     let cert = DemodulationCertificate {
@@ -16569,7 +16637,7 @@ fn executable_demodulation_dag_examples() -> bool {
         input_clauses: vec![demod_in_target(), demod_in_eq(), demod_in_neg()],
         root: 4,
     };
-    certify_dag(&dag, 10, 10000) == DagVerdict::Certified
+    certify_dag::<D>(&dag, 10, 10000) == DagVerdict::Certified
 }
 
 fn inst_in1() -> ExecClause {
@@ -16598,7 +16666,7 @@ fn inst_concl() -> ExecClause {
     ] }
 }
 
-fn executable_instantiation_examples() -> bool {
+fn executable_instantiation_examples<D>() -> bool {
     let subst = vec![
         ExecBinding { variable: 1, replacement: ExecTerm::Const(1) },
         ExecBinding { variable: 2, replacement: ExecTerm::Const(2) },
@@ -16608,7 +16676,7 @@ fn executable_instantiation_examples() -> bool {
         substitution: subst,
         conclusion: inst_concl(),
     };
-    if !check_instantiation_and_replay(&cert, 1000) {
+    if !check_instantiation_and_replay::<D>(&cert, 1000) {
         return false;
     }
 
@@ -16624,7 +16692,7 @@ fn executable_instantiation_examples() -> bool {
             ExecLiteral { positive: true, atom: ExecAtom::Pred1(2, Box::new(ExecTerm::Const(2))) },
         ] },
     };
-    if check_instantiation_and_replay(&forged_cert, 1000) {
+    if check_instantiation_and_replay::<D>(&forged_cert, 1000) {
         return false;
     }
 
@@ -16637,14 +16705,14 @@ fn executable_instantiation_examples() -> bool {
         ],
         conclusion: inst_concl(),
     };
-    if check_instantiation_and_replay(&dup_cert, 1000) {
+    if check_instantiation_and_replay::<D>(&dup_cert, 1000) {
         return false;
     }
 
     true
 }
 
-fn executable_instantiation_dag_examples() -> bool {
+fn executable_instantiation_dag_examples<D>() -> bool {
     let empty = ExecClause { literals: Vec::new() };
 
     let cert = InstantiationCertificate {
@@ -16676,7 +16744,7 @@ fn executable_instantiation_dag_examples() -> bool {
         input_clauses: vec![inst_in1(), inst_in2(), inst_in3()],
         root: 5,
     };
-    certify_dag(&dag, 10, 10000) == DagVerdict::Certified
+    certify_dag::<D>(&dag, 10, 10000) == DagVerdict::Certified
 }
 
 fn cond_in1() -> ExecClause {
@@ -16706,7 +16774,7 @@ fn cond_in3() -> ExecClause {
     ] }
 }
 
-fn executable_condensation_examples() -> bool {
+fn executable_condensation_examples<D>() -> bool {
     let cert = CondensationCertificate {
         parent: cond_in1(),
         substitution: vec![
@@ -16715,7 +16783,7 @@ fn executable_condensation_examples() -> bool {
         inclusions: vec![0, 1, 0],
         conclusion: cond_concl(),
     };
-    if !check_condensation_and_replay(&cert, 1000) {
+    if !check_condensation_and_replay::<D>(&cert, 1000) {
         return false;
     }
 
@@ -16733,7 +16801,7 @@ fn executable_condensation_examples() -> bool {
         inclusions: vec![0, 0],
         conclusion: dup_concl,
     };
-    if !check_condensation_and_replay(&dup_cert, 1000) {
+    if !check_condensation_and_replay::<D>(&dup_cert, 1000) {
         return false;
     }
 
@@ -16749,7 +16817,7 @@ fn executable_condensation_examples() -> bool {
             ExecLiteral { positive: true, atom: ExecAtom::Pred1(2, Box::new(ExecTerm::Var(1))) },
         ] },
     };
-    if check_condensation_and_replay(&forged_cert, 1000) {
+    if check_condensation_and_replay::<D>(&forged_cert, 1000) {
         return false;
     }
 
@@ -16762,7 +16830,7 @@ fn executable_condensation_examples() -> bool {
         inclusions: vec![0, 99, 0],
         conclusion: cond_concl(),
     };
-    if check_condensation_and_replay(&oob_cert, 1000) {
+    if check_condensation_and_replay::<D>(&oob_cert, 1000) {
         return false;
     }
 
@@ -16775,7 +16843,7 @@ fn executable_condensation_examples() -> bool {
         inclusions: vec![1, 1, 0],
         conclusion: cond_concl(),
     };
-    if check_condensation_and_replay(&mis_cert, 1000) {
+    if check_condensation_and_replay::<D>(&mis_cert, 1000) {
         return false;
     }
 
@@ -16789,14 +16857,14 @@ fn executable_condensation_examples() -> bool {
         inclusions: vec![0, 1, 0],
         conclusion: cond_concl(),
     };
-    if check_condensation_and_replay(&dup_domain_cert, 1000) {
+    if check_condensation_and_replay::<D>(&dup_domain_cert, 1000) {
         return false;
     }
 
     true
 }
 
-fn executable_condensation_dag_examples() -> bool {
+fn executable_condensation_dag_examples<D>() -> bool {
     let empty = ExecClause { literals: Vec::new() };
 
     let cond_step_cert = CondensationCertificate {
@@ -16844,14 +16912,14 @@ fn executable_condensation_dag_examples() -> bool {
         input_clauses: vec![cond_in1(), cond_in2(), cond_in3()],
         root: 6,
     };
-    certify_dag(&dag, 10, 10000) == DagVerdict::Certified
+    certify_dag::<D>(&dag, 10, 10000) == DagVerdict::Certified
 }
 
-fn executable_reflexivity_examples() -> bool {
+fn executable_reflexivity_examples<D>() -> bool {
     let refl_clause = ExecClause { literals: vec![
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(1), ExecTerm::Const(1)) },
     ] };
-    if !check_reflexivity_and_replay(&refl_clause, 1000) {
+    if !check_reflexivity_and_replay::<D>(&refl_clause, 1000) {
         return false;
     }
 
@@ -16862,7 +16930,7 @@ fn executable_reflexivity_examples() -> bool {
             ExecTerm::App1(1, Box::new(ExecTerm::Const(2))),
         ) },
     ] };
-    if !check_reflexivity_and_replay(&comp_refl, 1000) {
+    if !check_reflexivity_and_replay::<D>(&comp_refl, 1000) {
         return false;
     }
 
@@ -16873,7 +16941,7 @@ fn executable_reflexivity_examples() -> bool {
             ExecTerm::App1(1, Box::new(ExecTerm::Const(3))),
         ) },
     ] };
-    if check_reflexivity_and_replay(&forged, 1000) {
+    if check_reflexivity_and_replay::<D>(&forged, 1000) {
         return false;
     }
 
@@ -16881,14 +16949,14 @@ fn executable_reflexivity_examples() -> bool {
     let neg = ExecClause { literals: vec![
         ExecLiteral { positive: false, atom: ExecAtom::Eq(ExecTerm::Const(1), ExecTerm::Const(1)) },
     ] };
-    if check_reflexivity_and_replay(&neg, 1000) {
+    if check_reflexivity_and_replay::<D>(&neg, 1000) {
         return false;
     }
 
     true
 }
 
-fn executable_transitivity_examples() -> bool {
+fn executable_transitivity_examples<D>() -> bool {
     let c1 = ExecClause { literals: vec![
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(1), ExecTerm::Const(2)) },
     ] };
@@ -16898,7 +16966,7 @@ fn executable_transitivity_examples() -> bool {
     let concl = ExecClause { literals: vec![
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(1), ExecTerm::Const(3)) },
     ] };
-    if !check_transitivity_and_replay(&c1, &c2, &concl, 1000) {
+    if !check_transitivity_and_replay::<D>(&c1, &c2, &concl, 1000) {
         return false;
     }
 
@@ -16912,7 +16980,7 @@ fn executable_transitivity_examples() -> bool {
     let concl_rev = ExecClause { literals: vec![
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(3), ExecTerm::Const(1)) },
     ] };
-    if !check_transitivity_and_replay(&c1_rev, &c2_rev, &concl_rev, 1000) {
+    if !check_transitivity_and_replay::<D>(&c1_rev, &c2_rev, &concl_rev, 1000) {
         return false;
     }
 
@@ -16920,7 +16988,7 @@ fn executable_transitivity_examples() -> bool {
     let forged = ExecClause { literals: vec![
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(1), ExecTerm::Const(4)) },
     ] };
-    if check_transitivity_and_replay(&c1, &c2, &forged, 1000) {
+    if check_transitivity_and_replay::<D>(&c1, &c2, &forged, 1000) {
         return false;
     }
 
@@ -16936,12 +17004,12 @@ fn executable_transitivity_examples() -> bool {
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Const(5))) },
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(1), ExecTerm::Const(3)) },
     ] };
-    if !check_transitivity_and_replay(&multi_c1, &c2, &multi_concl, 1000) {
+    if !check_transitivity_and_replay::<D>(&multi_c1, &c2, &multi_concl, 1000) {
         return false;
     }
 
     // Right parent multi-literal (flipped parents):
-    if !check_transitivity_and_replay(&c2, &multi_c1, &multi_concl, 1000) {
+    if !check_transitivity_and_replay::<D>(&c2, &multi_c1, &multi_concl, 1000) {
         return false;
     }
 
@@ -16950,7 +17018,7 @@ fn executable_transitivity_examples() -> bool {
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Const(5))) },
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(1), ExecTerm::Const(4)) },
     ] };
-    if check_transitivity_and_replay(&multi_c1, &c2, &multi_forged_term, 1000) {
+    if check_transitivity_and_replay::<D>(&multi_c1, &c2, &multi_forged_term, 1000) {
         return false;
     }
 
@@ -16959,7 +17027,7 @@ fn executable_transitivity_examples() -> bool {
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Const(6))) },
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(1), ExecTerm::Const(3)) },
     ] };
-    if check_transitivity_and_replay(&multi_c1, &c2, &multi_forged_side, 1000) {
+    if check_transitivity_and_replay::<D>(&multi_c1, &c2, &multi_forged_side, 1000) {
         return false;
     }
 
@@ -16976,7 +17044,7 @@ fn executable_transitivity_examples() -> bool {
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(1), ExecTerm::Const(2)) },
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(2), ExecTerm::Const(1)) },
     ] };
-    if !check_transitivity_and_replay(
+    if !check_transitivity_and_replay::<D>(
         &duplicate_equalities,
         &reflexive_unit,
         &changed_second,
@@ -17053,7 +17121,7 @@ fn refl_in2() -> ExecClause {
     ] }
 }
 
-fn executable_reflexivity_dag_examples() -> bool {
+fn executable_reflexivity_dag_examples<D>() -> bool {
     let empty = ExecClause { literals: Vec::new() };
     let refl_concl = ExecClause { literals: vec![
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(1), ExecTerm::Const(1)) },
@@ -17078,7 +17146,7 @@ fn executable_reflexivity_dag_examples() -> bool {
         input_clauses: vec![refl_in1(), refl_in2()],
         root: 4,
     };
-    certify_dag(&dag, 10, 10000) == DagVerdict::Certified
+    certify_dag::<D>(&dag, 10, 10000) == DagVerdict::Certified
 }
 
 fn trans_in1() -> ExecClause {
@@ -17099,7 +17167,7 @@ fn trans_in3() -> ExecClause {
     ] }
 }
 
-fn executable_transitivity_dag_examples() -> bool {
+fn executable_transitivity_dag_examples<D>() -> bool {
     let empty = ExecClause { literals: Vec::new() };
     let trans_concl = ExecClause { literals: vec![
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(1), ExecTerm::Const(3)) },
@@ -17121,10 +17189,10 @@ fn executable_transitivity_dag_examples() -> bool {
         input_clauses: vec![trans_in1(), trans_in2(), trans_in3()],
         root: 4,
     };
-    certify_dag(&dag, 10, 10000) == DagVerdict::Certified
+    certify_dag::<D>(&dag, 10, 10000) == DagVerdict::Certified
 }
 
-fn executable_dag_transitivity_shared_work_example() -> bool
+fn executable_dag_transitivity_shared_work_example<D>() -> bool
 {
     let conclusion = ExecClause { literals: vec![ExecLiteral {
         positive: true,
@@ -17189,7 +17257,7 @@ fn executable_dag_transitivity_shared_work_example() -> bool
     if !consume_work(&mut measured_work, 100_000)
         || !consume_work(&mut measured_work, 100_000)
         || !charge_clause_structure(&node.clause, &mut measured_work, 100_000)
-        || !check_dag_transitivity_step_with_work(
+        || !check_dag_transitivity_step_with_work::<D>(
             node, &dag.nodes, &mut measured_work, 100_000,
         )
     {
@@ -17198,13 +17266,13 @@ fn executable_dag_transitivity_shared_work_example() -> bool
     if measured_work == 0 { return false; }
     let exact_limit = measured_work;
     let mut exact_work: usize = 0;
-    let exact = validate_dag_node_with_work(&dag, 2, &mut exact_work, exact_limit);
+    let exact = validate_dag_node_with_work::<D>(&dag, 2, &mut exact_work, exact_limit);
     let mut short_work: usize = 0;
-    let short = validate_dag_node_with_work(&dag, 2, &mut short_work, exact_limit - 1);
+    let short = validate_dag_node_with_work::<D>(&dag, 2, &mut short_work, exact_limit - 1);
     exact && exact_work == exact_limit && !short && short_work == exact_limit - 1
 }
 
-fn executable_symmetry_examples() -> bool {
+fn executable_symmetry_examples<D>() -> bool {
     // Unit equality: a = b -> b = a
     let c = ExecClause { literals: vec![
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(1), ExecTerm::Const(2)) },
@@ -17212,7 +17280,7 @@ fn executable_symmetry_examples() -> bool {
     let concl = ExecClause { literals: vec![
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(2), ExecTerm::Const(1)) },
     ] };
-    if !check_symmetry_and_replay(&c, &concl, 1000) {
+    if !check_symmetry_and_replay::<D>(&c, &concl, 1000) {
         return false;
     }
 
@@ -17229,7 +17297,7 @@ fn executable_symmetry_examples() -> bool {
             ExecTerm::App1(1, Box::new(ExecTerm::Const(2))),
         ) },
     ] };
-    if !check_symmetry_and_replay(&c_comp, &concl_comp, 1000) {
+    if !check_symmetry_and_replay::<D>(&c_comp, &concl_comp, 1000) {
         return false;
     }
 
@@ -17240,7 +17308,7 @@ fn executable_symmetry_examples() -> bool {
     let concl_neg = ExecClause { literals: vec![
         ExecLiteral { positive: false, atom: ExecAtom::Eq(ExecTerm::Const(2), ExecTerm::Const(1)) },
     ] };
-    if !check_symmetry_and_replay(&c_neg, &concl_neg, 1000) {
+    if !check_symmetry_and_replay::<D>(&c_neg, &concl_neg, 1000) {
         return false;
     }
 
@@ -17248,7 +17316,7 @@ fn executable_symmetry_examples() -> bool {
     let forged = ExecClause { literals: vec![
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(2), ExecTerm::Const(3)) },
     ] };
-    if check_symmetry_and_replay(&c, &forged, 1000) {
+    if check_symmetry_and_replay::<D>(&c, &forged, 1000) {
         return false;
     }
 
@@ -17256,7 +17324,7 @@ fn executable_symmetry_examples() -> bool {
     let forged_pol = ExecClause { literals: vec![
         ExecLiteral { positive: false, atom: ExecAtom::Eq(ExecTerm::Const(2), ExecTerm::Const(1)) },
     ] };
-    if check_symmetry_and_replay(&c, &forged_pol, 1000) {
+    if check_symmetry_and_replay::<D>(&c, &forged_pol, 1000) {
         return false;
     }
 
@@ -17264,7 +17332,7 @@ fn executable_symmetry_examples() -> bool {
     let pred_c = ExecClause { literals: vec![
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Const(1))) },
     ] };
-    if check_symmetry_and_replay(&pred_c, &pred_c, 1000) {
+    if check_symmetry_and_replay::<D>(&pred_c, &pred_c, 1000) {
         return false;
     }
 
@@ -17277,7 +17345,7 @@ fn executable_symmetry_examples() -> bool {
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Const(1))) },
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(2), ExecTerm::Const(1)) },
     ] };
-    if !check_symmetry_and_replay(&multi_c, &multi_concl, 1000) {
+    if !check_symmetry_and_replay::<D>(&multi_c, &multi_concl, 1000) {
         return false;
     }
 
@@ -17290,7 +17358,7 @@ fn executable_symmetry_examples() -> bool {
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(2, Box::new(ExecTerm::Var(0))) },
         ExecLiteral { positive: false, atom: ExecAtom::Eq(ExecTerm::Const(2), ExecTerm::Const(1)) },
     ] };
-    if !check_symmetry_and_replay(&multi_neg, &multi_neg_concl, 1000) {
+    if !check_symmetry_and_replay::<D>(&multi_neg, &multi_neg_concl, 1000) {
         return false;
     }
 
@@ -17299,7 +17367,7 @@ fn executable_symmetry_examples() -> bool {
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Const(2))) },
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(2), ExecTerm::Const(1)) },
     ] };
-    if check_symmetry_and_replay(&multi_c, &multi_forged, 1000) {
+    if check_symmetry_and_replay::<D>(&multi_c, &multi_forged, 1000) {
         return false;
     }
 
@@ -17331,7 +17399,7 @@ fn symm_in2() -> ExecClause {
     ] }
 }
 
-fn executable_symmetry_dag_examples() -> bool {
+fn executable_symmetry_dag_examples<D>() -> bool {
     let empty = ExecClause { literals: Vec::new() };
     let symm_concl = ExecClause { literals: vec![
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(2), ExecTerm::Const(1)) },
@@ -17351,10 +17419,10 @@ fn executable_symmetry_dag_examples() -> bool {
         input_clauses: vec![symm_in1(), symm_in2()],
         root: 3,
     };
-    certify_dag(&dag, 10, 10000) == DagVerdict::Certified
+    certify_dag::<D>(&dag, 10, 10000) == DagVerdict::Certified
 }
 
-fn executable_dag_symmetry_shared_work_example() -> bool
+fn executable_dag_symmetry_shared_work_example<D>() -> bool
 {
     let conclusion = ExecClause { literals: vec![ExecLiteral {
         positive: true,
@@ -17405,7 +17473,7 @@ fn executable_dag_symmetry_shared_work_example() -> bool
         || !charge_clause_structure(&node.clause, &mut measured_work, 100_000)
         || !charge_clause_structure(&node.clause, &mut measured_work, 100_000)
         || !charge_clause_structure(parent, &mut measured_work, 100_000)
-        || !check_symmetry_and_replay_with_work(
+        || !check_symmetry_and_replay_with_work::<D>(
             parent, &node.clause, &mut measured_work, 100_000,
         )
     {
@@ -17414,19 +17482,19 @@ fn executable_dag_symmetry_shared_work_example() -> bool
     if measured_work == 0 { return false; }
     let exact_limit = measured_work;
     let mut exact_work: usize = 0;
-    let exact = validate_dag_node_with_work(&dag, 1, &mut exact_work, exact_limit);
+    let exact = validate_dag_node_with_work::<D>(&dag, 1, &mut exact_work, exact_limit);
     let mut short_work: usize = 0;
-    let short = validate_dag_node_with_work(&dag, 1, &mut short_work, exact_limit - 1);
+    let short = validate_dag_node_with_work::<D>(&dag, 1, &mut short_work, exact_limit - 1);
     exact && exact_work == exact_limit && !short && short_work == exact_limit - 1
 }
 
-fn executable_excluded_middle_examples() -> bool {
+fn executable_excluded_middle_examples<D>() -> bool {
     // Proposition: p | ~p
     let p_em = ExecClause { literals: vec![
         ExecLiteral { positive: true, atom: ExecAtom::Pred0(1) },
         ExecLiteral { positive: false, atom: ExecAtom::Pred0(1) },
     ] };
-    if !check_excluded_middle_and_replay(&p_em, 1000) {
+    if !check_excluded_middle_and_replay::<D>(&p_em, 1000) {
         return false;
     }
 
@@ -17435,7 +17503,7 @@ fn executable_excluded_middle_examples() -> bool {
         ExecLiteral { positive: false, atom: ExecAtom::Pred0(1) },
         ExecLiteral { positive: true, atom: ExecAtom::Pred0(1) },
     ] };
-    if !check_excluded_middle_and_replay(&p_rev, 1000) {
+    if !check_excluded_middle_and_replay::<D>(&p_rev, 1000) {
         return false;
     }
 
@@ -17444,7 +17512,7 @@ fn executable_excluded_middle_examples() -> bool {
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Const(1))) },
         ExecLiteral { positive: false, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Const(1))) },
     ] };
-    if !check_excluded_middle_and_replay(&q_em, 1000) {
+    if !check_excluded_middle_and_replay::<D>(&q_em, 1000) {
         return false;
     }
 
@@ -17453,7 +17521,7 @@ fn executable_excluded_middle_examples() -> bool {
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(1), ExecTerm::Const(2)) },
         ExecLiteral { positive: false, atom: ExecAtom::Eq(ExecTerm::Const(1), ExecTerm::Const(2)) },
     ] };
-    if !check_excluded_middle_and_replay(&eq_em, 1000) {
+    if !check_excluded_middle_and_replay::<D>(&eq_em, 1000) {
         return false;
     }
 
@@ -17462,7 +17530,7 @@ fn executable_excluded_middle_examples() -> bool {
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Const(1))) },
         ExecLiteral { positive: false, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Const(2))) },
     ] };
-    if check_excluded_middle_and_replay(&forged_atom, 1000) {
+    if check_excluded_middle_and_replay::<D>(&forged_atom, 1000) {
         return false;
     }
 
@@ -17471,7 +17539,7 @@ fn executable_excluded_middle_examples() -> bool {
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Const(1))) },
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Const(1))) },
     ] };
-    if check_excluded_middle_and_replay(&forged_pol, 1000) {
+    if check_excluded_middle_and_replay::<D>(&forged_pol, 1000) {
         return false;
     }
 
@@ -17479,7 +17547,7 @@ fn executable_excluded_middle_examples() -> bool {
     let unit = ExecClause { literals: vec![
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Const(1))) },
     ] };
-    if check_excluded_middle_and_replay(&unit, 1000) {
+    if check_excluded_middle_and_replay::<D>(&unit, 1000) {
         return false;
     }
 
@@ -17513,7 +17581,7 @@ fn em_in2() -> ExecClause {
     ] }
 }
 
-fn executable_excluded_middle_dag_examples() -> bool {
+fn executable_excluded_middle_dag_examples<D>() -> bool {
     let empty = ExecClause { literals: Vec::new() };
     let em_concl = ExecClause { literals: vec![
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Const(1))) },
@@ -17539,10 +17607,10 @@ fn executable_excluded_middle_dag_examples() -> bool {
         input_clauses: vec![em_in1(), em_in2()],
         root: 4,
     };
-    certify_dag(&dag, 10, 10000) == DagVerdict::Certified
+    certify_dag::<D>(&dag, 10, 10000) == DagVerdict::Certified
 }
 
-fn executable_dag_excluded_middle_shared_work_example() -> bool
+fn executable_dag_excluded_middle_shared_work_example<D>() -> bool
 {
     let clause = ExecClause { literals: vec![
         ExecLiteral { positive: true, atom: ExecAtom::Pred0(1) },
@@ -17572,7 +17640,7 @@ fn executable_dag_excluded_middle_shared_work_example() -> bool
     let mut measured_work: usize = 0;
     if !charge_clause_structure(&node.clause, &mut measured_work, 100_000)
         || !charge_clause_structure(&node.clause, &mut measured_work, 100_000)
-        || !check_excluded_middle_and_replay_with_work(
+        || !check_excluded_middle_and_replay_with_work::<D>(
             &node.clause, &mut measured_work, 100_000,
         )
     {
@@ -17581,13 +17649,13 @@ fn executable_dag_excluded_middle_shared_work_example() -> bool
     if measured_work == 0 { return false; }
     let exact_limit = measured_work;
     let mut exact_work: usize = 0;
-    let exact = validate_dag_node_with_work(&dag, 0, &mut exact_work, exact_limit);
+    let exact = validate_dag_node_with_work::<D>(&dag, 0, &mut exact_work, exact_limit);
     let mut short_work: usize = 0;
-    let short = validate_dag_node_with_work(&dag, 0, &mut short_work, exact_limit - 1);
+    let short = validate_dag_node_with_work::<D>(&dag, 0, &mut short_work, exact_limit - 1);
     exact && exact_work == exact_limit && !short && short_work == exact_limit - 1
 }
 
-fn executable_congruence_examples() -> bool {
+fn executable_congruence_examples<D>() -> bool {
     // Unary function: a = b -> f(a) = f(b)
     let c = ExecClause { literals: vec![
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(1), ExecTerm::Const(2)) },
@@ -17598,18 +17666,18 @@ fn executable_congruence_examples() -> bool {
             ExecTerm::App1(10, Box::new(ExecTerm::Const(2))),
         ) },
     ] };
-    if !check_congruence_and_replay(&c, &concl_unary, 1000) {
+    if !check_congruence_and_replay::<D>(&c, &concl_unary, 1000) {
         return false;
     }
 
     // Mixed nested context h(g(c, f(_)), d), with deep boundary mutations.
     let nested = nested_congruence_clause(2, 10, 3, true);
-    if !check_congruence_and_replay(&c, &nested, 1000)
-        || check_congruence_and_replay(&c, &nested_congruence_clause(2, 10, 3, false), 1000)
-        || check_congruence_and_replay(&c, &nested, 0)
-        || check_congruence_and_replay(&c, &nested_congruence_clause(4, 10, 3, true), 1000)
-        || check_congruence_and_replay(&c, &nested_congruence_clause(2, 11, 3, true), 1000)
-        || check_congruence_and_replay(&c, &nested_congruence_clause(2, 10, 4, true), 1000)
+    if !check_congruence_and_replay::<D>(&c, &nested, 1000)
+        || check_congruence_and_replay::<D>(&c, &nested_congruence_clause(2, 10, 3, false), 1000)
+        || check_congruence_and_replay::<D>(&c, &nested, 0)
+        || check_congruence_and_replay::<D>(&c, &nested_congruence_clause(4, 10, 3, true), 1000)
+        || check_congruence_and_replay::<D>(&c, &nested_congruence_clause(2, 11, 3, true), 1000)
+        || check_congruence_and_replay::<D>(&c, &nested_congruence_clause(2, 10, 4, true), 1000)
     {
         return false;
     }
@@ -17621,7 +17689,7 @@ fn executable_congruence_examples() -> bool {
             ExecTerm::App2(20, Box::new(ExecTerm::Const(2)), Box::new(ExecTerm::Const(3))),
         ) },
     ] };
-    if !check_congruence_and_replay(&c, &concl_bin1, 1000) {
+    if !check_congruence_and_replay::<D>(&c, &concl_bin1, 1000) {
         return false;
     }
 
@@ -17632,7 +17700,7 @@ fn executable_congruence_examples() -> bool {
             ExecTerm::App2(20, Box::new(ExecTerm::Const(3)), Box::new(ExecTerm::Const(2))),
         ) },
     ] };
-    if !check_congruence_and_replay(&c, &concl_bin2, 1000) {
+    if !check_congruence_and_replay::<D>(&c, &concl_bin2, 1000) {
         return false;
     }
 
@@ -17640,7 +17708,7 @@ fn executable_congruence_examples() -> bool {
     let c_rev = ExecClause { literals: vec![
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(2), ExecTerm::Const(1)) },
     ] };
-    if !check_congruence_and_replay(&c_rev, &concl_unary, 1000) {
+    if !check_congruence_and_replay::<D>(&c_rev, &concl_unary, 1000) {
         return false;
     }
 
@@ -17651,7 +17719,7 @@ fn executable_congruence_examples() -> bool {
             ExecTerm::App1(10, Box::new(ExecTerm::Const(1))),
         ) },
     ] };
-    if !check_congruence_and_replay(&c, &concl_comm, 1000) {
+    if !check_congruence_and_replay::<D>(&c, &concl_comm, 1000) {
         return false;
     }
 
@@ -17662,7 +17730,7 @@ fn executable_congruence_examples() -> bool {
             ExecTerm::App1(11, Box::new(ExecTerm::Const(2))),
         ) },
     ] };
-    if check_congruence_and_replay(&c, &forged_fn, 1000) {
+    if check_congruence_and_replay::<D>(&c, &forged_fn, 1000) {
         return false;
     }
 
@@ -17673,7 +17741,7 @@ fn executable_congruence_examples() -> bool {
             ExecTerm::App1(10, Box::new(ExecTerm::Const(3))),
         ) },
     ] };
-    if check_congruence_and_replay(&c, &forged_term, 1000) {
+    if check_congruence_and_replay::<D>(&c, &forged_term, 1000) {
         return false;
     }
 
@@ -17684,7 +17752,7 @@ fn executable_congruence_examples() -> bool {
             ExecTerm::App1(10, Box::new(ExecTerm::Const(2))),
         ) },
     ] };
-    if check_congruence_and_replay(&c, &forged_neg, 1000) {
+    if check_congruence_and_replay::<D>(&c, &forged_neg, 1000) {
         return false;
     }
 
@@ -17700,7 +17768,7 @@ fn executable_congruence_examples() -> bool {
             ExecTerm::App1(10, Box::new(ExecTerm::Const(2))),
         ) },
     ] };
-    if !check_congruence_and_replay(&multi_parent, &multi_concl, 1000) {
+    if !check_congruence_and_replay::<D>(&multi_parent, &multi_concl, 1000) {
         return false;
     }
 
@@ -17712,7 +17780,7 @@ fn executable_congruence_examples() -> bool {
             ExecTerm::App1(10, Box::new(ExecTerm::Const(2))),
         ) },
     ] };
-    if check_congruence_and_replay(&multi_parent, &multi_forged, 1000) {
+    if check_congruence_and_replay::<D>(&multi_parent, &multi_forged, 1000) {
         return false;
     }
 
@@ -17763,7 +17831,7 @@ fn cong_in2() -> ExecClause {
     nested_congruence_clause(2, 10, 3, false)
 }
 
-fn executable_congruence_dag_examples() -> bool {
+fn executable_congruence_dag_examples<D>() -> bool {
     let empty = ExecClause { literals: Vec::new() };
     let cong_concl = nested_congruence_clause(2, 10, 3, true);
 
@@ -17781,10 +17849,10 @@ fn executable_congruence_dag_examples() -> bool {
         input_clauses: vec![cong_in1(), cong_in2()],
         root: 3,
     };
-    certify_dag(&dag, 10, 10000) == DagVerdict::Certified
+    certify_dag::<D>(&dag, 10, 10000) == DagVerdict::Certified
 }
 
-fn executable_dag_congruence_shared_work_example() -> bool
+fn executable_dag_congruence_shared_work_example<D>() -> bool
 {
     let conclusion = ExecClause { literals: vec![ExecLiteral {
         positive: true,
@@ -17838,7 +17906,7 @@ fn executable_dag_congruence_shared_work_example() -> bool
         || !charge_clause_structure(&node.clause, &mut measured_work, 100_000)
         || !charge_clause_structure(&node.clause, &mut measured_work, 100_000)
         || !charge_clause_structure(parent, &mut measured_work, 100_000)
-        || !check_congruence_and_replay_with_work(
+        || !check_congruence_and_replay_with_work::<D>(
             parent, &node.clause, &mut measured_work, 100_000,
         )
     {
@@ -17847,18 +17915,18 @@ fn executable_dag_congruence_shared_work_example() -> bool
     if measured_work == 0 { return false; }
     let exact_limit = measured_work;
     let mut exact_work: usize = 0;
-    let exact = validate_dag_node_with_work(&dag, 1, &mut exact_work, exact_limit);
+    let exact = validate_dag_node_with_work::<D>(&dag, 1, &mut exact_work, exact_limit);
     let mut short_work: usize = 0;
-    let short = validate_dag_node_with_work(&dag, 1, &mut short_work, exact_limit - 1);
+    let short = validate_dag_node_with_work::<D>(&dag, 1, &mut short_work, exact_limit - 1);
     exact && exact_work == exact_limit && !short && short_work == exact_limit - 1
 }
 
-fn executable_tautology_examples() -> bool {
+fn executable_tautology_examples<D>() -> bool {
     // 1. Reflexive equality unit: a = a
     let c_refl_unit = ExecClause { literals: vec![
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(1), ExecTerm::Const(1)) },
     ] };
-    if !check_tautology_and_replay(&c_refl_unit, 1000) {
+    if !check_tautology_and_replay::<D>(&c_refl_unit, 1000) {
         return false;
     }
 
@@ -17868,7 +17936,7 @@ fn executable_tautology_examples() -> bool {
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(1), ExecTerm::Const(1)) },
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(3, Box::new(ExecTerm::Const(3))) },
     ] };
-    if !check_tautology_and_replay(&c_refl_multi, 1000) {
+    if !check_tautology_and_replay::<D>(&c_refl_multi, 1000) {
         return false;
     }
 
@@ -17877,7 +17945,7 @@ fn executable_tautology_examples() -> bool {
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Const(1))) },
         ExecLiteral { positive: false, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Const(1))) },
     ] };
-    if !check_tautology_and_replay(&c_comp_bin, 1000) {
+    if !check_tautology_and_replay::<D>(&c_comp_bin, 1000) {
         return false;
     }
 
@@ -17888,7 +17956,7 @@ fn executable_tautology_examples() -> bool {
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(3, Box::new(ExecTerm::Const(3))) },
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Const(1))) },
     ] };
-    if !check_tautology_and_replay(&c_comp_multi, 1000) {
+    if !check_tautology_and_replay::<D>(&c_comp_multi, 1000) {
         return false;
     }
 
@@ -17898,7 +17966,7 @@ fn executable_tautology_examples() -> bool {
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Const(1))) },
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(2, Box::new(ExecTerm::Const(2))) },
     ] };
-    if check_tautology_and_replay(&c_bad, 1000) {
+    if check_tautology_and_replay::<D>(&c_bad, 1000) {
         return false;
     }
 
@@ -17907,7 +17975,7 @@ fn executable_tautology_examples() -> bool {
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Const(1))) },
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Const(1))) },
     ] };
-    if check_tautology_and_replay(&c_same_pol, 1000) {
+    if check_tautology_and_replay::<D>(&c_same_pol, 1000) {
         return false;
     }
 
@@ -17915,12 +17983,12 @@ fn executable_tautology_examples() -> bool {
     let c_non_refl = ExecClause { literals: vec![
         ExecLiteral { positive: true, atom: ExecAtom::Eq(ExecTerm::Const(1), ExecTerm::Const(2)) },
     ] };
-    if check_tautology_and_replay(&c_non_refl, 1000) {
+    if check_tautology_and_replay::<D>(&c_non_refl, 1000) {
         return false;
     }
 
     // Zero budget
-    if check_tautology_and_replay(&c_refl_unit, 0) {
+    if check_tautology_and_replay::<D>(&c_refl_unit, 0) {
         return false;
     }
 
@@ -17940,7 +18008,7 @@ fn executable_tautology_work_meter_example() -> bool
     exact == Some(true) && exact_work == 4 && short.is_none() && short_work == 3
 }
 
-fn executable_tautology_dag_examples() -> bool {
+fn executable_tautology_dag_examples<D>() -> bool {
     let empty = ExecClause { literals: Vec::new() };
     let tau_concl = ExecClause { literals: vec![
         ExecLiteral { positive: true, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Const(1))) },
@@ -17966,10 +18034,10 @@ fn executable_tautology_dag_examples() -> bool {
         input_clauses: vec![em_in1(), em_in2()],
         root: 4,
     };
-    certify_dag(&dag, 10, 10000) == DagVerdict::Certified
+    certify_dag::<D>(&dag, 10, 10000) == DagVerdict::Certified
 }
 
-fn executable_dag_tautology_shared_work_example() -> bool
+fn executable_dag_tautology_shared_work_example<D>() -> bool
 {
     let clause = ExecClause { literals: vec![
         ExecLiteral { positive: true, atom: ExecAtom::Pred0(1) },
@@ -17999,7 +18067,7 @@ fn executable_dag_tautology_shared_work_example() -> bool
     let mut measured_work: usize = 0;
     if !charge_clause_structure(&node.clause, &mut measured_work, 100_000)
         || !charge_clause_structure(&node.clause, &mut measured_work, 100_000)
-        || !check_tautology_and_replay_with_work(
+        || !check_tautology_and_replay_with_work::<D>(
             &node.clause, &mut measured_work, 100_000,
         )
     {
@@ -18008,9 +18076,9 @@ fn executable_dag_tautology_shared_work_example() -> bool
     if measured_work == 0 { return false; }
     let exact_limit = measured_work;
     let mut exact_work: usize = 0;
-    let exact = validate_dag_node_with_work(&dag, 0, &mut exact_work, exact_limit);
+    let exact = validate_dag_node_with_work::<D>(&dag, 0, &mut exact_work, exact_limit);
     let mut short_work: usize = 0;
-    let short = validate_dag_node_with_work(&dag, 0, &mut short_work, exact_limit - 1);
+    let short = validate_dag_node_with_work::<D>(&dag, 0, &mut short_work, exact_limit - 1);
     exact && exact_work == exact_limit && !short && short_work == exact_limit - 1
 }
 
@@ -18063,15 +18131,15 @@ proof fn dag_local_soundness_postcondition(
     ensures dag_all_local_steps_sound(dag, local_soundness)
 {}
 
-spec fn dag_root_valid(dag: ProofDag, interp: Interpretation) -> bool {
+spec fn dag_root_valid<D>(dag: ProofDag, interp: Interpretation<D>) -> bool {
     dag.root < dag.nodes.len()
         && clause_valid(view_clause(dag.nodes@[dag.root as int].clause), interp)
 }
 
-proof fn dag_semantic_result_from_local_postcondition(
+proof fn dag_semantic_result_from_local_postcondition<D>(
     dag: ProofDag,
     inputs: Seq<ExecClause>,
-    interp: Interpretation,
+    interp: Interpretation<D>,
     local_soundness: Seq<bool>,
 )
     requires
@@ -18098,7 +18166,7 @@ proof fn dag_semantic_result_from_local_postcondition(
             && 0 <= j < dag.nodes[i].parents@.len()
             ==> dag.nodes[i].parents@[j] < i as usize,
     ensures dag_root_valid(dag, interp)
-        && !exists|valuation: Valuation| valuation_well_formed(interp, valuation)
+        && !exists|valuation: Valuation<D>| valuation_well_formed(interp, valuation)
             && forall|i: int| 0 <= i < inputs.len()
                 ==> clause_holds(view_clause(inputs[i]), interp, valuation)
 {
@@ -18573,7 +18641,7 @@ fn wire_dag(tokens: &Vec<u64>, cursor: &mut usize) -> (dag: Option<ProofDag>)
     Some(ProofDag { nodes, input_clauses: inputs, root })
 }
 
-fn check_wire_tokens(tokens: &Vec<u64>) -> (response: u64)
+fn check_wire_tokens<D>(tokens: &Vec<u64>) -> (response: u64)
     ensures response <= 4
 {
     let mut cursor: usize = 0;
@@ -18585,11 +18653,11 @@ fn check_wire_tokens(tokens: &Vec<u64>) -> (response: u64)
         0 => 0,
         1 => {
             let Some(c) = wire_certificate(tokens, &mut cursor) else { return 4; };
-            if check_superposition_and_replay(&c, work) { 1 } else { 4 }
+            if check_superposition_and_replay::<D>(&c, work) { 1 } else { 4 }
         },
         2 => {
             let Some(dag) = wire_dag(tokens, &mut cursor) else { return 4; };
-            match certify_dag(&dag, 512, work) {
+            match certify_dag::<D>(&dag, 512, work) {
                 DagVerdict::Certified => 2,
                 DagVerdict::Rejected => 3,
                 _ => 4,
@@ -18597,67 +18665,67 @@ fn check_wire_tokens(tokens: &Vec<u64>) -> (response: u64)
         },
         3 => {
             let Some(c) = wire_first_order_resolution_certificate(tokens, &mut cursor) else { return 4; };
-            if check_first_order_resolution_and_replay(&c, work) { 1 } else { 4 }
+            if check_first_order_resolution_and_replay::<D>(&c, work) { 1 } else { 4 }
         },
         4 => {
             let Some(c) = wire_equality_resolution_certificate(tokens, &mut cursor) else { return 4; };
-            if check_equality_resolution_and_replay(&c, work) { 1 } else { 4 }
+            if check_equality_resolution_and_replay::<D>(&c, work) { 1 } else { 4 }
         },
         5 => {
             let Some(c) = wire_clause_factoring_certificate(tokens, &mut cursor) else { return 4; };
-            if check_clause_factoring_and_replay(&c, work) { 1 } else { 4 }
+            if check_clause_factoring_and_replay::<D>(&c, work) { 1 } else { 4 }
         },
         6 => {
             let Some(c) = wire_equality_factoring_certificate(tokens, &mut cursor) else { return 4; };
-            if check_equality_factoring_and_replay(&c, work) { 1 } else { 4 }
+            if check_equality_factoring_and_replay::<D>(&c, work) { 1 } else { 4 }
         },
         7 => {
             let Some(c) = wire_subsumption_resolution_certificate(tokens, &mut cursor) else { return 4; };
-            if check_subsumption_resolution_and_replay(&c, work) { 1 } else { 4 }
+            if check_subsumption_resolution_and_replay::<D>(&c, work) { 1 } else { 4 }
         },
         8 => {
             let Some(c) = wire_weakening_certificate(tokens, &mut cursor) else { return 4; };
-            if check_weakening_and_replay(&c, work) { 1 } else { 4 }
+            if check_weakening_and_replay::<D>(&c, work) { 1 } else { 4 }
         },
         9 => {
             let Some(c) = wire_demodulation_certificate(tokens, &mut cursor) else { return 4; };
-            if check_demodulation_and_replay(&c, work) { 1 } else { 4 }
+            if check_demodulation_and_replay::<D>(&c, work) { 1 } else { 4 }
         },
         10 => {
             let Some(c) = wire_instantiation_certificate(tokens, &mut cursor) else { return 4; };
-            if check_instantiation_and_replay(&c, work) { 1 } else { 4 }
+            if check_instantiation_and_replay::<D>(&c, work) { 1 } else { 4 }
         },
         11 => {
             let Some(c) = wire_condensation_certificate(tokens, &mut cursor) else { return 4; };
-            if check_condensation_and_replay(&c, work) { 1 } else { 4 }
+            if check_condensation_and_replay::<D>(&c, work) { 1 } else { 4 }
         },
         12 => {
             let Some(c) = wire_clause(tokens, &mut cursor) else { return 4; };
-            if check_reflexivity_and_replay(&c, work) { 1 } else { 4 }
+            if check_reflexivity_and_replay::<D>(&c, work) { 1 } else { 4 }
         },
         13 => {
             let Some(left) = wire_clause(tokens, &mut cursor) else { return 4; };
             let Some(right) = wire_clause(tokens, &mut cursor) else { return 4; };
             let Some(concl) = wire_clause(tokens, &mut cursor) else { return 4; };
-            if check_transitivity_and_replay(&left, &right, &concl, work) { 1 } else { 4 }
+            if check_transitivity_and_replay::<D>(&left, &right, &concl, work) { 1 } else { 4 }
         },
         14 => {
             let Some(parent) = wire_clause(tokens, &mut cursor) else { return 4; };
             let Some(concl) = wire_clause(tokens, &mut cursor) else { return 4; };
-            if check_symmetry_and_replay(&parent, &concl, work) { 1 } else { 4 }
+            if check_symmetry_and_replay::<D>(&parent, &concl, work) { 1 } else { 4 }
         },
         15 => {
             let Some(concl) = wire_clause(tokens, &mut cursor) else { return 4; };
-            if check_excluded_middle_and_replay(&concl, work) { 1 } else { 4 }
+            if check_excluded_middle_and_replay::<D>(&concl, work) { 1 } else { 4 }
         },
         16 => {
             let Some(parent) = wire_clause(tokens, &mut cursor) else { return 4; };
             let Some(concl) = wire_clause(tokens, &mut cursor) else { return 4; };
-            if check_congruence_and_replay(&parent, &concl, work) { 1 } else { 4 }
+            if check_congruence_and_replay::<D>(&parent, &concl, work) { 1 } else { 4 }
         },
         17 => {
             let Some(concl) = wire_clause(tokens, &mut cursor) else { return 4; };
-            if check_tautology_and_replay(&concl, work) { 1 } else { 4 }
+            if check_tautology_and_replay::<D>(&concl, work) { 1 } else { 4 }
         },
         _ => return 4,
     };
@@ -18881,7 +18949,7 @@ fn wire_tokenize(bytes: &Vec<u8>) -> (tokens: Option<Vec<u64>>)
     res
 }
 
-fn wire_dispatch_regressions() -> bool {
+fn wire_dispatch_regressions<D>() -> bool {
     let ready = vec![1u64, 0, 0];
     let wrong_version = vec![2u64, 0, 0];
     let unknown_command = vec![1u64, 9, 0];
@@ -18904,11 +18972,11 @@ fn wire_dispatch_regressions() -> bool {
     };
     let empty: Vec<u8> = Vec::new();
     let spaces = vec![32u8, 9, 10, 13, 12, 11];
-    check_wire_tokens(&ready) == 0
-        && check_wire_tokens(&wrong_version) == 4
-        && check_wire_tokens(&unknown_command) == 4
-        && check_wire_tokens(&truncated) == 4
-        && check_wire_tokens(&trailing) == 4
+    check_wire_tokens::<D>(&ready) == 0
+        && check_wire_tokens::<D>(&wrong_version) == 4
+        && check_wire_tokens::<D>(&unknown_command) == 4
+        && check_wire_tokens::<D>(&truncated) == 4
+        && check_wire_tokens::<D>(&trailing) == 4
         && decimal_ok && attached_ok && whitespace_ok
         && wire_tokenize(&vec![49u8, 46, 50]).is_none()
         && wire_tokenize(&vec![45u8, 49]).is_none()
@@ -19093,7 +19161,19 @@ fn executable_clause_permutation_examples() -> bool {
     ).is_none()
 }
 
-fn run_examples() -> bool {
+fn arbitrary_carrier_runtime_regressions() -> bool {
+    proof {
+        opaque_carrier_semantics_regression();
+        powerset_carrier_semantics_regression();
+    }
+    // Full inference-family/cutoff regression aggregation on two nonnumeric
+    // type specializations. The semantic parameter adds no wire/model payload.
+    run_examples::<OpaqueCarrier>() && run_examples::<ISet<int>>()
+        && wire_dispatch_regressions::<OpaqueCarrier>()
+        && wire_dispatch_regressions::<ISet<int>>()
+}
+
+fn run_examples<D>() -> bool {
     proof { variable_substitution_is_an_instance(); }
     if !executable_clause_permutation_examples() { return false; }
     executable_literal_replay_examples();
@@ -19110,85 +19190,85 @@ fn run_examples() -> bool {
     if !executable_atom_comparison_work_accounting_example() { return false; }
     if !executable_subsumption_literal_comparison_work_example() { return false; }
     if !executable_clause_deletion_work_accounting_example() { return false; }
-    if !executable_superposition_preflight_replay_shared_work_example() { return false; }
-    if !executable_dag_superposition_shared_work_example() { return false; }
-    if !executable_dag_first_order_resolution_shared_work_example() { return false; }
-    if !executable_dag_equality_resolution_shared_work_example() { return false; }
-    if !executable_dag_clause_factoring_shared_work_example() { return false; }
-    if !executable_disjoint_parent_freshening_example() { return false; }
-    if !executable_parent_variable_freshening_collision_rejected_example() { return false; }
-    if !executable_superposition_certificate_example() { return false; }
+    if !executable_superposition_preflight_replay_shared_work_example::<D>() { return false; }
+    if !executable_dag_superposition_shared_work_example::<D>() { return false; }
+    if !executable_dag_first_order_resolution_shared_work_example::<D>() { return false; }
+    if !executable_dag_equality_resolution_shared_work_example::<D>() { return false; }
+    if !executable_dag_clause_factoring_shared_work_example::<D>() { return false; }
+    if !executable_disjoint_parent_freshening_example::<D>() { return false; }
+    if !executable_parent_variable_freshening_collision_rejected_example::<D>() { return false; }
+    if !executable_superposition_certificate_example::<D>() { return false; }
 
     // Supplied unifier certificate binding target-side variable 42 to
     // constant 9. Domain validity and simultaneous application are checked.
-    if !executable_dag_certification_examples() { return false; }
-    if !executable_dag_global_work_budget_example() { return false; }
-    if !executable_input_leaf_comparison_budget_example() { return false; }
-    if !executable_nullary_resolution_examples() { return false; }
-    if !executable_first_order_resolution_examples() { return false; }
-    if !executable_equality_resolution_examples() { return false; }
-    if !executable_clause_factoring_examples() { return false; }
-    if !executable_equality_factoring_examples() { return false; }
-    if !executable_resolution_dag_examples() { return false; }
-    if !executable_first_order_resolution_dag_examples() { return false; }
-    if !executable_equality_resolution_dag_examples() { return false; }
-    if !executable_clause_factoring_dag_examples() { return false; }
-    if !executable_equality_factoring_dag_examples() { return false; }
+    if !executable_dag_certification_examples::<D>() { return false; }
+    if !executable_dag_global_work_budget_example::<D>() { return false; }
+    if !executable_input_leaf_comparison_budget_example::<D>() { return false; }
+    if !executable_nullary_resolution_examples::<D>() { return false; }
+    if !executable_first_order_resolution_examples::<D>() { return false; }
+    if !executable_equality_resolution_examples::<D>() { return false; }
+    if !executable_clause_factoring_examples::<D>() { return false; }
+    if !executable_equality_factoring_examples::<D>() { return false; }
+    if !executable_resolution_dag_examples::<D>() { return false; }
+    if !executable_first_order_resolution_dag_examples::<D>() { return false; }
+    if !executable_equality_resolution_dag_examples::<D>() { return false; }
+    if !executable_clause_factoring_dag_examples::<D>() { return false; }
+    if !executable_equality_factoring_dag_examples::<D>() { return false; }
     if !executable_equality_factoring_pivot_work_meter_example() { return false; }
-    if !executable_dag_equality_factoring_shared_work_example() { return false; }
-    if !executable_dag_subsumption_resolution_shared_work_example() { return false; }
-    if !executable_dag_weakening_shared_work_example() { return false; }
-    if !executable_dag_instantiation_shared_work_example() { return false; }
-    if !executable_dag_condensation_shared_work_example() { return false; }
-    if !executable_dag_demodulation_shared_work_example() { return false; }
-    if !executable_reflexivity_work_meter_example() { return false; }
-    if !executable_dag_reflexivity_shared_work_example() { return false; }
-    if !executable_dag_nullary_resolution_shared_work_example() { return false; }
-    if !executable_dag_exact_resolution_shared_work_example() { return false; }
-    if !executable_subsumption_resolution_examples() { return false; }
-    if !executable_subsumption_resolution_dag_examples() { return false; }
-    if !executable_weakening_examples() { return false; }
-    if !executable_weakening_dag_examples() { return false; }
-    if !executable_demodulation_examples() { return false; }
-    if !executable_demodulation_dag_examples() { return false; }
-    if !executable_instantiation_examples() { return false; }
-    if !executable_instantiation_dag_examples() { return false; }
-    if !executable_condensation_examples() { return false; }
-    if !executable_condensation_dag_examples() { return false; }
-    if !executable_reflexivity_examples() { return false; }
-    if !executable_reflexivity_dag_examples() { return false; }
-    if !executable_transitivity_examples() { return false; }
+    if !executable_dag_equality_factoring_shared_work_example::<D>() { return false; }
+    if !executable_dag_subsumption_resolution_shared_work_example::<D>() { return false; }
+    if !executable_dag_weakening_shared_work_example::<D>() { return false; }
+    if !executable_dag_instantiation_shared_work_example::<D>() { return false; }
+    if !executable_dag_condensation_shared_work_example::<D>() { return false; }
+    if !executable_dag_demodulation_shared_work_example::<D>() { return false; }
+    if !executable_reflexivity_work_meter_example::<D>() { return false; }
+    if !executable_dag_reflexivity_shared_work_example::<D>() { return false; }
+    if !executable_dag_nullary_resolution_shared_work_example::<D>() { return false; }
+    if !executable_dag_exact_resolution_shared_work_example::<D>() { return false; }
+    if !executable_subsumption_resolution_examples::<D>() { return false; }
+    if !executable_subsumption_resolution_dag_examples::<D>() { return false; }
+    if !executable_weakening_examples::<D>() { return false; }
+    if !executable_weakening_dag_examples::<D>() { return false; }
+    if !executable_demodulation_examples::<D>() { return false; }
+    if !executable_demodulation_dag_examples::<D>() { return false; }
+    if !executable_instantiation_examples::<D>() { return false; }
+    if !executable_instantiation_dag_examples::<D>() { return false; }
+    if !executable_condensation_examples::<D>() { return false; }
+    if !executable_condensation_dag_examples::<D>() { return false; }
+    if !executable_reflexivity_examples::<D>() { return false; }
+    if !executable_reflexivity_dag_examples::<D>() { return false; }
+    if !executable_transitivity_examples::<D>() { return false; }
     if !executable_transitivity_step_work_meter_example() { return false; }
     if !executable_transitivity_fallback_scan_work_meter_example() { return false; }
-    if !executable_transitivity_dag_examples() { return false; }
-    if !executable_dag_transitivity_shared_work_example() { return false; }
-    if !executable_symmetry_examples() { return false; }
+    if !executable_transitivity_dag_examples::<D>() { return false; }
+    if !executable_dag_transitivity_shared_work_example::<D>() { return false; }
+    if !executable_symmetry_examples::<D>() { return false; }
     if !executable_symmetry_step_work_meter_example() { return false; }
-    if !executable_symmetry_dag_examples() { return false; }
-    if !executable_dag_symmetry_shared_work_example() { return false; }
-    if !executable_excluded_middle_examples() { return false; }
+    if !executable_symmetry_dag_examples::<D>() { return false; }
+    if !executable_dag_symmetry_shared_work_example::<D>() { return false; }
+    if !executable_excluded_middle_examples::<D>() { return false; }
     if !executable_excluded_middle_work_meter_example() { return false; }
-    if !executable_excluded_middle_dag_examples() { return false; }
-    if !executable_dag_excluded_middle_shared_work_example() { return false; }
-    if !executable_congruence_examples() { return false; }
+    if !executable_excluded_middle_dag_examples::<D>() { return false; }
+    if !executable_dag_excluded_middle_shared_work_example::<D>() { return false; }
+    if !executable_congruence_examples::<D>() { return false; }
     if !executable_congruence_step_work_meter_example() { return false; }
-    if !executable_congruence_dag_examples() { return false; }
-    if !executable_dag_congruence_shared_work_example() { return false; }
-    if !executable_tautology_examples() { return false; }
+    if !executable_congruence_dag_examples::<D>() { return false; }
+    if !executable_dag_congruence_shared_work_example::<D>() { return false; }
+    if !executable_tautology_examples::<D>() { return false; }
     if !executable_tautology_work_meter_example() { return false; }
-    if !executable_tautology_dag_examples() { return false; }
-    if !executable_dag_tautology_shared_work_example() { return false; }
-    if !executable_resolution_chain_examples() { return false; }
-    if !wire_dispatch_regressions() { return false; }
+    if !executable_tautology_dag_examples::<D>() { return false; }
+    if !executable_dag_tautology_shared_work_example::<D>() { return false; }
+    if !executable_resolution_chain_examples::<D>() { return false; }
+    if !wire_dispatch_regressions::<D>() { return false; }
     if !wire_tokenizer_boundary_regression() { return false; }
     true
 }
 
 } // verus!
 
-fn regression_main() {
-    assert!(executable_c502_certificate_example(), "c502 replay regression failed");
-    assert!(executable_source_variable_superposition_example(),
+fn regression_main<D>() {
+    assert!(executable_c502_certificate_example::<D>(), "c502 replay regression failed");
+    assert!(executable_source_variable_superposition_example::<D>(),
         "source-variable unification regression failed");
     assert!(executable_standardization_apart_example(),
         "standardization-apart collision regression failed");
@@ -19212,137 +19292,138 @@ fn regression_main() {
         "subsumption literal comparison work regression failed");
     assert!(executable_clause_deletion_work_accounting_example(),
         "clause deletion cumulative work regression failed");
-    assert!(executable_superposition_preflight_replay_shared_work_example(),
+    assert!(executable_superposition_preflight_replay_shared_work_example::<D>(),
         "superposition preflight/replay shared work regression failed");
-    assert!(executable_dag_superposition_shared_work_example(),
+    assert!(executable_dag_superposition_shared_work_example::<D>(),
         "DAG superposition shared work regression failed");
-    assert!(executable_dag_first_order_resolution_shared_work_example(),
+    assert!(executable_dag_first_order_resolution_shared_work_example::<D>(),
         "DAG first-order resolution shared work regression failed");
-    assert!(executable_dag_equality_resolution_shared_work_example(),
+    assert!(executable_dag_equality_resolution_shared_work_example::<D>(),
         "DAG equality resolution shared work regression failed");
-    assert!(executable_dag_clause_factoring_shared_work_example(),
+    assert!(executable_dag_clause_factoring_shared_work_example::<D>(),
         "DAG clause factoring shared work regression failed");
-    assert!(executable_dag_subsumption_resolution_shared_work_example(),
+    assert!(executable_dag_subsumption_resolution_shared_work_example::<D>(),
         "DAG subsumption resolution shared work regression failed");
-    assert!(executable_dag_weakening_shared_work_example(),
+    assert!(executable_dag_weakening_shared_work_example::<D>(),
         "DAG weakening shared work regression failed");
-    assert!(executable_dag_instantiation_shared_work_example(),
+    assert!(executable_dag_instantiation_shared_work_example::<D>(),
         "DAG instantiation shared work regression failed");
-    assert!(executable_dag_condensation_shared_work_example(),
+    assert!(executable_dag_condensation_shared_work_example::<D>(),
         "DAG condensation shared work regression failed");
-    assert!(executable_dag_demodulation_shared_work_example(),
+    assert!(executable_dag_demodulation_shared_work_example::<D>(),
         "DAG demodulation shared work regression failed");
-    assert!(executable_reflexivity_work_meter_example(),
+    assert!(executable_reflexivity_work_meter_example::<D>(),
         "reflexivity work-meter regression failed");
-    assert!(executable_dag_reflexivity_shared_work_example(),
+    assert!(executable_dag_reflexivity_shared_work_example::<D>(),
         "DAG reflexivity shared work regression failed");
-    assert!(executable_dag_nullary_resolution_shared_work_example(),
+    assert!(executable_dag_nullary_resolution_shared_work_example::<D>(),
         "DAG nullary resolution shared work regression failed");
-    assert!(executable_dag_exact_resolution_shared_work_example(),
+    assert!(executable_dag_exact_resolution_shared_work_example::<D>(),
         "DAG exact resolution shared work regression failed");
     assert!(executable_equality_factoring_pivot_work_meter_example(),
         "equality factoring pivot work regression failed");
-    assert!(executable_dag_equality_factoring_shared_work_example(),
+    assert!(executable_dag_equality_factoring_shared_work_example::<D>(),
         "DAG equality factoring shared work regression failed");
-    assert!(executable_disjoint_parent_freshening_example(),
+    assert!(executable_disjoint_parent_freshening_example::<D>(),
         "disjoint superposition freshening regression failed");
-    assert!(executable_parent_variable_freshening_collision_rejected_example(),
+    assert!(executable_parent_variable_freshening_collision_rejected_example::<D>(),
         "superposition parent-variable collision regression failed");
-    assert!(executable_superposition_certificate_example(),
+    assert!(executable_superposition_certificate_example::<D>(),
         "superposition path regression failed");
-    assert!(executable_dag_certification_examples(), "base DAG certification regression failed");
-    assert!(executable_dag_global_work_budget_example(),
+    assert!(executable_dag_certification_examples::<D>(), "base DAG certification regression failed");
+    assert!(executable_dag_global_work_budget_example::<D>(),
         "DAG cumulative work composition regression failed");
-    assert!(executable_input_leaf_comparison_budget_example(),
+    assert!(executable_input_leaf_comparison_budget_example::<D>(),
         "input leaf comparison budget regression failed");
-    assert!(executable_nullary_resolution_examples(), "nullary resolution regression failed");
-    assert!(executable_first_order_resolution_examples(),
+    assert!(executable_nullary_resolution_examples::<D>(), "nullary resolution regression failed");
+    assert!(executable_first_order_resolution_examples::<D>(),
         "first-order resolution regression failed");
-    assert!(executable_equality_resolution_examples(),
+    assert!(executable_equality_resolution_examples::<D>(),
         "equality resolution regression failed");
-    assert!(executable_clause_factoring_examples(),
+    assert!(executable_clause_factoring_examples::<D>(),
         "clause factoring regression failed");
-    assert!(executable_equality_factoring_examples(),
+    assert!(executable_equality_factoring_examples::<D>(),
         "equality factoring regression failed");
-    assert!(executable_resolution_dag_examples(), "resolution DAG regression failed");
-    assert!(executable_first_order_resolution_dag_examples(),
+    assert!(executable_resolution_dag_examples::<D>(), "resolution DAG regression failed");
+    assert!(executable_first_order_resolution_dag_examples::<D>(),
         "first-order resolution DAG regression failed");
-    assert!(executable_equality_resolution_dag_examples(),
+    assert!(executable_equality_resolution_dag_examples::<D>(),
         "equality resolution DAG regression failed");
-    assert!(executable_clause_factoring_dag_examples(),
+    assert!(executable_clause_factoring_dag_examples::<D>(),
         "clause factoring DAG regression failed");
-    assert!(executable_equality_factoring_dag_examples(),
+    assert!(executable_equality_factoring_dag_examples::<D>(),
         "equality factoring DAG regression failed");
-    assert!(executable_subsumption_resolution_examples(),
+    assert!(executable_subsumption_resolution_examples::<D>(),
         "subsumption resolution regression failed");
-    assert!(executable_subsumption_resolution_dag_examples(),
+    assert!(executable_subsumption_resolution_dag_examples::<D>(),
         "subsumption resolution DAG regression failed");
-    assert!(executable_weakening_examples(),
+    assert!(executable_weakening_examples::<D>(),
         "weakening regression failed");
-    assert!(executable_weakening_dag_examples(),
+    assert!(executable_weakening_dag_examples::<D>(),
         "weakening DAG regression failed");
-    assert!(executable_demodulation_examples(),
+    assert!(executable_demodulation_examples::<D>(),
         "demodulation regression failed");
-    assert!(executable_demodulation_dag_examples(),
+    assert!(executable_demodulation_dag_examples::<D>(),
         "demodulation DAG regression failed");
-    assert!(executable_instantiation_examples(),
+    assert!(executable_instantiation_examples::<D>(),
         "instantiation regression failed");
-    assert!(executable_instantiation_dag_examples(),
+    assert!(executable_instantiation_dag_examples::<D>(),
         "instantiation DAG regression failed");
-    assert!(executable_condensation_examples(),
+    assert!(executable_condensation_examples::<D>(),
         "condensation regression failed");
-    assert!(executable_condensation_dag_examples(),
+    assert!(executable_condensation_dag_examples::<D>(),
         "condensation DAG regression failed");
-    assert!(executable_reflexivity_examples(),
+    assert!(executable_reflexivity_examples::<D>(),
         "reflexivity regression failed");
-    assert!(executable_reflexivity_dag_examples(),
+    assert!(executable_reflexivity_dag_examples::<D>(),
         "reflexivity DAG regression failed");
-    assert!(executable_transitivity_examples(),
+    assert!(executable_transitivity_examples::<D>(),
         "transitivity regression failed");
     assert!(executable_transitivity_step_work_meter_example(),
         "transitivity step work-meter regression failed");
     assert!(executable_transitivity_fallback_scan_work_meter_example(),
         "transitivity fallback scan work-meter regression failed");
-    assert!(executable_transitivity_dag_examples(),
+    assert!(executable_transitivity_dag_examples::<D>(),
         "transitivity DAG regression failed");
-    assert!(executable_dag_transitivity_shared_work_example(),
+    assert!(executable_dag_transitivity_shared_work_example::<D>(),
         "DAG transitivity shared work regression failed");
-    assert!(executable_symmetry_examples(),
+    assert!(executable_symmetry_examples::<D>(),
         "symmetry regression failed");
     assert!(executable_symmetry_step_work_meter_example(),
         "symmetry step work-meter regression failed");
-    assert!(executable_symmetry_dag_examples(),
+    assert!(executable_symmetry_dag_examples::<D>(),
         "symmetry DAG regression failed");
-    assert!(executable_dag_symmetry_shared_work_example(),
+    assert!(executable_dag_symmetry_shared_work_example::<D>(),
         "DAG symmetry shared work regression failed");
-    assert!(executable_excluded_middle_examples(),
+    assert!(executable_excluded_middle_examples::<D>(),
         "excluded middle regression failed");
     assert!(executable_excluded_middle_work_meter_example(),
         "excluded middle work-meter regression failed");
-    assert!(executable_excluded_middle_dag_examples(),
+    assert!(executable_excluded_middle_dag_examples::<D>(),
         "excluded middle DAG regression failed");
-    assert!(executable_dag_excluded_middle_shared_work_example(),
+    assert!(executable_dag_excluded_middle_shared_work_example::<D>(),
         "DAG excluded middle shared work regression failed");
-    assert!(executable_congruence_examples(),
+    assert!(executable_congruence_examples::<D>(),
         "congruence regression failed");
     assert!(executable_congruence_step_work_meter_example(),
         "congruence step work-meter regression failed");
-    assert!(executable_congruence_dag_examples(),
+    assert!(executable_congruence_dag_examples::<D>(),
         "congruence DAG regression failed");
-    assert!(executable_dag_congruence_shared_work_example(),
+    assert!(executable_dag_congruence_shared_work_example::<D>(),
         "DAG congruence shared work regression failed");
-    assert!(executable_tautology_examples(),
+    assert!(executable_tautology_examples::<D>(),
         "tautology regression failed");
     assert!(executable_tautology_work_meter_example(),
         "tautology work-meter regression failed");
-    assert!(executable_tautology_dag_examples(),
+    assert!(executable_tautology_dag_examples::<D>(),
         "tautology DAG regression failed");
-    assert!(executable_dag_tautology_shared_work_example(),
+    assert!(executable_dag_tautology_shared_work_example::<D>(),
         "DAG tautology shared work regression failed");
-    assert!(executable_resolution_chain_examples(), "resolution-chain DAG regression failed");
-    assert!(wire_dispatch_regressions(), "verified wire-dispatch regression failed");
+    assert!(executable_resolution_chain_examples::<D>(), "resolution-chain DAG regression failed");
+    assert!(wire_dispatch_regressions::<D>(), "verified wire-dispatch regression failed");
     assert!(wire_tokenizer_boundary_regression(), "verified wire-tokenizer boundary failed");
-    assert!(run_examples(), "DAG certification regression failed");
+    assert!(run_examples::<D>(), "DAG certification regression failed");
+    assert!(arbitrary_carrier_runtime_regressions(), "arbitrary carrier regression failed");
 }
 
 mod wire {
@@ -19354,7 +19435,7 @@ mod wire {
         let mut bytes = Vec::new();
         let result = std::io::stdin().take(MAX_BYTES + 1).read_to_end(&mut bytes);
         let code = if result.is_err() || bytes.len() as u64 > MAX_BYTES { 4 }
-            else { wire_tokenize(&bytes).map(|tokens| check_wire_tokens(&tokens)).unwrap_or(4) };
+            else { wire_tokenize(&bytes).map(|tokens| check_wire_tokens::<int>(&tokens)).unwrap_or(4) };
         let verdict = match code { 0 => "Ready", 1 => "Accepted", 2 => "CertifiedIR",
             3 => "Rejected", _ => "Unknown" };
         let _ = writeln!(std::io::stdout(), "MRS_VERUS 1 {}", verdict);
@@ -19363,6 +19444,6 @@ mod wire {
 
 fn main() {
     if std::env::args().skip(1).eq(["--wire-v1"]) { wire::run(); }
-    else if std::env::args().len() == 1 { regression_main(); }
+    else if std::env::args().len() == 1 { regression_main::<int>(); }
     else { std::process::exit(2); }
 }

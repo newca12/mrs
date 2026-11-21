@@ -10,6 +10,9 @@ the current commit and has been rerun under current controls.
 - [Formal guarantee audit](audits/formal-guarantees-2026-11-21.md):
   actual semantic scope, runtime-check versus formal-proof boundaries, full
   implementation roadmap, and the first infinite-carrier repair.
+- [Arbitrary-carrier verification](audits/arbitrary-carriers-2026-11-21.md):
+  generic semantic/replay/DAG contracts, nonnumeric carrier regressions and
+  the complete pinned verification gate, without changing the TPTP trust boundary.
 - [Term traversal and index cleanup](benchmarks/term-transforms-2026-11-21.md):
   lazy-copy transformations, exact-order retrieval tests and identity-bound
   fixed-work diagnostics; instruction reduction with mixed wall-clock results.

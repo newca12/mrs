@@ -1,0 +1,19 @@
+warning: Git tree '/home/fr22192/EDLA/git/mrs' is dirty
+mrs Verus shell — rustup home: /home/fr22192/.cache/mrs-verus/rustup
+  install: formal/superposition-checker/install-verus.sh
+  verify:  formal/superposition-checker/verify.sh
+note: while loop has been running for 2 seconds
+      reporting errors as they are discovered (they may not be in source order)
+     --> /tmp/opencode/arbitrary-carrier-symmetry-header/first_order_core_resets_work_at_dag_symmetry.rs:14324:5
+      |
+14324 |     while i < dag.nodes.len()
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: while loop finished in 41 seconds
+     --> /tmp/opencode/arbitrary-carrier-symmetry-header/first_order_core_resets_work_at_dag_symmetry.rs:14324:5
+      |
+14324 |     while i < dag.nodes.len()
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+verification results:: 581 verified, 0 errors
+DAG symmetry shared work regression failed
