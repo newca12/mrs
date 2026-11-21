@@ -13,6 +13,9 @@ the current commit and has been rerun under current controls.
 - [Term traversal and index cleanup](benchmarks/term-transforms-2026-11-21.md):
   lazy-copy transformations, exact-order retrieval tests and identity-bound
   fixed-work diagnostics; instruction reduction with mixed wall-clock results.
+- [CASC-31 candidate problem valuation and codex enrichment](benchmarks/casc31-candidate-valuation-2026-11.md):
+  historical CASC recurrence (28 editions), TPTP v10.0.0 difficulty filtering,
+  and candidate ranking schema for UEQ, FEQ, and FNE.
 
 | Area | Contents |
 |---|---|
