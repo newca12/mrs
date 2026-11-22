@@ -6,15 +6,19 @@
     {
       "id": "ground-unit-positive-equality-unary-predicate-whole-argument",
       "module": "superposition_checker.rs",
-      "status": "verified_executable_slice",
-      "description": "Positive ground unit equality rewrites the whole argument of a positive unary-predicate unit clause.",
+      "status": "retired_verified_prototype",
+      "description": "Retired from active support. Historical positive ground unit equality rewrite for one positive unary-predicate argument; retained only as a narrow verifier regression example.",
+      "retired_from_active_support": true,
+      "retirement_reason": "The fixed machine-value pilot is superseded by the generic arbitrary-carrier core and is not dispatched by the active DAG or wire checker.",
       "production_certification": false
     },
     {
       "id": "fixed-variable-two-literal-schema",
       "module": "variable_superposition.rs",
-      "status": "verified_fixed_schema",
-      "description": "The fixed f(a)=b, q(X) | p(f(X)) schema, with whole-target substitution.",
+      "status": "retired_verified_prototype",
+      "description": "Retired from active support. Historical f(a)=b, q(X) | p(f(X)) fixed schema with whole-target substitution; retained only as a narrow verifier regression example.",
+      "retired_from_active_support": true,
+      "retirement_reason": "The fixed u64-denotation schema is superseded by the generic arbitrary-carrier core and is not dispatched by the active DAG or wire checker.",
       "production_certification": false
     },
     {

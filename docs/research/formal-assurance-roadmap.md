@@ -95,8 +95,10 @@ can find its implementation and validation. This phase does not expand logic.
   evidence recorded by the arbitrary-carrier follow-up. Totality/nonemptiness,
   type admissibility, ghost specialization and syntax-ID assumptions remain
   explicit.
-- [ ] Align or explicitly retire the narrow machine-denotation pilot modules;
-  do not mistake the target-rigidity pilot for the general soundness theorem.
+- [x] Explicitly retire the narrow machine-denotation pilot modules from active
+  support while retaining them as verifier-checked regression examples. Keep
+  the target-rigidity pilot separate from the generic soundness theorem; see the
+  [retirement audit](../reports/audits/formal-pilot-retirement-2026-11-22.md).
 
 **Gate:** accepted DAG implies no model in the **stated** semantic universe;
 the larger universe has an explicit proof, not only changed documentation.
@@ -275,10 +277,12 @@ integer domains; its [audit](../reports/audits/formal-guarantees-2026-11-21.md)
 and evidence remain historical. The next
 [arbitrary-carrier slice](../reports/audits/arbitrary-carriers-2026-11-21.md)
 generalizes the semantic core and all replay/DAG contracts to `D`, rather than
-assuming a transport from integers. The remaining F1 item is explicit alignment
-or retirement of the narrower pilot modules. F0's first machine-readable claim
-ledger and generated evidence summary are now checked in; later phases must add
-their claims and evidence without upgrading unknown or runtime-only evidence to
-`proved`. A bounded F2/F3 input-fidelity/normalization vertical slice follows.
+assuming a transport from integers. F1's narrow ground/schema pilots are now
+explicitly retired from active support while remaining verifier-checked
+regression examples (see the [retirement audit](../reports/audits/formal-pilot-retirement-2026-11-22.md)).
+F0's first machine-readable claim ledger and generated evidence summary are
+checked in; later phases must add their claims and evidence without upgrading
+unknown or runtime-only evidence to `proved`. A bounded F2/F3
+input-fidelity/normalization vertical slice follows.
 Verified TPTP parsing, FOF/AVATAR/model evaluation, permutation dispatch and
 dynamic completeness are not claimed complete.

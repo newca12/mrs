@@ -124,7 +124,7 @@ variables/constants/unary/binary functions, predicates of arity 0–2 and equali
 It does not silently admit arbitrary arity, interpreted arithmetic, typed or
 higher-order semantics, AC reasoning, FOF Skolemization or AVATAR.
 
-### Verified but not connected to the DAG/wire path
+### Standalone results and retired pilots
 
 - `same_clause_permutation_with_work` checks forward/inverse literal-index
   witnesses and preserves duplicate occurrences. Its semantic theorem proves
@@ -135,10 +135,14 @@ higher-order semantics, AC reasoning, FOF Skolemization or AVATAR.
   The equality lemma assumes mutually inverse renamings on all variable IDs;
   an arbitrary host-discovered map on a clause's finite variables does not
   automatically satisfy that contract without extension/transport evidence.
-- `superposition_checker.rs` and `variable_superposition.rs` are older narrow
-  ground/schema pilots with machine-value semantics; they are not the main DAG
-  theorem. `target_rigidity.rs` proves a binding-domain policy, not the necessity
-  of target rigidity for superposition soundness.
+
+The support manifest marks `superposition_checker.rs` and
+`variable_superposition.rs` as **retired verified prototypes**. Their narrow
+machine-value theorems remain checked as regression examples, but neither pilot
+is active support or dispatched by the generic DAG/wire checker. They are not
+the arbitrary-carrier theorem. `target_rigidity.rs` remains a separate
+binding-domain policy proof, not a theorem that target rigidity is necessary for
+superposition soundness.
 
 ## 2. Verified representation and resource properties
 

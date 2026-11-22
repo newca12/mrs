@@ -2,7 +2,7 @@
 
 <!-- Generated from formal-claims.json by `mrs-tools audit-formal-claims --write-summary`. Do not edit by hand. -->
 
-Ledger updated: `2026-11-21`.
+Ledger updated: `2026-11-22`.
 
 This is a current evidence index, not a proof artifact or self-authenticating attestation. The checker verifies the pinned files, declarations, manifest assertions, gate-log markers, and corpus digests. Only `proved + integrated` and `proved standalone` statuses carry formal proof evidence; runtime checks and finite corpora do not establish universal soundness.
 
@@ -25,7 +25,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** Verus/vstd/SMT, Rust/LLVM runtime compilation, syntax-ID assumptions, and the trusted TPTP-to-IR bridge remain in the TCB. This is not a theorem about original TPTP bytes.
 - **Dispatch:** integrated — The bounded executable node dispatcher is used by the whole-DAG certifier whose postcondition states the no-model result.
 - **Sources:** `formal/superposition-checker/first_order_core.rs::Interpretation`, `formal/superposition-checker/first_order_core.rs::Valuation`, `formal/superposition-checker/first_order_core.rs::dag_inputs_unsatisfiable`, `formal/superposition-checker/first_order_core.rs::certify_dag`
-- **Gate evidence:** `pinned-verus-generic-carrier-4core-2026-11-21` (formal)
+- **Gate evidence:** `pinned-verus-pilot-retirement-4core-2026-11-22` (formal)
 - **Corpus evidence:** scope_only — `supported-dag-regressions-14`; The theorem is universally quantified over its declared semantics and is not inferred from a finite proof corpus; the corpus is only executable bridge regression evidence.
 - **Support-manifest assertions:**
   - `/checker_status = "verified_decoded_ir_not_end_to_end_tptp"`
@@ -44,7 +44,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** The host bridge still acquires bytes, encodes requests, supervises the process, and handles responses. The complete wire decoder is not claimed fully verified.
 - **Dispatch:** integrated — The verified wire runtime calls the tokenizer and then the bounded token-level command checker.
 - **Sources:** `formal/superposition-checker/first_order_core.rs::wire_tokens_span_correspondence`, `formal/superposition-checker/first_order_core.rs::check_wire_tokens`, `formal/superposition-checker/first_order_core.rs::wire_tokenize`
-- **Gate evidence:** `pinned-verus-generic-carrier-4core-2026-11-21` (formal)
+- **Gate evidence:** `pinned-verus-pilot-retirement-4core-2026-11-22` (formal)
 - **Corpus evidence:** not_applicable — no corpus; The token/span theorem is established by Verus obligations and malformed-wire runtime mutations, not by archived TPTP proof inputs.
 - **Support-manifest assertions:**
   - `/limits/wire_structural_decoder_verified = true`
@@ -61,7 +61,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** The comparator and semantic lemma are Verus-checked, but the DAG/wire paths do not dispatch this normalization; host conclusion rewriting remains outside this theorem.
 - **Dispatch:** standalone_not_dispatched — The support manifest explicitly reports no DAG or wire dispatch for this lemma.
 - **Sources:** `formal/superposition-checker/first_order_core.rs::same_clause_permutation_with_work`, `formal/superposition-checker/first_order_core.rs::accepted_exec_clause_permutation_preserves_validity`
-- **Gate evidence:** `pinned-verus-generic-carrier-4core-2026-11-21` (formal)
+- **Gate evidence:** `pinned-verus-pilot-retirement-4core-2026-11-22` (formal)
 - **Corpus evidence:** not_applicable — no corpus; This is a universal standalone lemma; the finite bridge corpus does not turn it into executable normalization dispatch.
 - **Support-manifest assertions:**
   - `standalone[literal-permutation-validity].status = "verified_standalone_not_dispatched"`
@@ -70,21 +70,25 @@ This is a current evidence index, not a proof artifact or self-authenticating at
   - `standalone[literal-permutation-validity].wire_dispatch = false`
 - **Limitation:** Executable alpha-renaming discovery and permutation/renaming transport remain unintegrated.
 
-### narrow-superposition-pilots — Legacy ground and fixed-schema superposition pilots
+### narrow-superposition-pilots — Retired legacy ground and fixed-schema superposition pilots
 
 - **Status:** proved standalone
-- **Scope:** The ground-unit rewrite and fixed two-literal variable-superposition schema are verified only for their declared narrow pilot representations.
-- **Trust boundary:** These modules are separately verified artifacts, not the generic arbitrary-carrier DAG theorem and not a production TPTP certification path.
-- **Dispatch:** standalone_not_dispatched — The two pilot rules are not DAG/wire dispatch alternatives in the generic core.
+- **Scope:** The ground-unit rewrite and fixed two-literal variable-superposition schema remain verified only for their declared narrow pilot representations and are retired from active support.
+- **Trust boundary:** These modules are retained as regression artifacts only; they are not the generic arbitrary-carrier DAG theorem and not a production TPTP certification path.
+- **Dispatch:** standalone_not_dispatched — The two rules are retired from active support and are not DAG/wire dispatch alternatives in the generic core.
 - **Sources:** `formal/superposition-checker/superposition_checker.rs::ground_unit_superposition_sound`, `formal/superposition-checker/superposition_checker.rs::check_ground_unit_superposition`, `formal/superposition-checker/variable_superposition.rs::variable_step_sound`, `formal/superposition-checker/variable_superposition.rs::check_variable_step`
-- **Gate evidence:** `pinned-verus-generic-carrier-4core-2026-11-21` (formal)
+- **Gate evidence:** `pinned-verus-pilot-retirement-4core-2026-11-22` (formal)
 - **Corpus evidence:** not_applicable — no corpus; The pilot theorem scope comes from its own verification obligations, not the generic DAG regression corpus.
 - **Support-manifest assertions:**
-  - `rule[ground-unit-positive-equality-unary-predicate-whole-argument].status = "verified_executable_slice"`
-  - `rule[fixed-variable-two-literal-schema].status = "verified_fixed_schema"`
+  - `rule[ground-unit-positive-equality-unary-predicate-whole-argument].status = "retired_verified_prototype"`
+  - `rule[fixed-variable-two-literal-schema].status = "retired_verified_prototype"`
+  - `rule[ground-unit-positive-equality-unary-predicate-whole-argument].retired_from_active_support = true`
+  - `rule[fixed-variable-two-literal-schema].retired_from_active_support = true`
+  - `rule[ground-unit-positive-equality-unary-predicate-whole-argument].retirement_reason = "The fixed machine-value pilot is superseded by the generic arbitrary-carrier core and is not dispatched by the active DAG or wire checker."`
+  - `rule[fixed-variable-two-literal-schema].retirement_reason = "The fixed u64-denotation schema is superseded by the generic arbitrary-carrier core and is not dispatched by the active DAG or wire checker."`
   - `rule[ground-unit-positive-equality-unary-predicate-whole-argument].production_certification = false`
   - `rule[fixed-variable-two-literal-schema].production_certification = false`
-- **Limitation:** Aligning or explicitly retiring these narrow modules and the separate target-rigidity policy remains an open F1 task.
+- **Limitation:** The modules remain Verus-checked only to preserve regression coverage; target_rigidity.rs is a separate binding-domain policy pilot, not a general soundness theorem.
 
 ### supported-dag-runtime-regressions — Exact 14-case strict/formal DAG bridge regression corpus
 
@@ -93,7 +97,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** This is finite runtime evidence for the adapter and fixtures. It is not a universal proof, a representative competition archive, or end-to-end TPTP-input certification.
 - **Dispatch:** runtime_test_harness — The archived bridge gate runs the ignored corpus test against the compiled Verus runtime and ordinary strict checker.
 - **Sources:** `crates/mrs-proof-kernel/tests/verus_bridge.rs::supported_dag_fixture_corpus_certifies_with_both_checkers`, `crates/mrs-proof-kernel/src/verus.rs::check_tptp_dag`, `formal/superposition-checker/first_order_core.rs::certify_dag`
-- **Gate evidence:** `pinned-verus-generic-carrier-4core-2026-11-21` (runtime)
+- **Gate evidence:** `pinned-verus-pilot-retirement-4core-2026-11-22` (runtime)
 - **Corpus evidence:** exact_identity — `supported-dag-regressions-14`; The checker verifies the corpus TSV and every problem/proof member digest; the passed bridge marker establishes that this regression target ran.
 - **Support-manifest assertions:**
   - `/limits/supported_dag_fixture_corpus_entries = 14`
@@ -110,7 +114,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** Parsing, include resolution/selection, lowering, symbol assignment, proof discovery, and normalization are trusted host code.
 - **Dispatch:** trusted_host_bridge — The host adapter constructs the formal IR request; no verified input grammar or byte-to-clause refinement is dispatched.
 - **Sources:** `crates/mrs-tptp/src/parser/top.rs::parse_tptp`, `src/include.rs::resolve_and_lower`, `src/lowering.rs::lower_problem`, `crates/mrs-proof-kernel/src/verus.rs::check_tptp_dag`
-- **Gate evidence:** `pinned-verus-generic-carrier-4core-2026-11-21` (scope_only)
+- **Gate evidence:** `pinned-verus-pilot-retirement-4core-2026-11-22` (scope_only)
 - **Corpus evidence:** scope_only — `supported-dag-regressions-14`; The corpus is exact and useful for adapter regression, but finite accepted fixtures do not prove parser or input-closure refinement.
 - **Support-manifest assertions:**
   - `/checker_status = "verified_decoded_ir_not_end_to_end_tptp"`
@@ -127,7 +131,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** The opt-in Verus gate is layered under a trusted TPTP adapter; ordinary defaults and the strict Rust kernel are not Verus-verified.
 - **Dispatch:** opt_in_trusted_bridge_only — An opt-in dual-check mode exists, but its trusted bridge and non-formal CLI/coordinator path prevent an end-to-end TPTP theorem.
 - **Sources:** `src/main.rs::run`, `crates/mrs-proover/src/strict.rs::verify_loaded_job_with_verus_gate`, `crates/mrs-proof-kernel/src/verus.rs::verify_with_verus_gate`
-- **Gate evidence:** `pinned-verus-generic-carrier-4core-2026-11-21` (scope_only)
+- **Gate evidence:** `pinned-verus-pilot-retirement-4core-2026-11-22` (scope_only)
 - **Corpus evidence:** scope_only — `supported-dag-regressions-14`; A finite decoded-DAG/bridge regression corpus is not end-to-end coverage of arbitrary original TPTP claims or a full archived proof.
 - **Support-manifest assertions:**
   - `/checker_status = "verified_decoded_ir_not_end_to_end_tptp"`
@@ -145,7 +149,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** Search scheduling, pruning, deletion, AVATAR lifecycle, sharing, and resource limits are outside the decoded-IR proof kernel.
 - **Dispatch:** unproved_search_policy — The executable search has runtime configuration checks, but no verified fair-procedure or search-refinement theorem is dispatched.
 - **Sources:** `crates/mrs-search/src/lib.rs::check_completeness`, `crates/mrs-search/src/given_clause.rs::search`
-- **Gate evidence:** `pinned-verus-generic-carrier-4core-2026-11-21` (scope_only)
+- **Gate evidence:** `pinned-verus-pilot-retirement-4core-2026-11-22` (scope_only)
 - **Corpus evidence:** scope_only — `supported-dag-regressions-14`; Proof replay fixtures do not establish completeness of the producer search procedure.
 - **Support-manifest assertions:**
   - `/limits/ordered_calculus_conditions = false`
@@ -155,15 +159,15 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 
 ## Pinned gates
 
-### pinned-verus-generic-carrier-4core-2026-11-21
+### pinned-verus-pilot-retirement-4core-2026-11-22
 
 - **Result:** passed (pinned_verus_gate)
-- **Source commit:** `41df100d24ee5c0795c03dca695ed2029fa30cff` (the exact checked files are separately identity-bound)
-- **Log:** [`docs/results/formal-claims-ledger-20261121/verus-verification.log`](../../docs/results/formal-claims-ledger-20261121/verus-verification.log) — SHA-256 `1f132c1f8f2569a277d23b36dcf3314d331cca77a32971802ceb04888f137c56`
-- **Source identity file:** [`docs/results/formal-claims-ledger-20261121/source-identities.sha256`](../../docs/results/formal-claims-ledger-20261121/source-identities.sha256) — SHA-256 `9cc09755cabbcdd707e433a7446cd5d1a078da47b62817ca30d2898b045c2cc2`
+- **Source commit:** `5fdd65ec8c38395342b213ec60bc1b2cffa8fc9d` (the exact checked files are separately identity-bound)
+- **Log:** [`docs/results/formal-pilot-retirement-20261122/verus-verification.log`](../../docs/results/formal-pilot-retirement-20261122/verus-verification.log) — SHA-256 `bbab67f69f923c478db6544103afe17a8f6bcf41dae94ec418676cb3a435ffd0`
+- **Source identity file:** [`docs/results/formal-pilot-retirement-20261122/source-identities.sha256`](../../docs/results/formal-pilot-retirement-20261122/source-identities.sha256) — SHA-256 `99f033db7d9f140a73878988326dbc1d9623e085274f66ee279b504730644361`
 - **Checked source paths:** 16
 - **Gate configuration:** CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core); Verus threads: 4; Mutation workers: 4; First-order core SMT rlimit: 30; Runtime-mutation compile timeout: 900 seconds
-- **Qualification:** Local full gate from a dirty working tree at the declared parent commit. The exact pinned Verus binary and source-identity manifest are recorded. Four physical cores were selected by affinity. Independent-runner reproduction was not run; this gate does not certify original TPTP bytes or production certification policy.
+- **Qualification:** Local full gate after explicitly retiring the narrow ground/schema pilots. The working tree was dirty at the declared parent commit; the exact pinned Verus binary and source-identity manifest are recorded. Four physical cores were selected by affinity. Independent-runner reproduction was not run; this gate does not certify original TPTP bytes or production certification policy.
 
 ## Exact corpus identities
 
