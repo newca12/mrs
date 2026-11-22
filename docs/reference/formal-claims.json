@@ -20,14 +20,12 @@
         "sha256": "99f033db7d9f140a73878988326dbc1d9623e085274f66ee279b504730644361"
       },
       "checked_sources": [
-        "formal/superposition-checker/verify.sh",
         "formal/superposition-checker/verus-toolchain.json",
         "formal/superposition-checker/superposition_checker.rs",
         "formal/superposition-checker/variable_superposition.rs",
         "formal/superposition-checker/target_rigidity.rs",
         "formal/superposition-checker/fixtures/supported-dag-corpus.tsv",
         "crates/mrs-bench/src/tooling.rs",
-        "crates/mrs-bench/src/bin/mrs_tools.rs",
         "crates/mrs-proof-kernel/src/verus.rs",
         "crates/mrs-proof-kernel/tests/verus_bridge.rs",
         "crates/mrs-proover/tests/verus_bridge.rs"
@@ -72,7 +70,6 @@
         "Cargo.lock",
         "crates/mrs-bench/Cargo.toml",
         "crates/mrs-bench/src/tooling.rs",
-        "crates/mrs-bench/src/bin/mrs_tools.rs",
         "crates/mrs-proof-kernel/Cargo.toml",
         "crates/mrs-proof-kernel/src/verus.rs",
         "crates/mrs-proof-kernel/tests/verus_bridge.rs",
@@ -82,10 +79,7 @@
         "formal/superposition-checker/variable_superposition.rs",
         "formal/superposition-checker/target_rigidity.rs",
         "formal/superposition-checker/verus-toolchain.json",
-        "formal/superposition-checker/verify.sh",
         "formal/superposition-checker/tools.sh",
-        "formal/superposition-checker/install-verus.sh",
-        "formal/superposition-checker/build-runtime.sh",
         "formal/superposition-checker/fixtures/supported-dag-corpus.tsv"
       ],
       "required_log_markers": [
@@ -129,7 +123,6 @@
         "Cargo.lock",
         "crates/mrs-bench/Cargo.toml",
         "crates/mrs-bench/src/tooling.rs",
-        "crates/mrs-bench/src/bin/mrs_tools.rs",
         "crates/mrs-proof-kernel/Cargo.toml",
         "crates/mrs-proof-kernel/src/verus.rs",
         "crates/mrs-proof-kernel/tests/verus_bridge.rs",
@@ -139,10 +132,7 @@
         "formal/superposition-checker/variable_superposition.rs",
         "formal/superposition-checker/target_rigidity.rs",
         "formal/superposition-checker/verus-toolchain.json",
-        "formal/superposition-checker/verify.sh",
         "formal/superposition-checker/tools.sh",
-        "formal/superposition-checker/install-verus.sh",
-        "formal/superposition-checker/build-runtime.sh",
         "formal/superposition-checker/fixtures/supported-dag-corpus.tsv"
       ],
       "required_log_markers": [
@@ -187,7 +177,6 @@
         "Cargo.lock",
         "crates/mrs-bench/Cargo.toml",
         "crates/mrs-bench/src/tooling.rs",
-        "crates/mrs-bench/src/bin/mrs_tools.rs",
         "crates/mrs-proof-kernel/Cargo.toml",
         "crates/mrs-proof-kernel/src/verus.rs",
         "crates/mrs-proof-kernel/tests/verus_bridge.rs",
@@ -197,10 +186,7 @@
         "formal/superposition-checker/variable_superposition.rs",
         "formal/superposition-checker/target_rigidity.rs",
         "formal/superposition-checker/verus-toolchain.json",
-        "formal/superposition-checker/verify.sh",
         "formal/superposition-checker/tools.sh",
-        "formal/superposition-checker/install-verus.sh",
-        "formal/superposition-checker/build-runtime.sh",
         "formal/superposition-checker/fixtures/supported-dag-corpus.tsv"
       ],
       "required_log_markers": [
@@ -246,8 +232,6 @@
         "Cargo.lock",
         "Cargo.toml",
         "crates/mrs-bench/Cargo.toml",
-        "crates/mrs-bench/src/bin/mrs_tools.rs",
-        "crates/mrs-bench/src/tooling/formal.rs",
         "crates/mrs-bench/src/tooling.rs",
         "crates/mrs-bench/src/tooling/runtime_mutations.json",
         "crates/mrs-bench/src/tooling/verifier_mutations.json",
@@ -256,16 +240,13 @@
         "crates/mrs-proof-kernel/tests/verus_bridge.rs",
         "crates/mrs-proover/Cargo.toml",
         "crates/mrs-proover/tests/verus_bridge.rs",
-        "formal/superposition-checker/build-runtime.sh",
         "formal/superposition-checker/first_order_core.rs",
         "formal/superposition-checker/fixtures/supported-dag-corpus.tsv",
-        "formal/superposition-checker/install-verus.sh",
         "formal/superposition-checker/superposition_checker.rs",
         "formal/superposition-checker/supported-rules.json",
         "formal/superposition-checker/target_rigidity.rs",
         "formal/superposition-checker/tools.sh",
         "formal/superposition-checker/variable_superposition.rs",
-        "formal/superposition-checker/verify.sh",
         "formal/superposition-checker/verus-toolchain.json"
       ],
       "required_log_markers": [

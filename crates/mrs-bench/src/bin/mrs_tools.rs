@@ -73,6 +73,10 @@ enum Command {
     VerusCheckVersion(formal::VerusCheckVersionArgs),
     /// Print the correctly path-encoded binary URL from a Verus release pin.
     VerusReleaseUrl(formal::VerusReleaseUrlArgs),
+    /// Select the newest usable rolling release from GitHub Releases JSON.
+    VerusReleaseSelect(formal::VerusReleaseSelectArgs),
+    /// Complete a selected Verus release with its Rust toolchain file.
+    VerusReleaseManifest(formal::VerusReleaseManifestArgs),
     /// Read one field from the pinned Verus toolchain manifest.
     VerusPinField(VerusPinFieldArgs),
     /// Extract Verus's effective Rust toolchain from its version output.
@@ -136,6 +140,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         Command::VerusReleaseUrl(args) => {
             println!("{}", mrs_bench::tooling::formal::verus_release_url(args)?);
             Ok(())
+        }
+        Command::VerusReleaseSelect(args) => mrs_bench::tooling::formal::select_verus_release(args),
+        Command::VerusReleaseManifest(args) => {
+            mrs_bench::tooling::formal::write_verus_release_manifest(args)
         }
         Command::VerusPinField(args) => {
             println!(
