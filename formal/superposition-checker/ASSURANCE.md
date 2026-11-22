@@ -84,6 +84,19 @@ parse annotated CNF, assign symbol/variable identities, construct clauses, or
 establish a byte-to-clause denotation. Quoted and non-ASCII identifiers remain
 outside this pilot.
 
+A second standalone F2 slice verifies a bounded whole-source lexical scanner.
+`tokenize_bounded_cnf` accepts at most 4 MiB and 100,000 tokens, retains exact
+byte spans for maximal 1–64-byte lowercase/uppercase words and the declared
+parenthesis/comma/dot/disjunction/negation/equality punctuation, and skips ASCII
+whitespace plus `%` line comments. Its contract establishes that every accepted
+byte is either in one of those token spans or in trivia; unsupported bytes,
+including quoted names, dollar words, numbers, and non-ASCII token bytes, fail
+closed. Comment contents are discarded as trivia.
+The scanner is still a standalone regression: the TPTP parser and proof bridge
+do not call it. It does not parse annotated CNF, assign symbol/variable IDs,
+check arities, convert tokens to clauses, or establish formula denotation.
+See the [lexical-tokenizer audit](../../docs/reports/audits/cnf-lexical-tokenizer-2026-11-22.md).
+
 The actual archived c502 fixture is now parsed, translated and accepted as a
 local step through the subprocess boundary. Complete supported CNF DAGs,
 including an essential superposition plus exact-atom-resolution refutation,
@@ -169,7 +182,7 @@ checked. A two-independent-runner same-image comparison is configured, but its
 result is pending; cross-distribution reproducibility and verified TPTP lowering
 remain open.
 
-The mutation inventory is now fifty-nine verifier-negative checks and fifty
+The mutation inventory is now fifty-nine verifier-negative checks and fifty-four
 compiled-runtime checks plus one valid assumption probe (accepted without strict mode,
 rejected with `--no-cheating`). Prior claims that the redundant target-freshening
 guard mutation failed were incorrect; the actual forbidden-image check is now
@@ -413,9 +426,10 @@ pinned OS/toolchain, not cross-distribution reproducibility; it remains
 unestablished until that CI comparison passes.
 
 The verification gate enforces 59 verifier-negative mutations across inference
-replay, DAG dispatch and wire tokenization. Each mutated temporary source must
-fail Verus verification. This samples key executable/model refinement
-contracts; it is not comprehensive threat-model coverage. Fifty
+replay, DAG dispatch, wire tokenization, and bounded CNF lexical tokenization.
+Each mutated temporary source must fail Verus verification. This samples key
+executable/model refinement contracts; it is not comprehensive threat-model
+coverage. Fifty-four
 compiled-runtime mutations cover root-ancestor closure, input and node identity,
 target-parent freshening, freshening and replay work charges, clause/term
 comparison, and shared work across local inference replay and DAG nodes. Each

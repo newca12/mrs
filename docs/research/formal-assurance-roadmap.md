@@ -130,6 +130,11 @@ initial carrier repair.
     caller-supplied ASCII unquoted identifier span, with a 64-byte cap. This is
     not a whole-source tokenizer, symbol/variable identity map, CNF parser, or
     clause denotation; see the [identifier-span audit](../reports/audits/cnf-identifier-span-2026-11-22.md).
+  - [x] Standalone whole-source lexer: preserve exact spans for the restricted
+    lower/upper-word and clause-punctuation vocabulary, skip ASCII whitespace
+    and `%` line comments, and fail closed on unsupported bytes. This establishes
+    lexical coverage only; it does not parse annotated CNF or assign IR identity.
+    See the [bounded CNF lexical-tokenizer audit](../reports/audits/cnf-lexical-tokenizer-2026-11-22.md).
 - [ ] Prove AST/decoded-clause fidelity and symbol/variable identity mapping.
   Do not silently trust a serialized/reparsed round trip as a formal refinement.
 - [ ] Extend a verified selected-include contract incrementally. Filesystem
@@ -295,7 +300,9 @@ explicitly retired from active support while remaining verifier-checked
 regression examples (see the [retirement audit](../reports/audits/formal-pilot-retirement-2026-11-22.md)).
 F0's first machine-readable claim ledger and generated evidence summary are
 checked in; later phases must add their claims and evidence without upgrading
-unknown or runtime-only evidence to `proved`. A bounded F2/F3
-input-fidelity/normalization vertical slice follows.
+unknown or runtime-only evidence to `proved`. The standalone F2 lexer is only an
+intermediate slice: the next input step must parse the declared annotated-CNF
+grammar, bind names/roles, and prove token-to-clause meaning before F2 can close.
+F3 normalization/certificate transport remains a separate follow-on.
 Verified TPTP parsing, FOF/AVATAR/model evaluation, permutation dispatch and
 dynamic completeness are not claimed complete.

@@ -201,7 +201,7 @@ formal grounding/closure completeness is not implemented.
 
 | Boundary | Current status / consequence |
 |---|---|
-| Original TPTP bytes → AST | Winnow/parser behavior is tested, not verified. A bounded ASCII unquoted-identifier span classifier is verified standalone but is not a tokenizer or parser dispatch. Broad parser dialect support is not semantic support. |
+| Original TPTP bytes → AST | Winnow/parser behavior is tested, not verified. A bounded ASCII unquoted-identifier classifier and restricted whole-source CNF lexer are verified standalone, but neither is dispatched by the TPTP parser or proof bridge. The lexer establishes spans/trivia only, not AST or clause meaning. Broad parser dialect support is not semantic support. |
 | Include paths/selections/roles | File-mode and stdin-with-`--include-root` self-check now reuse the main input buffer and selected include-source snapshots captured during preparation, including paths/selections. Snapshot capture and file resolution remain trusted Rust; no verified selected-closure semantics or byte-to-clause refinement exists. |
 | AST → clauses / fresh symbols | Trusted lowering, type/role handling and clausification; normal strict replay checks supported transformations, but Verus does not cover the full FOF ancestry. |
 | TPTP → formal IR/certificates | Trusted canonicalization, symbol assignment, alpha/equality/order normalization and certificate discovery. Formal acceptance applies to the resulting IR, not automatically to the original TPTP claim. |
@@ -245,7 +245,7 @@ such a proof.
 
 The pinned formal gate checks all four formal `.rs` modules, strict escape-hatch
 rejection, same-host reproducible runtime builds, runtime/DAG/bridge fixtures,
-59 verifier-negative and 50 compiled-runtime mutation cases. The extra semantic
+59 verifier-negative and 54 compiled-runtime mutation cases. The extra semantic
 scope mutation rejects a silent singleton-only carrier restriction at its
 semantic caller. The fourteen-case
 dual-check corpus includes small generated and four public Prover9 proofs;

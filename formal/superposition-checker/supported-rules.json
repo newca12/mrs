@@ -219,6 +219,37 @@
       "quoted_names_supported": false,
       "non_ascii_identifier_bytes_supported": false,
       "production_certification": false
+    },
+    {
+      "id": "bounded-cnf-lexical-tokenization",
+      "module": "first_order_core.rs",
+      "checker": "tokenize_bounded_cnf",
+      "contract": "bounded_exact_token_spans_and_complete_lexical_coverage",
+      "status": "verified_standalone_not_dispatched",
+      "max_source_bytes": 4194304,
+      "max_tokens": 100000,
+      "max_identifier_bytes": 64,
+      "supports_ascii_whitespace": true,
+      "supports_percent_line_comments": true,
+      "token_kinds": [
+        "lower_word",
+        "upper_word",
+        "open_paren",
+        "close_paren",
+        "comma",
+        "dot",
+        "disjunction",
+        "negation",
+        "equality",
+        "inequality"
+      ],
+      "quoted_identifier_tokens_supported": false,
+      "dollar_word_tokens_supported": false,
+      "numeric_tokens_supported": false,
+      "non_ascii_token_bytes_supported": false,
+      "tptp_parser_dispatch": false,
+      "proof_bridge_dispatch": false,
+      "production_certification": false
     }
   ],
   "limits": {
@@ -233,6 +264,8 @@
     "ordered_calculus_conditions": false,
     "ac_reasoning": false,
     "tstp_parser": false,
+    "bounded_cnf_lexical_tokenizer_verified": true,
+    "bounded_cnf_lexical_tokenizer_integrated": false,
     "formal_source_audit_recursive": true,
     "formal_rs_modules_require_strict_verify": true,
     "proof_dag_certification": true,

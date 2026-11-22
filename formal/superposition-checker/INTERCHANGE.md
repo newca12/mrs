@@ -100,6 +100,15 @@ mistaking them for an independent formal certification of the original proof.
 A separate F2 lexical pilot verifies classification of a supplied bounded
 ASCII unquoted-identifier span, but the TPTP parser does not call it; it does not
 parse annotated CNF or establish symbol identity or clause meaning.
+A second standalone F2 slice verifies `tokenize_bounded_cnf`: for inputs up to
+4 MiB it emits at most 100,000 exact spans for the restricted lower/upper-word
+and clause-punctuation vocabulary, with ASCII whitespace and `%` line comments
+as trivia. Quoted and dollar name tokens, numbers, non-ASCII token bytes, and
+all other unsupported token bytes fail closed; comment contents are skipped.
+It is not called by the TPTP parser or proof
+bridge, and does not parse clauses, assign IDs, check arities, or establish
+formula denotation.
+See the [lexical-tokenizer audit](../../docs/reports/audits/cnf-lexical-tokenizer-2026-11-22.md).
 The ProoVer proof-DAG loader retains a 32-MiB input cap for proof files, but
 imposes no per-file or aggregate byte cap on TPTP problem and included-source
 files. Include depth, occurrence count, and cycle checks remain. These trusted
