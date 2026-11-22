@@ -36,9 +36,15 @@ fn isolated_checker_replays_actual_parents_and_refuses_forged_conclusion() {
         "cnf(a,axiom,p). cnf(b,axiom,~p).",
     )
     .unwrap();
-    std::fs::write(directory.path().join("request.json"), serde_json::to_vec(&serde_json::json!({
-        "problem_path": "problem.p", "include_root": null, "has_includes": false, "budget_ms": 5000,
-    })).unwrap()).unwrap();
+    std::fs::write(
+        directory.path().join("request.json"),
+        serde_json::to_vec(&serde_json::json!({
+            "problem_path": "problem.p", "include_root": null, "has_includes": false,
+            "include_snapshots": [], "budget_ms": 5000,
+        }))
+        .unwrap(),
+    )
+    .unwrap();
     let proof = "cnf(a,axiom,p,file('problem.p',a)). cnf(b,axiom,~p,file('problem.p',b)). cnf(c,plain,$false,inference(resolution,[status(thm)],[a,b])).";
     std::fs::write(directory.path().join("proof.p"), proof).unwrap();
     let run = || {
@@ -65,6 +71,40 @@ fn isolated_checker_replays_actual_parents_and_refuses_forged_conclusion() {
         serde_json::from_slice::<serde_json::Value>(&bad.stdout).unwrap(),
         "Certified"
     );
+}
+
+#[test]
+fn included_problem_self_check_certifies_from_prepared_include_sources() {
+    let directory = tempfile::tempdir().unwrap();
+    let problem = directory.path().join("included.p");
+    std::fs::write(&problem, "include('axioms.p').\n").unwrap();
+    std::fs::write(
+        directory.path().join("axioms.p"),
+        "cnf(p,axiom,p(a)).\ncnf(not_p,axiom,~p(a)).\n",
+    )
+    .unwrap();
+
+    let output = Command::new(env!("CARGO_BIN_EXE_mrs"))
+        .args([
+            "--self-check",
+            "--time",
+            "10",
+            "--workers",
+            "1",
+            "--schedule",
+            "fast",
+        ])
+        .arg(&problem)
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stdout}\n{stderr}");
+    assert!(
+        stdout.contains("% SZS status Unsatisfiable for included"),
+        "{stdout}\n{stderr}"
+    );
+    assert!(stderr.contains("self_check=Certified"), "{stderr}");
 }
 
 #[test]

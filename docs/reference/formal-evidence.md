@@ -120,26 +120,26 @@ This is a current evidence index, not a proof artifact or self-authenticating at
   - `/checker_status = "verified_decoded_ir_not_end_to_end_tptp"`
   - `/limits/tptp_bridge_verified = false`
   - `/limits/include_resolver_verified = false`
-- **Open evidence:** Freeze the producer's exact original main and include bytes/selections and require the checker to consume that same closure; the current main-buffer reuse does not snapshot includes.
+- **Open evidence:** File-mode self-check now consumes the captured main/include closure at runtime, but this does not establish its meaning; stdin include handling remains separate.
 - **Open evidence:** Prove a bounded supported byte grammar, token spans, AST/clause conversion, and symbol/variable identity correspondence.
-- **Open evidence:** Reject include races, source-name forgery, arity inconsistency, and unsupported syntax through a verified fail-closed contract.
+- **Open evidence:** Establish a verified fail-closed contract for include races, source-name binding, arity consistency, and unsupported syntax.
 
-### file-mode-main-source-snapshot — File-mode self-check reuses the original main input buffer
+### file-mode-main-source-snapshot — File-mode self-check consumes the prepared selected input closure
 
 - **Status:** implemented/pending verification
-- **Scope:** For file-mode candidate checking when the problem has includes, the strict loader now parses the same main problem text buffer that search preparation received instead of reopening the main problem path.
-- **Trust boundary:** The main-buffer reuse is ordinary Rust runtime behavior. Include files are still resolved and read from disk at candidate-check time; no immutable selected closure or formal input refinement is established.
-- **Dispatch:** runtime_main_source_snapshot_only — The file-mode include branch sends the retained input_text to the strict text loader; include resolution remains filesystem-backed.
-- **Sources:** `src/coordinator.rs::verify_candidate_in_process`, `crates/mrs-proover/src/strict.rs::verify_text_with_include_root`, `crates/mrs-proover/src/load.rs::load_text`
+- **Scope:** For file-mode candidate checking with includes, preparation captures the original main text plus each selected include's resolved path, selection list, and source text; the isolated strict checker consumes those snapshots instead of reopening the files.
+- **Trust boundary:** Snapshot capture, serialization, path identity, and TPTP parsing/lowering are trusted Rust behavior. This runtime closure handoff does not establish a formal input refinement or a verified aggregate memory bound.
+- **Dispatch:** runtime_file_closure_snapshot — The private checker consumes the source/selection snapshots captured by the same preparation pass that lowered the clauses.
+- **Sources:** `src/pipeline.rs::prepare_until_with_include_snapshots`, `src/include.rs::resolve_and_lower_with_snapshot_until`, `src/coordinator.rs::verify_candidate_in_process`, `crates/mrs-proover/src/strict.rs::verify_text_with_include_snapshots`, `crates/mrs-proover/src/load.rs::load_text_with_include_snapshots`, `crates/mrs-proover/src/strict.rs::input_identity`
 - **Gate evidence:** `pinned-verus-pilot-retirement-4core-2026-11-22` (scope_only)
 - **Corpus evidence:** not_applicable — no corpus; The regression is a synthetic temporary-directory race test; no archived corpus establishes immutable problem-closure semantics.
 - **Support-manifest assertions:**
   - `/checker_status = "verified_decoded_ir_not_end_to_end_tptp"`
   - `/limits/tptp_bridge_verified = false`
   - `/limits/include_resolver_verified = false`
-- **Limitation:** This fixes only the main file reopen in the file-mode included-problem branch; stdin and include discovery policies are unchanged.
-- **Open evidence:** Capture selected include bytes, paths, and selections during preparation and make certification consume that same closure.
-- **Open evidence:** No formal parser, AST/lowering, symbol-identity, or byte-to-clause refinement is established by this runtime fix.
+- **Limitation:** The snapshot route is file-mode only; stdin include handling and filesystem authenticity remain trusted boundaries.
+- **Open evidence:** No formal parser, AST/lowering, symbol-identity, or byte-to-clause refinement is established by this runtime snapshot implementation.
+- **Open evidence:** Add explicit resource accounting for source/AST/bridge memory and a verified selected-include/byte grammar contract.
 
 ### end-to-end-tptp-refutation-status — End-to-end refutation soundness for emitted TPTP results
 
@@ -182,7 +182,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Source commit:** `5fdd65ec8c38395342b213ec60bc1b2cffa8fc9d` (the exact checked files are separately identity-bound)
 - **Log:** [`docs/results/formal-pilot-retirement-20261122/verus-verification.log`](../../docs/results/formal-pilot-retirement-20261122/verus-verification.log) — SHA-256 `bbab67f69f923c478db6544103afe17a8f6bcf41dae94ec418676cb3a435ffd0`
 - **Source identity file:** [`docs/results/formal-pilot-retirement-20261122/source-identities.sha256`](../../docs/results/formal-pilot-retirement-20261122/source-identities.sha256) — SHA-256 `99f033db7d9f140a73878988326dbc1d9623e085274f66ee279b504730644361`
-- **Checked source paths:** 16
+- **Checked source paths:** 14
 - **Gate configuration:** CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core); Verus threads: 4; Mutation workers: 4; First-order core SMT rlimit: 30; Runtime-mutation compile timeout: 900 seconds
 - **Qualification:** Local full gate after explicitly retiring the narrow ground/schema pilots. The working tree was dirty at the declared parent commit; the exact pinned Verus binary and source-identity manifest are recorded. Four physical cores were selected by affinity. Independent-runner reproduction was not run; this gate does not certify original TPTP bytes or production certification policy.
 

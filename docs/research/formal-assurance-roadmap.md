@@ -114,10 +114,11 @@ initial carrier repair.
 - [ ] Freeze original problem/include bytes and selections before search;
   require certification to consume that same closure, not reread changed files.
   Preserve file/selection identities and source/name/role binding.
-  - [x] Partial runtime slice: file-mode self-check now consumes the original
-    main input buffer even when the problem has includes, instead of reopening
-    the main file. Included files/selections are still read again and are not
-    immutable; see the [main-source snapshot audit](../reports/audits/main-source-snapshot-2026-11-22.md).
+  - [x] File-mode runtime slice: preparation captures each resolved include's
+    source text, path and selection; self-check consumes those snapshots and the
+    original main input buffer. This is ordinary Rust behavior, not a verified
+    parser/refinement, and the stdin include path remains separate. See the
+    [input-closure snapshot audit](../reports/audits/main-source-snapshot-2026-11-22.md).
 - [ ] Define a small untyped CNF byte grammar and its denotation. Prove bounded
   token spans, identifier classification, variables, polarity, equality, arity
   and complete clause conversion; reject every unsupported construct explicitly.
