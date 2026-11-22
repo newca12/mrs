@@ -205,6 +205,20 @@
       "dag_dispatch": false,
       "wire_dispatch": false,
       "production_certification": false
+    },
+    {
+      "id": "bounded-cnf-identifier-span-classification",
+      "module": "first_order_core.rs",
+      "checker": "classify_cnf_identifier_span",
+      "contract": "exact_bounded_ascii_unquoted_word_span_and_class",
+      "status": "verified_standalone_not_dispatched",
+      "max_identifier_bytes": 64,
+      "token_boundaries_both_sides_required": true,
+      "lower_word_class": "symbol_name",
+      "upper_word_class": "variable_name",
+      "quoted_names_supported": false,
+      "non_ascii_identifier_bytes_supported": false,
+      "production_certification": false
     }
   ],
   "limits": {
@@ -411,6 +425,11 @@
     "dag_root_empty_clause_in_certification_contract": true,
     "supported_inference_requires_exact_binary_parents": true,
     "tptp_bridge_verified": false,
+    "tptp_cnf_identifier_span_classification_verified": true,
+    "tptp_cnf_identifier_span_classification_dispatched": false,
+    "tptp_cnf_identifier_span_classification_max_bytes": 64,
+    "tptp_cnf_identifier_span_classification_classes": ["lower_word_symbol_name", "upper_word_variable_name"],
+    "tptp_cnf_quoted_identifiers_supported": false,
     "tptp_problem_formula_dialect": "CNF",
     "tptp_proof_formula_dialects": ["CNF", "restricted_fof_clause"],
     "tptp_fof_proof_clause_requires_outer_universal_disjunction_of_literals": true,

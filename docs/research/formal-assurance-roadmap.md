@@ -126,6 +126,10 @@ initial carrier repair.
 - [ ] Define a small untyped CNF byte grammar and its denotation. Prove bounded
   token spans, identifier classification, variables, polarity, equality, arity
   and complete clause conversion; reject every unsupported construct explicitly.
+  - [x] Standalone lexical pilot: verify the exact class and both boundaries of a
+    caller-supplied ASCII unquoted identifier span, with a 64-byte cap. This is
+    not a whole-source tokenizer, symbol/variable identity map, CNF parser, or
+    clause denotation; see the [identifier-span audit](../reports/audits/cnf-identifier-span-2026-11-22.md).
 - [ ] Prove AST/decoded-clause fidelity and symbol/variable identity mapping.
   Do not silently trust a serialized/reparsed round trip as a formal refinement.
 - [ ] Extend a verified selected-include contract incrementally. Filesystem

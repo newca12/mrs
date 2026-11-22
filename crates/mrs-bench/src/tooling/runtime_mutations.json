@@ -838,5 +838,43 @@
     "no_cheating": true,
     "timeout_compile_s": 300,
     "timeout_run_s": 30
+  },
+  {
+    "name": "first_order_core_identifier_classifier_accepts_invalid_start",
+    "source_file": "first_order_core_identifier_classifier_accepts_invalid_start.rs",
+    "binary_name": "first-order-core-identifier-classifier-accepts-invalid-start",
+    "edits": [
+      {
+        "anchor": "    if 97 <= byte && byte <= 122 {\n        Some(CnfIdentifierClass::LowerWord)\n",
+        "replacement": "    if true {\n        Some(CnfIdentifierClass::LowerWord)\n"
+      }
+    ],
+    "expected_failure": null,
+    "wire": false,
+    "no_cheating": false,
+    "timeout_compile_s": 300,
+    "timeout_run_s": 30,
+    "compile_failure_any": [
+      "class.is_some() ==> cnf_identifier_start_matches"
+    ]
+  },
+  {
+    "name": "first_order_core_identifier_classifier_accepts_midword_suffix",
+    "source_file": "first_order_core_identifier_classifier_accepts_midword_suffix.rs",
+    "binary_name": "first-order-core-identifier-classifier-accepts-midword-suffix",
+    "edits": [
+      {
+        "anchor": "    if start > 0 && cnf_identifier_continue_byte(bytes[start - 1]) {\n",
+        "replacement": "    if false {\n"
+      }
+    ],
+    "expected_failure": null,
+    "wire": false,
+    "no_cheating": false,
+    "timeout_compile_s": 300,
+    "timeout_run_s": 30,
+    "compile_failure_any": [
+      "cnf_identifier_class_for_span"
+    ]
   }
 ]
