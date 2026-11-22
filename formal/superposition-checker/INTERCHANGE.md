@@ -88,7 +88,7 @@ validation, recursive term/clause/certificate/DAG decoding, command dispatch,
 and ASCII whitespace/unsigned-decimal tokenization are Verus-verified by
 `check_wire_tokens` and `wire_tokenize`, including digit limits and checked
 `u64` accumulation. The host shim only acquires a bounded byte buffer and
-performs process I/O/response formatting. TPTP parsing, bounded CNF lowering,
+performs process I/O/response formatting. Production TPTP parsing and lowering,
 numeric symbol assignment, wire request encoding, certificate discovery,
 equality orientation, ordered alpha matching, and subprocess orchestration
 remain unverified. Build-time evidence records the pinned Verus executable and
@@ -103,12 +103,32 @@ parse annotated CNF or establish symbol identity or clause meaning.
 A second standalone F2 slice verifies `tokenize_bounded_cnf`: for inputs up to
 4 MiB it emits at most 100,000 exact spans for the restricted lower/upper-word
 and clause-punctuation vocabulary, with ASCII whitespace and `%` line comments
-as trivia. Quoted and dollar name tokens, numbers, non-ASCII token bytes, and
-all other unsupported token bytes fail closed; comment contents are skipped.
+as trivia. Quoted and dollar-word tokens other than the exact `$false` keyword,
+numbers, non-ASCII token bytes, and all other unsupported token bytes fail closed;
+comment contents are skipped.
 It is not called by the TPTP parser or proof
 bridge, and does not parse clauses, assign IDs, check arities, or establish
 formula denotation.
 See the [lexical-tokenizer audit](../../docs/reports/audits/cnf-lexical-tokenizer-2026-11-22.md).
+A third standalone F2 slice has passed the local pinned full gate:
+`parse_bounded_annotated_cnf` accepts one
+restricted `cnf(name, role, clause).` statement and returns its exact name/role
+spans, token stream, syntax tree, signature tables and lowered `ExecClause`.
+It verifies lexical coverage through the exact token-to-clause relation
+`cnf_parsed_clause_refines_input`; repeated names share collision-checked IDs,
+arity conflicts fail closed, and polarity covers both `~` and `!=`. The accepted
+grammar is capped at 1,024 parser tokens, 64 literals, recursion depth 64, 512
+names in each signature namespace, function/predicate arity two, 64-byte names,
+and the lexer's 4-MiB byte ceiling. It accepts `$false` as the empty clause and
+rejects source annotations, multiple statements, quoted/numeric/typed names,
+`$true`, parenthesized formulae, empty argument lists and all other unsupported
+syntax. This formal parser is still a standalone regression: it is not the
+Winnow parser and is not dispatched by TPTP parsing, lowering, include loading,
+the proof bridge or certification. Its byte input is caller-supplied; acquisition,
+closure authenticity and production status are unchanged. The bounds constrain
+accepted data, not a verified heap, instruction or wall-clock budget. See the
+[annotated-CNF parser audit](../../docs/reports/audits/annotated-cnf-parser-2026-11-22.md)
+for the source-built Verus binary qualification and exact gate identities.
 The ProoVer proof-DAG loader retains a 32-MiB input cap for proof files, but
 imposes no per-file or aggregate byte cap on TPTP problem and included-source
 files. Include depth, occurrence count, and cycle checks remain. These trusted

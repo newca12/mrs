@@ -1,0 +1,47 @@
+verification_source_commit=9bf962661076086a02be6592764dd5e72a1001af
+verus_binary_sha256=2d590f0e67e7dfc1f49829ec4cd1f254e50e6ad186f4b19fc0fa6cbf2d862420
+rust_toolchain_requested=1.100.0-x86_64-unknown-linux-gnu
+verus_binary_sha256=2d590f0e67e7dfc1f49829ec4cd1f254e50e6ad186f4b19fc0fa6cbf2d862420
+rust_toolchain_requested=1.100.0-x86_64-unknown-linux-gnu
+rust_toolchain_effective=1.100.0-x86_64-unknown-linux-gnu
+first_order_core_smt_rlimit=30
+available_cpu_threads=4
+rust_toolchain_effective=1.100.0-x86_64-unknown-linux-gnu
+verus_num_threads=4
+verus_mutation_workers=4
+first_order_core_smt_rlimit=30
+available_cpu_threads=4
+verus_num_threads=4
+verus_mutation_workers=4
+Verus
+  Version: 0.2026.11.21.cc615f2
+  Profile: release
+  Platform: linux_x86_64
+  Toolchain: 1.100.0-x86_64-unknown-linux-gnu (overridden by environment variable RUSTUP_TOOLCHAIN)
+
+Verus
+  Version: 0.2026.11.21.cc615f2
+  Profile: release
+  Platform: linux_x86_64
+  Toolchain: 1.100.0-x86_64-unknown-linux-gnu (overridden by environment variable RUSTUP_TOOLCHAIN)
+
+verus_version=0.2026.11.21.cc615f2
+effective_rust_toolchain=1.100.0-x86_64-unknown-linux-gnu
+verus_version=0.2026.11.21.cc615f2
+effective_rust_toolchain=1.100.0-x86_64-unknown-linux-gnu
+verus_binary_sha256=2d590f0e67e7dfc1f49829ec4cd1f254e50e6ad186f4b19fc0fa6cbf2d862420
+verus_binary_sha256=2d590f0e67e7dfc1f49829ec4cd1f254e50e6ad186f4b19fc0fa6cbf2d862420
+verification results:: 5 verified, 0 errors
+verification results:: 5 verified, 0 errors
+verification results:: 659 verified, 0 errors
+verification results:: 659 verified, 0 errors
+verification results:: 5 verified, 0 errors
+verification results:: 5 verified, 0 errors
+verification results:: 5 verified, 0 errors
+verification results:: 5 verified, 0 errors
+verified_runtime_sha256=824a7a5341c1ef67c157732a41e7f6e85fd394ff813085535d690c8211797e72
+verified_runtime_sha256=824a7a5341c1ef67c157732a41e7f6e85fd394ff813085535d690c8211797e72
+formal_bridge_tests=enabled
+formal_bridge_tests=enabled
+mrs-tools: command timed out after 300 seconds
+mrs-tools: command timed out after 300 seconds

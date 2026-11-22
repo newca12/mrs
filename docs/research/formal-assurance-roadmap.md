@@ -135,6 +135,17 @@ initial carrier repair.
     and `%` line comments, and fail closed on unsupported bytes. This establishes
     lexical coverage only; it does not parse annotated CNF or assign IR identity.
     See the [bounded CNF lexical-tokenizer audit](../reports/audits/cnf-lexical-tokenizer-2026-11-22.md).
+   - [x] Implemented standalone restricted annotated-CNF parser and source-name
+    to `ExecClause` mapping: one `cnf(name, role, clause).`, variables, 0–2
+    arities, equality/inequality polarity, exact name/role spans, consistent
+    signatures, and fail-closed unsupported syntax. `cnf_parsed_clause_refines_input`
+    composes token coverage, grammar matching, signature bindings and exact
+    lowering; positive and forged/malformed runtime controls are in the formal
+     regression executable. The four-core pinned full formal/runtime/bridge/mutation
+     gate passed and the claim is `proved standalone`. This does not call or refine
+     Winnow, include loading, host TPTP AST lowering, or production certification;
+     those broader F2 tasks remain open. See the
+    [annotated-CNF parser audit](../reports/audits/annotated-cnf-parser-2026-11-22.md).
 - [ ] Prove AST/decoded-clause fidelity and symbol/variable identity mapping.
   Do not silently trust a serialized/reparsed round trip as a formal refinement.
 - [ ] Extend a verified selected-include contract incrementally. Filesystem
@@ -300,9 +311,11 @@ explicitly retired from active support while remaining verifier-checked
 regression examples (see the [retirement audit](../reports/audits/formal-pilot-retirement-2026-11-22.md)).
 F0's first machine-readable claim ledger and generated evidence summary are
 checked in; later phases must add their claims and evidence without upgrading
-unknown or runtime-only evidence to `proved`. The standalone F2 lexer is only an
-intermediate slice: the next input step must parse the declared annotated-CNF
-grammar, bind names/roles, and prove token-to-clause meaning before F2 can close.
-F3 normalization/certificate transport remains a separate follow-on.
+unknown or runtime-only evidence to `proved`. The standalone F2 lexer has now
+been extended with a restricted annotated-CNF syntax/IR mapping and positive plus
+fail-closed runtime controls. Its pinned full gate and source-identity audit are
+pending; even when closed as a standalone slice, F2 still needs exact production
+Winnow AST/lowering and immutable selected-include closure refinement. F3
+normalization/certificate transport remains a separate follow-on.
 Verified TPTP parsing, FOF/AVATAR/model evaluation, permutation dispatch and
 dynamic completeness are not claimed complete.

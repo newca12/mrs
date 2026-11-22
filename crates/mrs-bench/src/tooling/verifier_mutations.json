@@ -294,5 +294,50 @@
     "(exists|x: D| interp.domain.contains(x))",
     "(exists|x: D| interp.domain.contains(x)) && (forall|left: D, right: D| interp.domain.contains(left) && interp.domain.contains(right) ==> left == right)",
     "opaque_carrier_semantics_regression"
+  ],
+  [
+    "CNF literal drops explicit negation of inequality",
+    "let literal = CnfLiteralSyntax { positive: base_positive != negated, atom };",
+    "let literal = CnfLiteralSyntax { positive: base_positive, atom };"
+  ],
+  [
+    "annotated CNF swaps source name and role",
+    "name, role, literals,\n    };\n    proof {",
+    "name: role, role: name, literals,\n    };\n    proof {"
+  ],
+  [
+    "CNF symbol interning ignores arity conflicts",
+    "if binding.arity != arity { return None; }",
+    "if false { return None; }"
+  ],
+  [
+    "CNF variable interning splits repeated variable identity",
+    "assert(cnf_variable_binding_resolves(\n                    bytes@, bindings@, name, binding.id,\n                ));\n            }\n            return Some(binding.id);",
+    "assert(cnf_variable_binding_resolves(\n                    bytes@, bindings@, name, binding.id,\n                ));\n            }\n            return Some(name.start as u64);"
+  ],
+  [
+    "CNF dollar-false token accepts altered keyword bytes",
+    "if bytes[start + 1] != 102 || bytes[start + 2] != 97\n                        || bytes[start + 3] != 108 || bytes[start + 4] != 115\n                        || bytes[start + 5] != 101\n                    {\n                        return None;\n                    }",
+    "if false {\n                        return None;\n                    }"
+  ],
+  [
+    "CNF dollar-false token omits word boundary",
+    "if false_end < bytes.len()\n                        && cnf_identifier_continue_byte(bytes[false_end])\n                    {\n                        return None;\n                    }",
+    "if false {\n                        return None;\n                    }"
+  ],
+  [
+    "CNF name comparator ignores differing bytes",
+    "if left_byte != right_byte {",
+    "if false {"
+  ],
+  [
+    "CNF symbol binding push omits ID-collision premise",
+    "binding.arity <= 2,\n        forall|i: int| #![trigger old_bindings[i]]\n            0 <= i < old_bindings.len()\n                ==> !cnf_token_name_equal_spec(bytes, old_bindings[i].name, binding.name)\n                    && old_bindings[i].id != binding.id,",
+    "binding.arity <= 2,\n        forall|i: int| #![trigger old_bindings[i]]\n            0 <= i < old_bindings.len()\n                ==> !cnf_token_name_equal_spec(bytes, old_bindings[i].name, binding.name),"
+  ],
+  [
+    "CNF variable binding push omits ID-collision premise",
+    "binding.id == binding.name.start as u64,\n        forall|i: int| #![trigger old_bindings[i]]\n            0 <= i < old_bindings.len()\n                ==> !cnf_token_name_equal_spec(bytes, old_bindings[i].name, binding.name)\n                    && old_bindings[i].id != binding.id,",
+    "binding.id == binding.name.start as u64,\n        forall|i: int| #![trigger old_bindings[i]]\n            0 <= i < old_bindings.len()\n                ==> !cnf_token_name_equal_spec(bytes, old_bindings[i].name, binding.name),"
   ]
 ]
