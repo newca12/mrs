@@ -686,16 +686,16 @@
       },
       "limitations": [],
       "evidence_gaps": [
-        "File-mode self-check now consumes the captured main/include closure at runtime, but this does not establish its meaning; stdin include handling remains separate.",
+        "File-mode and rooted-stdin self-check now consume the captured main/include closure at runtime, but this does not establish its meaning.",
         "Prove a bounded supported byte grammar, token spans, AST/clause conversion, and symbol/variable identity correspondence.",
         "Establish a verified fail-closed contract for include races, source-name binding, arity consistency, and unsupported syntax."
       ]
     },
     {
-      "id": "file-mode-main-source-snapshot",
-      "title": "File-mode self-check consumes the prepared selected input closure",
+      "id": "prepared-input-closure-snapshot",
+      "title": "Self-check consumes the prepared selected input closure",
       "status": "implemented/pending verification",
-      "scope": "For file-mode candidate checking with includes, preparation captures the original main text plus each selected include's resolved path, selection list, and source text; the isolated strict checker consumes those snapshots instead of reopening the files.",
+      "scope": "For file-mode and rooted-stdin candidate checking with includes, preparation captures the original main text plus each selected include's resolved path, selection list, and source text; the isolated strict checker consumes those snapshots instead of reopening the included files.",
       "trust_boundary": "Snapshot capture, serialization, path identity, and TPTP parsing/lowering are trusted Rust behavior. This runtime closure handoff does not establish a formal input refinement or a verified aggregate memory bound.",
       "source_symbols": [
         {
@@ -724,7 +724,7 @@
         }
       ],
       "dispatch": {
-        "status": "runtime_file_closure_snapshot",
+        "status": "runtime_input_closure_snapshot",
         "symbols": [
           {
             "path": "src/coordinator.rs",
@@ -735,7 +735,7 @@
             "symbol": "verify_text_with_include_snapshots"
           }
         ],
-        "explanation": "The private checker consumes the source/selection snapshots captured by the same preparation pass that lowered the clauses."
+        "explanation": "The private checker consumes file-mode or rooted-stdin source/selection snapshots captured by the same preparation pass that lowered the clauses."
       },
       "manifest_checks": [
         {
@@ -763,10 +763,10 @@
       "corpus_evidence": {
         "status": "not_applicable",
         "corpus_ids": [],
-        "rationale": "The regression is a synthetic temporary-directory race test; no archived corpus establishes immutable problem-closure semantics."
+        "rationale": "These are synthetic temporary-directory and CLI regressions; no archived corpus establishes immutable problem-closure semantics."
       },
       "limitations": [
-        "The snapshot route is file-mode only; stdin include handling and filesystem authenticity remain trusted boundaries."
+        "Stdin snapshot checking requires --include-root; path selection, initial reads and filesystem authenticity remain trusted boundaries."
       ],
       "evidence_gaps": [
         "No formal parser, AST/lowering, symbol-identity, or byte-to-clause refinement is established by this runtime snapshot implementation.",

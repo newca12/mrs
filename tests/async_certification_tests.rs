@@ -1,5 +1,9 @@
+#[cfg(feature = "proover")]
+use std::io::Write;
 use std::path::PathBuf;
 use std::process::Command;
+#[cfg(feature = "proover")]
+use std::process::Stdio;
 
 #[test]
 fn shared_goal_definitions_preserve_skolem_introduction_order() {
@@ -102,6 +106,53 @@ fn included_problem_self_check_certifies_from_prepared_include_sources() {
     assert!(output.status.success(), "{stdout}\n{stderr}");
     assert!(
         stdout.contains("% SZS status Unsatisfiable for included"),
+        "{stdout}\n{stderr}"
+    );
+    assert!(stderr.contains("self_check=Certified"), "{stderr}");
+}
+
+#[test]
+#[cfg(feature = "proover")]
+fn stdin_include_self_check_certifies_with_prepared_include_sources() {
+    let directory = tempfile::tempdir().unwrap();
+    std::fs::write(
+        directory.path().join("axioms.p"),
+        "cnf(p,axiom,p(a)).\ncnf(not_p,axiom,~p(a)).\n",
+    )
+    .unwrap();
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mrs"))
+        .args([
+            "--self-check",
+            "--time",
+            "10",
+            "--workers",
+            "1",
+            "--schedule",
+            "fast",
+            "--include-root",
+        ])
+        .arg(directory.path())
+        .arg("-")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(b"include('axioms.p').\n")
+        .unwrap();
+    drop(child.stdin.take());
+
+    let output = child.wait_with_output().unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stdout}\n{stderr}");
+    assert!(
+        stdout.contains("% SZS status Unsatisfiable for stdin"),
         "{stdout}\n{stderr}"
     );
     assert!(stderr.contains("self_check=Certified"), "{stderr}");

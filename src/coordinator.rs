@@ -546,12 +546,27 @@ fn verify_candidate_in_process(
             let msg = "strict self-check for stdin requires --include-root DIR".to_string();
             return (KernelVerdict::Inconclusive(msg.clone()), Some(msg));
         };
-        let verdict = mrs_proover::strict::verify_text_with_include_root(
-            config.input_text.clone(),
-            temp_proof_text.to_string(),
-            root,
-            limits,
-        );
+        let verdict = if config.has_includes {
+            if include_source_snapshots.is_empty() {
+                let msg = "strict self-check is missing the prepared stdin include-source snapshot"
+                    .to_string();
+                return (KernelVerdict::Inconclusive(msg.clone()), Some(msg));
+            }
+            mrs_proover::strict::verify_text_with_include_snapshots(
+                config.input_text.clone(),
+                temp_proof_text.to_string(),
+                &root.join("stdin.p"),
+                include_source_snapshots,
+                limits,
+            )
+        } else {
+            mrs_proover::strict::verify_text_with_include_root(
+                config.input_text.clone(),
+                temp_proof_text.to_string(),
+                root,
+                limits,
+            )
+        };
         let reason = if matches!(verdict, KernelVerdict::Certified) {
             None
         } else {
@@ -679,6 +694,47 @@ mod tests {
         let (verdict, reason) = verify_candidate_in_process(
             &config,
             &proof,
+            config.include_source_snapshots.as_ref().clone(),
+        );
+        assert_eq!(verdict, KernelVerdict::Certified, "{reason:?}");
+    }
+
+    #[test]
+    fn stdin_include_self_check_uses_the_prepared_source_snapshot() {
+        let directory = tempfile::tempdir().unwrap();
+        let virtual_problem_path = directory.path().join("stdin.p");
+        let included_path = directory.path().join("axioms.p");
+        let included_source = "fof(a, axiom, p(a)).\nfof(b, axiom, ~p(a)).\n";
+        std::fs::write(&included_path, included_source).unwrap();
+        let proof = "% Proof : input\n\
+             fof(a, axiom, p(a), file('input', a)).\
+             fof(b, axiom, ~p(a), file('input', b)).\
+             fof(bot, plain, $false, inference(resolution, [status(thm)], [a,b])).";
+        let config = AsyncCoordinatorConfig {
+            time_limit: Duration::from_secs(10),
+            self_check_reserve: Duration::ZERO,
+            problem_path: "-".into(),
+            input_text: "include('axioms.p').\n".into(),
+            include_root: Some(directory.path().to_path_buf()),
+            has_includes: true,
+            include_source_snapshots: Arc::new(vec![mrs_proover::load::IncludeSourceSnapshot {
+                including_path: virtual_problem_path,
+                requested_path: "axioms.p".into(),
+                resolved_path: included_path.clone(),
+                canonical_path: std::fs::canonicalize(&included_path).unwrap(),
+                selection: None,
+                source: included_source.into(),
+            }]),
+            cert_oversubscribed: false,
+            search_workers: 0,
+            cert_workers: 1,
+            start_time: Instant::now(),
+        };
+
+        std::fs::write(&included_path, "cnf(changed_include,axiom,q(a)).\n").unwrap();
+        let (verdict, reason) = verify_candidate_in_process(
+            &config,
+            proof,
             config.include_source_snapshots.as_ref().clone(),
         );
         assert_eq!(verdict, KernelVerdict::Certified, "{reason:?}");
