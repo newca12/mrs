@@ -1,23 +1,23 @@
 {
   "schema_version": 1,
-  "updated": "2026-11-21",
+  "updated": "2026-11-22",
   "support_manifest": {
     "path": "formal/superposition-checker/supported-rules.json",
-    "sha256": "1e9e56c525bfc3a7a2fd7bfa6f55d38b90d3d59fb5ccefa43f2628e70bd8910b"
+    "sha256": "047a028bd38e5eaf184d5e132d15ae8b037714573ddc4b3cdaeb3aa039c403e7"
   },
   "gates": [
     {
-      "id": "pinned-verus-generic-carrier-4core-2026-11-21",
+      "id": "pinned-verus-pilot-retirement-4core-2026-11-22",
       "kind": "pinned_verus_gate",
       "result": "passed",
-      "source_commit": "41df100d24ee5c0795c03dca695ed2029fa30cff",
+      "source_commit": "5fdd65ec8c38395342b213ec60bc1b2cffa8fc9d",
       "log": {
-        "path": "docs/results/formal-claims-ledger-20261121/verus-verification.log",
-        "sha256": "1f132c1f8f2569a277d23b36dcf3314d331cca77a32971802ceb04888f137c56"
+        "path": "docs/results/formal-pilot-retirement-20261122/verus-verification.log",
+        "sha256": "bbab67f69f923c478db6544103afe17a8f6bcf41dae94ec418676cb3a435ffd0"
       },
       "source_identity_manifest": {
-        "path": "docs/results/formal-claims-ledger-20261121/source-identities.sha256",
-        "sha256": "9cc09755cabbcdd707e433a7446cd5d1a078da47b62817ca30d2898b045c2cc2"
+        "path": "docs/results/formal-pilot-retirement-20261122/source-identities.sha256",
+        "sha256": "99f033db7d9f140a73878988326dbc1d9623e085274f66ee279b504730644361"
       },
       "checked_sources": [
         "formal/superposition-checker/first_order_core.rs",
@@ -38,7 +38,7 @@
         "crates/mrs-proover/tests/verus_bridge.rs"
       ],
       "required_log_markers": [
-        "verification_source_commit=41df100d24ee5c0795c03dca695ed2029fa30cff",
+        "verification_source_commit=5fdd65ec8c38395342b213ec60bc1b2cffa8fc9d",
         "verification results:: 581 verified, 0 errors",
         "available_cpu_threads=4",
         "verus_num_threads=4",
@@ -57,7 +57,7 @@
         "First-order core SMT rlimit: 30",
         "Runtime-mutation compile timeout: 900 seconds"
       ],
-      "qualification": "Local full gate from a dirty working tree at the declared parent commit. The exact pinned Verus binary and source-identity manifest are recorded. Four physical cores were selected by affinity. Independent-runner reproduction was not run; this gate does not certify original TPTP bytes or production certification policy."
+      "qualification": "Local full gate after explicitly retiring the narrow ground/schema pilots. The working tree was dirty at the declared parent commit; the exact pinned Verus binary and source-identity manifest are recorded. Four physical cores were selected by affinity. Independent-runner reproduction was not run; this gate does not certify original TPTP bytes or production certification policy."
     }
   ],
   "corpora": [
@@ -291,7 +291,7 @@
       ],
       "gate_refs": [
         {
-          "gate_id": "pinned-verus-generic-carrier-4core-2026-11-21",
+          "gate_id": "pinned-verus-pilot-retirement-4core-2026-11-22",
           "role": "formal"
         }
       ],
@@ -370,7 +370,7 @@
       ],
       "gate_refs": [
         {
-          "gate_id": "pinned-verus-generic-carrier-4core-2026-11-21",
+          "gate_id": "pinned-verus-pilot-retirement-4core-2026-11-22",
           "role": "formal"
         }
       ],
@@ -433,7 +433,7 @@
       ],
       "gate_refs": [
         {
-          "gate_id": "pinned-verus-generic-carrier-4core-2026-11-21",
+          "gate_id": "pinned-verus-pilot-retirement-4core-2026-11-22",
           "role": "formal"
         }
       ],
@@ -449,10 +449,10 @@
     },
     {
       "id": "narrow-superposition-pilots",
-      "title": "Legacy ground and fixed-schema superposition pilots",
+      "title": "Retired legacy ground and fixed-schema superposition pilots",
       "status": "proved standalone",
-      "scope": "The ground-unit rewrite and fixed two-literal variable-superposition schema are verified only for their declared narrow pilot representations.",
-      "trust_boundary": "These modules are separately verified artifacts, not the generic arbitrary-carrier DAG theorem and not a production TPTP certification path.",
+      "scope": "The ground-unit rewrite and fixed two-literal variable-superposition schema remain verified only for their declared narrow pilot representations and are retired from active support.",
+      "trust_boundary": "These modules are retained as regression artifacts only; they are not the generic arbitrary-carrier DAG theorem and not a production TPTP certification path.",
       "source_symbols": [
         {
           "path": "formal/superposition-checker/superposition_checker.rs",
@@ -474,20 +474,44 @@
       "dispatch": {
         "status": "standalone_not_dispatched",
         "symbols": [],
-        "explanation": "The two pilot rules are not DAG/wire dispatch alternatives in the generic core."
+        "explanation": "The two rules are retired from active support and are not DAG/wire dispatch alternatives in the generic core."
       },
       "manifest_checks": [
         {
           "kind": "rule_field",
           "id": "ground-unit-positive-equality-unary-predicate-whole-argument",
           "field": "status",
-          "equals": "verified_executable_slice"
+          "equals": "retired_verified_prototype"
         },
         {
           "kind": "rule_field",
           "id": "fixed-variable-two-literal-schema",
           "field": "status",
-          "equals": "verified_fixed_schema"
+          "equals": "retired_verified_prototype"
+        },
+        {
+          "kind": "rule_field",
+          "id": "ground-unit-positive-equality-unary-predicate-whole-argument",
+          "field": "retired_from_active_support",
+          "equals": true
+        },
+        {
+          "kind": "rule_field",
+          "id": "fixed-variable-two-literal-schema",
+          "field": "retired_from_active_support",
+          "equals": true
+        },
+        {
+          "kind": "rule_field",
+          "id": "ground-unit-positive-equality-unary-predicate-whole-argument",
+          "field": "retirement_reason",
+          "equals": "The fixed machine-value pilot is superseded by the generic arbitrary-carrier core and is not dispatched by the active DAG or wire checker."
+        },
+        {
+          "kind": "rule_field",
+          "id": "fixed-variable-two-literal-schema",
+          "field": "retirement_reason",
+          "equals": "The fixed u64-denotation schema is superseded by the generic arbitrary-carrier core and is not dispatched by the active DAG or wire checker."
         },
         {
           "kind": "rule_field",
@@ -504,7 +528,7 @@
       ],
       "gate_refs": [
         {
-          "gate_id": "pinned-verus-generic-carrier-4core-2026-11-21",
+          "gate_id": "pinned-verus-pilot-retirement-4core-2026-11-22",
           "role": "formal"
         }
       ],
@@ -514,7 +538,7 @@
         "rationale": "The pilot theorem scope comes from its own verification obligations, not the generic DAG regression corpus."
       },
       "limitations": [
-        "Aligning or explicitly retiring these narrow modules and the separate target-rigidity policy remains an open F1 task."
+        "The modules remain Verus-checked only to preserve regression coverage; target_rigidity.rs is a separate binding-domain policy pilot, not a general soundness theorem."
       ],
       "evidence_gaps": []
     },
@@ -576,7 +600,7 @@
       ],
       "gate_refs": [
         {
-          "gate_id": "pinned-verus-generic-carrier-4core-2026-11-21",
+          "gate_id": "pinned-verus-pilot-retirement-4core-2026-11-22",
           "role": "runtime"
         }
       ],
@@ -647,7 +671,7 @@
       ],
       "gate_refs": [
         {
-          "gate_id": "pinned-verus-generic-carrier-4core-2026-11-21",
+          "gate_id": "pinned-verus-pilot-retirement-4core-2026-11-22",
           "role": "scope_only"
         }
       ],
@@ -727,7 +751,7 @@
       ],
       "gate_refs": [
         {
-          "gate_id": "pinned-verus-generic-carrier-4core-2026-11-21",
+          "gate_id": "pinned-verus-pilot-retirement-4core-2026-11-22",
           "role": "scope_only"
         }
       ],
@@ -789,7 +813,7 @@
       ],
       "gate_refs": [
         {
-          "gate_id": "pinned-verus-generic-carrier-4core-2026-11-21",
+          "gate_id": "pinned-verus-pilot-retirement-4core-2026-11-22",
           "role": "scope_only"
         }
       ],

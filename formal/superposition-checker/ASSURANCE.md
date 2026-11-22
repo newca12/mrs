@@ -41,10 +41,13 @@ in the dated arbitrary-carrier report. The original
 
 This does **not** verify original TPTP/model-signature lowering or the compiler /
 erasure boundary, nor implement new FOF/AVATAR/model rules.
-The older ground/schema pilot modules retain their narrower machine-denotation
-semantics. The core's `dag_inputs_unsatisfiable` statement is relative to its
-declared semantic universe and supplied decoded clauses, not to arbitrary
-TPTP input or models by an unstated external theorem.
+The older ground/schema modules are retired from active support and retained as
+narrow machine-denotation regression examples; they are not dispatched by the
+generic DAG/wire checker. `target_rigidity.rs` remains a separate binding-domain
+policy pilot, not a general soundness theorem. The core's
+`dag_inputs_unsatisfiable` statement is relative to its declared semantic
+universe and supplied decoded clauses, not to arbitrary TPTP input or models by
+an unstated external theorem.
 
 ## Integration boundary (2026-10-20)
 
