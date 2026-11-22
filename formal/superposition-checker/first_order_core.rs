@@ -19196,6 +19196,7 @@ fn classify_cnf_identifier_span(
 pub enum CnfTokenKind {
     LowerWord,
     UpperWord,
+    FalseKeyword,
     OpenParen,
     CloseParen,
     Comma,
@@ -19211,6 +19212,1037 @@ pub struct CnfToken {
     kind: CnfTokenKind,
     start: usize,
     end: usize,
+}
+
+spec fn cnf_token_kind_equal(left: CnfTokenKind, right: CnfTokenKind) -> bool {
+    match (left, right) {
+        (CnfTokenKind::LowerWord, CnfTokenKind::LowerWord)
+        | (CnfTokenKind::UpperWord, CnfTokenKind::UpperWord)
+        | (CnfTokenKind::FalseKeyword, CnfTokenKind::FalseKeyword)
+        | (CnfTokenKind::OpenParen, CnfTokenKind::OpenParen)
+        | (CnfTokenKind::CloseParen, CnfTokenKind::CloseParen)
+        | (CnfTokenKind::Comma, CnfTokenKind::Comma)
+        | (CnfTokenKind::Dot, CnfTokenKind::Dot)
+        | (CnfTokenKind::Disjunction, CnfTokenKind::Disjunction)
+        | (CnfTokenKind::Negation, CnfTokenKind::Negation)
+        | (CnfTokenKind::Equality, CnfTokenKind::Equality)
+        | (CnfTokenKind::Inequality, CnfTokenKind::Inequality) => true,
+        _ => false,
+    }
+}
+
+fn cnf_token_kinds_equal(left: CnfTokenKind, right: CnfTokenKind) -> (equal: bool)
+    ensures equal == cnf_token_kind_equal(left, right)
+{
+    match (left, right) {
+        (CnfTokenKind::LowerWord, CnfTokenKind::LowerWord)
+        | (CnfTokenKind::UpperWord, CnfTokenKind::UpperWord)
+        | (CnfTokenKind::FalseKeyword, CnfTokenKind::FalseKeyword)
+        | (CnfTokenKind::OpenParen, CnfTokenKind::OpenParen)
+        | (CnfTokenKind::CloseParen, CnfTokenKind::CloseParen)
+        | (CnfTokenKind::Comma, CnfTokenKind::Comma)
+        | (CnfTokenKind::Dot, CnfTokenKind::Dot)
+        | (CnfTokenKind::Disjunction, CnfTokenKind::Disjunction)
+        | (CnfTokenKind::Negation, CnfTokenKind::Negation)
+        | (CnfTokenKind::Equality, CnfTokenKind::Equality)
+        | (CnfTokenKind::Inequality, CnfTokenKind::Inequality) => true,
+        _ => false,
+    }
+}
+
+const MAX_CNF_LITERALS: usize = 64;
+const MAX_CNF_TERM_DEPTH: usize = 64;
+const MAX_CNF_ANNOTATED_TOKENS: usize = 1024;
+const MAX_CNF_SIGNATURE_NAMES: usize = 512;
+
+/// A syntax tree for the restricted annotated-CNF grammar. Names retain their
+/// exact source token spans until the verified lowering assigns IR identifiers.
+pub enum CnfTermSyntax {
+    Variable(CnfToken),
+    Constant(CnfToken),
+    UnaryFunction(CnfToken, Box<CnfTermSyntax>),
+    BinaryFunction(CnfToken, Box<CnfTermSyntax>, Box<CnfTermSyntax>),
+}
+
+pub enum CnfAtomSyntax {
+    NullaryPredicate(CnfToken),
+    UnaryPredicate(CnfToken, Box<CnfTermSyntax>),
+    BinaryPredicate(CnfToken, Box<CnfTermSyntax>, Box<CnfTermSyntax>),
+    Equality(Box<CnfTermSyntax>, Box<CnfTermSyntax>),
+}
+
+pub struct CnfLiteralSyntax {
+    positive: bool,
+    atom: CnfAtomSyntax,
+}
+
+pub struct CnfAnnotatedSyntax {
+    name: CnfToken,
+    role: CnfToken,
+    literals: Vec<CnfLiteralSyntax>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct CnfSymbolBinding {
+    name: CnfToken,
+    id: u64,
+    arity: usize,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct CnfVariableBinding {
+    name: CnfToken,
+    id: u64,
+}
+
+pub struct CnfParsedClause {
+    tokens: Vec<CnfToken>,
+    syntax: CnfAnnotatedSyntax,
+    clause: ExecClause,
+    functions: Vec<CnfSymbolBinding>,
+    predicates: Vec<CnfSymbolBinding>,
+    variables: Vec<CnfVariableBinding>,
+}
+
+spec fn cnf_syntax_kind_at(
+    tokens: Seq<CnfToken>,
+    index: int,
+    kind: CnfTokenKind,
+) -> bool {
+    0 <= index < tokens.len() && cnf_token_kind_equal(tokens[index].kind, kind)
+}
+
+spec fn cnf_term_syntax_token_count(term: CnfTermSyntax) -> nat
+    decreases term
+{
+    match term {
+        CnfTermSyntax::Variable(_) | CnfTermSyntax::Constant(_) => 1,
+        CnfTermSyntax::UnaryFunction(_, child) =>
+            3 + cnf_term_syntax_token_count(*child),
+        CnfTermSyntax::BinaryFunction(_, left, right) =>
+            4 + cnf_term_syntax_token_count(*left) + cnf_term_syntax_token_count(*right),
+    }
+}
+
+spec fn cnf_term_syntax_matches(
+    tokens: Seq<CnfToken>,
+    start: int,
+    end: int,
+    term: CnfTermSyntax,
+) -> bool
+    decreases term
+{
+    if start < 0 || end > tokens.len()
+        || end - start != cnf_term_syntax_token_count(term) as int
+    {
+        false
+    } else {
+        match term {
+            CnfTermSyntax::Variable(name) =>
+                end == start + 1
+                    && tokens[start] == name
+                    && cnf_token_kind_equal(name.kind, CnfTokenKind::UpperWord),
+            CnfTermSyntax::Constant(name) =>
+                end == start + 1
+                    && tokens[start] == name
+                    && cnf_token_kind_equal(name.kind, CnfTokenKind::LowerWord),
+            CnfTermSyntax::UnaryFunction(name, child) => {
+                let child_len = cnf_term_syntax_token_count(*child) as int;
+                tokens[start] == name
+                    && cnf_token_kind_equal(name.kind, CnfTokenKind::LowerWord)
+                    && cnf_syntax_kind_at(tokens, start + 1, CnfTokenKind::OpenParen)
+                    && cnf_term_syntax_matches(tokens, start + 2, start + 2 + child_len, *child)
+                    && cnf_syntax_kind_at(
+                        tokens, start + 2 + child_len, CnfTokenKind::CloseParen,
+                    )
+            },
+            CnfTermSyntax::BinaryFunction(name, left, right) => {
+                let left_len = cnf_term_syntax_token_count(*left) as int;
+                let right_len = cnf_term_syntax_token_count(*right) as int;
+                let comma = start + 2 + left_len;
+                let right_start = comma + 1;
+                tokens[start] == name
+                    && cnf_token_kind_equal(name.kind, CnfTokenKind::LowerWord)
+                    && cnf_syntax_kind_at(tokens, start + 1, CnfTokenKind::OpenParen)
+                    && cnf_term_syntax_matches(tokens, start + 2, comma, *left)
+                    && cnf_syntax_kind_at(tokens, comma, CnfTokenKind::Comma)
+                    && cnf_term_syntax_matches(tokens, right_start, right_start + right_len, *right)
+                    && cnf_syntax_kind_at(
+                        tokens, right_start + right_len, CnfTokenKind::CloseParen,
+                    )
+            },
+        }
+    }
+}
+
+spec fn cnf_atom_syntax_matches(
+    tokens: Seq<CnfToken>,
+    start: int,
+    end: int,
+    atom: CnfAtomSyntax,
+) -> bool
+    decreases atom
+{
+    if start < 0 || end > tokens.len() {
+        false
+    } else {
+        match atom {
+            CnfAtomSyntax::NullaryPredicate(name) =>
+                end == start + 1
+                    && tokens[start] == name
+                    && cnf_token_kind_equal(name.kind, CnfTokenKind::LowerWord),
+            CnfAtomSyntax::UnaryPredicate(name, arg) => {
+                let arg_end = start + 2 + cnf_term_syntax_token_count(*arg) as int;
+                end == arg_end + 1
+                    && tokens[start] == name
+                    && cnf_token_kind_equal(name.kind, CnfTokenKind::LowerWord)
+                    && cnf_syntax_kind_at(tokens, start + 1, CnfTokenKind::OpenParen)
+                    && cnf_term_syntax_matches(tokens, start + 2, arg_end, *arg)
+                    && cnf_syntax_kind_at(tokens, arg_end, CnfTokenKind::CloseParen)
+            },
+            CnfAtomSyntax::BinaryPredicate(name, left, right) => {
+                let left_end = start + 2 + cnf_term_syntax_token_count(*left) as int;
+                let right_start = left_end + 1;
+                let right_end = right_start + cnf_term_syntax_token_count(*right) as int;
+                end == right_end + 1
+                    && tokens[start] == name
+                    && cnf_token_kind_equal(name.kind, CnfTokenKind::LowerWord)
+                    && cnf_syntax_kind_at(tokens, start + 1, CnfTokenKind::OpenParen)
+                    && cnf_term_syntax_matches(tokens, start + 2, left_end, *left)
+                    && cnf_syntax_kind_at(tokens, left_end, CnfTokenKind::Comma)
+                    && cnf_term_syntax_matches(tokens, right_start, right_end, *right)
+                    && cnf_syntax_kind_at(tokens, right_end, CnfTokenKind::CloseParen)
+            },
+            CnfAtomSyntax::Equality(left, right) => {
+                let operator = start + cnf_term_syntax_token_count(*left) as int;
+                let right_start = operator + 1;
+                end == right_start + cnf_term_syntax_token_count(*right) as int
+                    && cnf_term_syntax_matches(tokens, start, operator, *left)
+                    && (cnf_syntax_kind_at(tokens, operator, CnfTokenKind::Equality)
+                        || cnf_syntax_kind_at(tokens, operator, CnfTokenKind::Inequality))
+                    && cnf_term_syntax_matches(tokens, right_start, end, *right)
+            },
+        }
+    }
+}
+
+spec fn cnf_atom_parse_syntax_matches(
+    tokens: Seq<CnfToken>,
+    start: int,
+    end: int,
+    atom: CnfAtomSyntax,
+    base_positive: bool,
+) -> bool
+    decreases atom
+{
+    match atom {
+        CnfAtomSyntax::NullaryPredicate(_)
+        | CnfAtomSyntax::UnaryPredicate(_, _)
+        | CnfAtomSyntax::BinaryPredicate(_, _, _) =>
+            base_positive && cnf_atom_syntax_matches(tokens, start, end, atom),
+        CnfAtomSyntax::Equality(left, right) => {
+            let operator = start + cnf_term_syntax_token_count(*left) as int;
+            let is_equality = cnf_syntax_kind_at(tokens, operator, CnfTokenKind::Equality);
+            let is_inequality = cnf_syntax_kind_at(tokens, operator, CnfTokenKind::Inequality);
+            cnf_atom_syntax_matches(tokens, start, end, atom)
+                && (is_equality || is_inequality)
+                && base_positive == is_equality
+        },
+    }
+}
+
+spec fn cnf_argument_list_syntax_matches(
+    tokens: Seq<CnfToken>,
+    open_index: int,
+    next: int,
+    first: CnfTermSyntax,
+    second: Option<CnfTermSyntax>,
+) -> bool {
+    let first_start = open_index + 1;
+    let first_end = first_start + cnf_term_syntax_token_count(first) as int;
+    if open_index < 0 || open_index >= tokens.len()
+        || !cnf_syntax_kind_at(tokens, open_index, CnfTokenKind::OpenParen)
+    {
+        false
+    } else {
+        match second {
+            None =>
+                next == first_end + 1
+                    && cnf_term_syntax_matches(tokens, first_start, first_end, first)
+                    && cnf_syntax_kind_at(tokens, first_end, CnfTokenKind::CloseParen),
+            Some(right) => {
+                let right_start = first_end + 1;
+                let right_end = right_start + cnf_term_syntax_token_count(right) as int;
+                next == right_end + 1
+                    && cnf_term_syntax_matches(tokens, first_start, first_end, first)
+                    && cnf_syntax_kind_at(tokens, first_end, CnfTokenKind::Comma)
+                    && cnf_term_syntax_matches(tokens, right_start, right_end, right)
+                    && cnf_syntax_kind_at(tokens, right_end, CnfTokenKind::CloseParen)
+            },
+        }
+    }
+}
+
+spec fn cnf_function_syntax_from_arguments(
+    name: CnfToken,
+    first: CnfTermSyntax,
+    second: Option<CnfTermSyntax>,
+) -> CnfTermSyntax {
+    match second {
+        None => CnfTermSyntax::UnaryFunction(name, Box::new(first)),
+        Some(right) => CnfTermSyntax::BinaryFunction(
+            name, Box::new(first), Box::new(right),
+        ),
+    }
+}
+
+spec fn cnf_predicate_syntax_from_arguments(
+    name: CnfToken,
+    first: CnfTermSyntax,
+    second: Option<CnfTermSyntax>,
+) -> CnfAtomSyntax {
+    match second {
+        None => CnfAtomSyntax::UnaryPredicate(name, Box::new(first)),
+        Some(right) => CnfAtomSyntax::BinaryPredicate(
+            name, Box::new(first), Box::new(right),
+        ),
+    }
+}
+
+proof fn lemma_cnf_function_syntax_matches_arguments(
+    tokens: Seq<CnfToken>,
+    cursor: int,
+    next: int,
+    name: CnfToken,
+    first: CnfTermSyntax,
+    second: Option<CnfTermSyntax>,
+)
+    requires
+        0 <= cursor < tokens.len(),
+        tokens[cursor] == name,
+        cnf_token_kind_equal(name.kind, CnfTokenKind::LowerWord),
+        cnf_argument_list_syntax_matches(tokens, cursor + 1, next, first, second),
+    ensures cnf_term_syntax_matches(
+        tokens, cursor, next,
+        cnf_function_syntax_from_arguments(name, first, second),
+    )
+{
+    reveal(cnf_argument_list_syntax_matches);
+    reveal(cnf_term_syntax_matches);
+    match second {
+        None => {
+            assert(next == cursor + 3 + cnf_term_syntax_token_count(first) as int);
+        },
+        Some(right) => {
+            assert(next == cursor + 4
+                + cnf_term_syntax_token_count(first) as int
+                + cnf_term_syntax_token_count(right) as int);
+        },
+    }
+}
+
+proof fn lemma_cnf_predicate_syntax_matches_arguments(
+    tokens: Seq<CnfToken>,
+    cursor: int,
+    next: int,
+    name: CnfToken,
+    first: CnfTermSyntax,
+    second: Option<CnfTermSyntax>,
+)
+    requires
+        0 <= cursor < tokens.len(),
+        tokens[cursor] == name,
+        cnf_token_kind_equal(name.kind, CnfTokenKind::LowerWord),
+        cnf_argument_list_syntax_matches(tokens, cursor + 1, next, first, second),
+    ensures cnf_atom_syntax_matches(
+        tokens, cursor, next,
+        cnf_predicate_syntax_from_arguments(name, first, second),
+    )
+{
+    reveal(cnf_argument_list_syntax_matches);
+    reveal(cnf_atom_syntax_matches);
+    reveal(cnf_term_syntax_matches);
+    match second {
+        None => {
+            assert(next == cursor + 3 + cnf_term_syntax_token_count(first) as int);
+        },
+        Some(right) => {
+            assert(next == cursor + 4
+                + cnf_term_syntax_token_count(first) as int
+                + cnf_term_syntax_token_count(right) as int);
+        },
+    }
+}
+
+fn cnf_token_at(tokens: &Vec<CnfToken>, index: usize) -> (token: Option<CnfToken>)
+    requires index <= tokens.len()
+    ensures
+        token.is_some() == (index < tokens.len()),
+        token.is_some() ==> token.unwrap() == tokens@[index as int]
+{
+    if index >= tokens.len() { None } else { Some(tokens[index]) }
+}
+
+fn cnf_byte_at(bytes: &Vec<u8>, index: usize) -> (byte: Option<u8>)
+    requires index <= bytes.len()
+    ensures
+        byte.is_some() == (index < bytes.len()),
+        byte.is_some() ==> byte.unwrap() == bytes@[index as int]
+{
+    if index >= bytes.len() { None } else { Some(bytes[index]) }
+}
+
+fn make_cnf_function_syntax(
+    name: CnfToken,
+    first: CnfTermSyntax,
+    second: Option<CnfTermSyntax>,
+) -> (term: CnfTermSyntax)
+    ensures term == cnf_function_syntax_from_arguments(name, first, second)
+{
+    match second {
+        None => CnfTermSyntax::UnaryFunction(name, Box::new(first)),
+        Some(right) => CnfTermSyntax::BinaryFunction(
+            name, Box::new(first), Box::new(right),
+        ),
+    }
+}
+
+fn make_cnf_predicate_syntax(
+    name: CnfToken,
+    first: CnfTermSyntax,
+    second: Option<CnfTermSyntax>,
+) -> (atom: CnfAtomSyntax)
+    ensures atom == cnf_predicate_syntax_from_arguments(name, first, second)
+{
+    match second {
+        None => CnfAtomSyntax::UnaryPredicate(name, Box::new(first)),
+        Some(right) => CnfAtomSyntax::BinaryPredicate(
+            name, Box::new(first), Box::new(right),
+        ),
+    }
+}
+
+spec fn cnf_literal_syntax_matches(
+    tokens: Seq<CnfToken>,
+    start: int,
+    end: int,
+    literal: CnfLiteralSyntax,
+) -> bool
+    decreases literal.atom
+{
+    if start < 0 || end > tokens.len() || start >= end {
+        false
+    } else {
+        let negated = cnf_syntax_kind_at(tokens, start, CnfTokenKind::Negation);
+        let atom_start = if negated { start + 1 } else { start };
+        if atom_start >= end
+            || (negated && cnf_syntax_kind_at(tokens, atom_start, CnfTokenKind::Negation))
+        {
+            false
+        } else {
+            match literal.atom {
+                CnfAtomSyntax::NullaryPredicate(_)
+                | CnfAtomSyntax::UnaryPredicate(_, _)
+                | CnfAtomSyntax::BinaryPredicate(_, _, _) =>
+                    literal.positive == !negated
+                        && cnf_atom_syntax_matches(tokens, atom_start, end, literal.atom),
+                CnfAtomSyntax::Equality(left, right) => {
+                    let operator = atom_start + cnf_term_syntax_token_count(*left) as int;
+                    let right_start = operator + 1;
+                    let is_equality = cnf_syntax_kind_at(
+                        tokens, operator, CnfTokenKind::Equality,
+                    );
+                    let is_inequality = cnf_syntax_kind_at(
+                        tokens, operator, CnfTokenKind::Inequality,
+                    );
+                    let base_positive = is_equality;
+                    end == right_start + cnf_term_syntax_token_count(*right) as int
+                        && cnf_term_syntax_matches(tokens, atom_start, operator, *left)
+                        && (is_equality || is_inequality)
+                        && cnf_term_syntax_matches(tokens, right_start, end, *right)
+                        && literal.positive == (base_positive != negated)
+                },
+            }
+        }
+    }
+}
+
+spec fn cnf_clause_syntax_matches(
+    tokens: Seq<CnfToken>,
+    start: int,
+    end: int,
+    literals: Seq<CnfLiteralSyntax>,
+) -> bool
+    decreases literals.len()
+{
+    if start < 0 || end > tokens.len() || start >= end
+        || literals.len() > MAX_CNF_LITERALS as nat
+    {
+        false
+    } else if literals.len() == 0 {
+        end == start + 1
+            && cnf_syntax_kind_at(tokens, start, CnfTokenKind::FalseKeyword)
+    } else if literals.len() == 1 {
+        cnf_literal_syntax_matches(tokens, start, end, literals[0])
+    } else {
+        cnf_literal_sequence_syntax_matches(tokens, start, end, literals)
+    }
+}
+
+spec fn cnf_literal_sequence_syntax_matches(
+    tokens: Seq<CnfToken>,
+    start: int,
+    end: int,
+    literals: Seq<CnfLiteralSyntax>,
+) -> bool
+    decreases literals.len()
+{
+    if literals.len() == 0 || start < 0 || end > tokens.len() {
+        false
+    } else if literals.len() == 1 {
+        cnf_literal_syntax_matches(tokens, start, end, literals[0])
+    } else {
+        exists|last_start: int|
+            #![trigger cnf_literal_syntax_matches(
+                tokens, last_start, end, literals[(literals.len() - 1) as int],
+            )]
+            start < last_start < end
+                && cnf_literal_sequence_syntax_matches(
+                    tokens,
+                    start,
+                    last_start - 1,
+                    literals.subrange(0, literals.len() as int - 1),
+                )
+                && cnf_syntax_kind_at(tokens, last_start - 1, CnfTokenKind::Disjunction)
+                && cnf_literal_syntax_matches(
+                    tokens, last_start, end, literals[(literals.len() - 1) as int],
+                )
+    }
+}
+
+spec fn cnf_keyword_span(bytes: Seq<u8>, token: CnfToken) -> bool {
+    match token.kind {
+        CnfTokenKind::LowerWord =>
+            token.start <= token.end && token.end <= bytes.len()
+                && token.end - token.start == 3
+                && bytes[token.start as int] == 99
+                && bytes[token.start as int + 1] == 110
+                && bytes[token.start as int + 2] == 102,
+        _ => false,
+    }
+}
+
+spec fn cnf_annotated_syntax_matches(
+    bytes: Seq<u8>,
+    tokens: Seq<CnfToken>,
+    syntax: CnfAnnotatedSyntax,
+) -> bool {
+    tokens.len() >= 9
+        && cnf_keyword_span(bytes, tokens[0])
+        && cnf_syntax_kind_at(tokens, 1, CnfTokenKind::OpenParen)
+        && tokens[2] == syntax.name
+        && cnf_token_kind_equal(syntax.name.kind, CnfTokenKind::LowerWord)
+        && cnf_syntax_kind_at(tokens, 3, CnfTokenKind::Comma)
+        && tokens[4] == syntax.role
+        && cnf_token_kind_equal(syntax.role.kind, CnfTokenKind::LowerWord)
+        && cnf_syntax_kind_at(tokens, 5, CnfTokenKind::Comma)
+        && cnf_syntax_kind_at(tokens, tokens.len() as int - 2, CnfTokenKind::CloseParen)
+        && cnf_syntax_kind_at(tokens, tokens.len() as int - 1, CnfTokenKind::Dot)
+        && cnf_clause_syntax_matches(
+            tokens,
+            6,
+            tokens.len() as int - 2,
+            syntax.literals@,
+        )
+}
+
+spec fn cnf_token_name_equal_spec(
+    bytes: Seq<u8>,
+    left: CnfToken,
+    right: CnfToken,
+) -> bool {
+    &&& cnf_token_kind_equal(left.kind, right.kind)
+    &&& left.start <= left.end <= bytes.len()
+    &&& right.start <= right.end <= bytes.len()
+    &&& left.end - left.start <= MAX_CNF_IDENTIFIER_BYTES
+    &&& right.end - right.start <= MAX_CNF_IDENTIFIER_BYTES
+    &&& left.end - left.start == right.end - right.start
+    &&& forall|offset: int| #![trigger bytes[(left.start as int) + offset]]
+        0 <= offset < (left.end - left.start) as int
+            ==> bytes[(left.start as int) + offset]
+                == bytes[(right.start as int) + offset]
+}
+
+spec fn cnf_symbol_bindings_valid(
+    bytes: Seq<u8>,
+    bindings: Seq<CnfSymbolBinding>,
+) -> bool {
+    &&& bindings.len() <= MAX_CNF_SIGNATURE_NAMES as nat
+    &&& forall|i: int| #![trigger bindings[i]]
+        0 <= i < bindings.len() ==> {
+            &&& bindings[i].name.start < bindings[i].name.end <= bytes.len()
+            &&& bindings[i].name.end - bindings[i].name.start <= MAX_CNF_IDENTIFIER_BYTES
+            &&& cnf_token_kind_equal(bindings[i].name.kind, CnfTokenKind::LowerWord)
+            &&& bindings[i].id == bindings[i].name.start as u64
+            &&& bindings[i].arity <= 2
+        }
+    &&& forall|i: int, j: int| #![trigger bindings[i], bindings[j]]
+        0 <= i < j < bindings.len() ==> {
+            &&& !cnf_token_name_equal_spec(bytes, bindings[i].name, bindings[j].name)
+            &&& bindings[i].id != bindings[j].id
+        }
+}
+
+spec fn cnf_variable_bindings_valid(
+    bytes: Seq<u8>,
+    bindings: Seq<CnfVariableBinding>,
+) -> bool {
+    &&& bindings.len() <= MAX_CNF_SIGNATURE_NAMES as nat
+    &&& forall|i: int| #![trigger bindings[i]]
+        0 <= i < bindings.len() ==> {
+            &&& bindings[i].name.start < bindings[i].name.end <= bytes.len()
+            &&& bindings[i].name.end - bindings[i].name.start <= MAX_CNF_IDENTIFIER_BYTES
+            &&& cnf_token_kind_equal(bindings[i].name.kind, CnfTokenKind::UpperWord)
+            &&& bindings[i].id == bindings[i].name.start as u64
+        }
+    &&& forall|i: int, j: int| #![trigger bindings[i], bindings[j]]
+        0 <= i < j < bindings.len() ==> {
+            &&& !cnf_token_name_equal_spec(bytes, bindings[i].name, bindings[j].name)
+            &&& bindings[i].id != bindings[j].id
+        }
+}
+
+spec fn cnf_symbol_binding_resolves(
+    bytes: Seq<u8>,
+    bindings: Seq<CnfSymbolBinding>,
+    name: CnfToken,
+    arity: usize,
+    id: u64,
+) -> bool {
+    exists|i: int| #![trigger bindings[i]]
+        0 <= i < bindings.len()
+            && bindings[i].id == id
+            && bindings[i].arity == arity
+            && cnf_token_name_equal_spec(bytes, bindings[i].name, name)
+}
+
+spec fn cnf_variable_binding_resolves(
+    bytes: Seq<u8>,
+    bindings: Seq<CnfVariableBinding>,
+    name: CnfToken,
+    id: u64,
+) -> bool {
+    exists|i: int| #![trigger bindings[i]]
+        0 <= i < bindings.len()
+            && bindings[i].id == id
+            && cnf_token_name_equal_spec(bytes, bindings[i].name, name)
+}
+
+spec fn cnf_term_syntax_maps_to_ir(
+    bytes: Seq<u8>,
+    syntax: CnfTermSyntax,
+    term: Term,
+    functions: Seq<CnfSymbolBinding>,
+    variables: Seq<CnfVariableBinding>,
+) -> bool
+    decreases syntax
+{
+    match (syntax, term) {
+        (CnfTermSyntax::Variable(name), Term::Var(id)) =>
+            cnf_variable_binding_resolves(bytes, variables, name, id),
+        (CnfTermSyntax::Constant(name), Term::Const(id)) =>
+            cnf_symbol_binding_resolves(bytes, functions, name, 0, id),
+        (CnfTermSyntax::UnaryFunction(name, child), Term::App1(id, inner)) =>
+            cnf_symbol_binding_resolves(bytes, functions, name, 1, id)
+                && cnf_term_syntax_maps_to_ir(bytes, *child, *inner, functions, variables),
+        (CnfTermSyntax::BinaryFunction(name, left, right), Term::App2(id, left_ir, right_ir)) =>
+            cnf_symbol_binding_resolves(bytes, functions, name, 2, id)
+                && cnf_term_syntax_maps_to_ir(bytes, *left, *left_ir, functions, variables)
+                && cnf_term_syntax_maps_to_ir(bytes, *right, *right_ir, functions, variables),
+        _ => false,
+    }
+}
+
+spec fn cnf_atom_syntax_maps_to_ir(
+    bytes: Seq<u8>,
+    syntax: CnfAtomSyntax,
+    atom: Atom,
+    functions: Seq<CnfSymbolBinding>,
+    predicates: Seq<CnfSymbolBinding>,
+    variables: Seq<CnfVariableBinding>,
+) -> bool {
+    match (syntax, atom) {
+        (CnfAtomSyntax::NullaryPredicate(name), Atom::Pred0(id)) =>
+            cnf_symbol_binding_resolves(bytes, predicates, name, 0, id),
+        (CnfAtomSyntax::UnaryPredicate(name, arg), Atom::Pred1(id, arg_ir)) =>
+            cnf_symbol_binding_resolves(bytes, predicates, name, 1, id)
+                && cnf_term_syntax_maps_to_ir(bytes, *arg, *arg_ir, functions, variables),
+        (CnfAtomSyntax::BinaryPredicate(name, left, right), Atom::Pred2(id, left_ir, right_ir)) =>
+            cnf_symbol_binding_resolves(bytes, predicates, name, 2, id)
+                && cnf_term_syntax_maps_to_ir(bytes, *left, *left_ir, functions, variables)
+                && cnf_term_syntax_maps_to_ir(bytes, *right, *right_ir, functions, variables),
+        (CnfAtomSyntax::Equality(left, right), Atom::Eq(left_ir, right_ir)) =>
+            cnf_term_syntax_maps_to_ir(bytes, *left, left_ir, functions, variables)
+                && cnf_term_syntax_maps_to_ir(bytes, *right, right_ir, functions, variables),
+        _ => false,
+    }
+}
+
+spec fn cnf_literal_syntax_maps_to_ir(
+    bytes: Seq<u8>,
+    syntax: CnfLiteralSyntax,
+    literal: Literal,
+    functions: Seq<CnfSymbolBinding>,
+    predicates: Seq<CnfSymbolBinding>,
+    variables: Seq<CnfVariableBinding>,
+) -> bool {
+    syntax.positive == literal.positive
+        && cnf_atom_syntax_maps_to_ir(
+            bytes, syntax.atom, literal.atom, functions, predicates, variables,
+        )
+}
+
+spec fn cnf_literal_prefix_maps_to_ir(
+    bytes: Seq<u8>,
+    syntax: Seq<CnfLiteralSyntax>,
+    literals: Seq<ExecLiteral>,
+    functions: Seq<CnfSymbolBinding>,
+    predicates: Seq<CnfSymbolBinding>,
+    variables: Seq<CnfVariableBinding>,
+) -> bool {
+    literals.len() <= syntax.len()
+        && forall|i: int| #![trigger literals[i]]
+            0 <= i < literals.len() ==> cnf_literal_syntax_maps_to_ir(
+                bytes,
+                syntax[i],
+                view_literal(literals[i]),
+                functions,
+                predicates,
+                variables,
+            )
+}
+
+spec fn view_exec_literal_sequence(literals: Seq<ExecLiteral>) -> Seq<Literal> {
+    literals.map(|_i: int, literal: ExecLiteral| view_literal(literal))
+}
+
+spec fn cnf_clause_syntax_maps_to_ir(
+    bytes: Seq<u8>,
+    syntax: Seq<CnfLiteralSyntax>,
+    clause: ExecClause,
+    functions: Seq<CnfSymbolBinding>,
+    predicates: Seq<CnfSymbolBinding>,
+    variables: Seq<CnfVariableBinding>,
+) -> bool {
+    syntax.len() == clause.literals@.len()
+        && cnf_literal_prefix_maps_to_ir(
+            bytes, syntax, clause.literals@, functions, predicates, variables,
+        )
+}
+
+proof fn lemma_cnf_symbol_resolves_after_extension(
+    bytes: Seq<u8>,
+    old_bindings: Seq<CnfSymbolBinding>,
+    new_bindings: Seq<CnfSymbolBinding>,
+    name: CnfToken,
+    arity: usize,
+    id: u64,
+)
+    requires
+        cnf_symbol_bindings_extend(old_bindings, new_bindings),
+        cnf_symbol_binding_resolves(bytes, old_bindings, name, arity, id),
+    ensures cnf_symbol_binding_resolves(bytes, new_bindings, name, arity, id)
+{
+    reveal(cnf_symbol_bindings_extend);
+    reveal(cnf_symbol_binding_resolves);
+    let i = choose|i: int| #![trigger old_bindings[i]]
+        0 <= i < old_bindings.len()
+            && old_bindings[i].id == id
+            && old_bindings[i].arity == arity
+            && cnf_token_name_equal_spec(bytes, old_bindings[i].name, name);
+    assert(i < new_bindings.len());
+    assert(new_bindings[i].id == old_bindings[i].id);
+    assert(new_bindings[i].arity == old_bindings[i].arity);
+    assert(new_bindings[i].name == old_bindings[i].name);
+}
+
+proof fn lemma_cnf_variable_resolves_after_extension(
+    bytes: Seq<u8>,
+    old_bindings: Seq<CnfVariableBinding>,
+    new_bindings: Seq<CnfVariableBinding>,
+    name: CnfToken,
+    id: u64,
+)
+    requires
+        cnf_variable_bindings_extend(old_bindings, new_bindings),
+        cnf_variable_binding_resolves(bytes, old_bindings, name, id),
+    ensures cnf_variable_binding_resolves(bytes, new_bindings, name, id)
+{
+    reveal(cnf_variable_bindings_extend);
+    reveal(cnf_variable_binding_resolves);
+    let i = choose|i: int| #![trigger old_bindings[i]]
+        0 <= i < old_bindings.len()
+            && old_bindings[i].id == id
+            && cnf_token_name_equal_spec(bytes, old_bindings[i].name, name);
+    assert(i < new_bindings.len());
+    assert(new_bindings[i].id == old_bindings[i].id);
+    assert(new_bindings[i].name == old_bindings[i].name);
+}
+
+proof fn lemma_cnf_symbol_bindings_extend_transitive(
+    first: Seq<CnfSymbolBinding>,
+    middle: Seq<CnfSymbolBinding>,
+    last: Seq<CnfSymbolBinding>,
+)
+    requires
+        cnf_symbol_bindings_extend(first, middle),
+        cnf_symbol_bindings_extend(middle, last),
+    ensures cnf_symbol_bindings_extend(first, last)
+{
+    reveal(cnf_symbol_bindings_extend);
+    assert forall|i: int| #![trigger first[i], last[i]]
+        0 <= i < first.len() implies {
+            &&& first[i].name == last[i].name
+            &&& first[i].id == last[i].id
+            &&& first[i].arity == last[i].arity
+        } by {
+        assert(first[i].name == middle[i].name);
+        assert(middle[i].name == last[i].name);
+        assert(first[i].id == middle[i].id);
+        assert(middle[i].id == last[i].id);
+        assert(first[i].arity == middle[i].arity);
+        assert(middle[i].arity == last[i].arity);
+    }
+}
+
+proof fn lemma_cnf_variable_bindings_extend_transitive(
+    first: Seq<CnfVariableBinding>,
+    middle: Seq<CnfVariableBinding>,
+    last: Seq<CnfVariableBinding>,
+)
+    requires
+        cnf_variable_bindings_extend(first, middle),
+        cnf_variable_bindings_extend(middle, last),
+    ensures cnf_variable_bindings_extend(first, last)
+{
+    reveal(cnf_variable_bindings_extend);
+    assert forall|i: int| #![trigger first[i], last[i]]
+        0 <= i < first.len() implies {
+            &&& first[i].name == last[i].name
+            &&& first[i].id == last[i].id
+        } by {
+        assert(first[i].name == middle[i].name);
+        assert(middle[i].name == last[i].name);
+        assert(first[i].id == middle[i].id);
+        assert(middle[i].id == last[i].id);
+    }
+}
+
+proof fn lemma_cnf_term_mapping_survives_extension(
+    bytes: Seq<u8>,
+    syntax: CnfTermSyntax,
+    term: Term,
+    old_functions: Seq<CnfSymbolBinding>,
+    new_functions: Seq<CnfSymbolBinding>,
+    old_variables: Seq<CnfVariableBinding>,
+    new_variables: Seq<CnfVariableBinding>,
+)
+    requires
+        cnf_symbol_bindings_extend(old_functions, new_functions),
+        cnf_variable_bindings_extend(old_variables, new_variables),
+        cnf_term_syntax_maps_to_ir(bytes, syntax, term, old_functions, old_variables),
+    ensures cnf_term_syntax_maps_to_ir(bytes, syntax, term, new_functions, new_variables)
+    decreases syntax
+{
+    reveal(cnf_term_syntax_maps_to_ir);
+    match (syntax, term) {
+        (CnfTermSyntax::Variable(name), Term::Var(id)) => {
+            lemma_cnf_variable_resolves_after_extension(
+                bytes, old_variables, new_variables, name, id,
+            );
+        },
+        (CnfTermSyntax::Constant(name), Term::Const(id)) => {
+            lemma_cnf_symbol_resolves_after_extension(
+                bytes, old_functions, new_functions, name, 0, id,
+            );
+        },
+        (CnfTermSyntax::UnaryFunction(name, child), Term::App1(id, inner)) => {
+            lemma_cnf_symbol_resolves_after_extension(
+                bytes, old_functions, new_functions, name, 1, id,
+            );
+            lemma_cnf_term_mapping_survives_extension(
+                bytes, *child, *inner, old_functions, new_functions,
+                old_variables, new_variables,
+            );
+        },
+        (CnfTermSyntax::BinaryFunction(name, left, right), Term::App2(id, left_ir, right_ir)) => {
+            lemma_cnf_symbol_resolves_after_extension(
+                bytes, old_functions, new_functions, name, 2, id,
+            );
+            lemma_cnf_term_mapping_survives_extension(
+                bytes, *left, *left_ir, old_functions, new_functions,
+                old_variables, new_variables,
+            );
+            lemma_cnf_term_mapping_survives_extension(
+                bytes, *right, *right_ir, old_functions, new_functions,
+                old_variables, new_variables,
+            );
+        },
+        _ => {},
+    }
+}
+
+proof fn lemma_cnf_atom_mapping_survives_extension(
+    bytes: Seq<u8>,
+    syntax: CnfAtomSyntax,
+    atom: Atom,
+    old_functions: Seq<CnfSymbolBinding>,
+    new_functions: Seq<CnfSymbolBinding>,
+    old_predicates: Seq<CnfSymbolBinding>,
+    new_predicates: Seq<CnfSymbolBinding>,
+    old_variables: Seq<CnfVariableBinding>,
+    new_variables: Seq<CnfVariableBinding>,
+)
+    requires
+        cnf_symbol_bindings_extend(old_functions, new_functions),
+        cnf_symbol_bindings_extend(old_predicates, new_predicates),
+        cnf_variable_bindings_extend(old_variables, new_variables),
+        cnf_atom_syntax_maps_to_ir(
+            bytes, syntax, atom, old_functions, old_predicates, old_variables,
+        ),
+    ensures cnf_atom_syntax_maps_to_ir(
+        bytes, syntax, atom, new_functions, new_predicates, new_variables,
+    )
+{
+    reveal(cnf_atom_syntax_maps_to_ir);
+    match (syntax, atom) {
+        (CnfAtomSyntax::NullaryPredicate(name), Atom::Pred0(id)) => {
+            lemma_cnf_symbol_resolves_after_extension(
+                bytes, old_predicates, new_predicates, name, 0, id,
+            );
+        },
+        (CnfAtomSyntax::UnaryPredicate(name, arg), Atom::Pred1(id, arg_ir)) => {
+            lemma_cnf_symbol_resolves_after_extension(
+                bytes, old_predicates, new_predicates, name, 1, id,
+            );
+            lemma_cnf_term_mapping_survives_extension(
+                bytes, *arg, *arg_ir, old_functions, new_functions,
+                old_variables, new_variables,
+            );
+        },
+        (CnfAtomSyntax::BinaryPredicate(name, left, right), Atom::Pred2(id, left_ir, right_ir)) => {
+            lemma_cnf_symbol_resolves_after_extension(
+                bytes, old_predicates, new_predicates, name, 2, id,
+            );
+            lemma_cnf_term_mapping_survives_extension(
+                bytes, *left, *left_ir, old_functions, new_functions,
+                old_variables, new_variables,
+            );
+            lemma_cnf_term_mapping_survives_extension(
+                bytes, *right, *right_ir, old_functions, new_functions,
+                old_variables, new_variables,
+            );
+        },
+        (CnfAtomSyntax::Equality(left, right), Atom::Eq(left_ir, right_ir)) => {
+            lemma_cnf_term_mapping_survives_extension(
+                bytes, *left, left_ir, old_functions, new_functions,
+                old_variables, new_variables,
+            );
+            lemma_cnf_term_mapping_survives_extension(
+                bytes, *right, right_ir, old_functions, new_functions,
+                old_variables, new_variables,
+            );
+        },
+        _ => {},
+    }
+}
+
+proof fn lemma_cnf_literal_mapping_survives_extension(
+    bytes: Seq<u8>,
+    syntax: CnfLiteralSyntax,
+    literal: Literal,
+    old_functions: Seq<CnfSymbolBinding>,
+    new_functions: Seq<CnfSymbolBinding>,
+    old_predicates: Seq<CnfSymbolBinding>,
+    new_predicates: Seq<CnfSymbolBinding>,
+    old_variables: Seq<CnfVariableBinding>,
+    new_variables: Seq<CnfVariableBinding>,
+)
+    requires
+        cnf_symbol_bindings_extend(old_functions, new_functions),
+        cnf_symbol_bindings_extend(old_predicates, new_predicates),
+        cnf_variable_bindings_extend(old_variables, new_variables),
+        cnf_literal_syntax_maps_to_ir(
+            bytes, syntax, literal, old_functions, old_predicates, old_variables,
+        ),
+    ensures cnf_literal_syntax_maps_to_ir(
+        bytes, syntax, literal, new_functions, new_predicates, new_variables,
+    )
+{
+    reveal(cnf_literal_syntax_maps_to_ir);
+    lemma_cnf_atom_mapping_survives_extension(
+        bytes, syntax.atom, literal.atom, old_functions, new_functions,
+        old_predicates, new_predicates, old_variables, new_variables,
+    );
+}
+
+proof fn lemma_cnf_literal_prefix_mapping_survives_extension(
+    bytes: Seq<u8>,
+    syntax: Seq<CnfLiteralSyntax>,
+    literals: Seq<ExecLiteral>,
+    old_functions: Seq<CnfSymbolBinding>,
+    new_functions: Seq<CnfSymbolBinding>,
+    old_predicates: Seq<CnfSymbolBinding>,
+    new_predicates: Seq<CnfSymbolBinding>,
+    old_variables: Seq<CnfVariableBinding>,
+    new_variables: Seq<CnfVariableBinding>,
+)
+    requires
+        cnf_symbol_bindings_extend(old_functions, new_functions),
+        cnf_symbol_bindings_extend(old_predicates, new_predicates),
+        cnf_variable_bindings_extend(old_variables, new_variables),
+        cnf_literal_prefix_maps_to_ir(
+            bytes, syntax, literals, old_functions, old_predicates, old_variables,
+        ),
+    ensures cnf_literal_prefix_maps_to_ir(
+        bytes, syntax, literals, new_functions, new_predicates, new_variables,
+    )
+{
+    assert forall|i: int| #![trigger literals[i]]
+        0 <= i < literals.len() implies cnf_literal_syntax_maps_to_ir(
+            bytes,
+            syntax[i],
+            view_literal(literals[i]),
+            new_functions,
+            new_predicates,
+            new_variables,
+        ) by {
+        lemma_cnf_literal_mapping_survives_extension(
+            bytes, syntax[i], view_literal(literals[i]), old_functions, new_functions,
+            old_predicates, new_predicates, old_variables, new_variables,
+        );
+    }
+}
+
+spec fn cnf_parsed_clause_refines_input(
+    bytes: Seq<u8>,
+    parsed: CnfParsedClause,
+) -> bool {
+    &&& bytes.len() <= MAX_CNF_SOURCE_BYTES
+    &&& parsed.tokens@.len() <= MAX_CNF_ANNOTATED_TOKENS as nat
+    &&& cnf_token_sequence_span_correspondence(bytes, parsed.tokens@)
+    &&& cnf_annotated_syntax_matches(bytes, parsed.tokens@, parsed.syntax)
+    &&& cnf_symbol_bindings_valid(bytes, parsed.functions@)
+    &&& cnf_symbol_bindings_valid(bytes, parsed.predicates@)
+    &&& cnf_variable_bindings_valid(bytes, parsed.variables@)
+    &&& cnf_clause_syntax_maps_to_ir(
+        bytes,
+        parsed.syntax.literals@,
+        parsed.clause,
+        parsed.functions@,
+        parsed.predicates@,
+        parsed.variables@,
+    )
 }
 
 spec fn cnf_ascii_whitespace(byte: u8) -> bool {
@@ -19317,6 +20349,15 @@ spec fn cnf_token_span_matches(bytes: Seq<u8>, token: CnfToken) -> bool {
             CnfTokenKind::UpperWord => cnf_identifier_span_valid(
                 bytes, start, end, CnfIdentifierClass::UpperWord,
             ),
+            CnfTokenKind::FalseKeyword => end - start == 6
+                && bytes[start] == 36
+                && bytes[start + 1] == 102
+                && bytes[start + 2] == 97
+                && bytes[start + 3] == 108
+                && bytes[start + 4] == 115
+                && bytes[start + 5] == 101
+                && (end == bytes.len()
+                    || (end < bytes.len() && !cnf_identifier_continue(bytes[end]))),
             CnfTokenKind::OpenParen => end - start == 1 && bytes[start] == 40,
             CnfTokenKind::CloseParen => end - start == 1 && bytes[start] == 41,
             CnfTokenKind::Comma => end - start == 1 && bytes[start] == 44,
@@ -19489,8 +20530,9 @@ fn skip_cnf_trivia(
 }
 
 /// Tokenize a bounded ASCII clause-oriented CNF vocabulary while retaining
-/// exact source spans. Quoted names, dollar words, numbers, annotations beyond
-/// the listed punctuation, and non-ASCII token bytes are rejected. This function
+/// exact source spans. Quoted names, dollar words other than the exact `$false`
+/// token, numbers, annotations beyond the listed punctuation, and non-ASCII token
+/// bytes are rejected. This function
 /// is a standalone F2 refinement and is not called by the TPTP parser or bridge.
 fn tokenize_bounded_cnf(bytes: &Vec<u8>) -> (tokens: Option<Vec<CnfToken>>)
     ensures
@@ -19572,6 +20614,22 @@ fn tokenize_bounded_cnf(bytes: &Vec<u8>) -> (tokens: Option<Vec<CnfToken>>)
                 124 => (CnfTokenKind::Disjunction, start + 1),
                 126 => (CnfTokenKind::Negation, start + 1),
                 61 => (CnfTokenKind::Equality, start + 1),
+                36 => {
+                    if start + 6 > bytes.len() { return None; }
+                    if bytes[start + 1] != 102 || bytes[start + 2] != 97
+                        || bytes[start + 3] != 108 || bytes[start + 4] != 115
+                        || bytes[start + 5] != 101
+                    {
+                        return None;
+                    }
+                    let false_end = start + 6;
+                    if false_end < bytes.len()
+                        && cnf_identifier_continue_byte(bytes[false_end])
+                    {
+                        return None;
+                    }
+                    (CnfTokenKind::FalseKeyword, false_end)
+                },
                 33 => {
                     if start + 1 >= bytes.len() { return None; }
                     if bytes[start + 1] != 61 { return None; }
@@ -19604,6 +20662,1738 @@ fn tokenize_bounded_cnf(bytes: &Vec<u8>) -> (tokens: Option<Vec<CnfToken>>)
         assert(cnf_token_sequence_span_correspondence(bytes@, tokens@));
     }
     Some(tokens)
+}
+
+fn cnf_token_kind_at(
+    tokens: &Vec<CnfToken>,
+    index: usize,
+    kind: CnfTokenKind,
+) -> (found: bool)
+    requires index <= tokens.len()
+    ensures found == (if index < tokens.len() {
+        cnf_token_kind_equal(tokens@[index as int].kind, kind)
+    } else { false })
+{
+    let Some(token) = cnf_token_at(tokens, index) else { return false; };
+    let matched = cnf_token_kinds_equal(token.kind, kind);
+    proof {
+        assert(index < tokens.len());
+        assert(token == tokens@[index as int]);
+    }
+    matched
+}
+
+fn cnf_is_keyword(bytes: &Vec<u8>, token: CnfToken) -> (is_cnf: bool)
+    requires token.start <= token.end <= bytes.len()
+    ensures is_cnf == cnf_keyword_span(bytes@, token)
+{
+    match token.kind {
+        CnfTokenKind::LowerWord => {
+            if token.end - token.start != 3 {
+                proof {
+                    reveal(cnf_keyword_span);
+                    assert(!cnf_keyword_span(bytes@, token));
+                }
+                return false;
+            }
+            proof { assert(token.start as int + 2 < bytes.len() as int); }
+            let Some(first_byte) = cnf_byte_at(bytes, token.start) else { return false; };
+            let Some(second_byte) = cnf_byte_at(bytes, token.start + 1) else { return false; };
+            let Some(third_byte) = cnf_byte_at(bytes, token.start + 2) else { return false; };
+            let first = first_byte == 99;
+            let second = second_byte == 110;
+            let third = third_byte == 102;
+            let is_cnf = first && second && third;
+            proof {
+                assert(token.end as int == token.start as int + 3);
+                assert(token.start + 2 < bytes.len());
+                assert(first_byte == bytes@[token.start as int]);
+                assert(second_byte == bytes@[token.start as int + 1]);
+                assert(third_byte == bytes@[token.start as int + 2]);
+                reveal(cnf_keyword_span);
+                assert(is_cnf == cnf_keyword_span(bytes@, token));
+            }
+            is_cnf
+        },
+        _ => false,
+    }
+}
+
+fn cnf_keyword_at(bytes: &Vec<u8>, tokens: &Vec<CnfToken>, index: usize) -> (found: bool)
+    requires index <= tokens.len()
+    ensures found == (if index < tokens.len() {
+        cnf_keyword_span(bytes@, tokens@[index as int])
+    } else { false })
+{
+    let Some(token) = cnf_token_at(tokens, index) else { return false; };
+    if token.start > token.end || token.end > bytes.len() {
+        return false;
+    }
+    let found = cnf_is_keyword(bytes, token);
+    proof {
+        assert(token == tokens@[index as int]);
+        assert(found == cnf_keyword_span(bytes@, tokens@[index as int]));
+    }
+    found
+}
+
+fn cnf_token_names_equal(
+    bytes: &Vec<u8>,
+    left: CnfToken,
+    right: CnfToken,
+) -> (equal: bool)
+    ensures equal == cnf_token_name_equal_spec(bytes@, left, right)
+{
+    if left.start > left.end || left.end > bytes.len()
+        || right.start > right.end || right.end > bytes.len()
+    {
+        proof {
+            reveal(cnf_token_name_equal_spec);
+            assert(!cnf_token_name_equal_spec(bytes@, left, right));
+        }
+        return false;
+    }
+    if left.end - left.start > MAX_CNF_IDENTIFIER_BYTES
+        || right.end - right.start > MAX_CNF_IDENTIFIER_BYTES
+    {
+        proof {
+            reveal(cnf_token_name_equal_spec);
+            assert(!cnf_token_name_equal_spec(bytes@, left, right));
+        }
+        return false;
+    }
+    if !cnf_token_kinds_equal(left.kind, right.kind) {
+        proof {
+            reveal(cnf_token_name_equal_spec);
+            assert(!cnf_token_name_equal_spec(bytes@, left, right));
+        }
+        return false;
+    }
+    let left_len = left.end - left.start;
+    let right_len = right.end - right.start;
+    if left_len != right_len {
+        proof {
+            reveal(cnf_token_name_equal_spec);
+            assert(!cnf_token_name_equal_spec(bytes@, left, right));
+        }
+        return false;
+    }
+    let mut offset: usize = 0;
+    while offset < left_len
+        invariant
+            offset <= left_len,
+            left.start <= left.end <= bytes.len(),
+            right.start <= right.end <= bytes.len(),
+            left_len == right_len,
+            left_len == left.end - left.start,
+            right_len == right.end - right.start,
+            left.start as int + offset as int <= left.end as int,
+            right.start as int + offset as int <= right.end as int,
+            cnf_token_kind_equal(left.kind, right.kind),
+            forall|i: int| #![trigger bytes@[(left.start as int) + i]]
+                0 <= i < offset as int ==> {
+                    &&& (left.start as int) + i < bytes@.len()
+                    &&& (right.start as int) + i < bytes@.len()
+                    &&& bytes@[(left.start as int) + i]
+                        == bytes@[(right.start as int) + i]
+                },
+        decreases left_len - offset
+    {
+        proof {
+            assert(offset < left_len);
+            assert(offset <= bytes.len() - left.start);
+            assert(offset <= bytes.len() - right.start);
+        }
+        if offset > bytes.len() - left.start || offset > bytes.len() - right.start {
+            return false;
+        }
+        let left_index = left.start + offset;
+        let right_index = right.start + offset;
+        let Some(left_byte) = cnf_byte_at(bytes, left_index) else { return false; };
+        let Some(right_byte) = cnf_byte_at(bytes, right_index) else { return false; };
+        if left_byte != right_byte {
+            proof {
+                assert(left_byte == bytes@[left_index as int]);
+                assert(right_byte == bytes@[right_index as int]);
+                assert(!cnf_token_name_equal_spec(bytes@, left, right)) by {
+                    reveal(cnf_token_name_equal_spec);
+                    assert(exists|i: int|
+                        #![trigger bytes@[(left.start as int) + i]]
+                        i == offset as int
+                            && bytes@[(left.start as int) + i]
+                                != bytes@[(right.start as int) + i]);
+                }
+            }
+            return false;
+        }
+        proof {
+            assert(left_index as int == (left.start as int) + offset as int);
+            assert(right_index as int == (right.start as int) + offset as int);
+            assert(bytes@[left_index as int] == bytes@[right_index as int]);
+        }
+        offset += 1;
+    }
+    proof {
+        assert forall|i: int| #![trigger bytes@[(left.start as int) + i]]
+            0 <= i < (left.end - left.start) as int
+                implies bytes@[(left.start as int) + i]
+                    == bytes@[(right.start as int) + i] by {
+            assert(i < offset as int);
+        }
+        reveal(cnf_token_name_equal_spec);
+    }
+    true
+}
+
+spec fn cnf_symbol_bindings_extend(
+    old_bindings: Seq<CnfSymbolBinding>,
+    new_bindings: Seq<CnfSymbolBinding>,
+) -> bool {
+    old_bindings.len() <= new_bindings.len()
+        && forall|i: int| #![trigger old_bindings[i], new_bindings[i]]
+            0 <= i < old_bindings.len()
+                ==> old_bindings[i].name == new_bindings[i].name
+                    && old_bindings[i].id == new_bindings[i].id
+                    && old_bindings[i].arity == new_bindings[i].arity
+}
+
+spec fn cnf_variable_bindings_extend(
+    old_bindings: Seq<CnfVariableBinding>,
+    new_bindings: Seq<CnfVariableBinding>,
+) -> bool {
+    old_bindings.len() <= new_bindings.len()
+        && forall|i: int| #![trigger old_bindings[i], new_bindings[i]]
+            0 <= i < old_bindings.len()
+                ==> old_bindings[i].name == new_bindings[i].name
+                    && old_bindings[i].id == new_bindings[i].id
+}
+
+proof fn lemma_cnf_symbol_binding_push(
+    bytes: Seq<u8>,
+    old_bindings: Seq<CnfSymbolBinding>,
+    binding: CnfSymbolBinding,
+)
+    requires
+        cnf_symbol_bindings_valid(bytes, old_bindings),
+        old_bindings.len() < MAX_CNF_SIGNATURE_NAMES as nat,
+        binding.name.start < binding.name.end <= bytes.len(),
+        binding.name.end - binding.name.start <= MAX_CNF_IDENTIFIER_BYTES,
+        cnf_token_kind_equal(binding.name.kind, CnfTokenKind::LowerWord),
+        binding.id == binding.name.start as u64,
+        binding.arity <= 2,
+        forall|i: int| #![trigger old_bindings[i]]
+            0 <= i < old_bindings.len()
+                ==> !cnf_token_name_equal_spec(bytes, old_bindings[i].name, binding.name)
+                    && old_bindings[i].id != binding.id,
+    ensures cnf_symbol_bindings_valid(bytes, old_bindings.push(binding))
+{
+    reveal(cnf_symbol_bindings_valid);
+    assert forall|i: int| #![trigger old_bindings.push(binding)[i]]
+        0 <= i < old_bindings.push(binding).len() implies {
+            &&& old_bindings.push(binding)[i].name.start
+                < old_bindings.push(binding)[i].name.end <= bytes.len()
+            &&& old_bindings.push(binding)[i].name.end
+                - old_bindings.push(binding)[i].name.start <= MAX_CNF_IDENTIFIER_BYTES
+            &&& cnf_token_kind_equal(
+                old_bindings.push(binding)[i].name.kind, CnfTokenKind::LowerWord,
+            )
+            &&& old_bindings.push(binding)[i].id
+                == old_bindings.push(binding)[i].name.start as u64
+            &&& old_bindings.push(binding)[i].arity <= 2
+        } by {
+        if i < old_bindings.len() {
+            assert(old_bindings.push(binding)[i] == old_bindings[i]);
+        } else {
+            assert(i == old_bindings.len() as int);
+            assert(old_bindings.push(binding)[i] == binding);
+        }
+    }
+    assert forall|i: int, j: int| #![trigger old_bindings.push(binding)[i], old_bindings.push(binding)[j]]
+        0 <= i < j < old_bindings.push(binding).len() implies {
+            &&& !cnf_token_name_equal_spec(
+                bytes,
+                old_bindings.push(binding)[i].name,
+                old_bindings.push(binding)[j].name,
+            )
+            &&& old_bindings.push(binding)[i].id != old_bindings.push(binding)[j].id
+        } by {
+        if j < old_bindings.len() {
+            assert(old_bindings.push(binding)[i] == old_bindings[i]);
+            assert(old_bindings.push(binding)[j] == old_bindings[j]);
+        } else {
+            assert(j == old_bindings.len() as int);
+            assert(old_bindings.push(binding)[j] == binding);
+            assert(i < old_bindings.len() as int);
+        }
+    }
+}
+
+proof fn lemma_cnf_variable_binding_push(
+    bytes: Seq<u8>,
+    old_bindings: Seq<CnfVariableBinding>,
+    binding: CnfVariableBinding,
+)
+    requires
+        cnf_variable_bindings_valid(bytes, old_bindings),
+        old_bindings.len() < MAX_CNF_SIGNATURE_NAMES as nat,
+        binding.name.start < binding.name.end <= bytes.len(),
+        binding.name.end - binding.name.start <= MAX_CNF_IDENTIFIER_BYTES,
+        cnf_token_kind_equal(binding.name.kind, CnfTokenKind::UpperWord),
+        binding.id == binding.name.start as u64,
+        forall|i: int| #![trigger old_bindings[i]]
+            0 <= i < old_bindings.len()
+                ==> !cnf_token_name_equal_spec(bytes, old_bindings[i].name, binding.name)
+                    && old_bindings[i].id != binding.id,
+    ensures cnf_variable_bindings_valid(bytes, old_bindings.push(binding))
+{
+    reveal(cnf_variable_bindings_valid);
+    assert forall|i: int| #![trigger old_bindings.push(binding)[i]]
+        0 <= i < old_bindings.push(binding).len() implies {
+            &&& old_bindings.push(binding)[i].name.start
+                < old_bindings.push(binding)[i].name.end <= bytes.len()
+            &&& old_bindings.push(binding)[i].name.end
+                - old_bindings.push(binding)[i].name.start <= MAX_CNF_IDENTIFIER_BYTES
+            &&& cnf_token_kind_equal(
+                old_bindings.push(binding)[i].name.kind, CnfTokenKind::UpperWord,
+            )
+            &&& old_bindings.push(binding)[i].id
+                == old_bindings.push(binding)[i].name.start as u64
+        } by {
+        if i < old_bindings.len() {
+            assert(old_bindings.push(binding)[i] == old_bindings[i]);
+        } else {
+            assert(i == old_bindings.len() as int);
+            assert(old_bindings.push(binding)[i] == binding);
+        }
+    }
+    assert forall|i: int, j: int| #![trigger old_bindings.push(binding)[i], old_bindings.push(binding)[j]]
+        0 <= i < j < old_bindings.push(binding).len() implies {
+            &&& !cnf_token_name_equal_spec(
+                bytes,
+                old_bindings.push(binding)[i].name,
+                old_bindings.push(binding)[j].name,
+            )
+            &&& old_bindings.push(binding)[i].id != old_bindings.push(binding)[j].id
+        } by {
+        if j < old_bindings.len() {
+            assert(old_bindings.push(binding)[i] == old_bindings[i]);
+            assert(old_bindings.push(binding)[j] == old_bindings[j]);
+        } else {
+            assert(j == old_bindings.len() as int);
+            assert(old_bindings.push(binding)[j] == binding);
+            assert(i < old_bindings.len() as int);
+        }
+    }
+}
+
+fn intern_cnf_symbol(
+    bytes: &Vec<u8>,
+    bindings: &mut Vec<CnfSymbolBinding>,
+    name: CnfToken,
+    arity: usize,
+) -> (id: Option<u64>)
+    requires
+        bytes.len() <= MAX_CNF_SOURCE_BYTES,
+        cnf_symbol_bindings_valid(bytes@, bindings@),
+    ensures
+        cnf_symbol_bindings_valid(bytes@, final(bindings)@),
+        cnf_symbol_bindings_extend(old(bindings)@, final(bindings)@),
+        id.is_some() ==> cnf_symbol_binding_resolves(
+            bytes@, final(bindings)@, name, arity, id.unwrap(),
+        ),
+    decreases MAX_CNF_SIGNATURE_NAMES - bindings.len()
+{
+    if name.start >= name.end || name.end > bytes.len()
+        || name.end - name.start > MAX_CNF_IDENTIFIER_BYTES || arity > 2
+        || !cnf_token_kinds_equal(name.kind, CnfTokenKind::LowerWord)
+    {
+        return None;
+    }
+    proof {
+        assert(name.start <= name.end);
+        assert(name.end <= bytes.len());
+    }
+    let mut index: usize = 0;
+    while index < bindings.len()
+        invariant
+            index <= bindings.len(),
+            bindings.len() <= MAX_CNF_SIGNATURE_NAMES,
+            cnf_symbol_bindings_valid(bytes@, bindings@),
+            forall|i: int| #![trigger bindings@[i]]
+                0 <= i < index as int
+                    ==> !cnf_token_name_equal_spec(bytes@, bindings@[i].name, name),
+            forall|i: int| #![trigger bindings@[i]]
+                0 <= i < index as int ==> bindings@[i].id != name.start as u64,
+        decreases bindings.len() - index
+    {
+        let binding = bindings[index];
+        proof {
+            assert(binding.name.start <= binding.name.end);
+            assert(binding.name.end <= bytes.len());
+        }
+        let same_name = cnf_token_names_equal(bytes, binding.name, name);
+        if same_name {
+            if binding.arity != arity { return None; }
+            proof {
+                assert(cnf_token_name_equal_spec(bytes@, binding.name, name));
+                assert(exists|i: int| #![trigger bindings@[i]]
+                    i == index as int
+                        && 0 <= i < bindings@.len()
+                        && bindings@[i].id == binding.id
+                        && bindings@[i].arity == arity
+                        && cnf_token_name_equal_spec(bytes@, bindings@[i].name, name));
+                assert(cnf_symbol_binding_resolves(
+                    bytes@, bindings@, name, arity, binding.id,
+                ));
+            }
+            return Some(binding.id);
+        }
+        if binding.id == name.start as u64 { return None; }
+        proof {
+            assert(!cnf_token_name_equal_spec(bytes@, binding.name, name));
+        }
+        index += 1;
+    }
+    if bindings.len() >= MAX_CNF_SIGNATURE_NAMES { return None; }
+    let ghost old_bindings = bindings@;
+    let binding = CnfSymbolBinding { name, id: name.start as u64, arity };
+    bindings.push(binding);
+    proof {
+        lemma_cnf_symbol_binding_push(bytes@, old_bindings, binding);
+        assert(cnf_symbol_bindings_extend(old_bindings, bindings@));
+        let last = bindings@.len() as int - 1;
+        assert(last == old_bindings.len() as int);
+        assert(bindings@[last] == binding);
+        assert(cnf_token_name_equal_spec(bytes@, binding.name, name));
+        assert(exists|i: int| #![trigger bindings@[i]]
+            i == last
+                && 0 <= i < bindings@.len()
+                && bindings@[i].id == binding.id
+                && bindings@[i].arity == arity
+                && cnf_token_name_equal_spec(bytes@, bindings@[i].name, name));
+        assert(cnf_symbol_binding_resolves(
+            bytes@, bindings@, name, arity, binding.id,
+        ));
+    }
+    Some(binding.id)
+}
+
+fn intern_cnf_variable(
+    bytes: &Vec<u8>,
+    bindings: &mut Vec<CnfVariableBinding>,
+    name: CnfToken,
+) -> (id: Option<u64>)
+    requires
+        bytes.len() <= MAX_CNF_SOURCE_BYTES,
+        cnf_variable_bindings_valid(bytes@, bindings@),
+    ensures
+        cnf_variable_bindings_valid(bytes@, final(bindings)@),
+        cnf_variable_bindings_extend(old(bindings)@, final(bindings)@),
+        id.is_some() ==> cnf_variable_binding_resolves(
+            bytes@, final(bindings)@, name, id.unwrap(),
+        ),
+    decreases MAX_CNF_SIGNATURE_NAMES - bindings.len()
+{
+    if name.start >= name.end || name.end > bytes.len()
+        || name.end - name.start > MAX_CNF_IDENTIFIER_BYTES
+        || !cnf_token_kinds_equal(name.kind, CnfTokenKind::UpperWord)
+    {
+        return None;
+    }
+    let mut index: usize = 0;
+    while index < bindings.len()
+        invariant
+            index <= bindings.len(),
+            bindings.len() <= MAX_CNF_SIGNATURE_NAMES,
+            cnf_variable_bindings_valid(bytes@, bindings@),
+            forall|i: int| #![trigger bindings@[i]]
+                0 <= i < index as int
+                    ==> !cnf_token_name_equal_spec(bytes@, bindings@[i].name, name),
+            forall|i: int| #![trigger bindings@[i]]
+                0 <= i < index as int ==> bindings@[i].id != name.start as u64,
+        decreases bindings.len() - index
+    {
+        let binding = bindings[index];
+        let same_name = cnf_token_names_equal(bytes, binding.name, name);
+        if same_name {
+            proof {
+                assert(cnf_token_name_equal_spec(bytes@, binding.name, name));
+                assert(exists|i: int| #![trigger bindings@[i]]
+                    i == index as int
+                        && 0 <= i < bindings@.len()
+                        && bindings@[i].id == binding.id
+                        && cnf_token_name_equal_spec(bytes@, bindings@[i].name, name));
+                assert(cnf_variable_binding_resolves(
+                    bytes@, bindings@, name, binding.id,
+                ));
+            }
+            return Some(binding.id);
+        }
+        if binding.id == name.start as u64 { return None; }
+        proof {
+            assert(!cnf_token_name_equal_spec(bytes@, binding.name, name));
+        }
+        index += 1;
+    }
+    if bindings.len() >= MAX_CNF_SIGNATURE_NAMES { return None; }
+    let ghost old_bindings = bindings@;
+    let binding = CnfVariableBinding { name, id: name.start as u64 };
+    bindings.push(binding);
+    proof {
+        lemma_cnf_variable_binding_push(bytes@, old_bindings, binding);
+        assert(cnf_variable_bindings_extend(old_bindings, bindings@));
+        let last = bindings@.len() as int - 1;
+        assert(last == old_bindings.len() as int);
+        assert(bindings@[last] == binding);
+        assert(cnf_token_name_equal_spec(bytes@, binding.name, name));
+        assert(exists|i: int| #![trigger bindings@[i]]
+            i == last
+                && 0 <= i < bindings@.len()
+                && bindings@[i].id == binding.id
+                && cnf_token_name_equal_spec(bytes@, bindings@[i].name, name));
+        assert(cnf_variable_binding_resolves(
+            bytes@, bindings@, name, binding.id,
+        ));
+    }
+    Some(binding.id)
+}
+
+fn lower_cnf_term_syntax(
+    bytes: &Vec<u8>,
+    syntax: &CnfTermSyntax,
+    functions: &mut Vec<CnfSymbolBinding>,
+    variables: &mut Vec<CnfVariableBinding>,
+) -> (result: Option<ExecTerm>)
+    requires
+        bytes.len() <= MAX_CNF_SOURCE_BYTES,
+        cnf_symbol_bindings_valid(bytes@, functions@),
+        cnf_variable_bindings_valid(bytes@, variables@),
+    ensures
+        cnf_symbol_bindings_valid(bytes@, final(functions)@),
+        cnf_variable_bindings_valid(bytes@, final(variables)@),
+        result.is_some() ==> cnf_symbol_bindings_extend(
+            old(functions)@, final(functions)@,
+        ),
+        result.is_some() ==> cnf_variable_bindings_extend(
+            old(variables)@, final(variables)@,
+        ),
+        result.is_some() ==> cnf_term_syntax_maps_to_ir(
+            bytes@, *syntax, view(result.unwrap()),
+            final(functions)@, final(variables)@,
+        ),
+decreases *syntax
+{
+    let ghost initial_functions = functions@;
+    let ghost initial_variables = variables@;
+    match syntax {
+        CnfTermSyntax::Variable(name) => {
+            let Some(id) = intern_cnf_variable(bytes, variables, *name) else {
+                return None;
+            };
+            let term = ExecTerm::Var(id);
+            proof {
+                assert(cnf_term_syntax_maps_to_ir(
+                    bytes@, *syntax, view(term), functions@, variables@,
+                ));
+                assert(cnf_symbol_bindings_extend(initial_functions, functions@));
+                assert(cnf_variable_bindings_extend(initial_variables, variables@));
+            }
+            Some(term)
+        },
+        CnfTermSyntax::Constant(name) => {
+            let Some(id) = intern_cnf_symbol(bytes, functions, *name, 0) else {
+                return None;
+            };
+            let term = ExecTerm::Const(id);
+            proof {
+                assert(cnf_term_syntax_maps_to_ir(
+                    bytes@, *syntax, view(term), functions@, variables@,
+                ));
+                assert(cnf_symbol_bindings_extend(initial_functions, functions@));
+                assert(cnf_variable_bindings_extend(initial_variables, variables@));
+            }
+            Some(term)
+        },
+        CnfTermSyntax::UnaryFunction(name, child) => {
+            let Some(child_ir) = lower_cnf_term_syntax(bytes, child, functions, variables) else {
+                return None;
+            };
+            let ghost child_functions = functions@;
+            let ghost child_variables = variables@;
+            let ghost before_intern_functions = functions@;
+            let ghost before_intern_variables = variables@;
+            let Some(id) = intern_cnf_symbol(bytes, functions, *name, 1) else {
+                return None;
+            };
+            proof {
+                lemma_cnf_symbol_bindings_extend_transitive(
+                    initial_functions, before_intern_functions, functions@,
+                );
+                lemma_cnf_variable_bindings_extend_transitive(
+                    initial_variables, before_intern_variables, variables@,
+                );
+                lemma_cnf_term_mapping_survives_extension(
+                    bytes@,
+                    **child,
+                    view(child_ir),
+                    child_functions,
+                    functions@,
+                    child_variables,
+                    variables@,
+                );
+            }
+            let term = ExecTerm::App1(id, Box::new(child_ir));
+            proof {
+                assert(cnf_term_syntax_maps_to_ir(
+                    bytes@, *syntax, view(term), functions@, variables@,
+                ));
+            }
+            Some(term)
+        },
+        CnfTermSyntax::BinaryFunction(name, left, right) => {
+            let Some(left_ir) = lower_cnf_term_syntax(bytes, left, functions, variables) else {
+                return None;
+            };
+            let ghost left_functions = functions@;
+            let ghost left_variables = variables@;
+            let Some(right_ir) = lower_cnf_term_syntax(bytes, right, functions, variables) else {
+                return None;
+            };
+            let ghost right_functions = functions@;
+            let ghost right_variables = variables@;
+            proof {
+                lemma_cnf_term_mapping_survives_extension(
+                    bytes@, **left, view(left_ir), left_functions, right_functions,
+                    left_variables, right_variables,
+                );
+            }
+            let ghost before_parent_functions = functions@;
+            let ghost before_parent_variables = variables@;
+            let Some(id) = intern_cnf_symbol(bytes, functions, *name, 2) else {
+                return None;
+            };
+            proof {
+                lemma_cnf_symbol_bindings_extend_transitive(
+                    initial_functions, left_functions, right_functions,
+                );
+                lemma_cnf_symbol_bindings_extend_transitive(
+                    initial_functions, right_functions, before_parent_functions,
+                );
+                lemma_cnf_symbol_bindings_extend_transitive(
+                    initial_functions, before_parent_functions, functions@,
+                );
+                lemma_cnf_variable_bindings_extend_transitive(
+                    initial_variables, left_variables, right_variables,
+                );
+                lemma_cnf_variable_bindings_extend_transitive(
+                    initial_variables, right_variables, before_parent_variables,
+                );
+                lemma_cnf_variable_bindings_extend_transitive(
+                    initial_variables, before_parent_variables, variables@,
+                );
+                lemma_cnf_term_mapping_survives_extension(
+                    bytes@, **left, view(left_ir), right_functions, functions@,
+                    right_variables, variables@,
+                );
+                lemma_cnf_term_mapping_survives_extension(
+                    bytes@, **right, view(right_ir), right_functions, functions@,
+                    right_variables, variables@,
+                );
+            }
+            let term = ExecTerm::App2(id, Box::new(left_ir), Box::new(right_ir));
+            proof {
+                assert(cnf_term_syntax_maps_to_ir(
+                    bytes@, *syntax, view(term), functions@, variables@,
+                ));
+            }
+            Some(term)
+        },
+    }
+}
+
+fn lower_cnf_atom_syntax(
+    bytes: &Vec<u8>,
+    syntax: &CnfAtomSyntax,
+    functions: &mut Vec<CnfSymbolBinding>,
+    predicates: &mut Vec<CnfSymbolBinding>,
+    variables: &mut Vec<CnfVariableBinding>,
+) -> (result: Option<ExecAtom>)
+    requires
+        bytes.len() <= MAX_CNF_SOURCE_BYTES,
+        cnf_symbol_bindings_valid(bytes@, functions@),
+        cnf_symbol_bindings_valid(bytes@, predicates@),
+        cnf_variable_bindings_valid(bytes@, variables@),
+    ensures
+        cnf_symbol_bindings_valid(bytes@, final(functions)@),
+        cnf_symbol_bindings_valid(bytes@, final(predicates)@),
+        cnf_variable_bindings_valid(bytes@, final(variables)@),
+        result.is_some() ==> cnf_symbol_bindings_extend(
+            old(functions)@, final(functions)@,
+        ),
+        result.is_some() ==> cnf_symbol_bindings_extend(
+            old(predicates)@, final(predicates)@,
+        ),
+        result.is_some() ==> cnf_variable_bindings_extend(
+            old(variables)@, final(variables)@,
+        ),
+        result.is_some() ==> cnf_atom_syntax_maps_to_ir(
+            bytes@, *syntax, view_atom(result.unwrap()),
+            final(functions)@, final(predicates)@, final(variables)@,
+        ),
+{
+    let ghost initial_functions = functions@;
+    let ghost initial_predicates = predicates@;
+    let ghost initial_variables = variables@;
+    match syntax {
+        CnfAtomSyntax::NullaryPredicate(name) => {
+            let Some(id) = intern_cnf_symbol(bytes, predicates, *name, 0) else {
+                return None;
+            };
+            let atom = ExecAtom::Pred0(id);
+            proof {
+                assert(cnf_symbol_bindings_extend(initial_functions, functions@));
+                assert(cnf_variable_bindings_extend(initial_variables, variables@));
+                assert(cnf_atom_syntax_maps_to_ir(
+                    bytes@, *syntax, view_atom(atom),
+                    functions@, predicates@, variables@,
+                ));
+            }
+            Some(atom)
+        },
+        CnfAtomSyntax::UnaryPredicate(name, arg) => {
+            let Some(arg_ir) = lower_cnf_term_syntax(bytes, arg, functions, variables) else {
+                return None;
+            };
+            let ghost arg_functions = functions@;
+            let ghost arg_variables = variables@;
+            let Some(id) = intern_cnf_symbol(bytes, predicates, *name, 1) else {
+                return None;
+            };
+            proof {
+                assert(cnf_symbol_bindings_extend(arg_functions, functions@));
+                assert(cnf_variable_bindings_extend(arg_variables, variables@));
+                lemma_cnf_term_mapping_survives_extension(
+                    bytes@, **arg, view(arg_ir), arg_functions, functions@,
+                    arg_variables, variables@,
+                );
+                lemma_cnf_symbol_bindings_extend_transitive(
+                    initial_functions, arg_functions, functions@,
+                );
+                lemma_cnf_variable_bindings_extend_transitive(
+                    initial_variables, arg_variables, variables@,
+                );
+                assert(cnf_atom_syntax_maps_to_ir(
+                    bytes@, *syntax, view_atom(ExecAtom::Pred1(id, Box::new(arg_ir))),
+                    functions@, predicates@, variables@,
+                ));
+            }
+            Some(ExecAtom::Pred1(id, Box::new(arg_ir)))
+        },
+        CnfAtomSyntax::BinaryPredicate(name, left, right) => {
+            let Some(left_ir) = lower_cnf_term_syntax(bytes, left, functions, variables) else {
+                return None;
+            };
+            let ghost left_functions = functions@;
+            let ghost left_variables = variables@;
+            let Some(right_ir) = lower_cnf_term_syntax(bytes, right, functions, variables) else {
+                return None;
+            };
+            let ghost right_functions = functions@;
+            let ghost right_variables = variables@;
+            proof {
+                lemma_cnf_term_mapping_survives_extension(
+                    bytes@, **left, view(left_ir), left_functions, right_functions,
+                    left_variables, right_variables,
+                );
+            }
+            let Some(id) = intern_cnf_symbol(bytes, predicates, *name, 2) else {
+                return None;
+            };
+            proof {
+                assert(cnf_symbol_bindings_extend(right_functions, functions@));
+                assert(cnf_variable_bindings_extend(right_variables, variables@));
+                lemma_cnf_term_mapping_survives_extension(
+                    bytes@, **left, view(left_ir), right_functions, functions@,
+                    right_variables, variables@,
+                );
+                lemma_cnf_term_mapping_survives_extension(
+                    bytes@, **right, view(right_ir), right_functions, functions@,
+                    right_variables, variables@,
+                );
+                lemma_cnf_symbol_bindings_extend_transitive(
+                    initial_functions, left_functions, right_functions,
+                );
+                lemma_cnf_symbol_bindings_extend_transitive(
+                    initial_functions, right_functions, functions@,
+                );
+                lemma_cnf_variable_bindings_extend_transitive(
+                    initial_variables, left_variables, right_variables,
+                );
+                lemma_cnf_variable_bindings_extend_transitive(
+                    initial_variables, right_variables, variables@,
+                );
+                assert(cnf_atom_syntax_maps_to_ir(
+                    bytes@,
+                    *syntax,
+                    view_atom(ExecAtom::Pred2(
+                        id, Box::new(left_ir), Box::new(right_ir),
+                    )),
+                    functions@,
+                    predicates@,
+                    variables@,
+                ));
+            }
+            Some(ExecAtom::Pred2(id, Box::new(left_ir), Box::new(right_ir)))
+        },
+        CnfAtomSyntax::Equality(left, right) => {
+            let Some(left_ir) = lower_cnf_term_syntax(bytes, left, functions, variables) else {
+                return None;
+            };
+            let ghost left_functions = functions@;
+            let ghost left_variables = variables@;
+            let Some(right_ir) = lower_cnf_term_syntax(bytes, right, functions, variables) else {
+                return None;
+            };
+            let ghost right_functions = functions@;
+            let ghost right_variables = variables@;
+            proof {
+                lemma_cnf_term_mapping_survives_extension(
+                    bytes@, **left, view(left_ir), left_functions, right_functions,
+                    left_variables, right_variables,
+                );
+                lemma_cnf_term_mapping_survives_extension(
+                    bytes@, **left, view(left_ir), right_functions, functions@,
+                    right_variables, variables@,
+                );
+                lemma_cnf_term_mapping_survives_extension(
+                    bytes@, **right, view(right_ir), right_functions, functions@,
+                    right_variables, variables@,
+                );
+                lemma_cnf_symbol_bindings_extend_transitive(
+                    initial_functions, left_functions, right_functions,
+                );
+                lemma_cnf_symbol_bindings_extend_transitive(
+                    initial_functions, right_functions, functions@,
+                );
+                lemma_cnf_variable_bindings_extend_transitive(
+                    initial_variables, left_variables, right_variables,
+                );
+                lemma_cnf_variable_bindings_extend_transitive(
+                    initial_variables, right_variables, variables@,
+                );
+                assert(cnf_symbol_bindings_extend(initial_predicates, predicates@));
+                assert(cnf_atom_syntax_maps_to_ir(
+                    bytes@,
+                    *syntax,
+                    view_atom(ExecAtom::Eq(left_ir, right_ir)),
+                    functions@,
+                    predicates@,
+                    variables@,
+                ));
+            }
+            Some(ExecAtom::Eq(left_ir, right_ir))
+        },
+    }
+}
+
+fn lower_cnf_literal_syntax(
+    bytes: &Vec<u8>,
+    syntax: &CnfLiteralSyntax,
+    functions: &mut Vec<CnfSymbolBinding>,
+    predicates: &mut Vec<CnfSymbolBinding>,
+    variables: &mut Vec<CnfVariableBinding>,
+) -> (result: Option<ExecLiteral>)
+    requires
+        bytes.len() <= MAX_CNF_SOURCE_BYTES,
+        cnf_symbol_bindings_valid(bytes@, functions@),
+        cnf_symbol_bindings_valid(bytes@, predicates@),
+        cnf_variable_bindings_valid(bytes@, variables@),
+    ensures
+        cnf_symbol_bindings_valid(bytes@, final(functions)@),
+        cnf_symbol_bindings_valid(bytes@, final(predicates)@),
+        cnf_variable_bindings_valid(bytes@, final(variables)@),
+        result.is_some() ==> cnf_symbol_bindings_extend(
+            old(functions)@, final(functions)@,
+        ),
+        result.is_some() ==> cnf_symbol_bindings_extend(
+            old(predicates)@, final(predicates)@,
+        ),
+        result.is_some() ==> cnf_variable_bindings_extend(
+            old(variables)@, final(variables)@,
+        ),
+        result.is_some() ==> cnf_literal_syntax_maps_to_ir(
+            bytes@, *syntax, view_literal(result.unwrap()),
+            final(functions)@, final(predicates)@, final(variables)@,
+        ),
+{
+    let ghost initial_functions = functions@;
+    let ghost initial_predicates = predicates@;
+    let ghost initial_variables = variables@;
+    let Some(atom) = lower_cnf_atom_syntax(
+        bytes, &syntax.atom, functions, predicates, variables,
+    ) else {
+        return None;
+    };
+    let literal = ExecLiteral { positive: syntax.positive, atom };
+    proof {
+        assert(cnf_symbol_bindings_extend(initial_functions, functions@));
+        assert(cnf_symbol_bindings_extend(initial_predicates, predicates@));
+        assert(cnf_variable_bindings_extend(initial_variables, variables@));
+        assert(cnf_literal_syntax_maps_to_ir(
+            bytes@, *syntax, view_literal(literal), functions@, predicates@, variables@,
+        ));
+    }
+    Some(literal)
+}
+
+fn lower_cnf_clause_syntax(
+    bytes: &Vec<u8>,
+    syntax: &Vec<CnfLiteralSyntax>,
+    functions: &mut Vec<CnfSymbolBinding>,
+    predicates: &mut Vec<CnfSymbolBinding>,
+    variables: &mut Vec<CnfVariableBinding>,
+) -> (result: Option<ExecClause>)
+    requires
+        bytes.len() <= MAX_CNF_SOURCE_BYTES,
+        syntax.len() <= MAX_CNF_LITERALS,
+        cnf_symbol_bindings_valid(bytes@, functions@),
+        cnf_symbol_bindings_valid(bytes@, predicates@),
+        cnf_variable_bindings_valid(bytes@, variables@),
+    ensures
+        cnf_symbol_bindings_valid(bytes@, final(functions)@),
+        cnf_symbol_bindings_valid(bytes@, final(predicates)@),
+        cnf_variable_bindings_valid(bytes@, final(variables)@),
+        result.is_some() ==> cnf_symbol_bindings_extend(
+            old(functions)@, final(functions)@,
+        ),
+        result.is_some() ==> cnf_symbol_bindings_extend(
+            old(predicates)@, final(predicates)@,
+        ),
+        result.is_some() ==> cnf_variable_bindings_extend(
+            old(variables)@, final(variables)@,
+        ),
+        result.is_some() ==> cnf_clause_syntax_maps_to_ir(
+            bytes@, syntax@, result.unwrap(),
+            final(functions)@, final(predicates)@, final(variables)@,
+        ),
+{
+    let ghost initial_functions = functions@;
+    let ghost initial_predicates = predicates@;
+    let ghost initial_variables = variables@;
+    let mut literals: Vec<ExecLiteral> = Vec::new();
+    let mut index: usize = 0;
+    proof {
+        assert(cnf_literal_prefix_maps_to_ir(
+            bytes@, syntax@, literals@, functions@, predicates@, variables@,
+        ));
+    }
+    while index < syntax.len()
+        invariant
+            index <= syntax.len(),
+            bytes.len() <= MAX_CNF_SOURCE_BYTES,
+            syntax.len() <= MAX_CNF_LITERALS,
+            literals@.len() == index as nat,
+            cnf_symbol_bindings_valid(bytes@, functions@),
+            cnf_symbol_bindings_valid(bytes@, predicates@),
+            cnf_variable_bindings_valid(bytes@, variables@),
+            cnf_symbol_bindings_extend(initial_functions, functions@),
+            cnf_symbol_bindings_extend(initial_predicates, predicates@),
+            cnf_variable_bindings_extend(initial_variables, variables@),
+            cnf_literal_prefix_maps_to_ir(
+                bytes@, syntax@, literals@, functions@, predicates@, variables@,
+            ),
+        decreases syntax.len() - index
+    {
+        let ghost before_functions = functions@;
+        let ghost before_predicates = predicates@;
+        let ghost before_variables = variables@;
+        let ghost old_literals = literals@;
+        let Some(literal) = lower_cnf_literal_syntax(
+            bytes, &syntax[index], functions, predicates, variables,
+        ) else {
+            return None;
+        };
+        proof {
+            lemma_cnf_literal_prefix_mapping_survives_extension(
+                bytes@, syntax@, old_literals,
+                before_functions, functions@,
+                before_predicates, predicates@,
+                before_variables, variables@,
+            );
+            lemma_cnf_symbol_bindings_extend_transitive(
+                initial_functions, before_functions, functions@,
+            );
+            lemma_cnf_symbol_bindings_extend_transitive(
+                initial_predicates, before_predicates, predicates@,
+            );
+            lemma_cnf_variable_bindings_extend_transitive(
+                initial_variables, before_variables, variables@,
+            );
+        }
+        literals.push(literal);
+        proof {
+            assert(literals@.len() == old_literals.len() + 1);
+            assert(literals@.subrange(0, old_literals.len() as int) =~= old_literals);
+            assert(literals@[index as int] == literal);
+            assert(cnf_literal_syntax_maps_to_ir(
+                bytes@,
+                syntax@[index as int],
+                view_literal(literal),
+                functions@,
+                predicates@,
+                variables@,
+            ));
+            assert(cnf_literal_prefix_maps_to_ir(
+                bytes@, syntax@, literals@, functions@, predicates@, variables@,
+            )) by {
+                reveal(cnf_literal_prefix_maps_to_ir);
+                assert forall|i: int| #![trigger literals@[i]]
+                    0 <= i < literals@.len() implies cnf_literal_syntax_maps_to_ir(
+                        bytes@,
+                        syntax@[i],
+                        view_literal(literals@[i]),
+                        functions@,
+                        predicates@,
+                        variables@,
+                    ) by {
+                    if i < old_literals.len() as int {
+                        assert(old_literals[i] == literals@[i]);
+                    } else {
+                        assert(i == index as int);
+                        assert(literals@[i] == literal);
+                    }
+                }
+            }
+        }
+        index += 1;
+    }
+    let clause = ExecClause { literals };
+    proof {
+        assert(clause.literals@.len() == syntax@.len());
+        assert(cnf_clause_syntax_maps_to_ir(
+            bytes@, syntax@, clause, functions@, predicates@, variables@,
+        )) by {
+            reveal(cnf_clause_syntax_maps_to_ir);
+            assert(cnf_literal_prefix_maps_to_ir(
+                bytes@, syntax@, clause.literals@, functions@, predicates@, variables@,
+            ));
+        }
+    }
+    Some(clause)
+}
+
+fn parse_cnf_term_syntax(
+    tokens: &Vec<CnfToken>,
+    cursor: usize,
+    depth: usize,
+) -> (result: (Option<CnfTermSyntax>, usize))
+    requires cursor <= tokens.len(), depth <= MAX_CNF_TERM_DEPTH
+    ensures
+        result.1 <= tokens.len(),
+        result.0.is_some() ==> result.1 > cursor,
+        result.0.is_some() ==> cnf_term_syntax_matches(
+            tokens@, cursor as int, result.1 as int, result.0.unwrap(),
+        ),
+    decreases MAX_CNF_TERM_DEPTH - depth
+{
+    if cursor >= tokens.len() {
+        return (None, cursor);
+    }
+    let Some(head) = cnf_token_at(tokens, cursor) else { return (None, cursor); };
+    proof { assert(head == tokens@[cursor as int]); }
+    match head.kind {
+        CnfTokenKind::UpperWord => {
+            let term = CnfTermSyntax::Variable(head);
+            proof {
+                reveal(cnf_term_syntax_token_count);
+                reveal(cnf_term_syntax_matches);
+                assert(cnf_term_syntax_matches(
+                    tokens@, cursor as int, cursor as int + 1, term,
+                ));
+            }
+            (Some(term), cursor + 1)
+        },
+        CnfTokenKind::LowerWord => {
+            if !cnf_token_kind_at(tokens, cursor + 1, CnfTokenKind::OpenParen) {
+                let term = CnfTermSyntax::Constant(head);
+                proof {
+                    reveal(cnf_term_syntax_token_count);
+                    reveal(cnf_term_syntax_matches);
+                    assert(cnf_term_syntax_matches(
+                        tokens@, cursor as int, cursor as int + 1, term,
+                    ));
+                }
+                return (Some(term), cursor + 1);
+            }
+            if depth >= MAX_CNF_TERM_DEPTH {
+                return (None, cursor);
+            }
+            let (arguments, next) = parse_cnf_argument_list(tokens, cursor + 1, depth + 1);
+            let Some((first, second)) = arguments else {
+                return (None, cursor);
+            };
+            proof {
+                assert(cnf_argument_list_syntax_matches(
+                    tokens@, cursor as int + 1, next as int, first, second,
+                ));
+                lemma_cnf_function_syntax_matches_arguments(
+                    tokens@, cursor as int, next as int, head, first, second,
+                );
+            }
+            let term = make_cnf_function_syntax(head, first, second);
+            (Some(term), next)
+        },
+        _ => (None, cursor),
+    }
+}
+
+fn parse_cnf_argument_list(
+    tokens: &Vec<CnfToken>,
+    open_index: usize,
+    depth: usize,
+) -> (result: (Option<(CnfTermSyntax, Option<CnfTermSyntax>)>, usize))
+    requires
+        open_index <= tokens.len(),
+        depth <= MAX_CNF_TERM_DEPTH,
+    ensures
+        result.1 <= tokens.len(),
+        result.0.is_some() ==> result.1 > open_index,
+        result.0.is_some() ==> cnf_argument_list_syntax_matches(
+            tokens@,
+            open_index as int,
+            result.1 as int,
+            result.0.unwrap().0,
+            result.0.unwrap().1,
+        ),
+    decreases MAX_CNF_TERM_DEPTH - depth
+{
+    if depth >= MAX_CNF_TERM_DEPTH
+        || !cnf_token_kind_at(tokens, open_index, CnfTokenKind::OpenParen)
+    {
+        return (None, open_index);
+    }
+    let first_start = open_index + 1;
+    let (first_result, first_end) = parse_cnf_term_syntax(tokens, first_start, depth + 1);
+    let Some(first) = first_result else { return (None, open_index); };
+    if cnf_token_kind_at(tokens, first_end, CnfTokenKind::Comma) {
+        let second_start = first_end + 1;
+        let (second_result, second_end) = parse_cnf_term_syntax(tokens, second_start, depth + 1);
+        let Some(second) = second_result else { return (None, open_index); };
+        if !cnf_token_kind_at(tokens, second_end, CnfTokenKind::CloseParen) {
+            return (None, open_index);
+        }
+        let next = second_end + 1;
+        let parsed = (first, Some(second));
+        proof {
+            assert(cnf_argument_list_syntax_matches(
+                tokens@, open_index as int, next as int, parsed.0, parsed.1,
+            ));
+        }
+        (Some(parsed), next)
+    } else if cnf_token_kind_at(tokens, first_end, CnfTokenKind::CloseParen) {
+        let next = first_end + 1;
+        let parsed = (first, None);
+        proof {
+            assert(cnf_argument_list_syntax_matches(
+                tokens@, open_index as int, next as int, parsed.0, parsed.1,
+            ));
+        }
+        (Some(parsed), next)
+    } else {
+        (None, open_index)
+    }
+}
+
+fn parse_cnf_atom_syntax(
+    tokens: &Vec<CnfToken>,
+    cursor: usize,
+    depth: usize,
+) -> (result: (Option<(CnfAtomSyntax, bool)>, usize))
+    requires cursor <= tokens.len(), depth <= MAX_CNF_TERM_DEPTH
+    ensures
+        result.1 <= tokens.len(),
+        result.0.is_some() ==> result.1 > cursor,
+        result.0.is_some() ==> cnf_atom_parse_syntax_matches(
+            tokens@, cursor as int, result.1 as int,
+            result.0.unwrap().0, result.0.unwrap().1,
+        ),
+    decreases MAX_CNF_TERM_DEPTH - depth
+{
+    if cursor >= tokens.len() {
+        return (None, cursor);
+    }
+    let Some(head) = cnf_token_at(tokens, cursor) else { return (None, cursor); };
+    proof { assert(head == tokens@[cursor as int]); }
+    match head.kind {
+      CnfTokenKind::LowerWord => {
+        if cnf_token_kind_at(tokens, cursor + 1, CnfTokenKind::OpenParen) {
+            if depth >= MAX_CNF_TERM_DEPTH {
+                return (None, cursor);
+            }
+            let (arguments, after_args) = parse_cnf_argument_list(
+                tokens, cursor + 1, depth + 1,
+            );
+            let Some((first, second)) = arguments else {
+                return (None, cursor);
+            };
+            proof {
+                assert(cnf_argument_list_syntax_matches(
+                    tokens@, cursor as int + 1, after_args as int, first, second,
+                ));
+            }
+            let is_eq = cnf_token_kind_at(tokens, after_args, CnfTokenKind::Equality);
+            let is_neq = cnf_token_kind_at(tokens, after_args, CnfTokenKind::Inequality);
+            if is_eq || is_neq {
+                if depth >= MAX_CNF_TERM_DEPTH {
+                    return (None, cursor);
+                }
+                let (right_result, right_end) = parse_cnf_term_syntax(
+                    tokens, after_args + 1, depth + 1,
+                );
+                let Some(right) = right_result else { return (None, cursor); };
+                proof {
+                    lemma_cnf_function_syntax_matches_arguments(
+                        tokens@, cursor as int, after_args as int, head, first, second,
+                    );
+                }
+                let left = make_cnf_function_syntax(head, first, second);
+                let atom = CnfAtomSyntax::Equality(Box::new(left), Box::new(right));
+                let base_positive = is_eq;
+                proof {
+                    reveal(cnf_atom_parse_syntax_matches);
+                    reveal(cnf_atom_syntax_matches);
+                    assert(cnf_atom_parse_syntax_matches(
+                        tokens@, cursor as int, right_end as int, atom, base_positive,
+                    ));
+                }
+                (Some((atom, base_positive)), right_end)
+            } else {
+                proof {
+                    lemma_cnf_predicate_syntax_matches_arguments(
+                        tokens@, cursor as int, after_args as int, head, first, second,
+                    );
+                }
+                let atom = make_cnf_predicate_syntax(head, first, second);
+                proof {
+                    reveal(cnf_atom_parse_syntax_matches);
+                    assert(cnf_atom_parse_syntax_matches(
+                        tokens@, cursor as int, after_args as int, atom, true,
+                    ));
+                }
+                (Some((atom, true)), after_args)
+            }
+        } else {
+            let is_eq = cnf_token_kind_at(tokens, cursor + 1, CnfTokenKind::Equality);
+            let is_neq = cnf_token_kind_at(tokens, cursor + 1, CnfTokenKind::Inequality);
+            if is_eq || is_neq {
+                if depth >= MAX_CNF_TERM_DEPTH {
+                    return (None, cursor);
+                }
+                let (right_result, right_end) = parse_cnf_term_syntax(
+                    tokens, cursor + 2, depth + 1,
+                );
+                let Some(right) = right_result else { return (None, cursor); };
+                let left = CnfTermSyntax::Constant(head);
+                proof {
+                    reveal(cnf_term_syntax_token_count);
+                    reveal(cnf_term_syntax_matches);
+                    assert(cnf_term_syntax_matches(
+                        tokens@, cursor as int, cursor as int + 1, left,
+                    ));
+                }
+                let atom = CnfAtomSyntax::Equality(Box::new(left), Box::new(right));
+                let base_positive = is_eq;
+                proof {
+                    assert(cnf_atom_parse_syntax_matches(
+                        tokens@, cursor as int, right_end as int, atom, base_positive,
+                    ));
+                }
+                (Some((atom, base_positive)), right_end)
+            } else {
+                let atom = CnfAtomSyntax::NullaryPredicate(head);
+                proof {
+                    reveal(cnf_atom_syntax_matches);
+                    reveal(cnf_atom_parse_syntax_matches);
+                    assert(cnf_atom_parse_syntax_matches(
+                        tokens@, cursor as int, cursor as int + 1, atom, true,
+                    ));
+                }
+                (Some((atom, true)), cursor + 1)
+            }
+        }
+      },
+      CnfTokenKind::UpperWord => {
+        let is_eq = cnf_token_kind_at(tokens, cursor + 1, CnfTokenKind::Equality);
+        let is_neq = cnf_token_kind_at(tokens, cursor + 1, CnfTokenKind::Inequality);
+        if !is_eq && !is_neq {
+            return (None, cursor);
+        }
+        if depth >= MAX_CNF_TERM_DEPTH {
+            return (None, cursor);
+        }
+        let (right_result, right_end) = parse_cnf_term_syntax(tokens, cursor + 2, depth + 1);
+        let Some(right) = right_result else { return (None, cursor); };
+        let left = CnfTermSyntax::Variable(head);
+        proof {
+            reveal(cnf_term_syntax_token_count);
+            reveal(cnf_term_syntax_matches);
+            assert(cnf_term_syntax_matches(
+                tokens@, cursor as int, cursor as int + 1, left,
+            ));
+        }
+        let atom = CnfAtomSyntax::Equality(Box::new(left), Box::new(right));
+        let base_positive = is_eq;
+        proof {
+            reveal(cnf_atom_parse_syntax_matches);
+            reveal(cnf_atom_syntax_matches);
+            assert(cnf_atom_parse_syntax_matches(
+                tokens@, cursor as int, right_end as int, atom, base_positive,
+            ));
+        }
+        (Some((atom, base_positive)), right_end)
+      },
+      _ => (None, cursor),
+    }
+}
+
+fn parse_cnf_literal_syntax(
+    tokens: &Vec<CnfToken>,
+    cursor: usize,
+    depth: usize,
+) -> (result: (Option<CnfLiteralSyntax>, usize))
+    requires cursor <= tokens.len(), depth <= MAX_CNF_TERM_DEPTH
+    ensures
+        result.1 <= tokens.len(),
+        result.0.is_some() ==> result.1 > cursor,
+        result.0.is_some() ==> cnf_literal_syntax_matches(
+            tokens@, cursor as int, result.1 as int, result.0.unwrap(),
+        ),
+    decreases MAX_CNF_TERM_DEPTH - depth
+{
+    if depth >= MAX_CNF_TERM_DEPTH {
+        return (None, cursor);
+    }
+    let negated = cnf_token_kind_at(tokens, cursor, CnfTokenKind::Negation);
+    let atom_start = if negated { cursor + 1 } else { cursor };
+    if cnf_token_kind_at(tokens, atom_start, CnfTokenKind::Negation) {
+        return (None, cursor);
+    }
+    let (atom_result, next) = parse_cnf_atom_syntax(tokens, atom_start, depth + 1);
+    let Some((atom, base_positive)) = atom_result else { return (None, cursor); };
+    let literal = CnfLiteralSyntax { positive: base_positive != negated, atom };
+    proof {
+        assert(cnf_literal_syntax_matches(
+            tokens@, cursor as int, next as int, literal,
+        ));
+    }
+    (Some(literal), next)
+}
+
+fn parse_cnf_clause_syntax(
+    tokens: &Vec<CnfToken>,
+    start: usize,
+    depth: usize,
+) -> (result: (Option<Vec<CnfLiteralSyntax>>, usize))
+    requires start <= tokens.len(), depth <= MAX_CNF_TERM_DEPTH
+    ensures
+        result.1 <= tokens.len(),
+        result.0.is_some() ==> cnf_clause_syntax_matches(
+            tokens@, start as int, result.1 as int, result.0.unwrap()@,
+        ),
+{
+    if cnf_token_kind_at(tokens, start, CnfTokenKind::FalseKeyword) {
+        let empty: Vec<CnfLiteralSyntax> = Vec::new();
+        proof {
+            assert(cnf_clause_syntax_matches(
+                tokens@, start as int, start as int + 1, empty@,
+            ));
+        }
+        return (Some(empty), start + 1);
+    }
+    let (first_result, first_end) = parse_cnf_literal_syntax(tokens, start, depth);
+    let Some(first) = first_result else { return (None, start); };
+    let mut literals: Vec<CnfLiteralSyntax> = Vec::new();
+    literals.push(first);
+    let mut cursor = first_end;
+    proof {
+        assert(cnf_literal_sequence_syntax_matches(
+            tokens@, start as int, cursor as int, literals@,
+        ));
+    }
+    while cnf_token_kind_at(tokens, cursor, CnfTokenKind::Disjunction)
+        invariant
+            start < cursor <= tokens.len(),
+            depth <= MAX_CNF_TERM_DEPTH,
+            0 < literals@.len() <= MAX_CNF_LITERALS as nat,
+            cnf_literal_sequence_syntax_matches(
+                tokens@, start as int, cursor as int, literals@,
+            ),
+        decreases tokens.len() - cursor
+    {
+        if literals.len() >= MAX_CNF_LITERALS {
+            return (None, start);
+        }
+        let literal_start = cursor + 1;
+        if literal_start > tokens.len() {
+            return (None, start);
+        }
+        let (literal_result, literal_end) = parse_cnf_literal_syntax(
+            tokens, literal_start, depth,
+        );
+        let Some(literal) = literal_result else { return (None, start); };
+        let ghost previous = literals@;
+        literals.push(literal);
+        proof {
+            assert(literals@.subrange(0, literals@.len() as int - 1) =~= previous);
+            assert(cnf_literal_sequence_syntax_matches(
+                tokens@, start as int, cursor as int, previous,
+            ));
+            assert(cnf_literal_syntax_matches(
+                tokens@, literal_start as int, literal_end as int,
+                literals@[literals@.len() - 1],
+            ));
+            assert(cnf_literal_sequence_syntax_matches(
+                tokens@, start as int, literal_end as int, literals@,
+            )) by {
+                reveal(cnf_literal_sequence_syntax_matches);
+                assert(literals@.len() > 1);
+                assert(exists|last_start: int|
+                    #![trigger cnf_literal_syntax_matches(
+                        tokens@, last_start, literal_end as int,
+                        literals@[(literals@.len() - 1) as int],
+                    )]
+                    last_start == literal_start
+                        && (start as int) < last_start
+                        && last_start < (literal_end as int)
+                        && cnf_literal_sequence_syntax_matches(
+                            tokens@, start as int, last_start - 1, previous,
+                        )
+                        && cnf_syntax_kind_at(
+                            tokens@, last_start - 1, CnfTokenKind::Disjunction,
+                        )
+                        && cnf_literal_syntax_matches(
+                            tokens@, last_start, literal_end as int,
+                            literals@[(literals@.len() - 1) as int],
+                        ));
+            }
+        }
+        cursor = literal_end;
+    }
+    proof {
+        assert(cnf_clause_syntax_matches(
+            tokens@, start as int, cursor as int, literals@,
+        ));
+    }
+    (Some(literals), cursor)
+}
+
+fn parse_cnf_annotated_syntax(
+    bytes: &Vec<u8>,
+    tokens: &Vec<CnfToken>,
+) -> (parsed: Option<CnfAnnotatedSyntax>)
+    requires tokens.len() <= MAX_CNF_TOKENS
+    ensures parsed.is_some() ==> cnf_annotated_syntax_matches(
+        bytes@, tokens@, parsed.unwrap(),
+    )
+{
+    if tokens.len() < 9 {
+        return None;
+    }
+    let has_keyword = cnf_keyword_at(bytes, tokens, 0);
+    let open_paren = cnf_token_kind_at(tokens, 1, CnfTokenKind::OpenParen);
+    let name_comma = cnf_token_kind_at(tokens, 3, CnfTokenKind::Comma);
+    let role_comma = cnf_token_kind_at(tokens, 5, CnfTokenKind::Comma);
+    let close_paren = cnf_token_kind_at(tokens, tokens.len() - 2, CnfTokenKind::CloseParen);
+    let final_dot = cnf_token_kind_at(tokens, tokens.len() - 1, CnfTokenKind::Dot);
+    let Some(name) = cnf_token_at(tokens, 2) else { return None; };
+    let Some(role) = cnf_token_at(tokens, 4) else { return None; };
+    if !has_keyword || !open_paren || !name_comma || !role_comma
+        || !close_paren || !final_dot
+    {
+        return None;
+    }
+    match name.kind {
+        CnfTokenKind::LowerWord => {},
+        _ => return None,
+    }
+    match role.kind {
+        CnfTokenKind::LowerWord => {},
+        _ => return None,
+    }
+    let close_index = tokens.len() - 2;
+    let (literals, next) = parse_cnf_clause_syntax(tokens, 6, 0);
+    let Some(literals) = literals else { return None; };
+    if next != close_index {
+        return None;
+    }
+    let syntax = CnfAnnotatedSyntax {
+        name, role, literals,
+    };
+    proof {
+        assert(tokens.len() >= 9);
+        assert(cnf_keyword_span(bytes@, tokens@[0])) by {
+            assert(has_keyword);
+        }
+        assert(cnf_syntax_kind_at(tokens@, 1, CnfTokenKind::OpenParen)) by {
+            assert(open_paren);
+        }
+        assert(tokens@[2] == name);
+        assert(tokens@[4] == role);
+        assert(syntax.name == name);
+        assert(cnf_token_kind_equal(name.kind, CnfTokenKind::LowerWord));
+        assert(cnf_syntax_kind_at(tokens@, 3, CnfTokenKind::Comma)) by {
+            assert(name_comma);
+        }
+        assert(syntax.role == role);
+        assert(cnf_token_kind_equal(role.kind, CnfTokenKind::LowerWord));
+        assert(cnf_syntax_kind_at(tokens@, 5, CnfTokenKind::Comma)) by {
+            assert(role_comma);
+        }
+        assert(cnf_syntax_kind_at(
+            tokens@, tokens.len() as int - 2, CnfTokenKind::CloseParen,
+        )) by {
+            assert(close_paren);
+        }
+        assert(cnf_syntax_kind_at(
+            tokens@, tokens.len() as int - 1, CnfTokenKind::Dot,
+        )) by {
+            assert(final_dot);
+        }
+        assert(cnf_clause_syntax_matches(
+            tokens@, 6, tokens.len() as int - 2, syntax.literals@,
+        )) by {
+            assert(cnf_clause_syntax_matches(
+                tokens@, 6, next as int, syntax.literals@,
+            ));
+            assert(next == close_index);
+            assert(close_index + 2 == tokens.len());
+        }
+        assert(cnf_annotated_syntax_matches(bytes@, tokens@, syntax));
+    }
+    Some(syntax)
+}
+
+/// Parse and lower one deliberately restricted annotated CNF statement. The
+/// result retains source token spans and exact name/role text locations; no
+/// host TPTP parser, include resolver, or production bridge calls this pilot.
+fn parse_bounded_annotated_cnf(
+    bytes: &Vec<u8>,
+) -> (parsed: Option<CnfParsedClause>)
+    ensures parsed.is_some() ==> cnf_parsed_clause_refines_input(bytes@, parsed.unwrap())
+{
+    let Some(tokens) = tokenize_bounded_cnf(bytes) else { return None; };
+    if tokens.len() > MAX_CNF_ANNOTATED_TOKENS {
+        return None;
+    }
+    let Some(syntax) = parse_cnf_annotated_syntax(bytes, &tokens) else {
+        return None;
+    };
+    let mut functions: Vec<CnfSymbolBinding> = Vec::new();
+    let mut predicates: Vec<CnfSymbolBinding> = Vec::new();
+    let mut variables: Vec<CnfVariableBinding> = Vec::new();
+    proof {
+        assert(cnf_symbol_bindings_valid(bytes@, functions@));
+        assert(cnf_symbol_bindings_valid(bytes@, predicates@));
+        assert(cnf_variable_bindings_valid(bytes@, variables@));
+    }
+    let Some(clause) = lower_cnf_clause_syntax(
+        bytes, &syntax.literals, &mut functions, &mut predicates, &mut variables,
+    ) else {
+        return None;
+    };
+    let parsed = CnfParsedClause {
+        tokens, syntax, clause, functions, predicates, variables,
+    };
+    proof {
+        assert(parsed.tokens@.len() <= MAX_CNF_ANNOTATED_TOKENS as nat);
+        assert(bytes.len() <= MAX_CNF_SOURCE_BYTES);
+        assert(cnf_parsed_clause_refines_input(bytes@, parsed));
+    }
+    Some(parsed)
+}
+
+fn cnf_test_bytes(source: &[u8]) -> (bytes: Vec<u8>)
+    ensures bytes@ == source@
+{
+    let mut bytes: Vec<u8> = Vec::new();
+    let mut index: usize = 0;
+    while index < source.len()
+        invariant
+            index <= source.len(),
+            bytes@ == source@.subrange(0, index as int),
+        decreases source.len() - index
+    {
+        bytes.push(source[index]);
+        index += 1;
+    }
+    bytes
+}
+
+fn bounded_cnf_annotated_parser_failure_code() -> usize {
+    // Keep distinct failure bands so a compiled mutation identifies whether it
+    // broke parsing, source/signature identity, clause lowering, polarity, or a
+    // fail-closed malformed-input control.
+    let sample = cnf_test_bytes(b"cnf(s,axiom,p(X)|~q(f(a),X)|f(a)!=X).");
+    let Some(parsed) = parse_bounded_annotated_cnf(&sample) else { return 1; };
+    if parsed.syntax.name.start != 4 { return 211; }
+    if parsed.syntax.name.end != 5 { return 212; }
+    if parsed.syntax.role.start != 6 { return 213; }
+    if parsed.syntax.role.end != 11 { return 214; }
+    if parsed.tokens.len() != 30 { return 22; }
+    if parsed.clause.literals.len() != 3 { return 23; }
+    if parsed.functions.len() != 2 { return 24; }
+    if parsed.predicates.len() != 2 { return 25; }
+    if parsed.variables.len() != 1 { return 26; }
+    let constant_id = parsed.functions[0].id;
+    let function_id = parsed.functions[1].id;
+    let first_predicate_id = parsed.predicates[0].id;
+    let second_predicate_id = parsed.predicates[1].id;
+    let variable_id = parsed.variables[0].id;
+    if parsed.functions[0].name.start != 22 { return 301; }
+    if parsed.functions[1].name.start != 20 { return 302; }
+    if parsed.predicates[0].name.start != 12 { return 303; }
+    if parsed.predicates[1].name.start != 18 { return 304; }
+    if parsed.variables[0].name.start != 14 { return 305; }
+    if function_id != 20 || constant_id != 22
+        || first_predicate_id != 12 || second_predicate_id != 18 || variable_id != 14
+    {
+        return 31;
+    }
+    if !cnf_token_names_equal(&sample, parsed.tokens[14], parsed.tokens[22])
+        || !cnf_token_names_equal(&sample, parsed.tokens[8], parsed.tokens[19])
+        || !cnf_token_names_equal(&sample, parsed.tokens[8], parsed.tokens[27])
+        || !cnf_token_names_equal(&sample, parsed.tokens[16], parsed.tokens[24])
+    {
+        return 32;
+    }
+
+    let first_literal = &parsed.clause.literals[0];
+    let first_literal_ok = first_literal.positive && match &first_literal.atom {
+        ExecAtom::Pred1(predicate, argument) => *predicate == first_predicate_id
+            && match &**argument {
+                ExecTerm::Var(variable) => *variable == variable_id,
+                _ => false,
+            },
+        _ => false,
+    };
+    let second_literal = &parsed.clause.literals[1];
+    let second_literal_ok = !second_literal.positive && match &second_literal.atom {
+        ExecAtom::Pred2(predicate, left, right) => *predicate == second_predicate_id
+            && match &**left {
+                ExecTerm::App1(function, child) => *function == function_id
+                    && match &**child {
+                        ExecTerm::Const(constant) => *constant == constant_id,
+                        _ => false,
+                    },
+                _ => false,
+            }
+            && match &**right {
+                ExecTerm::Var(variable) => *variable == variable_id,
+                _ => false,
+            },
+        _ => false,
+    };
+    let third_literal = &parsed.clause.literals[2];
+    let third_literal_ok = !third_literal.positive && match &third_literal.atom {
+        ExecAtom::Eq(left, right) => (match left {
+            ExecTerm::App1(function, child) => *function == function_id
+                && match &**child {
+                    ExecTerm::Const(constant) => *constant == constant_id,
+                    _ => false,
+                },
+            _ => false,
+        }) && (match right {
+            ExecTerm::Var(variable) => *variable == variable_id,
+            _ => false,
+        }),
+        _ => false,
+    };
+
+    let toggled = cnf_test_bytes(b"cnf(toggle,axiom,~a!=b).");
+    let toggled_ok = match parse_bounded_annotated_cnf(&toggled) {
+        Some(parsed) if parsed.clause.literals.len() == 1 => {
+            parsed.clause.literals[0].positive
+                && matches!(parsed.clause.literals[0].atom, ExecAtom::Eq(_, _))
+        },
+        _ => false,
+    };
+    let empty = cnf_test_bytes(b"cnf(empty,axiom,$false).");
+    let empty_ok = match parse_bounded_annotated_cnf(&empty) {
+        Some(parsed) => parsed.clause.literals.is_empty(),
+        None => false,
+    };
+    let binary_function = cnf_test_bytes(b"cnf(binary,axiom,p(f(a,b))).");
+    let binary_function_ok = match parse_bounded_annotated_cnf(&binary_function) {
+        Some(parsed) if parsed.clause.literals.len() == 1 => {
+            match &parsed.clause.literals[0].atom {
+                ExecAtom::Pred1(_, argument) => match &**argument {
+                    ExecTerm::App2(_, _, _) => true,
+                    _ => false,
+                },
+                _ => false,
+            }
+        },
+        _ => false,
+    };
+    let commented = cnf_test_bytes(b"cnf(comment,axiom,% gap\np).");
+    let comment_ok = match parse_bounded_annotated_cnf(&commented) {
+        Some(parsed) => parsed.clause.literals.len() == 1,
+        None => false,
+    };
+    let positive_equality = cnf_test_bytes(b"cnf(eq,axiom,a=b).");
+    let positive_equality_ok = match parse_bounded_annotated_cnf(&positive_equality) {
+        Some(parsed) if parsed.clause.literals.len() == 1 => {
+            parsed.clause.literals[0].positive
+                && matches!(&parsed.clause.literals[0].atom, ExecAtom::Eq(_, _))
+        },
+        _ => false,
+    };
+    let negated_equality = cnf_test_bytes(b"cnf(neq,axiom,~a=b).");
+    let negated_equality_ok = match parse_bounded_annotated_cnf(&negated_equality) {
+        Some(parsed) if parsed.clause.literals.len() == 1 => {
+            !parsed.clause.literals[0].positive
+                && matches!(&parsed.clause.literals[0].atom, ExecAtom::Eq(_, _))
+        },
+        _ => false,
+    };
+    let nullary_predicates = cnf_test_bytes(b"cnf(nullary,axiom,ready|~halt).");
+    let nullary_ok = match parse_bounded_annotated_cnf(&nullary_predicates) {
+        Some(parsed) if parsed.clause.literals.len() == 2 => {
+            parsed.clause.literals[0].positive
+                && matches!(&parsed.clause.literals[0].atom, ExecAtom::Pred0(_))
+                && !parsed.clause.literals[1].positive
+                && matches!(&parsed.clause.literals[1].atom, ExecAtom::Pred0(_))
+        },
+        _ => false,
+    };
+
+    let malformed_rejected = parse_bounded_annotated_cnf(
+        &cnf_test_bytes(b"cnf(bad,axiom,p(a)|p(a,b))."),
+    ).is_none()
+        && parse_bounded_annotated_cnf(
+            &cnf_test_bytes(b"cnf(bad,axiom,p(f(a))|q(f(a,b)))."),
+        ).is_none()
+        && parse_bounded_annotated_cnf(&cnf_test_bytes(b"cnf(bad,axiom,p(a,b,c)).")).is_none()
+        && parse_bounded_annotated_cnf(&cnf_test_bytes(b"cnf(bad,axiom,p()).")).is_none()
+        && parse_bounded_annotated_cnf(&cnf_test_bytes(b"cnf(bad,axiom,~~p).")).is_none()
+        && parse_bounded_annotated_cnf(&cnf_test_bytes(b"cnf(bad,axiom,$true).")).is_none()
+        && parse_bounded_annotated_cnf(&cnf_test_bytes(b"cnf(bad,axiom,'p').")).is_none()
+        && parse_bounded_annotated_cnf(&cnf_test_bytes(b"cnf(bad,axiom,p(a),file(src)).")).is_none()
+        && parse_bounded_annotated_cnf(&cnf_test_bytes(b"cnf(bad,axiom,$false|p).")).is_none()
+        && parse_bounded_annotated_cnf(
+            &cnf_test_bytes(b"cnf(bad,axiom,p). cnf(next,axiom,q)."),
+        ).is_none();
+
+    if !first_literal_ok || !second_literal_ok || !third_literal_ok { return 4; }
+    if !toggled_ok { return 5; }
+    if !empty_ok { return 6; }
+    if !malformed_rejected { return 7; }
+    if !binary_function_ok { return 8; }
+    if !comment_ok { return 9; }
+    if !positive_equality_ok { return 10; }
+    if !negated_equality_ok { return 11; }
+    if !nullary_ok { return 12; }
+    0
 }
 
 fn cnf_token_matches(
@@ -19654,10 +22444,16 @@ fn bounded_cnf_lexer_examples() -> bool {
         Some(tokens) => tokens.is_empty(),
         None => false,
     };
+    let false_keyword = match tokenize_bounded_cnf(&vec![36u8, 102, 97, 108, 115, 101]) {
+        Some(tokens) => tokens.len() == 1
+            && cnf_token_matches(&tokens, 0, CnfTokenKind::FalseKeyword, 0, 6),
+        None => false,
+    };
 
     let bad_punctuation = tokenize_bounded_cnf(&vec![33u8]).is_none()
         && tokenize_bounded_cnf(&vec![33u8, 120]).is_none();
-    let unsupported_bytes = tokenize_bounded_cnf(&vec![36u8, 102, 97, 108, 115, 101]).is_none()
+    let unsupported_bytes = tokenize_bounded_cnf(&vec![36u8, 116, 114, 117, 101]).is_none()
+        && tokenize_bounded_cnf(&vec![36u8, 102, 97, 108, 115, 101, 120]).is_none()
         && tokenize_bounded_cnf(&vec![39u8, 113, 117, 111, 116, 101, 100, 39]).is_none()
         && tokenize_bounded_cnf(&vec![255u8]).is_none();
     let overlong_name = tokenize_bounded_cnf(
@@ -19682,7 +22478,7 @@ fn bounded_cnf_lexer_examples() -> bool {
     }
     let token_limit = tokenize_bounded_cnf(&excessive_tokens).is_none();
 
-    exact_spans && interleaved_ok && empty_and_comment_only && bad_punctuation
+    exact_spans && interleaved_ok && empty_and_comment_only && false_keyword && bad_punctuation
         && unsupported_bytes && overlong_name && source_limit && token_limit
 }
 
@@ -20093,6 +22889,11 @@ fn regression_main<D>() {
     assert!(wire_tokenizer_boundary_regression(), "verified wire-tokenizer boundary failed");
     assert!(bounded_cnf_identifier_examples(), "bounded CNF identifier regression failed");
     assert!(bounded_cnf_lexer_examples(), "bounded CNF lexer regression failed");
+    let cnf_parser_result = bounded_cnf_annotated_parser_failure_code();
+    assert!(
+        cnf_parser_result == 0,
+        "bounded annotated-CNF parser regression failed: code {cnf_parser_result}"
+    );
     assert!(run_examples::<D>(), "DAG certification regression failed");
     assert!(arbitrary_carrier_runtime_regressions(), "arbitrary carrier regression failed");
 }

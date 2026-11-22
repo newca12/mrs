@@ -3,7 +3,7 @@
   "updated": "2026-11-22",
   "support_manifest": {
     "path": "formal/superposition-checker/supported-rules.json",
-    "sha256": "3091600e1fa94820e8632f7cf7a8cf9f3e692bf972f52de082c3eaa52b6c5edc"
+    "sha256": "e3eb49c4a80da593cabe9426ac6410d4593fdaa159feea3a56ad45ffb41b34f3"
   },
   "gates": [
     {
@@ -187,19 +187,15 @@
         "Cargo.lock",
         "crates/mrs-bench/Cargo.toml",
         "crates/mrs-bench/src/tooling.rs",
-        "crates/mrs-bench/src/tooling/formal.rs",
-        "crates/mrs-bench/src/tooling/runtime_mutations.json",
         "crates/mrs-bench/src/bin/mrs_tools.rs",
         "crates/mrs-proof-kernel/Cargo.toml",
         "crates/mrs-proof-kernel/src/verus.rs",
         "crates/mrs-proof-kernel/tests/verus_bridge.rs",
         "crates/mrs-proover/Cargo.toml",
         "crates/mrs-proover/tests/verus_bridge.rs",
-        "formal/superposition-checker/first_order_core.rs",
         "formal/superposition-checker/superposition_checker.rs",
         "formal/superposition-checker/variable_superposition.rs",
         "formal/superposition-checker/target_rigidity.rs",
-        "formal/superposition-checker/supported-rules.json",
         "formal/superposition-checker/verus-toolchain.json",
         "formal/superposition-checker/verify.sh",
         "formal/superposition-checker/tools.sh",
@@ -232,6 +228,79 @@
         "Runtime-mutation compile timeout: 900 seconds"
       ],
       "qualification": "Local full pinned Verus/runtime/bridge/mutation gate for the standalone bounded F2 lexical scanner. The worktree was dirty at the declared parent commit; the source-identity manifest binds the exact checked inputs. Four physical cores were selected by affinity. The pinned-version Verus executable was supplied from the local cache after the release URL returned HTTP 404; its version, effective toolchain, and executable SHA are logged. Independent-runner reproduction was not run. The scanner is not dispatched by the TPTP parser or production certification path."
+    },
+    {
+      "id": "pinned-verus-f2-cnf-parser-4core-2026-11-22",
+      "kind": "pinned_verus_gate",
+      "result": "passed",
+      "source_commit": "9bf962661076086a02be6592764dd5e72a1001af",
+      "log": {
+        "path": "docs/results/formal-f2-cnf-parser-20261122/verus-verification.log",
+        "sha256": "19d47220536601ac224aa4fe123bc9ed63a9e19e4a9d0d075f8d9104100baeb5"
+      },
+      "source_identity_manifest": {
+        "path": "docs/results/formal-f2-cnf-parser-20261122/source-identities.sha256",
+        "sha256": "2e2c3fc859298467782dafe6d3156fbea4b7c9e61d8c9fd35fd046a625555a0e"
+      },
+      "checked_sources": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/mrs-bench/Cargo.toml",
+        "crates/mrs-bench/src/bin/mrs_tools.rs",
+        "crates/mrs-bench/src/tooling/formal.rs",
+        "crates/mrs-bench/src/tooling.rs",
+        "crates/mrs-bench/src/tooling/runtime_mutations.json",
+        "crates/mrs-bench/src/tooling/verifier_mutations.json",
+        "crates/mrs-proof-kernel/Cargo.toml",
+        "crates/mrs-proof-kernel/src/verus.rs",
+        "crates/mrs-proof-kernel/tests/verus_bridge.rs",
+        "crates/mrs-proover/Cargo.toml",
+        "crates/mrs-proover/tests/verus_bridge.rs",
+        "formal/superposition-checker/build-runtime.sh",
+        "formal/superposition-checker/first_order_core.rs",
+        "formal/superposition-checker/fixtures/supported-dag-corpus.tsv",
+        "formal/superposition-checker/install-verus.sh",
+        "formal/superposition-checker/superposition_checker.rs",
+        "formal/superposition-checker/supported-rules.json",
+        "formal/superposition-checker/target_rigidity.rs",
+        "formal/superposition-checker/tools.sh",
+        "formal/superposition-checker/variable_superposition.rs",
+        "formal/superposition-checker/verify.sh",
+        "formal/superposition-checker/verus-toolchain.json"
+      ],
+      "required_log_markers": [
+        "verification_source_commit=9bf962661076086a02be6592764dd5e72a1001af",
+        "verus_version=0.2026.11.21.cc615f2",
+        "verus_binary_sha256=2d590f0e67e7dfc1f49829ec4cd1f254e50e6ad186f4b19fc0fa6cbf2d862420",
+        "effective_rust_toolchain=1.100.0-x86_64-unknown-linux-gnu",
+        "first_order_core_smt_rlimit=30",
+        "verification results:: 5 verified, 0 errors",
+        "verification results:: 659 verified, 0 errors",
+        "available_cpu_threads=4",
+        "verus_num_threads=4",
+        "verus_mutation_workers=4",
+        "verified_runtime_sha256=824a7a5341c1ef67c157732a41e7f6e85fd394ff813085535d690c8211797e72",
+        "formal_bridge_tests=enabled",
+        "mrs_proof_kernel_verus_bridge_tests=passed",
+        "mrs_proover_loaded_job_verus_bridge_tests=passed",
+        "mrs_proover_verus_cli_bridge_tests=passed",
+        "reproducible verified runtime and DAG regressions passed",
+        "runtime_mutation_compile_seconds=900",
+        "runtime_mutation_smt_rlimit=60 case=first_order_core_resets_work_before_replay",
+        "mutation rejected: CNF literal drops explicit negation of inequality",
+        "mutation rejected: CNF symbol binding push omits ID-collision premise",
+        "mutation rejected: CNF variable binding push omits ID-collision premise",
+        "mutation gate passed: verifier_negative=68 compiled_runtime=54"
+      ],
+      "resources": [
+        "CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core)",
+        "Verus threads: 4",
+        "Mutation workers: 4",
+        "First-order core SMT rlimit: 30",
+        "Runtime-mutation compile timeout: 900 seconds",
+        "Runtime-mutation SMT rlimit: 30 default; 60 for first_order_core_resets_work_before_replay"
+      ],
+      "qualification": "Local full pinned Verus/runtime/bridge/mutation gate for the standalone restricted annotated-CNF parser. The worktree was dirty at source commit 9bf962661076086a02be6592764dd5e72a1001af; the source-identity manifest binds the exact checked inputs. Four physical cores were selected by affinity. The release-asset download attempt for this run returned HTTP 404, so Verus was built from exact pinned source commit cc615f27c3d3dec80a83324ed333e48f32d8686c; binary SHA-256 2d590f0e67e7dfc1f49829ec4cd1f254e50e6ad186f4b19fc0fa6cbf2d862420 is recorded and is not claimed to match the published release binary. The gate passed all four modules, runtime/bridge regressions, 68 verifier-negative mutations and 54 compiled-runtime mutations. Independent-runner reproduction was not run. The parser is not dispatched by production TPTP parsing, include handling or certification."
     }
   ],
   "corpora": [
@@ -466,6 +535,10 @@
       "gate_refs": [
         {
           "gate_id": "pinned-verus-f2-cnf-lexer-4core-2026-11-22",
+          "role": "scope_only"
+        },
+        {
+          "gate_id": "pinned-verus-f2-cnf-parser-4core-2026-11-22",
           "role": "formal"
         }
       ],
@@ -545,6 +618,10 @@
       "gate_refs": [
         {
           "gate_id": "pinned-verus-f2-cnf-lexer-4core-2026-11-22",
+          "role": "scope_only"
+        },
+        {
+          "gate_id": "pinned-verus-f2-cnf-parser-4core-2026-11-22",
           "role": "formal"
         }
       ],
@@ -608,6 +685,10 @@
       "gate_refs": [
         {
           "gate_id": "pinned-verus-f2-cnf-lexer-4core-2026-11-22",
+          "role": "scope_only"
+        },
+        {
+          "gate_id": "pinned-verus-f2-cnf-parser-4core-2026-11-22",
           "role": "formal"
         }
       ],
@@ -775,6 +856,10 @@
       "gate_refs": [
         {
           "gate_id": "pinned-verus-f2-cnf-lexer-4core-2026-11-22",
+          "role": "scope_only"
+        },
+        {
+          "gate_id": "pinned-verus-f2-cnf-parser-4core-2026-11-22",
           "role": "runtime"
         }
       ],
@@ -796,7 +881,7 @@
       "id": "tptp-to-formal-ir-fidelity",
       "title": "Original TPTP bytes and selected closure to formal IR",
       "status": "open",
-      "scope": "No formal refinement currently proves that the exact original TPTP bytes and selected include closure have the same meaning as the clauses supplied to the decoded-IR checker.",
+      "scope": "No end-to-end refinement covers the production TPTP parser, selected include closure, and clauses supplied to the decoded-IR checker. A narrow standalone one-statement annotated-CNF byte grammar is implemented separately and does not establish that production path.",
       "trust_boundary": "Parsing, include resolution/selection, lowering, symbol assignment, proof discovery, and normalization are trusted host code.",
       "source_symbols": [
         {
@@ -826,6 +911,18 @@
         {
           "path": "formal/superposition-checker/first_order_core.rs",
           "symbol": "tokenize_bounded_cnf"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "parse_bounded_annotated_cnf"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "cnf_annotated_syntax_matches"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "cnf_parsed_clause_refines_input"
         }
       ],
       "dispatch": {
@@ -836,7 +933,7 @@
             "symbol": "check_tptp_dag"
           }
         ],
-        "explanation": "The host adapter constructs the formal IR request; no verified input grammar or byte-to-clause refinement is dispatched."
+        "explanation": "The host adapter constructs the production formal IR request. A restricted standalone annotated-CNF byte-to-clause checker is implemented but not dispatched by this TPTP path."
       },
       "manifest_checks": [
         {
@@ -867,6 +964,10 @@
         {
           "gate_id": "pinned-verus-f2-cnf-lexer-4core-2026-11-22",
           "role": "scope_only"
+        },
+        {
+          "gate_id": "pinned-verus-f2-cnf-parser-4core-2026-11-22",
+          "role": "scope_only"
         }
       ],
       "corpus_evidence": {
@@ -878,9 +979,9 @@
       },
       "limitations": [],
       "evidence_gaps": [
-        "A bounded standalone lexer verifies a restricted lexical token cover but is not dispatched by the TPTP parser or proof bridge; complete TPTP tokenization, variable/symbol identity, and clause denotation remain open.",
-        "Prove annotated CNF parsing, AST/clause conversion, and symbol/variable identity correspondence for the supported byte grammar.",
-        "Establish a verified fail-closed contract for include races, source-name binding, arity consistency, and unsupported syntax."
+        "A bounded standalone lexer and restricted annotated-CNF byte-to-ExecClause parser are not dispatched by the production TPTP parser or proof bridge; their verification does not establish production input fidelity.",
+        "Refine the production Winnow/TPTP AST, all supported input dialects, and selected include closure to the certified clauses; the standalone grammar does not establish that bridge.",
+        "Establish a verified fail-closed contract for production include races, source provenance and roles, and the unsupported constructs of each supported TPTP dialect."
       ]
     },
     {
@@ -932,6 +1033,10 @@
       "gate_refs": [
         {
           "gate_id": "pinned-verus-f2-cnf-lexer-4core-2026-11-22",
+          "role": "scope_only"
+        },
+        {
+          "gate_id": "pinned-verus-f2-cnf-parser-4core-2026-11-22",
           "role": "formal"
         }
       ],
@@ -1026,6 +1131,10 @@
       "gate_refs": [
         {
           "gate_id": "pinned-verus-f2-cnf-lexer-4core-2026-11-22",
+          "role": "scope_only"
+        },
+        {
+          "gate_id": "pinned-verus-f2-cnf-parser-4core-2026-11-22",
           "role": "formal"
         }
       ],
@@ -1037,6 +1146,92 @@
       "limitations": [
         "The lexer does not parse annotated CNF or construct terms, atoms, literals, or clauses.",
         "Quoted/dollar name tokens, numeric tokens, and non-ASCII token bytes are unsupported; comment contents are discarded as trivia. Symbol/variable identity, arity consistency, and formula denotation are not established."
+      ],
+      "evidence_gaps": []
+    },
+    {
+      "id": "bounded-annotated-cnf-clause-parser",
+      "title": "Restricted annotated-CNF bytes to exact decoded clause",
+      "status": "proved standalone",
+      "scope": "The standalone parser accepts one bounded annotated CNF statement in the declared untyped grammar, retains exact formula-name/role/token spans, rejects unsupported syntax and arity conflicts, and lowers names, variables, polarity, equality and literals into an ExecClause whose view is related to that syntax by cnf_parsed_clause_refines_input.",
+      "trust_boundary": "The parser begins from a caller-owned byte vector and is not dispatched by Winnow, production lowering, include loading, the proof bridge, or certification. The local pinned full formal/runtime/bridge/mutation gate passes with exact source identities; its source-built Verus binary is not claimed byte-identical to the published release binary.",
+      "source_symbols": [
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "parse_bounded_annotated_cnf"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "tokenize_bounded_cnf"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "cnf_annotated_syntax_matches"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "cnf_parsed_clause_refines_input"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "cnf_clause_syntax_maps_to_ir"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "intern_cnf_symbol"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "intern_cnf_variable"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "cnf_token_names_equal"
+        }
+      ],
+      "dispatch": {
+        "status": "standalone_not_dispatched",
+        "symbols": [],
+        "explanation": "The verified byte grammar and IR mapping are exercised by the formal regression executable only; no production parser, bridge or certification path calls them."
+      },
+      "manifest_checks": [
+        {
+          "kind": "standalone_field",
+          "id": "bounded-annotated-cnf-clause-parser",
+          "field": "status",
+          "equals": "verified_standalone_not_dispatched"
+        },
+        {
+          "kind": "standalone_field",
+          "id": "bounded-annotated-cnf-clause-parser",
+          "field": "semantic_postcondition",
+          "equals": "cnf_parsed_clause_refines_input"
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/bounded_annotated_cnf_parser_verified",
+          "equals": true
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/bounded_annotated_cnf_parser_integrated",
+          "equals": false
+        }
+      ],
+      "gate_refs": [
+        {
+          "gate_id": "pinned-verus-f2-cnf-parser-4core-2026-11-22",
+          "role": "formal"
+        }
+      ],
+      "corpus_evidence": {
+        "status": "not_applicable",
+        "corpus_ids": [],
+        "rationale": "This is a bounded grammar/refinement contract with synthetic positive and malformed-input controls, not an archived TPTP proof-corpus claim."
+      },
+      "limitations": [
+        "Only one untyped annotated CNF statement with predicate/function arity at most two is accepted; the formula name and role are retained but no role policy is proved.",
+        "This caller-byte parser is not integrated with production TPTP parsing, include closure, source provenance, host lowering, the proof bridge, or certification; the accepted-data caps are not verified heap, instruction, or wall-clock bounds."
       ],
       "evidence_gaps": []
     },
@@ -1118,7 +1313,7 @@
         "Stdin snapshot checking requires --include-root; path selection, initial reads and filesystem authenticity remain trusted boundaries."
       ],
       "evidence_gaps": [
-        "No formal parser, AST/lowering, symbol-identity, or byte-to-clause refinement is established by this runtime snapshot implementation.",
+        "The restricted standalone annotated-CNF parser is not integrated into production TPTP parsing/lowering; exact host-AST, input-closure and byte-acquisition refinement remain open.",
         "Add explicit resource accounting for source/AST/bridge memory and a verified selected-include/byte grammar contract."
       ]
     },

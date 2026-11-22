@@ -37,7 +37,7 @@ deliberately separate:
 | `--self-check` / standalone strict verifier | A separate **ordinary Rust** kernel checks supported refutations against the supplied problem. Strong runtime/regression evidence, not formal verification of that kernel. |
 | Finite models / bounded ground-EPR closure | Separate runtime-checked routes; not a formally proved model evaluator or grounding/closure completeness theorem. |
 | Verus checker | Machine-checked supported inference replay, proof-DAG refutation and wire/token decoding **over decoded IR**. The main theorem is parameterized by arbitrary semantic carrier `D`, with a nonempty `ISet<D>` domain; no numeric/countability restriction is required. |
-| TPTP-to-Verus bridge | Trusted parsing/lowering, source/role handling, normalization and certificate discovery. Opt-in dual checking requires both kernels, but does not verify original TPTP bytes end to end. |
+| TPTP-to-Verus bridge | Production parsing/lowering, source/role handling, normalization and certificate discovery remain trusted. A restricted standalone annotated-CNF byte-to-IR parser is formally checked but not dispatched by the bridge. Opt-in dual checking requires both kernels, but does not verify original TPTP bytes end to end. |
 
 The main semantic carrier was audited, widened from finite `u64` domains and
 then generalized to arbitrary carrier types. Nonnumeric and integer-set carrier

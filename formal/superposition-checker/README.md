@@ -61,6 +61,12 @@ TPTP lowering remain
 unverified, so this is a trusted-adapter integration rather than an
 end-to-end formally verified TPTP certifier. Older prototype limitations below
 that say no adapter/caller exists are superseded by this section.
+Separately, a restricted single-statement annotated-CNF byte parser and exact
+name/role/signature-to-IR mapping are implemented as a standalone F2 slice; they
+do not replace or refine the production TPTP parser and are not dispatched by
+the bridge. Its local pinned full formal/runtime/bridge/mutation gate passed;
+see the [dated audit](../../docs/reports/audits/annotated-cnf-parser-2026-11-22.md)
+for the exact source identities and verifier-binary qualification.
 Reports from an invoked runtime are JSON and carry the full support manifest
 plus hashes for the manifest and matching build-evidence sidecar. Missing or
 mismatched sidecars fail closed; adapter preflight `Unknown` results may precede
@@ -126,9 +132,12 @@ It also runs `mrs-tools verus-mutation-check`, which mutates replay and DAG-vali
 conditions across superposition, resolution, equality resolution, factoring,
 subsumption resolution, weakening, demodulation, instantiation, condensation,
 reflexivity, transitivity, wire tokenization, and bounded CNF lexical tokenization.
-The verification gate requires Verus to reject all 59 broken
+It now also checks the standalone annotated-CNF grammar, signature interning and
+exact syntax-to-IR mapping, including name/role spans, polarity and equality.
+The verification gate requires Verus to reject all 68 broken
 refinements, including skipped node validation, forged input membership,
-forward parents, and nonempty-root acceptance. Fifty-four compiled-runtime mutations
+forward parents, nonempty-root acceptance, wrong CNF polarity/identity/arity, and
+false-keyword/token-boundary mutations. Fifty-four compiled-runtime mutations
 remove the root-ancestor closure guard, repeated input-comparison node charge,
 duplicate-ID rejection, decimal-token guard, or target-parent freshening avoid
 set, freshening lookup-work charge, clause-collection literal charge, or

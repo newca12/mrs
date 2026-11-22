@@ -59,7 +59,7 @@ Crashes, timeouts, unsupported syntax, malformed/version-mismatched responses,
 hash mismatches and disagreements suppress certification in that gate.
 
 The mathematical theorem still covers **decoded IR**, not the TPTP bytes.
-Parsing, syntax lowering, symbol assignment, equality orientation, ordered
+Production parsing, syntax lowering, symbol assignment, equality orientation, ordered
 alpha conversion, certificate discovery and subprocess orchestration are
 unverified. Wire-v1 structural decoding and the tokenizer's limits, checked
 arithmetic, and exact decimal-value/byte-span correspondence are verified by
@@ -90,12 +90,55 @@ byte spans for maximal 1–64-byte lowercase/uppercase words and the declared
 parenthesis/comma/dot/disjunction/negation/equality punctuation, and skips ASCII
 whitespace plus `%` line comments. Its contract establishes that every accepted
 byte is either in one of those token spans or in trivia; unsupported bytes,
-including quoted names, dollar words, numbers, and non-ASCII token bytes, fail
-closed. Comment contents are discarded as trivia.
+including quoted names, dollar words other than the exact `$false` keyword,
+numbers, and non-ASCII token bytes, fail closed. Comment contents are discarded
+as trivia. `$false` is retained as a distinct token for the restricted empty
+clause grammar below.
 The scanner is still a standalone regression: the TPTP parser and proof bridge
 do not call it. It does not parse annotated CNF, assign symbol/variable IDs,
 check arities, convert tokens to clauses, or establish formula denotation.
 See the [lexical-tokenizer audit](../../docs/reports/audits/cnf-lexical-tokenizer-2026-11-22.md).
+
+A third standalone F2 slice implements one **restricted annotated CNF** byte
+grammar with `parse_bounded_annotated_cnf`; the local pinned full
+formal/runtime/bridge/mutation gate passed on 2026-11-22.
+It accepts exactly one
+`cnf(lower_name, lower_role, clause).` statement (optional whitespace and `%`
+line comments are lexer trivia), where a clause is `$false` or a disjunction of
+at most 64 literals. Terms are upper-word variables, lower-word constants, or
+unary/binary lower-word function applications; atoms are nullary/unary/binary
+predicates or equality/inequality between terms. One optional `~` is supported;
+its polarity composes with `!=`. Function and predicate arities are consistent
+within their respective namespaces. Name and role token spans are preserved.
+Repeated variable/function/predicate names map to the same `u64` IDs, and a
+collision or arity conflict fails closed.
+
+The parser rejects multiple statements, TPTP source/annotation fields,
+parenthesized formulae, empty argument lists, arity above two, double negation,
+`$true`, quoted or numeric names, and every other unsupported token. It caps the
+source at 4 MiB, the scanner at 100,000 tokens, this parser at 1,024 tokens, each
+name at 64 bytes, clause literals at 64, recursive parser depth at 64, and each
+signature namespace at 512 distinct names. The verified postcondition
+`cnf_parsed_clause_refines_input` combines complete lexical span correspondence,
+the annotated grammar relation, exact name/role spans, signature tables, and
+structural equality between the parsed clause and `view_clause` of the lowered
+IR. This is a byte-grammar-to-IR theorem over a caller-supplied byte vector; it
+does not verify host byte acquisition, the production TPTP AST/parser or its
+lowering, include selection, or the formula emitted by MRS. It is not called by
+the TPTP parser, proof bridge, or certification path. These bounds constrain
+accepted inputs and checker data structures, not actual heap use, instruction
+count, wall time, or OS resources.
+The 2026-11-22 full gate verified the first-order core with 659 checks, reproduced
+the runtime, passed all three bridge controls, and rejected all 68
+verifier-negative and 54 compiled-runtime mutations (one runtime mutant uses the
+per-case `rlimit 60` documented above). See the
+[annotated-CNF parser audit](../../docs/reports/audits/annotated-cnf-parser-2026-11-22.md)
+and the exact gate record in `docs/reference/formal-claims.json`. This gate used a
+locally source-built Verus executable from pinned source commit
+`cc615f27c3d3dec80a83324ed333e48f32d8686c` after the release-asset download
+attempt for this run returned HTTP 404. Its binary SHA-256 is recorded in the
+gate log; this does not assert byte identity with the published release binary.
+Independent-runner reproduction was not run.
 
 The actual archived c502 fixture is now parsed, translated and accepted as a
 local step through the subprocess boundary. Complete supported CNF DAGs,
@@ -182,7 +225,7 @@ checked. A two-independent-runner same-image comparison is configured, but its
 result is pending; cross-distribution reproducibility and verified TPTP lowering
 remain open.
 
-The mutation inventory is now fifty-nine verifier-negative checks and fifty-four
+The current mutation inventory has sixty-eight verifier-negative checks and fifty-four
 compiled-runtime checks plus one valid assumption probe (accepted without strict mode,
 rejected with `--no-cheating`). Prior claims that the redundant target-freshening
 guard mutation failed were incorrect; the actual forbidden-image check is now
@@ -400,11 +443,14 @@ checksum-verified. The full source/runtime/bridge/mutation gate passed with that
 binary and is archived in
 [`docs/results/verus-release-asset-404-20261121/`](../../docs/results/verus-release-asset-404-20261121/).
 Updating either pin requires a fresh full verification run and recorded evidence.
-The first-order core, reproducible runtime builds and compiled-runtime mutants use
-the explicit Verus SMT `--rlimit 30`; the default limit of 10 reproducibly exhausted
-resources in the structural-preflight loop. `verify.sh` detects the available
-CPU count and uses it for Verus verification threads by default
-(`VERUS_THREADS` overrides this); runtime compilation uses the same setting.
+The first-order core and reproducible runtime builds use the explicit Verus SMT
+`--rlimit 30`; the default limit of 10 reproducibly exhausted resources in the
+structural-preflight loop. Compiled-runtime mutations use `--rlimit 30` by default.
+The source-to-clause parser expansion raised one unrelated replay-mutation VC above
+that budget, so `first_order_core_resets_work_before_replay` has a checked,
+per-mutation `--rlimit 60` override; the gate records this exception. `verify.sh`
+detects the available CPU count and uses it for Verus verification threads by
+default (`VERUS_THREADS` overrides this); runtime compilation uses the same setting.
 Verifier-negative mutations keep the default SMT limit and run as one-thread
 Verus processes in a pool sized to the detected CPU count by default
 (`VERUS_MUTATION_WORKERS` overrides the pool size). These settings change solver
@@ -425,17 +471,22 @@ for both artifacts. This checks independent-host reproducibility for the same
 pinned OS/toolchain, not cross-distribution reproducibility; it remains
 unestablished until that CI comparison passes.
 
-The verification gate enforces 59 verifier-negative mutations across inference
-replay, DAG dispatch, wire tokenization, and bounded CNF lexical tokenization.
+The verification gate enforces 68 verifier-negative mutations across inference
+replay, DAG dispatch, wire tokenization, bounded CNF lexical tokenization, and the
+restricted annotated-CNF parser.
 Each mutated temporary source must fail Verus verification. This samples key
 executable/model refinement contracts; it is not comprehensive threat-model
 coverage. Fifty-four
 compiled-runtime mutations cover root-ancestor closure, input and node identity,
 target-parent freshening, freshening and replay work charges, clause/term
 comparison, and shared work across local inference replay and DAG nodes. Each
-must fail its corresponding runtime regression. The gate also compiles and runs positive and negative DAG
-examples via `mrs-tools verus-runtime-check`; the ordinary Rust `main` assertion
-is a test oracle outside the verified certification API.
+must fail its corresponding runtime regression. The gate also compiles and runs
+positive and negative DAG and annotated-CNF parser examples via
+`mrs-tools verus-runtime-check`; the ordinary Rust `main` assertion is a test
+oracle outside the verified certification API. The new parser mutations target
+negated-inequality polarity, exact formula name/role binding, inconsistent symbol
+arity, repeated variable identity, byte-name comparison, function/variable
+ID-collision rejection, and exact `$false` token bytes/boundary.
 The mutation suite injects `#[verifier::assume_specification]` into a temporary
 source copy and requires `--no-cheating` to reject it.
 Resolution-step fixtures additionally cover complementary pivots, wrong symbols,

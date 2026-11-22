@@ -401,7 +401,8 @@
     "wire": false,
     "no_cheating": true,
     "timeout_compile_s": 300,
-    "timeout_run_s": 30
+    "timeout_run_s": 30,
+    "compile_smt_rlimit": 60
   },
   {
     "name": "first_order_core_resets_work_for_dag_nodes",

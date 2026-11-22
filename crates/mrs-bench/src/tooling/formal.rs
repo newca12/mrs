@@ -15,16 +15,18 @@ use wait_timeout::ChildExt;
 
 type ToolResult<T> = Result<T, Box<dyn Error>>;
 const CORE_SMT_RLIMIT: &str = "30";
+const MAX_RUNTIME_MUTATION_SMT_RLIMIT: u32 = 1000;
 const VERIFIER_MUTATIONS: &str = include_str!("verifier_mutations.json");
 const RUNTIME_MUTATIONS: &str = include_str!("runtime_mutations.json");
-const VERIFIED_RUNTIME_COMPONENTS: [&str; 4] = [
+const VERIFIED_RUNTIME_COMPONENTS: [&str; 5] = [
     "first-order IR checker and replay refinements",
     "wire-v1 structural decoder",
     "ASCII decimal wire tokenizer and span correspondence",
     "standalone bounded CNF lexical tokenizer and span correspondence",
+    "standalone bounded annotated-CNF parser and source-to-clause correspondence",
 ];
 const UNVERIFIED_RUNTIME_BOUNDARY: [&str; 6] = [
-    "TPTP parser",
+    "production TPTP parser (distinct from the standalone restricted CNF parser)",
     "TPTP AST lowering and symbol assignment",
     "certificate discovery and normalization",
     "wire request encoding",
@@ -534,6 +536,20 @@ struct RuntimeMutation {
     compile_failure_any: Option<Vec<String>>,
     timeout_compile_s: u64,
     timeout_run_s: u64,
+    #[serde(default)]
+    compile_smt_rlimit: Option<u32>,
+}
+
+fn runtime_mutation_smt_rlimit(case: &RuntimeMutation) -> ToolResult<String> {
+    let rlimit = case.compile_smt_rlimit.unwrap_or(30);
+    if !(1..=MAX_RUNTIME_MUTATION_SMT_RLIMIT).contains(&rlimit) {
+        return Err(format!(
+            "{} compile_smt_rlimit must be in 1..={MAX_RUNTIME_MUTATION_SMT_RLIMIT}",
+            case.name
+        )
+        .into());
+    }
+    Ok(rlimit.to_string())
 }
 
 fn replace_one(source: &str, anchor: &str, replacement: &str, label: &str) -> ToolResult<String> {
@@ -615,6 +631,7 @@ fn run_runtime_mutation(
 ) -> ToolResult<()> {
     let compile_timeout =
         compile_timeout_override.unwrap_or(Duration::from_secs(case.timeout_compile_s));
+    let smt_rlimit = runtime_mutation_smt_rlimit(case)?;
     let mut mutated = original.to_owned();
     for edit in &case.edits {
         mutated = replace_one(&mutated, &edit.anchor, &edit.replacement, &case.name)?;
@@ -637,14 +654,9 @@ fn run_runtime_mutation(
             command.arg("--no-cheating");
         }
         command
-            .args([
-                "--triggers-mode",
-                "silent",
-                "--rlimit",
-                CORE_SMT_RLIMIT,
-                "--verify-root",
-                "--verify-function",
-            ])
+            .args(["--triggers-mode", "silent", "--rlimit"])
+            .arg(&smt_rlimit)
+            .args(["--verify-root", "--verify-function"])
             .arg(function)
             .arg(&source_path);
         let output = run_capture(&mut command, None, compile_timeout)?;
@@ -676,15 +688,9 @@ fn run_runtime_mutation(
     // Give those positive compile cases enough SMT budget that a solver rlimit
     // is not mistaken for a mutation caught by the verifier.
     command
-        .args([
-            "--triggers-mode",
-            "silent",
-            "--rlimit",
-            CORE_SMT_RLIMIT,
-            "--num-threads",
-            "1",
-            "--compile",
-        ])
+        .args(["--triggers-mode", "silent", "--rlimit"])
+        .arg(&smt_rlimit)
+        .args(["--num-threads", "1", "--compile"])
         .arg(&source_path)
         .arg("-o")
         .arg(&binary_path);
@@ -747,13 +753,19 @@ pub fn mutation_check(args: MutationCheckArgs) -> ToolResult<()> {
     let source = fs::read_to_string(&source_path)?;
     let verifier_mutations: Vec<VerifierMutation> = serde_json::from_str(VERIFIER_MUTATIONS)?;
     let runtime_mutations: Vec<RuntimeMutation> = serde_json::from_str(RUNTIME_MUTATIONS)?;
-    if verifier_mutations.len() != 59 || runtime_mutations.len() != 54 {
+    if verifier_mutations.len() != 68 || runtime_mutations.len() != 54 {
         return Err(format!(
             "mutation inventory changed: verifier-negative={}, compiled-runtime={}",
             verifier_mutations.len(),
             runtime_mutations.len()
         )
         .into());
+    }
+    for case in &runtime_mutations {
+        let rlimit = runtime_mutation_smt_rlimit(case)?;
+        if case.compile_smt_rlimit.is_some() {
+            println!("runtime_mutation_smt_rlimit={} case={}", rlimit, case.name);
+        }
     }
     let temp = tempfile::tempdir()?;
     let probe = temp.path().join("cheating_probe.rs");
@@ -855,7 +867,7 @@ pub fn mutation_check(args: MutationCheckArgs) -> ToolResult<()> {
     for result in runtime_results {
         result.map_err(|error| -> Box<dyn Error> { error.into() })?;
     }
-    println!("mutation gate passed: verifier_negative=59 compiled_runtime=54");
+    println!("mutation gate passed: verifier_negative=68 compiled_runtime=54");
     Ok(())
 }
 
@@ -1272,10 +1284,12 @@ run_check "$VERUS_BIN" --no-cheating --triggers-mode silent \
     #[test]
     fn verifier_mutation_inventory_is_unique_and_complete() {
         let mutations: Vec<VerifierMutation> = serde_json::from_str(VERIFIER_MUTATIONS).unwrap();
-        assert_eq!(mutations.len(), 59);
+        assert_eq!(mutations.len(), 68);
         let source = formal_source();
         for mutation in mutations {
-            let position = source.find(&mutation.anchor).unwrap();
+            let position = source
+                .find(&mutation.anchor)
+                .unwrap_or_else(|| panic!("missing verifier-mutation anchor: {}", mutation.name));
             assert!(verifier_mutation_root(&mutation, &source, position).is_ok());
             assert!(
                 !enclosing_function_name(&source, position)
@@ -1310,7 +1324,19 @@ run_check "$VERUS_BIN" --no-cheating --triggers-mode silent \
             );
         }
         let source = formal_source();
+        let before_replay = mutations
+            .iter()
+            .find(|mutation| mutation.name == "first_order_core_resets_work_before_replay")
+            .unwrap();
+        assert_eq!(before_replay.compile_smt_rlimit, Some(60));
         for mutation in mutations {
+            if let Some(rlimit) = mutation.compile_smt_rlimit {
+                assert!(
+                    (1..=MAX_RUNTIME_MUTATION_SMT_RLIMIT).contains(&rlimit),
+                    "invalid SMT rlimit for {}",
+                    mutation.name
+                );
+            }
             let mut mutated = source.to_owned();
             for edit in mutation.edits {
                 assert_eq!(
