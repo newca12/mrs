@@ -68,6 +68,8 @@ jobs:
           VERUS_LOG: ${{ runner.temp }}/superposition-verus.log
           MRS_VERUS_BRIDGE_TESTS: "1"
         run: formal/superposition-checker/verify.sh
+      - name: Audit formal claim ledger and generated evidence
+        run: target/debug/mrs_tools audit-formal-claims
       - name: Upload pinned Verus evidence
         if: always()
         uses: actions/upload-artifact@v4

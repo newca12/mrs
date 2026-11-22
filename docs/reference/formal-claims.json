@@ -1,0 +1,810 @@
+{
+  "schema_version": 1,
+  "updated": "2026-11-21",
+  "support_manifest": {
+    "path": "formal/superposition-checker/supported-rules.json",
+    "sha256": "1e9e56c525bfc3a7a2fd7bfa6f55d38b90d3d59fb5ccefa43f2628e70bd8910b"
+  },
+  "gates": [
+    {
+      "id": "pinned-verus-generic-carrier-4core-2026-11-21",
+      "kind": "pinned_verus_gate",
+      "result": "passed",
+      "source_commit": "41df100d24ee5c0795c03dca695ed2029fa30cff",
+      "log": {
+        "path": "docs/results/formal-claims-ledger-20261121/verus-verification.log",
+        "sha256": "1f132c1f8f2569a277d23b36dcf3314d331cca77a32971802ceb04888f137c56"
+      },
+      "source_identity_manifest": {
+        "path": "docs/results/formal-claims-ledger-20261121/source-identities.sha256",
+        "sha256": "9cc09755cabbcdd707e433a7446cd5d1a078da47b62817ca30d2898b045c2cc2"
+      },
+      "checked_sources": [
+        "formal/superposition-checker/first_order_core.rs",
+        "formal/superposition-checker/supported-rules.json",
+        "formal/superposition-checker/verify.sh",
+        "formal/superposition-checker/verus-toolchain.json",
+        "formal/superposition-checker/superposition_checker.rs",
+        "formal/superposition-checker/variable_superposition.rs",
+        "formal/superposition-checker/target_rigidity.rs",
+        "formal/superposition-checker/fixtures/supported-dag-corpus.tsv",
+        "crates/mrs-bench/src/tooling/formal.rs",
+        "crates/mrs-bench/src/tooling.rs",
+        "crates/mrs-bench/src/bin/mrs_tools.rs",
+        "crates/mrs-proof-kernel/src/verus.rs",
+        "crates/mrs-proof-kernel/tests/verus_bridge.rs",
+        "crates/mrs-proover/src/strict.rs",
+        "crates/mrs-proover/src/load.rs",
+        "crates/mrs-proover/tests/verus_bridge.rs"
+      ],
+      "required_log_markers": [
+        "verification_source_commit=41df100d24ee5c0795c03dca695ed2029fa30cff",
+        "verification results:: 581 verified, 0 errors",
+        "available_cpu_threads=4",
+        "verus_num_threads=4",
+        "verus_mutation_workers=4",
+        "formal_bridge_tests=enabled",
+        "mrs_proof_kernel_verus_bridge_tests=passed",
+        "mrs_proover_loaded_job_verus_bridge_tests=passed",
+        "mrs_proover_verus_cli_bridge_tests=passed",
+        "reproducible verified runtime and DAG regressions passed",
+        "mutation gate passed: verifier_negative=59 compiled_runtime=50"
+      ],
+      "resources": [
+        "CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core)",
+        "Verus threads: 4",
+        "Mutation workers: 4",
+        "First-order core SMT rlimit: 30",
+        "Runtime-mutation compile timeout: 900 seconds"
+      ],
+      "qualification": "Local full gate from a dirty working tree at the declared parent commit. The exact pinned Verus binary and source-identity manifest are recorded. Four physical cores were selected by affinity. Independent-runner reproduction was not run; this gate does not certify original TPTP bytes or production certification policy."
+    }
+  ],
+  "corpora": [
+    {
+      "id": "supported-dag-regressions-14",
+      "description": "The 14-row strict/Verus bridge regression corpus: six hand-authored cases, four MRS-generated cases and four archived Prover9 proofs.",
+      "manifest": {
+        "path": "formal/superposition-checker/fixtures/supported-dag-corpus.tsv",
+        "sha256": "2aa91523ac37a5a272525561d4976225a0f67b81b31a0d8462d5a22838e9eaa1"
+      },
+      "entry_count": 14,
+      "files": [
+        {
+          "path": "formal/superposition-checker/fixtures/anonymous-leaf-problem.p",
+          "sha256": "7f00cadea7bca2af4a1d2465b90b628c8a53ac8590f1ea08138d32a1bb9189d0"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/anonymous-leaf-proof.p",
+          "sha256": "efe80d13053742167c8bbd5fa8fcf07de2e0cad6d06b5cbe1eacd4f1361233e5"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/equality-transitivity-problem.p",
+          "sha256": "f8885040373280d965e02290054a48576cc573ff2025fc766ff522e2f31790bd"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/equality-transitivity-proof.p",
+          "sha256": "b6b5adc6e31deeff2900fb70d8716e303a9fb0913d7ba7398c981b8ad8527c2c"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/first-order-resolution-problem.p",
+          "sha256": "581d94d6082cbdba45fefb1a9e3b9c211372ebfb8aefb7d64d6fddd38ce80fb7"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/first-order-resolution-proof.p",
+          "sha256": "a8dc8c1550489433318a2d0b776b13d85028370c461bb1b2583ff9f99333df40"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/generated-horn-chain-problem.p",
+          "sha256": "5eb650b0f481f9c0860682db9821d0563dac375e92f5aaaadf9d789449b65891"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/generated-horn-chain-proof.p",
+          "sha256": "d171c444ab39bc30111de6d0c685e3ddd953fc95932ee4aac6d7f3549d7e9a6e"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/multi-step-demodulation-problem.p",
+          "sha256": "fe6ecceab8deb9c5115ce50754a521b5ba5a675d06d3c00627bff5e1121c920d"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/multi-step-demodulation-proof.p",
+          "sha256": "f8690b6152ee7b4b912ab29f5112195b3cec32816f475bf8e23b3e1247ad1877"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/PUZ001-1-mrs-proof.p",
+          "sha256": "afe3e9dba6481a4421840dd4479e1f652a8c746491ef4955664f79ecc6c5b8af"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/PUZ001-1.p",
+          "sha256": "ded0756eaa76228bdff450588f5ad553ee1eff8e14d611b5325e4004822e4aba"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/PUZ001-1-Prover9-2026-6A.s",
+          "sha256": "f7fbcbb08f6def7461d899c3ab948ec200ab1badabb5c1c9c0de8f1434720e66"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/PUZ001-2-mrs-proof.p",
+          "sha256": "267a6a00a494724b56b32e3d48a6376c8093cc2b44b150a3bccb93f9e51bfaac"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/PUZ001-2.p",
+          "sha256": "c127b474a1f6d5c6a0e9e9483b41c07a8e28be8af4c6c2a116d4e5dd3dc8135c"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/PUZ001-2-Prover9-2026-6A.s",
+          "sha256": "0e2be54a32dd0d627f9e2c40a8bdc0ece90df11c08327a773c77b0674d9ff8ed"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/SYN052-1.p",
+          "sha256": "0cd83dba30d871336b077d0605bf99b1ccd781535f7d060d3ca9f2ac1c764718"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/SYN052-1-Prover9-2026-6A.s",
+          "sha256": "4c808911c662fadcec3622ad9295d3857585d6ff840d507cd17ec693d4b75357"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/SYN343-1-mrs-proof.p",
+          "sha256": "dc9f141fdba542694e8e3ee8c2d51cc1e90af358c3aef7ce31240fd3e7ac6c2c"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/SYN343-1.p",
+          "sha256": "1a810c7b105d3722330ff49771ed3c01350c048b93b7c1c51b6403222101fcb8"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/SYN343-1-Prover9-2026-6A.s",
+          "sha256": "253f6d868e6de6d8041af685157b7e8c53ffa88fbe65decd8fd1b70aaf5c5f70"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/superposition-refutation-problem.p",
+          "sha256": "8d2fb87437665b2593033b628ce60f3312a7ab59db6eadff10e95eb14a0af7a8"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/superposition-refutation-proof.p",
+          "sha256": "7d831b542bdb60aba88c90af0ecc39cf31e6df8204f1645a9c2b0da68c4af65c"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/unit-demodulation-problem.p",
+          "sha256": "a9cfc4352da0a3b73304a1f0e16da4d72e919ccdab95f0a6f2860170f28909a6"
+        },
+        {
+          "path": "formal/superposition-checker/fixtures/unit-demodulation-proof.p",
+          "sha256": "48a60236bcb29470e9a1e64ab92996f5402fd2f917a11b5851c737b0d2f2e372"
+        }
+      ],
+      "support_manifest_checks": [
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/supported_dag_fixture_corpus_manifest",
+          "equals": "fixtures/supported-dag-corpus.tsv"
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/supported_dag_fixture_corpus_entries",
+          "equals": 14
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/supported_dag_fixture_corpus_hand_authored_cases",
+          "equals": 6
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/supported_dag_fixture_corpus_mrs_generated_cases",
+          "equals": 4
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/supported_dag_fixture_corpus_archived_positive_cases",
+          "equals": 4
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/supported_dag_fixture_corpus_strict_and_verus_checked",
+          "equals": true
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/supported_dag_fixture_corpus_is_competition_archive",
+          "equals": false
+        }
+      ],
+      "qualification": "Exact regression-corpus identity only. The corpus is not representative competition coverage, does not certify complete archived proofs, and does not prove original-input fidelity."
+    }
+  ],
+  "claims": [
+    {
+      "id": "decoded-ir-dag-soundness",
+      "title": "Generic decoded-IR refutation soundness",
+      "status": "proved + integrated",
+      "scope": "For arbitrary carrier D, a well-formed Interpretation<D> with nonempty ISet<D> domain, and the declared bounded ProofDag contract, certify_dag returning Certified implies dag_inputs_unsatisfiable<D> for the supplied decoded input clauses.",
+      "trust_boundary": "Verus/vstd/SMT, Rust/LLVM runtime compilation, syntax-ID assumptions, and the trusted TPTP-to-IR bridge remain in the TCB. This is not a theorem about original TPTP bytes.",
+      "source_symbols": [
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "Interpretation"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "Valuation"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "dag_inputs_unsatisfiable"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "certify_dag"
+        }
+      ],
+      "dispatch": {
+        "status": "integrated",
+        "symbols": [
+          {
+            "path": "formal/superposition-checker/first_order_core.rs",
+            "symbol": "validate_dag_node_with_work"
+          },
+          {
+            "path": "formal/superposition-checker/first_order_core.rs",
+            "symbol": "certify_dag_with_work"
+          }
+        ],
+        "explanation": "The bounded executable node dispatcher is used by the whole-DAG certifier whose postcondition states the no-model result."
+      },
+      "manifest_checks": [
+        {
+          "kind": "json_pointer",
+          "pointer": "/checker_status",
+          "equals": "verified_decoded_ir_not_end_to_end_tptp"
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/semantic_carrier/arbitrary_carrier_types",
+          "equals": true
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/semantic_carrier/generic_local_replay_and_dag_soundness",
+          "equals": true
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/semantic_carrier/generic_certifier",
+          "equals": "certify_dag<D>"
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/proof_dag_certification",
+          "equals": true
+        },
+        {
+          "kind": "rule_field",
+          "id": "proof-dag-refutation",
+          "field": "status",
+          "equals": "verified_ir_dag_certification"
+        },
+        {
+          "kind": "rule_field",
+          "id": "proof-dag-refutation",
+          "field": "production_certification",
+          "equals": false
+        }
+      ],
+      "gate_refs": [
+        {
+          "gate_id": "pinned-verus-generic-carrier-4core-2026-11-21",
+          "role": "formal"
+        }
+      ],
+      "corpus_evidence": {
+        "status": "scope_only",
+        "corpus_ids": [
+          "supported-dag-regressions-14"
+        ],
+        "rationale": "The theorem is universally quantified over its declared semantics and is not inferred from a finite proof corpus; the corpus is only executable bridge regression evidence."
+      },
+      "limitations": [
+        "The theorem covers supported decoded clauses and supported DAG rules, not parser/lowering fidelity, FOF conservative transformations, AVATAR, model evaluation, or dynamic search completeness."
+      ],
+      "evidence_gaps": []
+    },
+    {
+      "id": "verified-wire-tokenizer",
+      "title": "Bounded wire tokenization and span correspondence",
+      "status": "proved + integrated",
+      "scope": "The verified ASCII decimal tokenizer and wire-v1 token checker enforce the declared token/value and byte-span contracts and reject malformed or out-of-bound requests.",
+      "trust_boundary": "The host bridge still acquires bytes, encodes requests, supervises the process, and handles responses. The complete wire decoder is not claimed fully verified.",
+      "source_symbols": [
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "wire_tokens_span_correspondence"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "check_wire_tokens"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "wire_tokenize"
+        }
+      ],
+      "dispatch": {
+        "status": "integrated",
+        "symbols": [
+          {
+            "path": "formal/superposition-checker/first_order_core.rs",
+            "symbol": "wire_tokenize"
+          },
+          {
+            "path": "formal/superposition-checker/first_order_core.rs",
+            "symbol": "check_wire_tokens"
+          }
+        ],
+        "explanation": "The verified wire runtime calls the tokenizer and then the bounded token-level command checker."
+      },
+      "manifest_checks": [
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/wire_structural_decoder_verified",
+          "equals": true
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/wire_byte_tokenizer_verified",
+          "equals": true
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/wire_token_value_correspondence_postcondition",
+          "equals": true
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/wire_decoder_fully_verified",
+          "equals": false
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/tptp_bridge_verified",
+          "equals": false
+        }
+      ],
+      "gate_refs": [
+        {
+          "gate_id": "pinned-verus-generic-carrier-4core-2026-11-21",
+          "role": "formal"
+        }
+      ],
+      "corpus_evidence": {
+        "status": "not_applicable",
+        "corpus_ids": [],
+        "rationale": "The token/span theorem is established by Verus obligations and malformed-wire runtime mutations, not by archived TPTP proof inputs."
+      },
+      "limitations": [
+        "Verified tokenization and bounded structural decoding do not verify host byte acquisition, request encoding, TPTP parsing, or the full adapter."
+      ],
+      "evidence_gaps": []
+    },
+    {
+      "id": "literal-permutation-validity",
+      "title": "Literal permutation validity preservation",
+      "status": "proved standalone",
+      "scope": "A bounded comparator with checked forward/inverse index witnesses preserves literal multiplicity and has a standalone universal clause-validity preservation lemma.",
+      "trust_boundary": "The comparator and semantic lemma are Verus-checked, but the DAG/wire paths do not dispatch this normalization; host conclusion rewriting remains outside this theorem.",
+      "source_symbols": [
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "same_clause_permutation_with_work"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "accepted_exec_clause_permutation_preserves_validity"
+        }
+      ],
+      "dispatch": {
+        "status": "standalone_not_dispatched",
+        "symbols": [],
+        "explanation": "The support manifest explicitly reports no DAG or wire dispatch for this lemma."
+      },
+      "manifest_checks": [
+        {
+          "kind": "standalone_field",
+          "id": "literal-permutation-validity",
+          "field": "status",
+          "equals": "verified_standalone_not_dispatched"
+        },
+        {
+          "kind": "standalone_field",
+          "id": "literal-permutation-validity",
+          "field": "preserves_duplicate_occurrences",
+          "equals": true
+        },
+        {
+          "kind": "standalone_field",
+          "id": "literal-permutation-validity",
+          "field": "dag_dispatch",
+          "equals": false
+        },
+        {
+          "kind": "standalone_field",
+          "id": "literal-permutation-validity",
+          "field": "wire_dispatch",
+          "equals": false
+        }
+      ],
+      "gate_refs": [
+        {
+          "gate_id": "pinned-verus-generic-carrier-4core-2026-11-21",
+          "role": "formal"
+        }
+      ],
+      "corpus_evidence": {
+        "status": "not_applicable",
+        "corpus_ids": [],
+        "rationale": "This is a universal standalone lemma; the finite bridge corpus does not turn it into executable normalization dispatch."
+      },
+      "limitations": [
+        "Executable alpha-renaming discovery and permutation/renaming transport remain unintegrated."
+      ],
+      "evidence_gaps": []
+    },
+    {
+      "id": "narrow-superposition-pilots",
+      "title": "Legacy ground and fixed-schema superposition pilots",
+      "status": "proved standalone",
+      "scope": "The ground-unit rewrite and fixed two-literal variable-superposition schema are verified only for their declared narrow pilot representations.",
+      "trust_boundary": "These modules are separately verified artifacts, not the generic arbitrary-carrier DAG theorem and not a production TPTP certification path.",
+      "source_symbols": [
+        {
+          "path": "formal/superposition-checker/superposition_checker.rs",
+          "symbol": "ground_unit_superposition_sound"
+        },
+        {
+          "path": "formal/superposition-checker/superposition_checker.rs",
+          "symbol": "check_ground_unit_superposition"
+        },
+        {
+          "path": "formal/superposition-checker/variable_superposition.rs",
+          "symbol": "variable_step_sound"
+        },
+        {
+          "path": "formal/superposition-checker/variable_superposition.rs",
+          "symbol": "check_variable_step"
+        }
+      ],
+      "dispatch": {
+        "status": "standalone_not_dispatched",
+        "symbols": [],
+        "explanation": "The two pilot rules are not DAG/wire dispatch alternatives in the generic core."
+      },
+      "manifest_checks": [
+        {
+          "kind": "rule_field",
+          "id": "ground-unit-positive-equality-unary-predicate-whole-argument",
+          "field": "status",
+          "equals": "verified_executable_slice"
+        },
+        {
+          "kind": "rule_field",
+          "id": "fixed-variable-two-literal-schema",
+          "field": "status",
+          "equals": "verified_fixed_schema"
+        },
+        {
+          "kind": "rule_field",
+          "id": "ground-unit-positive-equality-unary-predicate-whole-argument",
+          "field": "production_certification",
+          "equals": false
+        },
+        {
+          "kind": "rule_field",
+          "id": "fixed-variable-two-literal-schema",
+          "field": "production_certification",
+          "equals": false
+        }
+      ],
+      "gate_refs": [
+        {
+          "gate_id": "pinned-verus-generic-carrier-4core-2026-11-21",
+          "role": "formal"
+        }
+      ],
+      "corpus_evidence": {
+        "status": "not_applicable",
+        "corpus_ids": [],
+        "rationale": "The pilot theorem scope comes from its own verification obligations, not the generic DAG regression corpus."
+      },
+      "limitations": [
+        "Aligning or explicitly retiring these narrow modules and the separate target-rigidity policy remains an open F1 task."
+      ],
+      "evidence_gaps": []
+    },
+    {
+      "id": "supported-dag-runtime-regressions",
+      "title": "Exact 14-case strict/formal DAG bridge regression corpus",
+      "status": "runtime checked",
+      "scope": "The exact 14-row fixture corpus is exercised as positive and negative strict-kernel/compiled-Verus bridge regression coverage, including archived Prover9 examples.",
+      "trust_boundary": "This is finite runtime evidence for the adapter and fixtures. It is not a universal proof, a representative competition archive, or end-to-end TPTP-input certification.",
+      "source_symbols": [
+        {
+          "path": "crates/mrs-proof-kernel/tests/verus_bridge.rs",
+          "symbol": "supported_dag_fixture_corpus_certifies_with_both_checkers"
+        },
+        {
+          "path": "crates/mrs-proof-kernel/src/verus.rs",
+          "symbol": "check_tptp_dag"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "certify_dag"
+        }
+      ],
+      "dispatch": {
+        "status": "runtime_test_harness",
+        "symbols": [
+          {
+            "path": "crates/mrs-proof-kernel/tests/verus_bridge.rs",
+            "symbol": "supported_dag_fixture_corpus_certifies_with_both_checkers"
+          },
+          {
+            "path": "crates/mrs-proof-kernel/src/verus.rs",
+            "symbol": "check_tptp_dag"
+          }
+        ],
+        "explanation": "The archived bridge gate runs the ignored corpus test against the compiled Verus runtime and ordinary strict checker."
+      },
+      "manifest_checks": [
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/supported_dag_fixture_corpus_entries",
+          "equals": 14
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/supported_dag_fixture_corpus_strict_and_verus_checked",
+          "equals": true
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/supported_dag_fixture_corpus_is_competition_archive",
+          "equals": false
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/supported_dag_fixture_corpus_wrong_parent_mutations_checked",
+          "equals": true
+        }
+      ],
+      "gate_refs": [
+        {
+          "gate_id": "pinned-verus-generic-carrier-4core-2026-11-21",
+          "role": "runtime"
+        }
+      ],
+      "corpus_evidence": {
+        "status": "exact_identity",
+        "corpus_ids": [
+          "supported-dag-regressions-14"
+        ],
+        "rationale": "The checker verifies the corpus TSV and every problem/proof member digest; the passed bridge marker establishes that this regression target ran."
+      },
+      "limitations": [
+        "Fixture success and forged-certificate controls do not establish completeness, arbitrary input fidelity, or representative archived-proof coverage."
+      ],
+      "evidence_gaps": [
+        "End-to-end source meaning and the full archived proof ancestry remain unverified."
+      ]
+    },
+    {
+      "id": "tptp-to-formal-ir-fidelity",
+      "title": "Original TPTP bytes and selected closure to formal IR",
+      "status": "open",
+      "scope": "No formal refinement currently proves that the exact original TPTP bytes and selected include closure have the same meaning as the clauses supplied to the decoded-IR checker.",
+      "trust_boundary": "Parsing, include resolution/selection, lowering, symbol assignment, proof discovery, and normalization are trusted host code.",
+      "source_symbols": [
+        {
+          "path": "crates/mrs-tptp/src/parser/top.rs",
+          "symbol": "parse_tptp"
+        },
+        {
+          "path": "src/include.rs",
+          "symbol": "resolve_and_lower"
+        },
+        {
+          "path": "src/lowering.rs",
+          "symbol": "lower_problem"
+        },
+        {
+          "path": "crates/mrs-proof-kernel/src/verus.rs",
+          "symbol": "check_tptp_dag"
+        }
+      ],
+      "dispatch": {
+        "status": "trusted_host_bridge",
+        "symbols": [
+          {
+            "path": "crates/mrs-proof-kernel/src/verus.rs",
+            "symbol": "check_tptp_dag"
+          }
+        ],
+        "explanation": "The host adapter constructs the formal IR request; no verified input grammar or byte-to-clause refinement is dispatched."
+      },
+      "manifest_checks": [
+        {
+          "kind": "json_pointer",
+          "pointer": "/checker_status",
+          "equals": "verified_decoded_ir_not_end_to_end_tptp"
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/tptp_bridge_verified",
+          "equals": false
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/include_resolver_verified",
+          "equals": false
+        }
+      ],
+      "gate_refs": [
+        {
+          "gate_id": "pinned-verus-generic-carrier-4core-2026-11-21",
+          "role": "scope_only"
+        }
+      ],
+      "corpus_evidence": {
+        "status": "scope_only",
+        "corpus_ids": [
+          "supported-dag-regressions-14"
+        ],
+        "rationale": "The corpus is exact and useful for adapter regression, but finite accepted fixtures do not prove parser or input-closure refinement."
+      },
+      "limitations": [],
+      "evidence_gaps": [
+        "Freeze the producer's exact original bytes and include selections and require the checker to consume that same closure.",
+        "Prove a bounded supported byte grammar, token spans, AST/clause conversion, and symbol/variable identity correspondence.",
+        "Reject include races, source-name forgery, arity inconsistency, and unsupported syntax through a verified fail-closed contract."
+      ]
+    },
+    {
+      "id": "end-to-end-tptp-refutation-status",
+      "title": "End-to-end refutation soundness for emitted TPTP results",
+      "status": "open",
+      "scope": "There is no end-to-end theorem from immutable original TPTP bytes through a selected closure and certificate bytes to an emitted theorem/unsatisfiable status.",
+      "trust_boundary": "The opt-in Verus gate is layered under a trusted TPTP adapter; ordinary defaults and the strict Rust kernel are not Verus-verified.",
+      "source_symbols": [
+        {
+          "path": "src/main.rs",
+          "symbol": "run"
+        },
+        {
+          "path": "crates/mrs-proover/src/strict.rs",
+          "symbol": "verify_loaded_job_with_verus_gate"
+        },
+        {
+          "path": "crates/mrs-proof-kernel/src/verus.rs",
+          "symbol": "verify_with_verus_gate"
+        }
+      ],
+      "dispatch": {
+        "status": "opt_in_trusted_bridge_only",
+        "symbols": [
+          {
+            "path": "crates/mrs-proover/src/strict.rs",
+            "symbol": "verify_loaded_job_with_verus_gate"
+          },
+          {
+            "path": "crates/mrs-proof-kernel/src/verus.rs",
+            "symbol": "verify_with_verus_gate"
+          }
+        ],
+        "explanation": "An opt-in dual-check mode exists, but its trusted bridge and non-formal CLI/coordinator path prevent an end-to-end TPTP theorem."
+      },
+      "manifest_checks": [
+        {
+          "kind": "json_pointer",
+          "pointer": "/checker_status",
+          "equals": "verified_decoded_ir_not_end_to_end_tptp"
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/tptp_bridge_verified",
+          "equals": false
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/mrs_integration_modes",
+          "equals": [
+            "shadow",
+            "opt_in_dual_check_trusted_adapter"
+          ]
+        },
+        {
+          "kind": "rule_field",
+          "id": "proof-dag-refutation",
+          "field": "production_certification",
+          "equals": false
+        }
+      ],
+      "gate_refs": [
+        {
+          "gate_id": "pinned-verus-generic-carrier-4core-2026-11-21",
+          "role": "scope_only"
+        }
+      ],
+      "corpus_evidence": {
+        "status": "scope_only",
+        "corpus_ids": [
+          "supported-dag-regressions-14"
+        ],
+        "rationale": "A finite decoded-DAG/bridge regression corpus is not end-to-end coverage of arbitrary original TPTP claims or a full archived proof."
+      },
+      "limitations": [],
+      "evidence_gaps": [
+        "F2 input/closure fidelity and F3 verified normalization/certificate transport are not complete.",
+        "The required supported FOF, AVATAR/SAT, and original-problem model slices have not passed their formal gates.",
+        "The current default/competition certification policy must not be relabeled as end-to-end verified."
+      ]
+    },
+    {
+      "id": "dynamic-search-completeness",
+      "title": "Dynamic search completeness",
+      "status": "open",
+      "scope": "No theorem currently proves fairness, saturation, or refutational completeness of the executable dynamic given-clause/search procedure.",
+      "trust_boundary": "Search scheduling, pruning, deletion, AVATAR lifecycle, sharing, and resource limits are outside the decoded-IR proof kernel.",
+      "source_symbols": [
+        {
+          "path": "crates/mrs-search/src/lib.rs",
+          "symbol": "check_completeness"
+        },
+        {
+          "path": "crates/mrs-search/src/given_clause.rs",
+          "symbol": "search"
+        }
+      ],
+      "dispatch": {
+        "status": "unproved_search_policy",
+        "symbols": [
+          {
+            "path": "crates/mrs-search/src/lib.rs",
+            "symbol": "check_completeness"
+          },
+          {
+            "path": "crates/mrs-search/src/given_clause.rs",
+            "symbol": "search"
+          }
+        ],
+        "explanation": "The executable search has runtime configuration checks, but no verified fair-procedure or search-refinement theorem is dispatched."
+      },
+      "manifest_checks": [
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/ordered_calculus_conditions",
+          "equals": false
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/proof_dag_certification",
+          "equals": true
+        }
+      ],
+      "gate_refs": [
+        {
+          "gate_id": "pinned-verus-generic-carrier-4core-2026-11-21",
+          "role": "scope_only"
+        }
+      ],
+      "corpus_evidence": {
+        "status": "scope_only",
+        "corpus_ids": [
+          "supported-dag-regressions-14"
+        ],
+        "rationale": "Proof replay fixtures do not establish completeness of the producer search procedure."
+      },
+      "limitations": [],
+      "evidence_gaps": [
+        "Define and prove an abstract fair unpruned procedure with immutable inference/history invariants.",
+        "Prove indexing recall and redundancy/deletion contracts, then establish executable refinement separately."
+      ]
+    }
+  ]
+}

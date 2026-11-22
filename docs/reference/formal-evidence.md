@@ -1,0 +1,219 @@
+# Formal assurance evidence
+
+<!-- Generated from formal-claims.json by `mrs-tools audit-formal-claims --write-summary`. Do not edit by hand. -->
+
+Ledger updated: `2026-11-21`.
+
+This is a current evidence index, not a proof artifact or self-authenticating attestation. The checker verifies the pinned files, declarations, manifest assertions, gate-log markers, and corpus digests. Only `proved + integrated` and `proved standalone` statuses carry formal proof evidence; runtime checks and finite corpora do not establish universal soundness.
+
+## Status counts
+
+| Status | Claims |
+|---|---:|
+| proved + integrated | 2 |
+| proved standalone | 2 |
+| runtime checked | 1 |
+| implemented/pending verification | 0 |
+| open | 3 |
+
+## Claims
+
+### decoded-ir-dag-soundness — Generic decoded-IR refutation soundness
+
+- **Status:** proved + integrated
+- **Scope:** For arbitrary carrier D, a well-formed Interpretation<D> with nonempty ISet<D> domain, and the declared bounded ProofDag contract, certify_dag returning Certified implies dag_inputs_unsatisfiable<D> for the supplied decoded input clauses.
+- **Trust boundary:** Verus/vstd/SMT, Rust/LLVM runtime compilation, syntax-ID assumptions, and the trusted TPTP-to-IR bridge remain in the TCB. This is not a theorem about original TPTP bytes.
+- **Dispatch:** integrated — The bounded executable node dispatcher is used by the whole-DAG certifier whose postcondition states the no-model result.
+- **Sources:** `formal/superposition-checker/first_order_core.rs::Interpretation`, `formal/superposition-checker/first_order_core.rs::Valuation`, `formal/superposition-checker/first_order_core.rs::dag_inputs_unsatisfiable`, `formal/superposition-checker/first_order_core.rs::certify_dag`
+- **Gate evidence:** `pinned-verus-generic-carrier-4core-2026-11-21` (formal)
+- **Corpus evidence:** scope_only — `supported-dag-regressions-14`; The theorem is universally quantified over its declared semantics and is not inferred from a finite proof corpus; the corpus is only executable bridge regression evidence.
+- **Support-manifest assertions:**
+  - `/checker_status = "verified_decoded_ir_not_end_to_end_tptp"`
+  - `/semantic_carrier/arbitrary_carrier_types = true`
+  - `/semantic_carrier/generic_local_replay_and_dag_soundness = true`
+  - `/semantic_carrier/generic_certifier = "certify_dag<D>"`
+  - `/limits/proof_dag_certification = true`
+  - `rule[proof-dag-refutation].status = "verified_ir_dag_certification"`
+  - `rule[proof-dag-refutation].production_certification = false`
+- **Limitation:** The theorem covers supported decoded clauses and supported DAG rules, not parser/lowering fidelity, FOF conservative transformations, AVATAR, model evaluation, or dynamic search completeness.
+
+### verified-wire-tokenizer — Bounded wire tokenization and span correspondence
+
+- **Status:** proved + integrated
+- **Scope:** The verified ASCII decimal tokenizer and wire-v1 token checker enforce the declared token/value and byte-span contracts and reject malformed or out-of-bound requests.
+- **Trust boundary:** The host bridge still acquires bytes, encodes requests, supervises the process, and handles responses. The complete wire decoder is not claimed fully verified.
+- **Dispatch:** integrated — The verified wire runtime calls the tokenizer and then the bounded token-level command checker.
+- **Sources:** `formal/superposition-checker/first_order_core.rs::wire_tokens_span_correspondence`, `formal/superposition-checker/first_order_core.rs::check_wire_tokens`, `formal/superposition-checker/first_order_core.rs::wire_tokenize`
+- **Gate evidence:** `pinned-verus-generic-carrier-4core-2026-11-21` (formal)
+- **Corpus evidence:** not_applicable — no corpus; The token/span theorem is established by Verus obligations and malformed-wire runtime mutations, not by archived TPTP proof inputs.
+- **Support-manifest assertions:**
+  - `/limits/wire_structural_decoder_verified = true`
+  - `/limits/wire_byte_tokenizer_verified = true`
+  - `/limits/wire_token_value_correspondence_postcondition = true`
+  - `/limits/wire_decoder_fully_verified = false`
+  - `/limits/tptp_bridge_verified = false`
+- **Limitation:** Verified tokenization and bounded structural decoding do not verify host byte acquisition, request encoding, TPTP parsing, or the full adapter.
+
+### literal-permutation-validity — Literal permutation validity preservation
+
+- **Status:** proved standalone
+- **Scope:** A bounded comparator with checked forward/inverse index witnesses preserves literal multiplicity and has a standalone universal clause-validity preservation lemma.
+- **Trust boundary:** The comparator and semantic lemma are Verus-checked, but the DAG/wire paths do not dispatch this normalization; host conclusion rewriting remains outside this theorem.
+- **Dispatch:** standalone_not_dispatched — The support manifest explicitly reports no DAG or wire dispatch for this lemma.
+- **Sources:** `formal/superposition-checker/first_order_core.rs::same_clause_permutation_with_work`, `formal/superposition-checker/first_order_core.rs::accepted_exec_clause_permutation_preserves_validity`
+- **Gate evidence:** `pinned-verus-generic-carrier-4core-2026-11-21` (formal)
+- **Corpus evidence:** not_applicable — no corpus; This is a universal standalone lemma; the finite bridge corpus does not turn it into executable normalization dispatch.
+- **Support-manifest assertions:**
+  - `standalone[literal-permutation-validity].status = "verified_standalone_not_dispatched"`
+  - `standalone[literal-permutation-validity].preserves_duplicate_occurrences = true`
+  - `standalone[literal-permutation-validity].dag_dispatch = false`
+  - `standalone[literal-permutation-validity].wire_dispatch = false`
+- **Limitation:** Executable alpha-renaming discovery and permutation/renaming transport remain unintegrated.
+
+### narrow-superposition-pilots — Legacy ground and fixed-schema superposition pilots
+
+- **Status:** proved standalone
+- **Scope:** The ground-unit rewrite and fixed two-literal variable-superposition schema are verified only for their declared narrow pilot representations.
+- **Trust boundary:** These modules are separately verified artifacts, not the generic arbitrary-carrier DAG theorem and not a production TPTP certification path.
+- **Dispatch:** standalone_not_dispatched — The two pilot rules are not DAG/wire dispatch alternatives in the generic core.
+- **Sources:** `formal/superposition-checker/superposition_checker.rs::ground_unit_superposition_sound`, `formal/superposition-checker/superposition_checker.rs::check_ground_unit_superposition`, `formal/superposition-checker/variable_superposition.rs::variable_step_sound`, `formal/superposition-checker/variable_superposition.rs::check_variable_step`
+- **Gate evidence:** `pinned-verus-generic-carrier-4core-2026-11-21` (formal)
+- **Corpus evidence:** not_applicable — no corpus; The pilot theorem scope comes from its own verification obligations, not the generic DAG regression corpus.
+- **Support-manifest assertions:**
+  - `rule[ground-unit-positive-equality-unary-predicate-whole-argument].status = "verified_executable_slice"`
+  - `rule[fixed-variable-two-literal-schema].status = "verified_fixed_schema"`
+  - `rule[ground-unit-positive-equality-unary-predicate-whole-argument].production_certification = false`
+  - `rule[fixed-variable-two-literal-schema].production_certification = false`
+- **Limitation:** Aligning or explicitly retiring these narrow modules and the separate target-rigidity policy remains an open F1 task.
+
+### supported-dag-runtime-regressions — Exact 14-case strict/formal DAG bridge regression corpus
+
+- **Status:** runtime checked
+- **Scope:** The exact 14-row fixture corpus is exercised as positive and negative strict-kernel/compiled-Verus bridge regression coverage, including archived Prover9 examples.
+- **Trust boundary:** This is finite runtime evidence for the adapter and fixtures. It is not a universal proof, a representative competition archive, or end-to-end TPTP-input certification.
+- **Dispatch:** runtime_test_harness — The archived bridge gate runs the ignored corpus test against the compiled Verus runtime and ordinary strict checker.
+- **Sources:** `crates/mrs-proof-kernel/tests/verus_bridge.rs::supported_dag_fixture_corpus_certifies_with_both_checkers`, `crates/mrs-proof-kernel/src/verus.rs::check_tptp_dag`, `formal/superposition-checker/first_order_core.rs::certify_dag`
+- **Gate evidence:** `pinned-verus-generic-carrier-4core-2026-11-21` (runtime)
+- **Corpus evidence:** exact_identity — `supported-dag-regressions-14`; The checker verifies the corpus TSV and every problem/proof member digest; the passed bridge marker establishes that this regression target ran.
+- **Support-manifest assertions:**
+  - `/limits/supported_dag_fixture_corpus_entries = 14`
+  - `/limits/supported_dag_fixture_corpus_strict_and_verus_checked = true`
+  - `/limits/supported_dag_fixture_corpus_is_competition_archive = false`
+  - `/limits/supported_dag_fixture_corpus_wrong_parent_mutations_checked = true`
+- **Limitation:** Fixture success and forged-certificate controls do not establish completeness, arbitrary input fidelity, or representative archived-proof coverage.
+- **Not established by runtime evidence:** End-to-end source meaning and the full archived proof ancestry remain unverified.
+
+### tptp-to-formal-ir-fidelity — Original TPTP bytes and selected closure to formal IR
+
+- **Status:** open
+- **Scope:** No formal refinement currently proves that the exact original TPTP bytes and selected include closure have the same meaning as the clauses supplied to the decoded-IR checker.
+- **Trust boundary:** Parsing, include resolution/selection, lowering, symbol assignment, proof discovery, and normalization are trusted host code.
+- **Dispatch:** trusted_host_bridge — The host adapter constructs the formal IR request; no verified input grammar or byte-to-clause refinement is dispatched.
+- **Sources:** `crates/mrs-tptp/src/parser/top.rs::parse_tptp`, `src/include.rs::resolve_and_lower`, `src/lowering.rs::lower_problem`, `crates/mrs-proof-kernel/src/verus.rs::check_tptp_dag`
+- **Gate evidence:** `pinned-verus-generic-carrier-4core-2026-11-21` (scope_only)
+- **Corpus evidence:** scope_only — `supported-dag-regressions-14`; The corpus is exact and useful for adapter regression, but finite accepted fixtures do not prove parser or input-closure refinement.
+- **Support-manifest assertions:**
+  - `/checker_status = "verified_decoded_ir_not_end_to_end_tptp"`
+  - `/limits/tptp_bridge_verified = false`
+  - `/limits/include_resolver_verified = false`
+- **Open evidence:** Freeze the producer's exact original bytes and include selections and require the checker to consume that same closure.
+- **Open evidence:** Prove a bounded supported byte grammar, token spans, AST/clause conversion, and symbol/variable identity correspondence.
+- **Open evidence:** Reject include races, source-name forgery, arity inconsistency, and unsupported syntax through a verified fail-closed contract.
+
+### end-to-end-tptp-refutation-status — End-to-end refutation soundness for emitted TPTP results
+
+- **Status:** open
+- **Scope:** There is no end-to-end theorem from immutable original TPTP bytes through a selected closure and certificate bytes to an emitted theorem/unsatisfiable status.
+- **Trust boundary:** The opt-in Verus gate is layered under a trusted TPTP adapter; ordinary defaults and the strict Rust kernel are not Verus-verified.
+- **Dispatch:** opt_in_trusted_bridge_only — An opt-in dual-check mode exists, but its trusted bridge and non-formal CLI/coordinator path prevent an end-to-end TPTP theorem.
+- **Sources:** `src/main.rs::run`, `crates/mrs-proover/src/strict.rs::verify_loaded_job_with_verus_gate`, `crates/mrs-proof-kernel/src/verus.rs::verify_with_verus_gate`
+- **Gate evidence:** `pinned-verus-generic-carrier-4core-2026-11-21` (scope_only)
+- **Corpus evidence:** scope_only — `supported-dag-regressions-14`; A finite decoded-DAG/bridge regression corpus is not end-to-end coverage of arbitrary original TPTP claims or a full archived proof.
+- **Support-manifest assertions:**
+  - `/checker_status = "verified_decoded_ir_not_end_to_end_tptp"`
+  - `/limits/tptp_bridge_verified = false`
+  - `/limits/mrs_integration_modes = ["shadow","opt_in_dual_check_trusted_adapter"]`
+  - `rule[proof-dag-refutation].production_certification = false`
+- **Open evidence:** F2 input/closure fidelity and F3 verified normalization/certificate transport are not complete.
+- **Open evidence:** The required supported FOF, AVATAR/SAT, and original-problem model slices have not passed their formal gates.
+- **Open evidence:** The current default/competition certification policy must not be relabeled as end-to-end verified.
+
+### dynamic-search-completeness — Dynamic search completeness
+
+- **Status:** open
+- **Scope:** No theorem currently proves fairness, saturation, or refutational completeness of the executable dynamic given-clause/search procedure.
+- **Trust boundary:** Search scheduling, pruning, deletion, AVATAR lifecycle, sharing, and resource limits are outside the decoded-IR proof kernel.
+- **Dispatch:** unproved_search_policy — The executable search has runtime configuration checks, but no verified fair-procedure or search-refinement theorem is dispatched.
+- **Sources:** `crates/mrs-search/src/lib.rs::check_completeness`, `crates/mrs-search/src/given_clause.rs::search`
+- **Gate evidence:** `pinned-verus-generic-carrier-4core-2026-11-21` (scope_only)
+- **Corpus evidence:** scope_only — `supported-dag-regressions-14`; Proof replay fixtures do not establish completeness of the producer search procedure.
+- **Support-manifest assertions:**
+  - `/limits/ordered_calculus_conditions = false`
+  - `/limits/proof_dag_certification = true`
+- **Open evidence:** Define and prove an abstract fair unpruned procedure with immutable inference/history invariants.
+- **Open evidence:** Prove indexing recall and redundancy/deletion contracts, then establish executable refinement separately.
+
+## Pinned gates
+
+### pinned-verus-generic-carrier-4core-2026-11-21
+
+- **Result:** passed (pinned_verus_gate)
+- **Source commit:** `41df100d24ee5c0795c03dca695ed2029fa30cff` (the exact checked files are separately identity-bound)
+- **Log:** [`docs/results/formal-claims-ledger-20261121/verus-verification.log`](../../docs/results/formal-claims-ledger-20261121/verus-verification.log) — SHA-256 `1f132c1f8f2569a277d23b36dcf3314d331cca77a32971802ceb04888f137c56`
+- **Source identity file:** [`docs/results/formal-claims-ledger-20261121/source-identities.sha256`](../../docs/results/formal-claims-ledger-20261121/source-identities.sha256) — SHA-256 `9cc09755cabbcdd707e433a7446cd5d1a078da47b62817ca30d2898b045c2cc2`
+- **Checked source paths:** 16
+- **Gate configuration:** CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core); Verus threads: 4; Mutation workers: 4; First-order core SMT rlimit: 30; Runtime-mutation compile timeout: 900 seconds
+- **Qualification:** Local full gate from a dirty working tree at the declared parent commit. The exact pinned Verus binary and source-identity manifest are recorded. Four physical cores were selected by affinity. Independent-runner reproduction was not run; this gate does not certify original TPTP bytes or production certification policy.
+
+## Exact corpus identities
+
+### supported-dag-regressions-14
+
+The 14-row strict/Verus bridge regression corpus: six hand-authored cases, four MRS-generated cases and four archived Prover9 proofs.
+
+Manifest: [`formal/superposition-checker/fixtures/supported-dag-corpus.tsv`](../../formal/superposition-checker/fixtures/supported-dag-corpus.tsv) — SHA-256 `2aa91523ac37a5a272525561d4976225a0f67b81b31a0d8462d5a22838e9eaa1`; 14 rows.
+
+Exact regression-corpus identity only. The corpus is not representative competition coverage, does not certify complete archived proofs, and does not prove original-input fidelity.
+
+<details><summary>Exact member file hashes (25 files)</summary>
+
+| Path | SHA-256 |
+|---|---|
+- Support-manifest assertion: `/limits/supported_dag_fixture_corpus_manifest = "fixtures/supported-dag-corpus.tsv"`
+- Support-manifest assertion: `/limits/supported_dag_fixture_corpus_entries = 14`
+- Support-manifest assertion: `/limits/supported_dag_fixture_corpus_hand_authored_cases = 6`
+- Support-manifest assertion: `/limits/supported_dag_fixture_corpus_mrs_generated_cases = 4`
+- Support-manifest assertion: `/limits/supported_dag_fixture_corpus_archived_positive_cases = 4`
+- Support-manifest assertion: `/limits/supported_dag_fixture_corpus_strict_and_verus_checked = true`
+- Support-manifest assertion: `/limits/supported_dag_fixture_corpus_is_competition_archive = false`
+| `formal/superposition-checker/fixtures/anonymous-leaf-problem.p` | `7f00cadea7bca2af4a1d2465b90b628c8a53ac8590f1ea08138d32a1bb9189d0` |
+| `formal/superposition-checker/fixtures/anonymous-leaf-proof.p` | `efe80d13053742167c8bbd5fa8fcf07de2e0cad6d06b5cbe1eacd4f1361233e5` |
+| `formal/superposition-checker/fixtures/equality-transitivity-problem.p` | `f8885040373280d965e02290054a48576cc573ff2025fc766ff522e2f31790bd` |
+| `formal/superposition-checker/fixtures/equality-transitivity-proof.p` | `b6b5adc6e31deeff2900fb70d8716e303a9fb0913d7ba7398c981b8ad8527c2c` |
+| `formal/superposition-checker/fixtures/first-order-resolution-problem.p` | `581d94d6082cbdba45fefb1a9e3b9c211372ebfb8aefb7d64d6fddd38ce80fb7` |
+| `formal/superposition-checker/fixtures/first-order-resolution-proof.p` | `a8dc8c1550489433318a2d0b776b13d85028370c461bb1b2583ff9f99333df40` |
+| `formal/superposition-checker/fixtures/generated-horn-chain-problem.p` | `5eb650b0f481f9c0860682db9821d0563dac375e92f5aaaadf9d789449b65891` |
+| `formal/superposition-checker/fixtures/generated-horn-chain-proof.p` | `d171c444ab39bc30111de6d0c685e3ddd953fc95932ee4aac6d7f3549d7e9a6e` |
+| `formal/superposition-checker/fixtures/multi-step-demodulation-problem.p` | `fe6ecceab8deb9c5115ce50754a521b5ba5a675d06d3c00627bff5e1121c920d` |
+| `formal/superposition-checker/fixtures/multi-step-demodulation-proof.p` | `f8690b6152ee7b4b912ab29f5112195b3cec32816f475bf8e23b3e1247ad1877` |
+| `formal/superposition-checker/fixtures/PUZ001-1-mrs-proof.p` | `afe3e9dba6481a4421840dd4479e1f652a8c746491ef4955664f79ecc6c5b8af` |
+| `formal/superposition-checker/fixtures/PUZ001-1.p` | `ded0756eaa76228bdff450588f5ad553ee1eff8e14d611b5325e4004822e4aba` |
+| `formal/superposition-checker/fixtures/PUZ001-1-Prover9-2026-6A.s` | `f7fbcbb08f6def7461d899c3ab948ec200ab1badabb5c1c9c0de8f1434720e66` |
+| `formal/superposition-checker/fixtures/PUZ001-2-mrs-proof.p` | `267a6a00a494724b56b32e3d48a6376c8093cc2b44b150a3bccb93f9e51bfaac` |
+| `formal/superposition-checker/fixtures/PUZ001-2.p` | `c127b474a1f6d5c6a0e9e9483b41c07a8e28be8af4c6c2a116d4e5dd3dc8135c` |
+| `formal/superposition-checker/fixtures/PUZ001-2-Prover9-2026-6A.s` | `0e2be54a32dd0d627f9e2c40a8bdc0ece90df11c08327a773c77b0674d9ff8ed` |
+| `formal/superposition-checker/fixtures/SYN052-1.p` | `0cd83dba30d871336b077d0605bf99b1ccd781535f7d060d3ca9f2ac1c764718` |
+| `formal/superposition-checker/fixtures/SYN052-1-Prover9-2026-6A.s` | `4c808911c662fadcec3622ad9295d3857585d6ff840d507cd17ec693d4b75357` |
+| `formal/superposition-checker/fixtures/SYN343-1-mrs-proof.p` | `dc9f141fdba542694e8e3ee8c2d51cc1e90af358c3aef7ce31240fd3e7ac6c2c` |
+| `formal/superposition-checker/fixtures/SYN343-1.p` | `1a810c7b105d3722330ff49771ed3c01350c048b93b7c1c51b6403222101fcb8` |
+| `formal/superposition-checker/fixtures/SYN343-1-Prover9-2026-6A.s` | `253f6d868e6de6d8041af685157b7e8c53ffa88fbe65decd8fd1b70aaf5c5f70` |
+| `formal/superposition-checker/fixtures/superposition-refutation-problem.p` | `8d2fb87437665b2593033b628ce60f3312a7ab59db6eadff10e95eb14a0af7a8` |
+| `formal/superposition-checker/fixtures/superposition-refutation-proof.p` | `7d831b542bdb60aba88c90af0ecc39cf31e6df8204f1645a9c2b0da68c4af65c` |
+| `formal/superposition-checker/fixtures/unit-demodulation-problem.p` | `a9cfc4352da0a3b73304a1f0e16da4d72e919ccdab95f0a6f2860170f28909a6` |
+| `formal/superposition-checker/fixtures/unit-demodulation-proof.p` | `48a60236bcb29470e9a1e64ab92996f5402fd2f917a11b5851c737b0d2f2e372` |
+
+</details>
+
+---
+
+Generated summaries are deliberately evidence indexes only. Consult the [formal guarantee inventory](formal-guarantees.md) for user-visible policies and the [implementation roadmap](../research/formal-assurance-roadmap.md) for remaining work.
