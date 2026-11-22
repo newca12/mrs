@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use mrs_tptp::owned::{OwnedTPTPProblem, parse_tptp_owned};
 use mrs_tptp::proover::proof_header_link;
+use sha2::{Digest, Sha256};
 
 // Keep proof artifacts bounded, but do not impose an arbitrary byte ceiling on
 // competition problem sources or their includes. Include traversal itself is
@@ -20,6 +21,43 @@ struct IncludeResolutionState {
     active_paths: HashSet<PathBuf>,
     active_depth: usize,
     files_read: usize,
+    problem_includes: Vec<OwnedTPTPProblem>,
+    include_source_identities: Vec<IncludeSourceIdentity>,
+}
+
+fn source_sha256(source: &str) -> String {
+    Sha256::digest(source.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// Raw source and selection identity for one resolved include edge.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
+pub struct IncludeSourceSnapshot {
+    /// Path of the problem source containing this include directive.
+    pub including_path: PathBuf,
+    /// Include filename as written in the containing source.
+    pub requested_path: String,
+    /// Path selected by the resolver during preparation.
+    pub resolved_path: PathBuf,
+    /// Canonical path identity used for cycle detection.
+    pub canonical_path: PathBuf,
+    /// Exact selected formula names, or `None` when the whole file was selected.
+    pub selection: Option<Vec<String>>,
+    /// Source text read during preparation.
+    pub source: String,
+}
+
+/// Hash-bound path and selection identity retained after parsing an include.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
+pub struct IncludeSourceIdentity {
+    pub including_path: PathBuf,
+    pub requested_path: String,
+    pub resolved_path: PathBuf,
+    pub canonical_path: PathBuf,
+    pub selection: Option<Vec<String>>,
+    pub source_sha256: String,
 }
 
 /// All inputs for one verification job.
@@ -36,6 +74,8 @@ pub struct LoadedJob {
     pub problem: Option<OwnedTPTPProblem>,
     /// Included problem files (kept alive for lifetime purposes).
     pub problem_includes: Vec<OwnedTPTPProblem>,
+    /// Exact selected include sources used to build the linked problem AST.
+    pub include_source_identities: Vec<IncludeSourceIdentity>,
 }
 
 /// Errors that prevent any verification from starting.
@@ -88,7 +128,7 @@ pub fn load(proof_path: &Path, problems_root: Option<&Path>) -> Result<LoadedJob
 
     let header = proof_header_link(&proof_text);
 
-    let mut problem_includes = Vec::new();
+    let mut include_state = IncludeResolutionState::default();
     let (problem_path, problem) = if let Some(rel) = header {
         let candidate =
             resolve_problem_path_with_base(proof_path, problems_root, Path::new("."), rel);
@@ -96,7 +136,6 @@ pub fn load(proof_path: &Path, problems_root: Option<&Path>) -> Result<LoadedJob
             Some(path) => {
                 let problem_source = read_tptp_file(&path)
                     .map_err(|e| LoadError::ReadProblem(e.to_string(), path.clone()))?;
-                let mut include_state = IncludeResolutionState::default();
                 let parsed = parse_tptp_owned(problem_source)
                     .map_err(|e| LoadError::ParseProblem(e.to_string(), path.clone()))?;
 
@@ -113,7 +152,7 @@ pub fn load(proof_path: &Path, problems_root: Option<&Path>) -> Result<LoadedJob
                     problems_root,
                     &parsed.problem().includes,
                     base_dir,
-                    &mut problem_includes,
+                    &path,
                     &mut include_state,
                 )?;
                 (Some(path), Some(parsed))
@@ -130,7 +169,8 @@ pub fn load(proof_path: &Path, problems_root: Option<&Path>) -> Result<LoadedJob
         proof,
         problem_path,
         problem,
-        problem_includes,
+        problem_includes: include_state.problem_includes,
+        include_source_identities: include_state.include_source_identities,
     };
 
     // Merge included formulas into the main problem
@@ -160,18 +200,17 @@ pub fn load_text(
     let mut problem = parse_tptp_owned(problem_text)
         .map_err(|e| LoadError::ParseProblem(e.to_string(), problem_path.clone()))?;
     let virtual_proof_path = problem_path;
-    let mut problem_includes = Vec::new();
     let mut include_state = IncludeResolutionState::default();
     resolve_includes_recursive(
         &virtual_proof_path,
         Some(include_root),
         &problem.problem().includes,
         include_root,
-        &mut problem_includes,
+        &virtual_proof_path,
         &mut include_state,
     )?;
     problem.clear_includes();
-    for inc in &problem_includes {
+    for inc in &include_state.problem_includes {
         let inc_tptp: &mrs_tptp::ast::TPTPProblem<'static> = inc;
         problem.append_formulas(&inc_tptp.formulas);
     }
@@ -181,8 +220,155 @@ pub fn load_text(
         proof,
         problem_path: None,
         problem: Some(problem),
-        problem_includes,
+        problem_includes: include_state.problem_includes,
+        include_source_identities: include_state.include_source_identities,
     })
+}
+
+/// Parse an in-memory problem/proof pair against the exact include sources and
+/// formula selections captured by preparation. This path does not reopen
+/// included files while checking the candidate proof.
+pub fn load_text_with_include_snapshots(
+    problem_text: String,
+    proof_text: String,
+    problem_path: &Path,
+    include_source_snapshots: Vec<IncludeSourceSnapshot>,
+) -> Result<LoadedJob, LoadError> {
+    validate_proof_length(proof_text.len())
+        .map_err(|reason| LoadError::ReadProof(reason.to_owned()))?;
+    let proof = parse_tptp_owned(proof_text.clone())
+        .map_err(|error| LoadError::ParseProof(error.to_string()))?;
+    let mut problem = parse_tptp_owned(problem_text)
+        .map_err(|error| LoadError::ParseProblem(error.to_string(), problem_path.to_path_buf()))?;
+
+    let mut state = IncludeResolutionState::default();
+    let mut cursor = 0;
+    let mut snapshots = include_source_snapshots
+        .into_iter()
+        .map(Some)
+        .collect::<Vec<_>>();
+    resolve_includes_from_snapshots(
+        problem_path,
+        &problem.problem().includes,
+        &mut snapshots,
+        &mut cursor,
+        &mut state,
+    )?;
+    if cursor != snapshots.len() {
+        return Err(LoadError::ReadProblem(
+            "include source snapshot contains unused entries".into(),
+            problem_path.to_path_buf(),
+        ));
+    }
+
+    problem.clear_includes();
+    for included in &state.problem_includes {
+        let included_tptp: &mrs_tptp::ast::TPTPProblem<'static> = included;
+        problem.append_formulas(&included_tptp.formulas);
+    }
+
+    Ok(LoadedJob {
+        proof_path: problem_path.with_file_name("self-check-proof.p"),
+        proof_text,
+        proof,
+        problem_path: Some(problem_path.to_path_buf()),
+        problem: Some(problem),
+        problem_includes: state.problem_includes,
+        include_source_identities: state.include_source_identities,
+    })
+}
+
+fn resolve_includes_from_snapshots(
+    including_path: &Path,
+    includes: &[mrs_tptp::ast::Include<'_>],
+    snapshots: &mut [Option<IncludeSourceSnapshot>],
+    cursor: &mut usize,
+    state: &mut IncludeResolutionState,
+) -> Result<(), LoadError> {
+    for include in includes {
+        if include.space_name.is_some() {
+            return Err(LoadError::ReadProblem(
+                "include namespaces are unsupported".into(),
+                PathBuf::from(include.file_name),
+            ));
+        }
+        if state.active_depth >= MAX_INCLUDE_DEPTH {
+            return Err(LoadError::ReadProblem(
+                format!("include nesting exceeds the limit of {MAX_INCLUDE_DEPTH}"),
+                PathBuf::from(include.file_name),
+            ));
+        }
+        if state.files_read >= MAX_INCLUDE_FILES {
+            return Err(LoadError::ReadProblem(
+                format!("include file count exceeds the limit of {MAX_INCLUDE_FILES}"),
+                PathBuf::from(include.file_name),
+            ));
+        }
+
+        let snapshot = snapshots
+            .get_mut(*cursor)
+            .and_then(Option::take)
+            .ok_or_else(|| {
+                LoadError::ReadProblem(
+                    "selected include is missing from the prepared source snapshot".into(),
+                    PathBuf::from(include.file_name),
+                )
+            })?;
+        let selection = include.selection.as_ref().map(|names| {
+            names
+                .iter()
+                .map(|name| name.as_str().to_owned())
+                .collect::<Vec<_>>()
+        });
+        if snapshot.including_path != including_path
+            || snapshot.requested_path != include.file_name
+            || snapshot.selection != selection
+        {
+            return Err(LoadError::ReadProblem(
+                "include directive does not match the prepared source snapshot".into(),
+                snapshot.resolved_path.clone(),
+            ));
+        }
+        *cursor += 1;
+
+        if state.active_paths.contains(&snapshot.canonical_path) {
+            return Err(LoadError::ReadProblem(
+                "include cycle detected in prepared source snapshot".into(),
+                snapshot.resolved_path.clone(),
+            ));
+        }
+        state.files_read += 1;
+        state.active_depth += 1;
+        state.active_paths.insert(snapshot.canonical_path.clone());
+
+        state.include_source_identities.push(IncludeSourceIdentity {
+            including_path: snapshot.including_path.clone(),
+            requested_path: snapshot.requested_path.clone(),
+            resolved_path: snapshot.resolved_path.clone(),
+            canonical_path: snapshot.canonical_path.clone(),
+            selection: snapshot.selection.clone(),
+            source_sha256: source_sha256(&snapshot.source),
+        });
+        let resolved_path = snapshot.resolved_path.clone();
+        let canonical_path = snapshot.canonical_path.clone();
+        let mut parsed = parse_tptp_owned(snapshot.source)
+            .map_err(|error| LoadError::ParseProblem(error.to_string(), resolved_path.clone()))?;
+        let nested_result = resolve_includes_from_snapshots(
+            &resolved_path,
+            &parsed.problem().includes,
+            snapshots,
+            cursor,
+            state,
+        );
+        state.active_depth -= 1;
+        state.active_paths.remove(&canonical_path);
+        nested_result?;
+
+        parsed.retain_formula_names(include.selection.as_deref());
+        parsed.clear_includes();
+        state.problem_includes.push(parsed);
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -469,6 +655,174 @@ mod include_selection_tests {
         };
         assert!(error.to_string().contains("proof file exceeds byte limit"));
     }
+
+    #[test]
+    fn load_text_with_include_snapshots_uses_captured_bytes_and_selection() {
+        let root = std::env::temp_dir().join(format!(
+            "mrs_include_source_snapshot_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("clock after epoch")
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&root).unwrap();
+        let problem_path = root.join("problem.p");
+        let include_path = root.join("selected.p");
+        let captured = "cnf(wanted,axiom,p). cnf(other,axiom,q).\n";
+        std::fs::write(&include_path, captured).unwrap();
+        let snapshot = IncludeSourceSnapshot {
+            including_path: problem_path.clone(),
+            requested_path: "selected.p".into(),
+            resolved_path: include_path.clone(),
+            canonical_path: std::fs::canonicalize(&include_path).unwrap(),
+            selection: Some(vec!["wanted".into()]),
+            source: captured.into(),
+        };
+        std::fs::write(&include_path, "cnf(changed,axiom,r).\n").unwrap();
+
+        let job = load_text_with_include_snapshots(
+            "include('selected.p',[wanted]).\n".into(),
+            "% Proof : problem.p\ncnf(root,plain,p,file('problem.p',root)).\n".into(),
+            &problem_path,
+            vec![snapshot],
+        )
+        .unwrap();
+        let formulas = &job.problem.as_ref().unwrap().problem().formulas;
+        assert_eq!(formulas.len(), 1);
+        assert_eq!(formulas[0].name(), "wanted");
+        assert_eq!(
+            job.include_source_identities[0].source_sha256,
+            source_sha256(captured)
+        );
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn snapshot_loader_reconstructs_nested_includes_from_the_same_closure() {
+        let root = std::env::temp_dir().join(format!(
+            "mrs_nested_include_snapshot_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("clock after epoch")
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&root).unwrap();
+        let problem_path = root.join("problem.p");
+        let outer_path = root.join("outer.p");
+        let nested_path = root.join("nested.p");
+        let outer_source = "include('nested.p',[nested]). cnf(wanted,axiom,p).\n";
+        let nested_source = "cnf(nested,axiom,q). cnf(unselected,axiom,r).\n";
+        std::fs::write(&outer_path, outer_source).unwrap();
+        std::fs::write(&nested_path, nested_source).unwrap();
+        let snapshots = vec![
+            IncludeSourceSnapshot {
+                including_path: problem_path.clone(),
+                requested_path: "outer.p".into(),
+                resolved_path: outer_path.clone(),
+                canonical_path: std::fs::canonicalize(&outer_path).unwrap(),
+                selection: Some(vec!["wanted".into()]),
+                source: outer_source.into(),
+            },
+            IncludeSourceSnapshot {
+                including_path: outer_path.clone(),
+                requested_path: "nested.p".into(),
+                resolved_path: nested_path.clone(),
+                canonical_path: std::fs::canonicalize(&nested_path).unwrap(),
+                selection: Some(vec!["nested".into()]),
+                source: nested_source.into(),
+            },
+        ];
+        std::fs::write(&outer_path, "cnf(changed_outer,axiom,s).\n").unwrap();
+        std::fs::write(&nested_path, "cnf(changed_nested,axiom,t).\n").unwrap();
+
+        let job = load_text_with_include_snapshots(
+            "include('outer.p',[wanted]).\n".into(),
+            "% Proof : problem.p\ncnf(root,plain,p,file('problem.p',root)).\n".into(),
+            &problem_path,
+            snapshots,
+        )
+        .unwrap();
+        let names = job
+            .problem
+            .as_ref()
+            .unwrap()
+            .problem()
+            .formulas
+            .iter()
+            .map(|formula| formula.name())
+            .collect::<Vec<_>>();
+        assert_eq!(names, vec!["nested", "wanted"]);
+        assert_eq!(job.include_source_identities.len(), 2);
+        assert_eq!(job.include_source_identities[0].requested_path, "outer.p");
+        assert_eq!(job.include_source_identities[1].including_path, outer_path);
+        assert_eq!(job.include_source_identities[1].requested_path, "nested.p");
+
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn snapshot_loader_rejects_missing_extra_and_mismatched_include_edges() {
+        let problem_path = Path::new("/problem/main.p");
+        let snapshot = || IncludeSourceSnapshot {
+            including_path: problem_path.to_path_buf(),
+            requested_path: "selected.p".into(),
+            resolved_path: PathBuf::from("/problem/selected.p"),
+            canonical_path: PathBuf::from("/problem/selected.p"),
+            selection: Some(vec!["wanted".into()]),
+            source: "cnf(wanted,axiom,p).\n".into(),
+        };
+        let proof = "% Proof : main.p\ncnf(root,plain,p,file('main.p',root)).\n".to_owned();
+
+        let missing = load_text_with_include_snapshots(
+            "include('selected.p',[wanted]).\n".into(),
+            proof.clone(),
+            problem_path,
+            Vec::new(),
+        );
+        let missing = match missing {
+            Err(error) => error,
+            Ok(_) => panic!("missing include snapshot should be rejected"),
+        };
+        assert!(
+            missing
+                .to_string()
+                .contains("missing from the prepared source snapshot")
+        );
+
+        let extra = load_text_with_include_snapshots(
+            "cnf(input,axiom,p).\n".into(),
+            proof.clone(),
+            problem_path,
+            vec![snapshot()],
+        );
+        let extra = match extra {
+            Err(error) => error,
+            Ok(_) => panic!("unused include snapshot should be rejected"),
+        };
+        assert!(
+            extra
+                .to_string()
+                .contains("snapshot contains unused entries")
+        );
+
+        let mismatched = load_text_with_include_snapshots(
+            "include('selected.p',[different]).\n".into(),
+            proof,
+            problem_path,
+            vec![snapshot()],
+        );
+        let mismatched = match mismatched {
+            Err(error) => error,
+            Ok(_) => panic!("mismatched include snapshot should be rejected"),
+        };
+        assert!(
+            mismatched
+                .to_string()
+                .contains("does not match the prepared source snapshot")
+        );
+    }
 }
 
 fn read_tptp_file(path: &Path) -> io::Result<String> {
@@ -505,7 +859,7 @@ fn resolve_includes_recursive(
     problems_root: Option<&Path>,
     includes: &[mrs_tptp::ast::Include<'_>],
     base_dir: &Path,
-    problem_includes: &mut Vec<OwnedTPTPProblem>,
+    including_path: &Path,
     state: &mut IncludeResolutionState,
 ) -> Result<(), LoadError> {
     for inc in includes {
@@ -540,6 +894,17 @@ fn resolve_includes_recursive(
 
             let source = read_tptp_file(&path)
                 .map_err(|e| LoadError::ReadProblem(e.to_string(), path.clone()))?;
+            state.include_source_identities.push(IncludeSourceIdentity {
+                including_path: including_path.to_path_buf(),
+                requested_path: rel.to_owned(),
+                resolved_path: path.clone(),
+                canonical_path: canonical_path.clone(),
+                selection: inc
+                    .selection
+                    .as_ref()
+                    .map(|names| names.iter().map(|name| name.as_str().to_owned()).collect()),
+                source_sha256: source_sha256(&source),
+            });
             let mut parsed = parse_tptp_owned(source)
                 .map_err(|e| LoadError::ParseProblem(e.to_string(), path.clone()))?;
 
@@ -551,7 +916,7 @@ fn resolve_includes_recursive(
                 problems_root,
                 &parsed.problem().includes,
                 inc_dir,
-                problem_includes,
+                &path,
                 state,
             );
             state.active_depth -= 1;
@@ -560,7 +925,7 @@ fn resolve_includes_recursive(
 
             parsed.retain_formula_names(inc.selection.as_deref());
             parsed.clear_includes();
-            problem_includes.push(parsed);
+            state.problem_includes.push(parsed);
         } else {
             return Err(LoadError::ReadProblem(
                 "included file not found".into(),

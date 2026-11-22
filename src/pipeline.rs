@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use mrs_core::Formula;
 use mrs_core::clause::{Clause, ClauseSource};
+use mrs_proover::load::IncludeSourceSnapshot;
 
 use crate::lowering::{LoweredProblem, lower_problem};
 use mrs_prephase::MetaInput;
@@ -32,6 +33,8 @@ pub struct Prepared {
     /// Include resolution errors are retained so callers can warn the user or
     /// mark a corpus row as a partial input instead of silently analysing it.
     pub include_error: Option<String>,
+    /// Exact selected include source snapshot, populated for strict self-check.
+    pub include_source_snapshots: Vec<IncludeSourceSnapshot>,
     #[allow(dead_code)] // read by the pre-phase wiring added below
     pub has_conjecture: bool,
 }
@@ -66,6 +69,18 @@ pub fn prepare_until(
     input_bytes: Option<u64>,
     deadline: Option<Instant>,
 ) -> Result<Prepared, PreparationTimeout> {
+    prepare_until_with_include_snapshots(problem, problem_path, input_bytes, deadline, false)
+}
+
+/// Prepare the problem and optionally retain the exact include sources and
+/// selection identities consumed by this preparation pass.
+pub fn prepare_until_with_include_snapshots(
+    problem: &TPTPProblem<'_>,
+    problem_path: Option<&str>,
+    input_bytes: Option<u64>,
+    deadline: Option<Instant>,
+    capture_include_snapshots: bool,
+) -> Result<Prepared, PreparationTimeout> {
     check_deadline(deadline)?;
     let stage = Instant::now();
     let mut lowered = lower_problem(problem);
@@ -98,6 +113,7 @@ pub fn prepare_until(
     }
 
     let stage = Instant::now();
+    let mut include_source_snapshots = Vec::new();
     let include_error = if !problem.includes.is_empty()
         && let Some(path) = problem_path
     {
@@ -105,13 +121,26 @@ pub fn prepare_until(
         let tptp_root: Option<PathBuf> = std::env::var("TPTP").ok().map(PathBuf::from);
         // Keep the established behavior of searching the resolvable top-level
         // formulas after an include failure, but surface that the view is partial.
-        match crate::include::resolve_and_lower_until(
-            problem,
-            &mut lowered,
-            base_dir,
-            tptp_root.as_deref(),
-            deadline,
-        ) {
+        let resolution = if capture_include_snapshots && path != "-" {
+            crate::include::resolve_and_lower_with_snapshot_until(
+                problem,
+                &mut lowered,
+                Path::new(path),
+                base_dir,
+                tptp_root.as_deref(),
+                &mut include_source_snapshots,
+                deadline,
+            )
+        } else {
+            crate::include::resolve_and_lower_until(
+                problem,
+                &mut lowered,
+                base_dir,
+                tptp_root.as_deref(),
+                deadline,
+            )
+        };
+        match resolution {
             Err(crate::include::IncludeError::DeadlineExceeded) => return Err(PreparationTimeout),
             Err(error) => Some(error.to_string()),
             Ok(()) => None,
@@ -137,6 +166,7 @@ pub fn prepare_until(
         provenance,
         meta,
         include_error,
+        include_source_snapshots,
         has_conjecture,
     })
 }
@@ -248,6 +278,32 @@ mod tests {
         assert!(!prepared.clauses.is_empty());
         let mut lowered = lower_problem(&problem);
         assert!(clausify_until(&mut lowered, Some(Instant::now())).is_err());
+    }
+
+    #[test]
+    fn preparation_retains_the_selected_include_sources_for_self_check() {
+        let directory = tempfile::tempdir().unwrap();
+        let include_source = "cnf(wanted,axiom,p). cnf(unselected,axiom,q).\n";
+        std::fs::write(directory.path().join("selected.ax"), include_source).unwrap();
+        let problem = mrs_tptp::parse_tptp("include('selected.ax',[wanted]).").unwrap();
+        let main_path = directory.path().join("problem.p");
+        let main_path = main_path.to_string_lossy();
+
+        let prepared =
+            prepare_until_with_include_snapshots(&problem, Some(&main_path), None, None, true)
+                .unwrap();
+
+        assert_eq!(prepared.include_source_snapshots.len(), 1);
+        assert_eq!(
+            prepared.include_source_snapshots[0].requested_path,
+            "selected.ax"
+        );
+        assert_eq!(
+            prepared.include_source_snapshots[0].selection,
+            Some(vec!["wanted".to_owned()])
+        );
+        assert_eq!(prepared.include_source_snapshots[0].source, include_source);
+        assert_eq!(prepared.lowered.cnf_clauses.len(), 1);
     }
 }
 

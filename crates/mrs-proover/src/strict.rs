@@ -20,11 +20,19 @@ pub fn input_identity(job: &LoadedJob) -> serde_json::Value {
             .collect::<String>()
     };
     serde_json::json!({
-        "schema": 1,
+        "schema": 2,
         "proof_sha256": digest(job.proof.source()),
         "problem_path": job.problem_path,
         "problem_sha256": job.problem.as_ref().map(|problem| digest(problem.source())),
         "include_sha256": job.problem_includes.iter().map(|problem| digest(problem.source())).collect::<Vec<_>>(),
+        "include_sources": job.include_source_identities.iter().map(|source| serde_json::json!({
+            "including_path": source.including_path,
+            "requested_path": source.requested_path,
+            "resolved_path": source.resolved_path,
+            "canonical_path": source.canonical_path,
+            "selection": source.selection,
+            "source_sha256": source.source_sha256,
+        })).collect::<Vec<_>>(),
     })
 }
 
@@ -152,6 +160,27 @@ pub fn verify_text_with_include_root(
     verify_loaded_job(&job, limits)
 }
 
+/// Verify in-memory problem/proof text against the exact include sources and
+/// formula selections captured during preparation.
+pub fn verify_text_with_include_snapshots(
+    problem_text: String,
+    proof_text: String,
+    problem_path: &std::path::Path,
+    include_source_snapshots: Vec<crate::load::IncludeSourceSnapshot>,
+    limits: VerificationLimits,
+) -> KernelVerdict {
+    let job = match crate::load::load_text_with_include_snapshots(
+        problem_text,
+        proof_text,
+        problem_path,
+        include_source_snapshots,
+    ) {
+        Ok(job) => job,
+        Err(error) => return KernelVerdict::Inconclusive(format!("strict load: {error}")),
+    };
+    verify_loaded_job(&job, limits)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -169,6 +198,39 @@ mod tests {
         assert_eq!(a["proof_sha256"], b["proof_sha256"]);
         assert_ne!(a["problem_sha256"], b["problem_sha256"]);
         assert_eq!(a["include_sha256"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn input_identity_preserves_include_path_selection_and_source_digest() {
+        let root = std::env::temp_dir().join(format!(
+            "mrs_input_identity_include_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("clock after epoch")
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&root).expect("include root creates");
+        std::fs::write(
+            root.join("selected.ax"),
+            "cnf(wanted,axiom,p). cnf(other,axiom,q).\n",
+        )
+        .expect("include writes");
+        let job = crate::load::load_text(
+            "include('selected.ax',[wanted]).\n".into(),
+            "% Proof : stdin.p\ncnf(root,plain,p,file('stdin.p',root)).\n".into(),
+            &root,
+        )
+        .expect("selected include snapshot loads");
+
+        let identity = input_identity(&job);
+        assert_eq!(identity["schema"], 2);
+        assert_eq!(identity["include_sources"].as_array().unwrap().len(), 1);
+        let include = &identity["include_sources"][0];
+        assert_eq!(include["requested_path"], "selected.ax");
+        assert_eq!(include["selection"], serde_json::json!(["wanted"]));
+        assert_eq!(include["source_sha256"].as_str().unwrap().len(), 64);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

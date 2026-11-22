@@ -18,6 +18,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use mrs_proover::load::IncludeSourceSnapshot;
 use mrs_tptp::TPTPProblem;
 
 use crate::lowering::{self, LoweredProblem};
@@ -108,15 +109,52 @@ pub fn resolve_and_lower_until(
     tptp_root: Option<&Path>,
     deadline: Option<Instant>,
 ) -> Result<(), IncludeError> {
-    let mut visited = HashSet::new();
-    resolve_includes_recursive(
-        problem,
-        lowered,
-        base_dir,
+    let mut ignored_snapshots = Vec::new();
+    let mut context = IncludeResolutionContext {
         tptp_root,
-        &mut visited,
+        snapshots: &mut ignored_snapshots,
+        capture_snapshots: false,
         deadline,
-    )
+    };
+    resolve_and_lower_inner(problem, lowered, base_dir, base_dir, &mut context)
+}
+
+/// Resolve and lower includes while retaining the exact selected source text
+/// and path/selection identity for the strict checker.
+pub fn resolve_and_lower_with_snapshot_until(
+    problem: &TPTPProblem<'_>,
+    lowered: &mut LoweredProblem,
+    main_path: &Path,
+    base_dir: &Path,
+    tptp_root: Option<&Path>,
+    snapshots: &mut Vec<IncludeSourceSnapshot>,
+    deadline: Option<Instant>,
+) -> Result<(), IncludeError> {
+    let mut context = IncludeResolutionContext {
+        tptp_root,
+        snapshots,
+        capture_snapshots: true,
+        deadline,
+    };
+    resolve_and_lower_inner(problem, lowered, base_dir, main_path, &mut context)
+}
+
+struct IncludeResolutionContext<'a> {
+    tptp_root: Option<&'a Path>,
+    snapshots: &'a mut Vec<IncludeSourceSnapshot>,
+    capture_snapshots: bool,
+    deadline: Option<Instant>,
+}
+
+fn resolve_and_lower_inner(
+    problem: &TPTPProblem<'_>,
+    lowered: &mut LoweredProblem,
+    base_dir: &Path,
+    main_path: &Path,
+    context: &mut IncludeResolutionContext<'_>,
+) -> Result<(), IncludeError> {
+    let mut visited = HashSet::new();
+    resolve_includes_recursive(problem, lowered, base_dir, &mut visited, main_path, context)
 }
 
 fn check_include_deadline(deadline: Option<Instant>) -> Result<(), IncludeError> {
@@ -132,17 +170,17 @@ fn resolve_includes_recursive(
     problem: &TPTPProblem<'_>,
     lowered: &mut LoweredProblem,
     base_dir: &Path,
-    tptp_root: Option<&Path>,
     visited: &mut HashSet<PathBuf>,
-    deadline: Option<Instant>,
+    current_source: &Path,
+    context: &mut IncludeResolutionContext<'_>,
 ) -> Result<(), IncludeError> {
-    check_include_deadline(deadline)?;
+    check_include_deadline(context.deadline)?;
     for include in &problem.includes {
-        check_include_deadline(deadline)?;
+        check_include_deadline(context.deadline)?;
         if include.space_name.is_some() {
             return Err(IncludeError::UnsupportedNamespace);
         }
-        let (path, tried) = resolve_path(include.file_name, base_dir, tptp_root);
+        let (path, tried) = resolve_path(include.file_name, base_dir, context.tptp_root);
 
         // Circular include detection
         let canonical = path.canonicalize().unwrap_or_else(|_| path.clone());
@@ -162,14 +200,27 @@ fn resolve_includes_recursive(
             path: path.clone(),
             error: e,
         })?;
-        check_include_deadline(deadline)?;
+        check_include_deadline(context.deadline)?;
+        if context.capture_snapshots {
+            context.snapshots.push(IncludeSourceSnapshot {
+                including_path: current_source.to_path_buf(),
+                requested_path: include.file_name.to_owned(),
+                resolved_path: path.clone(),
+                canonical_path: canonical.clone(),
+                selection: include
+                    .selection
+                    .as_ref()
+                    .map(|names| names.iter().map(|name| name.as_str().to_owned()).collect()),
+                source: content.clone(),
+            });
+        }
 
         // Parse
         let inc_problem = mrs_tptp::parse_tptp(&content).map_err(|e| IncludeError::ParseError {
             path: path.clone(),
             message: format!("{}", e),
         })?;
-        check_include_deadline(deadline)?;
+        check_include_deadline(context.deadline)?;
 
         // Build selection filter: convert Option<Vec<Name>> to Option<Vec<&str>>
         let sel_strs: Option<Vec<&str>> = include
@@ -183,13 +234,13 @@ fn resolve_includes_recursive(
 
         // Recursively resolve any includes in the included file
         let inc_dir = path.parent().unwrap_or(Path::new("."));
-        resolve_includes_recursive(&inc_problem, lowered, inc_dir, tptp_root, visited, deadline)?;
+        resolve_includes_recursive(&inc_problem, lowered, inc_dir, visited, &path, context)?;
         // Only the current recursion stack denotes cycles. The same include
         // can legitimately be selected differently by sibling directives.
         visited.remove(&canonical);
     }
 
-    check_include_deadline(deadline)?;
+    check_include_deadline(context.deadline)?;
     Ok(())
 }
 
@@ -242,6 +293,37 @@ mod tests {
             resolve_and_lower(&cycle, &mut lowered, directory.path(), None),
             Err(IncludeError::CircularInclude { .. })
         ));
+    }
+
+    #[test]
+    fn snapshot_records_the_resolved_source_and_formula_selection() {
+        let directory = tempfile::tempdir().unwrap();
+        let main_path = directory.path().join("problem.p");
+        let include_path = directory.path().join("selected.ax");
+        let source = "cnf(wanted,axiom,p). cnf(other,axiom,q).\n";
+        fs::write(&include_path, source).unwrap();
+
+        let problem = mrs_tptp::parse_tptp("include('selected.ax',[wanted]).").unwrap();
+        let mut lowered = lowering::lower_problem(&problem);
+        let mut snapshots = Vec::new();
+        resolve_and_lower_with_snapshot_until(
+            &problem,
+            &mut lowered,
+            &main_path,
+            directory.path(),
+            None,
+            &mut snapshots,
+            None,
+        )
+        .unwrap();
+
+        assert_eq!(lowered.cnf_clauses.len(), 1);
+        assert_eq!(snapshots.len(), 1);
+        assert_eq!(snapshots[0].including_path, main_path);
+        assert_eq!(snapshots[0].requested_path, "selected.ax");
+        assert_eq!(snapshots[0].resolved_path, include_path);
+        assert_eq!(snapshots[0].selection, Some(vec!["wanted".to_owned()]));
+        assert_eq!(snapshots[0].source, source);
     }
 }
 

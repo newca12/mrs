@@ -33,8 +33,6 @@
         "crates/mrs-bench/src/bin/mrs_tools.rs",
         "crates/mrs-proof-kernel/src/verus.rs",
         "crates/mrs-proof-kernel/tests/verus_bridge.rs",
-        "crates/mrs-proover/src/strict.rs",
-        "crates/mrs-proover/src/load.rs",
         "crates/mrs-proover/tests/verus_bridge.rs"
       ],
       "required_log_markers": [
@@ -688,33 +686,45 @@
       },
       "limitations": [],
       "evidence_gaps": [
-        "Freeze the producer's exact original main and include bytes/selections and require the checker to consume that same closure; the current main-buffer reuse does not snapshot includes.",
+        "File-mode self-check now consumes the captured main/include closure at runtime, but this does not establish its meaning; stdin include handling remains separate.",
         "Prove a bounded supported byte grammar, token spans, AST/clause conversion, and symbol/variable identity correspondence.",
-        "Reject include races, source-name forgery, arity inconsistency, and unsupported syntax through a verified fail-closed contract."
+        "Establish a verified fail-closed contract for include races, source-name binding, arity consistency, and unsupported syntax."
       ]
     },
     {
       "id": "file-mode-main-source-snapshot",
-      "title": "File-mode self-check reuses the original main input buffer",
+      "title": "File-mode self-check consumes the prepared selected input closure",
       "status": "implemented/pending verification",
-      "scope": "For file-mode candidate checking when the problem has includes, the strict loader now parses the same main problem text buffer that search preparation received instead of reopening the main problem path.",
-      "trust_boundary": "The main-buffer reuse is ordinary Rust runtime behavior. Include files are still resolved and read from disk at candidate-check time; no immutable selected closure or formal input refinement is established.",
+      "scope": "For file-mode candidate checking with includes, preparation captures the original main text plus each selected include's resolved path, selection list, and source text; the isolated strict checker consumes those snapshots instead of reopening the files.",
+      "trust_boundary": "Snapshot capture, serialization, path identity, and TPTP parsing/lowering are trusted Rust behavior. This runtime closure handoff does not establish a formal input refinement or a verified aggregate memory bound.",
       "source_symbols": [
+        {
+          "path": "src/pipeline.rs",
+          "symbol": "prepare_until_with_include_snapshots"
+        },
+        {
+          "path": "src/include.rs",
+          "symbol": "resolve_and_lower_with_snapshot_until"
+        },
         {
           "path": "src/coordinator.rs",
           "symbol": "verify_candidate_in_process"
         },
         {
           "path": "crates/mrs-proover/src/strict.rs",
-          "symbol": "verify_text_with_include_root"
+          "symbol": "verify_text_with_include_snapshots"
         },
         {
           "path": "crates/mrs-proover/src/load.rs",
-          "symbol": "load_text"
+          "symbol": "load_text_with_include_snapshots"
+        },
+        {
+          "path": "crates/mrs-proover/src/strict.rs",
+          "symbol": "input_identity"
         }
       ],
       "dispatch": {
-        "status": "runtime_main_source_snapshot_only",
+        "status": "runtime_file_closure_snapshot",
         "symbols": [
           {
             "path": "src/coordinator.rs",
@@ -722,10 +732,10 @@
           },
           {
             "path": "crates/mrs-proover/src/strict.rs",
-            "symbol": "verify_text_with_include_root"
+            "symbol": "verify_text_with_include_snapshots"
           }
         ],
-        "explanation": "The file-mode include branch sends the retained input_text to the strict text loader; include resolution remains filesystem-backed."
+        "explanation": "The private checker consumes the source/selection snapshots captured by the same preparation pass that lowered the clauses."
       },
       "manifest_checks": [
         {
@@ -756,11 +766,11 @@
         "rationale": "The regression is a synthetic temporary-directory race test; no archived corpus establishes immutable problem-closure semantics."
       },
       "limitations": [
-        "This fixes only the main file reopen in the file-mode included-problem branch; stdin and include discovery policies are unchanged."
+        "The snapshot route is file-mode only; stdin include handling and filesystem authenticity remain trusted boundaries."
       ],
       "evidence_gaps": [
-        "Capture selected include bytes, paths, and selections during preparation and make certification consume that same closure.",
-        "No formal parser, AST/lowering, symbol-identity, or byte-to-clause refinement is established by this runtime fix."
+        "No formal parser, AST/lowering, symbol-identity, or byte-to-clause refinement is established by this runtime snapshot implementation.",
+        "Add explicit resource accounting for source/AST/bridge memory and a verified selected-include/byte grammar contract."
       ]
     },
     {

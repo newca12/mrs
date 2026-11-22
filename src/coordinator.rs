@@ -27,6 +27,7 @@ pub struct AsyncCoordinatorConfig {
     pub input_text: String,
     pub include_root: Option<PathBuf>,
     pub has_includes: bool,
+    pub include_source_snapshots: Arc<Vec<mrs_proover::load::IncludeSourceSnapshot>>,
     pub cert_oversubscribed: bool,
     pub search_workers: usize,
     pub cert_workers: usize,
@@ -315,7 +316,73 @@ struct VerificationRequest {
     problem_path: String,
     include_root: Option<PathBuf>,
     has_includes: bool,
+    include_snapshots: Vec<IncludeSnapshotMetadata>,
     budget_ms: u64,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct IncludeSnapshotMetadata {
+    including_path: PathBuf,
+    requested_path: String,
+    resolved_path: PathBuf,
+    canonical_path: PathBuf,
+    selection: Option<Vec<String>>,
+}
+
+fn write_include_snapshot_files(
+    directory: &Path,
+    snapshots: &[mrs_proover::load::IncludeSourceSnapshot],
+    deadline: Instant,
+) -> Result<Vec<IncludeSnapshotMetadata>, String> {
+    if snapshots.is_empty() {
+        return Ok(Vec::new());
+    }
+    let snapshot_dir = directory.join("include-snapshots");
+    std::fs::create_dir(&snapshot_dir).map_err(|error| error.to_string())?;
+    let mut metadata = Vec::with_capacity(snapshots.len());
+    for (index, snapshot) in snapshots.iter().enumerate() {
+        if Instant::now() >= deadline {
+            return Err(
+                "strict self-check deadline expired while staging include snapshots".into(),
+            );
+        }
+        std::fs::write(snapshot_dir.join(format!("{index}.p")), &snapshot.source)
+            .map_err(|error| error.to_string())?;
+        metadata.push(IncludeSnapshotMetadata {
+            including_path: snapshot.including_path.clone(),
+            requested_path: snapshot.requested_path.clone(),
+            resolved_path: snapshot.resolved_path.clone(),
+            canonical_path: snapshot.canonical_path.clone(),
+            selection: snapshot.selection.clone(),
+        });
+    }
+    Ok(metadata)
+}
+
+fn read_include_snapshot_files(
+    directory: &Path,
+    metadata: &[IncludeSnapshotMetadata],
+) -> Result<Vec<mrs_proover::load::IncludeSourceSnapshot>, String> {
+    metadata
+        .iter()
+        .enumerate()
+        .map(|(index, metadata)| {
+            let source = std::fs::read_to_string(
+                directory
+                    .join("include-snapshots")
+                    .join(format!("{index}.p")),
+            )
+            .map_err(|error| error.to_string())?;
+            Ok(mrs_proover::load::IncludeSourceSnapshot {
+                including_path: metadata.including_path.clone(),
+                requested_path: metadata.requested_path.clone(),
+                resolved_path: metadata.resolved_path.clone(),
+                canonical_path: metadata.canonical_path.clone(),
+                selection: metadata.selection.clone(),
+                source,
+            })
+        })
+        .collect()
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -340,10 +407,13 @@ fn isolated_verification(
     std::fs::write(directory.path().join("problem.p"), &config.input_text)
         .map_err(|error| error.to_string())?;
     std::fs::write(directory.path().join("proof.p"), proof).map_err(|error| error.to_string())?;
+    let include_snapshots =
+        write_include_snapshot_files(directory.path(), &config.include_source_snapshots, deadline)?;
     let request = VerificationRequest {
         problem_path: config.problem_path.clone(),
         include_root: config.include_root.clone(),
         has_includes: config.has_includes,
+        include_snapshots,
         budget_ms: deadline
             .saturating_duration_since(Instant::now())
             .as_millis()
@@ -429,12 +499,15 @@ pub fn run_internal_verification() -> bool {
             &std::fs::read(directory.join("request.json")).map_err(|error| error.to_string())?,
         )
         .map_err(|error| error.to_string())?;
+        let include_source_snapshots =
+            read_include_snapshot_files(&directory, &request.include_snapshots)?;
         let config = AsyncCoordinatorConfig {
             time_limit: Duration::from_millis(request.budget_ms),
             self_check_reserve: Duration::ZERO,
             problem_path: request.problem_path,
             include_root: request.include_root,
             has_includes: request.has_includes,
+            include_source_snapshots: Arc::new(Vec::new()),
             input_text: std::fs::read_to_string(directory.join("problem.p"))
                 .map_err(|error| error.to_string())?,
             cert_oversubscribed: false,
@@ -444,7 +517,7 @@ pub fn run_internal_verification() -> bool {
         };
         let proof = std::fs::read_to_string(directory.join("proof.p"))
             .map_err(|error| error.to_string())?;
-        Ok(verify_candidate_in_process(&config, &proof).0)
+        Ok(verify_candidate_in_process(&config, &proof, include_source_snapshots).0)
     })()
     .unwrap_or_else(KernelVerdict::Inconclusive);
     let response = match outcome {
@@ -461,6 +534,7 @@ pub fn run_internal_verification() -> bool {
 fn verify_candidate_in_process(
     config: &AsyncCoordinatorConfig,
     temp_proof_text: &str,
+    include_source_snapshots: Vec<mrs_proover::load::IncludeSourceSnapshot>,
 ) -> (KernelVerdict, Option<String>) {
     let limits = mrs_proof_kernel::VerificationLimits {
         deadline: config.start_time.checked_add(config.time_limit),
@@ -498,18 +572,16 @@ fn verify_candidate_in_process(
         };
         (verdict, reason)
     } else {
-        // Keep the main problem bound to the exact text parsed for search.
-        // Included files are still resolved by the strict loader at this point;
-        // snapshotting that selected include closure is a separate F2 obligation.
-        let problem_path = Path::new(&config.problem_path);
-        let include_root = problem_path
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-            .unwrap_or(Path::new("."));
-        let verdict = mrs_proover::strict::verify_text_with_include_root(
+        if include_source_snapshots.is_empty() {
+            let msg =
+                "strict self-check is missing the prepared include-source snapshot".to_string();
+            return (KernelVerdict::Inconclusive(msg.clone()), Some(msg));
+        }
+        let verdict = mrs_proover::strict::verify_text_with_include_snapshots(
             config.input_text.clone(),
             temp_proof_text.to_owned(),
-            include_root,
+            Path::new(&config.problem_path),
+            include_source_snapshots,
             limits,
         );
         let reason = if matches!(verdict, KernelVerdict::Certified) {
@@ -539,16 +611,37 @@ mod tests {
     use super::*;
 
     #[test]
-    fn included_file_self_check_uses_the_original_main_problem_text() {
+    fn isolated_include_snapshot_staging_round_trips_bytes_and_selection_identity() {
+        let directory = tempfile::tempdir().unwrap();
+        let snapshot = mrs_proover::load::IncludeSourceSnapshot {
+            including_path: PathBuf::from("/problem/main.p"),
+            requested_path: "Axioms/child.ax".into(),
+            resolved_path: PathBuf::from("/tptp/Axioms/child.ax"),
+            canonical_path: PathBuf::from("/tptp/Axioms/child.ax"),
+            selection: Some(vec!["chosen".into()]),
+            source: "cnf(chosen,axiom,p).\ncnf(other,axiom,q).\n".into(),
+        };
+
+        let metadata = write_include_snapshot_files(
+            directory.path(),
+            std::slice::from_ref(&snapshot),
+            Instant::now() + Duration::from_secs(5),
+        )
+        .unwrap();
+        let restored = read_include_snapshot_files(directory.path(), &metadata).unwrap();
+
+        assert_eq!(restored, vec![snapshot]);
+    }
+
+    #[test]
+    fn included_file_self_check_uses_the_original_main_and_include_snapshots() {
         let directory = tempfile::tempdir().unwrap();
         let problem_path = directory.path().join("problem.p");
         // Simulate the on-disk main file changing after search preparation.
         std::fs::write(&problem_path, "cnf(stale,axiom,q(a)).\n").unwrap();
-        std::fs::write(
-            directory.path().join("axioms.p"),
-            "fof(a, axiom, p(a)).\nfof(b, axiom, ~p(a)).\n",
-        )
-        .unwrap();
+        let included_path = directory.path().join("axioms.p");
+        let included_source = "fof(a, axiom, p(a)).\nfof(b, axiom, ~p(a)).\n";
+        std::fs::write(&included_path, included_source).unwrap();
 
         let source = problem_path.to_string_lossy().into_owned();
         let input_text = "include('axioms.p').\n".to_owned();
@@ -565,13 +658,29 @@ mod tests {
             input_text,
             include_root: None,
             has_includes: true,
+            include_source_snapshots: Arc::new(vec![mrs_proover::load::IncludeSourceSnapshot {
+                including_path: problem_path.clone(),
+                requested_path: "axioms.p".into(),
+                resolved_path: included_path.clone(),
+                canonical_path: std::fs::canonicalize(&included_path).unwrap(),
+                selection: None,
+                source: included_source.into(),
+            }]),
             cert_oversubscribed: false,
             search_workers: 0,
             cert_workers: 1,
             start_time: Instant::now(),
         };
 
-        let (verdict, reason) = verify_candidate_in_process(&config, &proof);
+        // The checker must consume the include bytes captured with the main
+        // source, not a later filesystem version.
+        std::fs::write(&included_path, "cnf(changed_include,axiom,q(a)).\n").unwrap();
+
+        let (verdict, reason) = verify_candidate_in_process(
+            &config,
+            &proof,
+            config.include_source_snapshots.as_ref().clone(),
+        );
         assert_eq!(verdict, KernelVerdict::Certified, "{reason:?}");
     }
 
@@ -604,6 +713,7 @@ mod tests {
                 input_text: String::new(),
                 include_root: None,
                 has_includes: false,
+                include_source_snapshots: Arc::new(Vec::new()),
                 cert_oversubscribed: false,
                 search_workers: 1,
                 cert_workers: 1,

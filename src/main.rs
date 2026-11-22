@@ -677,18 +677,23 @@ fn run() {
         .unwrap_or(mrs_search::HardwareMode::Adaptive);
     let total_budget = run_time_budget(hardware_mode, time_secs, sim_time_factor);
     let preparation_deadline = start.checked_add(total_budget);
-    let prepared =
-        match pipeline::prepare_until(&problem, Some(&path), input_bytes, preparation_deadline) {
-            Ok(prepared) => prepared,
-            Err(_) => {
-                info!(
-                    "% Stage timeout: prepare elapsed_ms={}",
-                    start.elapsed().as_millis()
-                );
-                println!("{}", szs_status_line(SzsStatus::Timeout, problem_name));
-                return;
-            }
-        };
+    let prepared = match pipeline::prepare_until_with_include_snapshots(
+        &problem,
+        Some(&path),
+        input_bytes,
+        preparation_deadline,
+        self_check && path != "-",
+    ) {
+        Ok(prepared) => prepared,
+        Err(_) => {
+            info!(
+                "% Stage timeout: prepare elapsed_ms={}",
+                start.elapsed().as_millis()
+            );
+            println!("{}", szs_status_line(SzsStatus::Timeout, problem_name));
+            return;
+        }
+    };
     info!(
         "% Stage complete: prepare lowering_us={} includes_us={} clausification_us={} clauses={} provenance={} elapsed_ms={}",
         prepared.timings.lowering.as_micros(),
@@ -704,6 +709,7 @@ fn run() {
         info!("% Resolved {} include directive(s)", resolved_includes);
     }
     let partial_input = prepared.include_error.is_some() || prepared.lowered.unsupported_axioms > 0;
+    let include_source_snapshots = std::sync::Arc::new(prepared.include_source_snapshots);
     let lowered = prepared.lowered;
     let prephase_meta = prepared.meta;
     let all_clauses = prepared.clauses;
@@ -1308,6 +1314,7 @@ fn run() {
                     input_text: input.clone(),
                     include_root: include_root.clone(),
                     has_includes: !problem.includes.is_empty(),
+                    include_source_snapshots: std::sync::Arc::clone(&include_source_snapshots),
                     cert_oversubscribed,
                     search_workers,
                     cert_workers: 1,

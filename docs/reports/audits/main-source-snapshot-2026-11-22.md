@@ -1,37 +1,40 @@
-# Main-source snapshot in strict self-check — 2026-11-22
+# Selected input-closure snapshot in strict self-check — 2026-11-22
 
-This is a bounded runtime F2 slice, not verified input fidelity or immutable
-include-closure certification.
+This is a bounded runtime F2 slice, not verified input fidelity.
 
 ## Change
 
 Search parses the main problem from the `input_text` buffer read at run start.
-For file-mode `--self-check` problems with `%include`, the coordinator used to
-write a candidate proof to a temporary file and ask ProoVer's path loader to
-reopen the main problem as well as its includes. The coordinator now passes the
-original main text to `verify_text_with_include_root`, using the original
-problem directory as the local include base. A changed main file can no longer
-silently replace the main formulas between search preparation and candidate
-checking.
+During file-mode preparation, the include resolver now records each selected
+include edge, resolved path, selection list, and exact source text while lowering
+that include. The candidate coordinator stages these source snapshots into its
+private checker request. The strict loader reconstructs the problem from the
+original main text plus those snapshots and rejects missing, extra, or mismatched
+include edges; it does not reopen those source paths.
 
-The focused regression changes the on-disk main problem after constructing the
-search snapshot, leaves a selected include available, and requires strict
-certification to accept the refutation over the original main text. This makes
-the previous reopen behavior fail the test.
+The focused regression changes both the on-disk main problem and a selected
+include after constructing the search snapshot, then requires strict
+certification to accept the refutation using the captured bytes and selection.
+Separate tests check that preparation records the selected source and that the
+private checker staging round-trips the bytes and identity metadata. The
+ProoVer input-identity report now includes path, selection, and SHA-256 for each
+retained include source. Loader tests cover nested snapshots and reject missing,
+extra, or mismatched include edges; an end-to-end CLI regression certifies an
+included contradiction through the private checker.
 
 ## Remaining F2 boundary
 
-Included files are still resolved and read from disk during candidate
-certification. Their bytes, include selections, resolution paths, and source
-identities are not captured as an immutable search-time closure. The parser,
-include resolution, AST lowering, symbol mapping, and TPTP-to-formal-IR
-refinement remain trusted. The change is therefore **implemented/pending
-verification** at the end-to-end level, not a soundness proof. The F2 acceptance
-gate remains open until the complete selected closure is shared by search and
-certification and its supported byte-to-clause meaning is addressed.
+This implements the file-mode runtime closure handoff, but it does not prove that
+the bytes, parser, include resolver, AST lowering, symbol mapping, or
+TPTP-to-formal-IR bridge preserve the original problem's meaning. Filesystem
+authenticity and initial reads are trusted; source aggregation and temporary
+snapshot storage do not have a verified aggregate memory bound. The stdin
+include path does not yet use this snapshot route. The claim therefore remains
+**implemented/pending verification**, not a soundness theorem. F2's formal byte
+grammar, parser refinement, and verified selected-include contract remain open.
 
 No formal source, support manifest, fixture, search rule, or default
-certification policy changed in this slice. The focused snapshot regression and
-the required Nix-wrapped workspace `check`, Clippy (`-D warnings`), format check,
-and workspace tests pass; the `proover` feature check passes as well. The full
-Verus gate is not a dependency of this ordinary Rust change.
+certification policy changed in this slice. The Nix-wrapped workspace `check`,
+Clippy (`-D warnings`), format check, full workspace tests, and `proover` feature
+check pass. The full Verus gate is not a dependency of this ordinary Rust
+change.
