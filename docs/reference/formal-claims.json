@@ -640,6 +640,10 @@
         {
           "path": "crates/mrs-proof-kernel/src/verus.rs",
           "symbol": "check_tptp_dag"
+        },
+        {
+          "path": "src/coordinator.rs",
+          "symbol": "verify_candidate_in_process"
         }
       ],
       "dispatch": {
@@ -684,9 +688,79 @@
       },
       "limitations": [],
       "evidence_gaps": [
-        "Freeze the producer's exact original bytes and include selections and require the checker to consume that same closure.",
+        "Freeze the producer's exact original main and include bytes/selections and require the checker to consume that same closure; the current main-buffer reuse does not snapshot includes.",
         "Prove a bounded supported byte grammar, token spans, AST/clause conversion, and symbol/variable identity correspondence.",
         "Reject include races, source-name forgery, arity inconsistency, and unsupported syntax through a verified fail-closed contract."
+      ]
+    },
+    {
+      "id": "file-mode-main-source-snapshot",
+      "title": "File-mode self-check reuses the original main input buffer",
+      "status": "implemented/pending verification",
+      "scope": "For file-mode candidate checking when the problem has includes, the strict loader now parses the same main problem text buffer that search preparation received instead of reopening the main problem path.",
+      "trust_boundary": "The main-buffer reuse is ordinary Rust runtime behavior. Include files are still resolved and read from disk at candidate-check time; no immutable selected closure or formal input refinement is established.",
+      "source_symbols": [
+        {
+          "path": "src/coordinator.rs",
+          "symbol": "verify_candidate_in_process"
+        },
+        {
+          "path": "crates/mrs-proover/src/strict.rs",
+          "symbol": "verify_text_with_include_root"
+        },
+        {
+          "path": "crates/mrs-proover/src/load.rs",
+          "symbol": "load_text"
+        }
+      ],
+      "dispatch": {
+        "status": "runtime_main_source_snapshot_only",
+        "symbols": [
+          {
+            "path": "src/coordinator.rs",
+            "symbol": "verify_candidate_in_process"
+          },
+          {
+            "path": "crates/mrs-proover/src/strict.rs",
+            "symbol": "verify_text_with_include_root"
+          }
+        ],
+        "explanation": "The file-mode include branch sends the retained input_text to the strict text loader; include resolution remains filesystem-backed."
+      },
+      "manifest_checks": [
+        {
+          "kind": "json_pointer",
+          "pointer": "/checker_status",
+          "equals": "verified_decoded_ir_not_end_to_end_tptp"
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/tptp_bridge_verified",
+          "equals": false
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/include_resolver_verified",
+          "equals": false
+        }
+      ],
+      "gate_refs": [
+        {
+          "gate_id": "pinned-verus-pilot-retirement-4core-2026-11-22",
+          "role": "scope_only"
+        }
+      ],
+      "corpus_evidence": {
+        "status": "not_applicable",
+        "corpus_ids": [],
+        "rationale": "The regression is a synthetic temporary-directory race test; no archived corpus establishes immutable problem-closure semantics."
+      },
+      "limitations": [
+        "This fixes only the main file reopen in the file-mode included-problem branch; stdin and include discovery policies are unchanged."
+      ],
+      "evidence_gaps": [
+        "Capture selected include bytes, paths, and selections during preparation and make certification consume that same closure.",
+        "No formal parser, AST/lowering, symbol-identity, or byte-to-clause refinement is established by this runtime fix."
       ]
     },
     {

@@ -202,7 +202,7 @@ formal grounding/closure completeness is not implemented.
 | Boundary | Current status / consequence |
 |---|---|
 | Original TPTP bytes → AST | Winnow/parser behavior is tested, not verified. Broad parser dialect support is not semantic support. |
-| Include paths/selections/roles | Trusted loaders; cycle/occurrence checks exist, but no verified selected-closure semantics or immutable producer/checker closure snapshot. File-based self-check with includes can reread the main problem and includes at verification time. |
+| Include paths/selections/roles | Trusted loaders; cycle/occurrence checks exist, but no verified selected-closure semantics or immutable producer/checker closure snapshot. File-based self-check now uses the original main input buffer, but still rereads included files and does not freeze their selections/bytes. |
 | AST → clauses / fresh symbols | Trusted lowering, type/role handling and clausification; normal strict replay checks supported transformations, but Verus does not cover the full FOF ancestry. |
 | TPTP → formal IR/certificates | Trusted canonicalization, symbol assignment, alpha/equality/order normalization and certificate discovery. Formal acceptance applies to the resulting IR, not automatically to the original TPTP claim. |
 | Executable/evidence identity | Explicit artifact hash, adjacent manifest/evidence checks and private executable byte snapshot on the formal bridge; metadata is trusted build evidence, not cryptographic proof that a verifier/compiler produced the binary. |
