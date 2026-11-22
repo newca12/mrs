@@ -5,6 +5,11 @@ assurance inventory, not a benchmark score. Read it together with the normative
 [Verus assurance note](../../formal/superposition-checker/ASSURANCE.md),
 [support manifest](../../formal/superposition-checker/supported-rules.json), and
 [implementation roadmap](../research/formal-assurance-roadmap.md).
+The machine-readable [claim ledger](formal-claims.json) binds headline claims to
+source symbols, dispatch, manifest assertions, gate logs and exact regression
+corpus identities. Its generated [current evidence summary](formal-evidence.md)
+is checked by `mrs-tools audit-formal-claims`; neither file is a self-authenticating
+attestation or an expansion of the theorem's scope.
 
 ## Bottom line
 

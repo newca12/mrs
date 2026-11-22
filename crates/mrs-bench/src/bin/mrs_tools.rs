@@ -2,7 +2,7 @@ use std::io::Read;
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
-use mrs_bench::tooling::{autosearch, bench, corpus, formal, prephase, reaudit};
+use mrs_bench::tooling::{autosearch, bench, corpus, formal, formal_claims, prephase, reaudit};
 
 #[derive(Parser)]
 #[command(
@@ -77,6 +77,8 @@ enum Command {
     VerusPinField(VerusPinFieldArgs),
     /// Extract Verus's effective Rust toolchain from its version output.
     VerusEffectiveToolchain,
+    /// Validate the formal-assurance claim ledger and generated evidence summary.
+    AuditFormalClaims(formal_claims::AuditArgs),
     /// Validate a JSON document without producing reformatted output.
     ValidateJson(ValidateJsonArgs),
 }
@@ -151,6 +153,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             );
             Ok(())
         }
+        Command::AuditFormalClaims(args) => mrs_bench::tooling::formal_claims::audit(args),
         Command::ValidateJson(args) => mrs_bench::tooling::formal::validate_json(&args.path),
     }
 }

@@ -402,6 +402,7 @@ pub fn runtime_check(args: RuntimeCheckArgs) -> ToolResult<()> {
     )?;
 
     if std::env::var("MRS_VERUS_BRIDGE_TESTS").as_deref() == Ok("1") {
+        println!("formal_bridge_tests=enabled");
         let root = workspace_root();
         let bridge = run_capture(
             Command::new("cargo")
@@ -425,6 +426,7 @@ pub fn runtime_check(args: RuntimeCheckArgs) -> ToolResult<()> {
                 format!("Verus bridge regression failed:\n{}", output_text(&bridge)).into(),
             );
         }
+        println!("mrs_proof_kernel_verus_bridge_tests=passed");
         let loaded_job_bridge = run_capture(
             Command::new("cargo")
                 .args([
@@ -449,6 +451,7 @@ pub fn runtime_check(args: RuntimeCheckArgs) -> ToolResult<()> {
             )
             .into());
         }
+        println!("mrs_proover_loaded_job_verus_bridge_tests=passed");
         let proof = source
             .parent()
             .ok_or("formal source has no parent directory")?
@@ -494,6 +497,7 @@ pub fn runtime_check(args: RuntimeCheckArgs) -> ToolResult<()> {
                 .into());
             }
         }
+        println!("mrs_proover_verus_cli_bridge_tests=passed");
     }
     println!("reproducible verified runtime and DAG regressions passed");
     Ok(())

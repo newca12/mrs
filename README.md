@@ -50,6 +50,7 @@ Formal evidence does not replace the normal strict policy or prove search
 fairness, completeness, wall-clock determinism, or compiler/OS correctness.
 
 See the [complete guarantee audit](docs/reference/formal-guarantees.md),
+[generated current formal evidence](docs/reference/formal-evidence.md),
 [formal assurance roadmap](docs/research/formal-assurance-roadmap.md), and
 [normative Verus assurance note](formal/superposition-checker/ASSURANCE.md).
 The roadmap names the remaining semantic, input-fidelity, normalization,

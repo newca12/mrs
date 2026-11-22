@@ -45,7 +45,7 @@ the number of named rules.
 
 **Owner area:** assurance/docs/tooling. **Paths:** `docs/reference/`,
 `formal/superposition-checker/{ASSURANCE.md,supported-rules.json}`,
-`crates/mrs-bench/src/tooling/formal.rs`.
+`crates/mrs-bench/src/tooling/{formal,formal_claims}.rs`.
 
 - [x] Inventory actual CLI policies, semantic theorems, standalone lemmas,
   ordinary checks, trusted boundaries and unsupported claims.
@@ -53,11 +53,21 @@ the number of named rules.
   arbitrary models; retain the `Set<u64>` baseline finding.
 - [x] Link README/current docs to the inventory; distinguish historical scores
   from the assurance contract.
-- [ ] Add a machine-readable claim ledger and drift checks linking each claim
+- [x] Add a machine-readable claim ledger and drift checks linking each claim
   to source symbols, formal dispatch, manifest limits, gate logs and exact
-  corpus identities. Missing/unknown evidence must not become `proved`.
-- [ ] Generate current evidence summaries from that ledger rather than hand-edit
-  scores; keep historical records immutable.
+  corpus identities. Proved statuses require a passed formal gate and matching
+  source identities; missing/unknown evidence fails closed. Scope-only gate and
+  corpus references cannot promote an open claim.
+- [x] Generate the current evidence summary from that ledger rather than
+  hand-editing scores; this summary contains no campaign scores. Historical
+  reports and gate artifacts remain immutable.
+
+The first ledger slice covers the decoded-IR theorem, wire tokenization,
+standalone permutation/pilot lemmas, the trusted TPTP bridge, emitted-result
+scope, and search completeness. It records the 14-entry regression corpus as
+runtime evidence only, not as a proof of universal or end-to-end coverage. Run
+`mrs-tools audit-formal-claims` to check identities and generated-summary drift;
+use `--write-summary` only after the ledger has passed validation.
 
 **Gate:** each headline has one exact scope/status/TCB, and an independent reader
 can find its implementation and validation. This phase does not expand logic.
@@ -253,9 +263,10 @@ certificates remain usable from incomplete searches.
 **Gate for every commit:** all four Nix-wrapped Cargo checks, relevant optional
 features, full pinned Verus verification/runtime/bridge/mutation gate when formal
 sources/manifests/fixtures change, source/identity audit, independent negative
-controls, and documentation matching the actual completed scope. Keep builds
-isolated; do not push. Performance/competition promotion needs its separate
-paired held-out eight-core campaign gate.
+controls, the `mrs-tools audit-formal-claims` ledger/summary drift check, and
+documentation matching the actual completed scope. Keep builds isolated; do not
+push. Performance/competition promotion needs its separate paired held-out
+eight-core campaign gate.
 
 ## First delivered slice and hand-off
 
@@ -265,7 +276,9 @@ and evidence remain historical. The next
 [arbitrary-carrier slice](../reports/audits/arbitrary-carriers-2026-11-21.md)
 generalizes the semantic core and all replay/DAG contracts to `D`, rather than
 assuming a transport from integers. The remaining F1 item is explicit alignment
-or retirement of the narrower pilot modules. F0's machine-readable claim ledger
-is also still open. A bounded F2/F3 input-fidelity/normalization vertical slice
-follows. Verified TPTP parsing, FOF/AVATAR/model evaluation, permutation dispatch
-and dynamic completeness are not claimed complete.
+or retirement of the narrower pilot modules. F0's first machine-readable claim
+ledger and generated evidence summary are now checked in; later phases must add
+their claims and evidence without upgrading unknown or runtime-only evidence to
+`proved`. A bounded F2/F3 input-fidelity/normalization vertical slice follows.
+Verified TPTP parsing, FOF/AVATAR/model evaluation, permutation dispatch and
+dynamic completeness are not claimed complete.
