@@ -5,9 +5,9 @@
 //! an uncertified candidate (e.g. timeout, rejection, or inconclusive verification)
 //! is discarded while sibling search workers continue exploring without interruption.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{self, Command, Stdio};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock, mpsc};
 use std::time::{Duration, Instant};
 
@@ -15,7 +15,6 @@ use mrs_proof_kernel::KernelVerdict;
 use mrs_search::SearchResult;
 use mrs_search::strategy::{CandidateReceiver, CandidateRefutation};
 
-static SELF_VERIFY_COUNTER: AtomicU64 = AtomicU64::new(0);
 const MAX_QUEUED_CANDIDATES: usize = 8;
 const MAX_QUEUED_PROOF_BYTES: usize = 64 * 1024 * 1024;
 
@@ -463,7 +462,6 @@ fn verify_candidate_in_process(
     config: &AsyncCoordinatorConfig,
     temp_proof_text: &str,
 ) -> (KernelVerdict, Option<String>) {
-    let tptp_root = std::env::var("TPTP").ok().map(PathBuf::from);
     let limits = mrs_proof_kernel::VerificationLimits {
         deadline: config.start_time.checked_add(config.time_limit),
         ..mrs_proof_kernel::VerificationLimits::default()
@@ -500,38 +498,26 @@ fn verify_candidate_in_process(
         };
         (verdict, reason)
     } else {
-        let counter = SELF_VERIFY_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let temp_file = tempfile::Builder::new()
-            .prefix(&format!("mrs_self_verify_{}_{}", process::id(), counter))
-            .suffix(".p")
-            .tempfile();
-        match temp_file {
-            Ok(temp_file) => match std::fs::write(temp_file.path(), temp_proof_text) {
-                Ok(()) => match mrs_proover::load::load(temp_file.path(), tptp_root.as_deref()) {
-                    Ok(job) => {
-                        let verdict = mrs_proover::strict::verify_loaded_job(&job, limits);
-                        let reason = if matches!(verdict, KernelVerdict::Certified) {
-                            None
-                        } else {
-                            Some(format!("strict self-check returned {verdict}"))
-                        };
-                        (verdict, reason)
-                    }
-                    Err(error) => {
-                        let msg = format!("strict self-check could not load proof: {error}");
-                        (KernelVerdict::Inconclusive(msg.clone()), Some(msg))
-                    }
-                },
-                Err(error) => {
-                    let msg = format!("strict self-check could not write proof: {error}");
-                    (KernelVerdict::Inconclusive(msg.clone()), Some(msg))
-                }
-            },
-            Err(error) => {
-                let msg = format!("strict self-check could not create proof file: {error}");
-                (KernelVerdict::Inconclusive(msg.clone()), Some(msg))
-            }
-        }
+        // Keep the main problem bound to the exact text parsed for search.
+        // Included files are still resolved by the strict loader at this point;
+        // snapshotting that selected include closure is a separate F2 obligation.
+        let problem_path = Path::new(&config.problem_path);
+        let include_root = problem_path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        let verdict = mrs_proover::strict::verify_text_with_include_root(
+            config.input_text.clone(),
+            temp_proof_text.to_owned(),
+            include_root,
+            limits,
+        );
+        let reason = if matches!(verdict, KernelVerdict::Certified) {
+            None
+        } else {
+            Some(format!("strict self-check returned {verdict}"))
+        };
+        (verdict, reason)
     }
 }
 
@@ -551,6 +537,43 @@ fn count_proof_nodes(tstp_proof: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn included_file_self_check_uses_the_original_main_problem_text() {
+        let directory = tempfile::tempdir().unwrap();
+        let problem_path = directory.path().join("problem.p");
+        // Simulate the on-disk main file changing after search preparation.
+        std::fs::write(&problem_path, "cnf(stale,axiom,q(a)).\n").unwrap();
+        std::fs::write(
+            directory.path().join("axioms.p"),
+            "fof(a, axiom, p(a)).\nfof(b, axiom, ~p(a)).\n",
+        )
+        .unwrap();
+
+        let source = problem_path.to_string_lossy().into_owned();
+        let input_text = "include('axioms.p').\n".to_owned();
+        let proof = format!(
+            "% Proof : {source}\n\
+             fof(a, axiom, p(a), file('{source}', a)).\
+             fof(b, axiom, ~p(a), file('{source}', b)).\
+             fof(bot, plain, $false, inference(resolution, [status(thm)], [a,b]))."
+        );
+        let config = AsyncCoordinatorConfig {
+            time_limit: Duration::from_secs(10),
+            self_check_reserve: Duration::ZERO,
+            problem_path: source,
+            input_text,
+            include_root: None,
+            has_includes: true,
+            cert_oversubscribed: false,
+            search_workers: 0,
+            cert_workers: 1,
+            start_time: Instant::now(),
+        };
+
+        let (verdict, reason) = verify_candidate_in_process(&config, &proof);
+        assert_eq!(verdict, KernelVerdict::Certified, "{reason:?}");
+    }
 
     #[cfg(unix)]
     #[test]

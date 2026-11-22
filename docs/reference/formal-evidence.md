@@ -13,7 +13,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 | proved + integrated | 2 |
 | proved standalone | 2 |
 | runtime checked | 1 |
-| implemented/pending verification | 0 |
+| implemented/pending verification | 1 |
 | open | 3 |
 
 ## Claims
@@ -113,16 +113,33 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Scope:** No formal refinement currently proves that the exact original TPTP bytes and selected include closure have the same meaning as the clauses supplied to the decoded-IR checker.
 - **Trust boundary:** Parsing, include resolution/selection, lowering, symbol assignment, proof discovery, and normalization are trusted host code.
 - **Dispatch:** trusted_host_bridge — The host adapter constructs the formal IR request; no verified input grammar or byte-to-clause refinement is dispatched.
-- **Sources:** `crates/mrs-tptp/src/parser/top.rs::parse_tptp`, `src/include.rs::resolve_and_lower`, `src/lowering.rs::lower_problem`, `crates/mrs-proof-kernel/src/verus.rs::check_tptp_dag`
+- **Sources:** `crates/mrs-tptp/src/parser/top.rs::parse_tptp`, `src/include.rs::resolve_and_lower`, `src/lowering.rs::lower_problem`, `crates/mrs-proof-kernel/src/verus.rs::check_tptp_dag`, `src/coordinator.rs::verify_candidate_in_process`
 - **Gate evidence:** `pinned-verus-pilot-retirement-4core-2026-11-22` (scope_only)
 - **Corpus evidence:** scope_only — `supported-dag-regressions-14`; The corpus is exact and useful for adapter regression, but finite accepted fixtures do not prove parser or input-closure refinement.
 - **Support-manifest assertions:**
   - `/checker_status = "verified_decoded_ir_not_end_to_end_tptp"`
   - `/limits/tptp_bridge_verified = false`
   - `/limits/include_resolver_verified = false`
-- **Open evidence:** Freeze the producer's exact original bytes and include selections and require the checker to consume that same closure.
+- **Open evidence:** Freeze the producer's exact original main and include bytes/selections and require the checker to consume that same closure; the current main-buffer reuse does not snapshot includes.
 - **Open evidence:** Prove a bounded supported byte grammar, token spans, AST/clause conversion, and symbol/variable identity correspondence.
 - **Open evidence:** Reject include races, source-name forgery, arity inconsistency, and unsupported syntax through a verified fail-closed contract.
+
+### file-mode-main-source-snapshot — File-mode self-check reuses the original main input buffer
+
+- **Status:** implemented/pending verification
+- **Scope:** For file-mode candidate checking when the problem has includes, the strict loader now parses the same main problem text buffer that search preparation received instead of reopening the main problem path.
+- **Trust boundary:** The main-buffer reuse is ordinary Rust runtime behavior. Include files are still resolved and read from disk at candidate-check time; no immutable selected closure or formal input refinement is established.
+- **Dispatch:** runtime_main_source_snapshot_only — The file-mode include branch sends the retained input_text to the strict text loader; include resolution remains filesystem-backed.
+- **Sources:** `src/coordinator.rs::verify_candidate_in_process`, `crates/mrs-proover/src/strict.rs::verify_text_with_include_root`, `crates/mrs-proover/src/load.rs::load_text`
+- **Gate evidence:** `pinned-verus-pilot-retirement-4core-2026-11-22` (scope_only)
+- **Corpus evidence:** not_applicable — no corpus; The regression is a synthetic temporary-directory race test; no archived corpus establishes immutable problem-closure semantics.
+- **Support-manifest assertions:**
+  - `/checker_status = "verified_decoded_ir_not_end_to_end_tptp"`
+  - `/limits/tptp_bridge_verified = false`
+  - `/limits/include_resolver_verified = false`
+- **Limitation:** This fixes only the main file reopen in the file-mode included-problem branch; stdin and include discovery policies are unchanged.
+- **Open evidence:** Capture selected include bytes, paths, and selections during preparation and make certification consume that same closure.
+- **Open evidence:** No formal parser, AST/lowering, symbol-identity, or byte-to-clause refinement is established by this runtime fix.
 
 ### end-to-end-tptp-refutation-status — End-to-end refutation soundness for emitted TPTP results
 
