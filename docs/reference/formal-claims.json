@@ -3,7 +3,7 @@
   "updated": "2026-11-22",
   "support_manifest": {
     "path": "formal/superposition-checker/supported-rules.json",
-    "sha256": "047a028bd38e5eaf184d5e132d15ae8b037714573ddc4b3cdaeb3aa039c403e7"
+    "sha256": "989382f14a973d70a657b51dc4e107bc43387f7693f994aadf04cc99964d4723"
   },
   "gates": [
     {
@@ -20,15 +20,12 @@
         "sha256": "99f033db7d9f140a73878988326dbc1d9623e085274f66ee279b504730644361"
       },
       "checked_sources": [
-        "formal/superposition-checker/first_order_core.rs",
-        "formal/superposition-checker/supported-rules.json",
         "formal/superposition-checker/verify.sh",
         "formal/superposition-checker/verus-toolchain.json",
         "formal/superposition-checker/superposition_checker.rs",
         "formal/superposition-checker/variable_superposition.rs",
         "formal/superposition-checker/target_rigidity.rs",
         "formal/superposition-checker/fixtures/supported-dag-corpus.tsv",
-        "crates/mrs-bench/src/tooling/formal.rs",
         "crates/mrs-bench/src/tooling.rs",
         "crates/mrs-bench/src/bin/mrs_tools.rs",
         "crates/mrs-proof-kernel/src/verus.rs",
@@ -55,7 +52,126 @@
         "First-order core SMT rlimit: 30",
         "Runtime-mutation compile timeout: 900 seconds"
       ],
-      "qualification": "Local full gate after explicitly retiring the narrow ground/schema pilots. The working tree was dirty at the declared parent commit; the exact pinned Verus binary and source-identity manifest are recorded. Four physical cores were selected by affinity. Independent-runner reproduction was not run; this gate does not certify original TPTP bytes or production certification policy."
+      "qualification": "Historical local full gate after explicitly retiring the narrow ground/schema pilots. Its original source identity manifest preserves the full run snapshot; this ledger cross-checks the still-identical source subset, while later formal-source and manifest revisions are bound by subsequent gates. Four physical cores were selected by affinity. Independent-runner reproduction was not run; this gate does not certify original TPTP bytes or production certification policy."
+    },
+    {
+      "id": "pinned-verus-f2-identifier-span-4core-2026-11-22",
+      "kind": "pinned_verus_gate",
+      "result": "passed",
+      "source_commit": "f090237993c0ff6d0a029841b20bb813b9000976",
+      "log": {
+        "path": "docs/results/formal-f2-name-span-2026-11-22/verus-verification.log",
+        "sha256": "7a93ec63edf5a9c97f0be3c6c498c1a931007450155b1bf9855db5ff814a0813"
+      },
+      "source_identity_manifest": {
+        "path": "docs/results/formal-f2-name-span-2026-11-22/source-identities.sha256",
+        "sha256": "af4a1e4ba7aeddd2817e88360107a0220b8415d8ae9187498b92924d2a99cf25"
+      },
+      "checked_sources": [
+        "Cargo.toml",
+        "Cargo.lock",
+        "crates/mrs-bench/Cargo.toml",
+        "crates/mrs-bench/src/tooling.rs",
+        "crates/mrs-bench/src/bin/mrs_tools.rs",
+        "crates/mrs-proof-kernel/Cargo.toml",
+        "crates/mrs-proof-kernel/src/verus.rs",
+        "crates/mrs-proof-kernel/tests/verus_bridge.rs",
+        "crates/mrs-proover/Cargo.toml",
+        "crates/mrs-proover/tests/verus_bridge.rs",
+        "formal/superposition-checker/superposition_checker.rs",
+        "formal/superposition-checker/variable_superposition.rs",
+        "formal/superposition-checker/target_rigidity.rs",
+        "formal/superposition-checker/verus-toolchain.json",
+        "formal/superposition-checker/verify.sh",
+        "formal/superposition-checker/tools.sh",
+        "formal/superposition-checker/install-verus.sh",
+        "formal/superposition-checker/build-runtime.sh",
+        "formal/superposition-checker/fixtures/supported-dag-corpus.tsv"
+      ],
+      "required_log_markers": [
+        "verification_source_commit=f090237993c0ff6d0a029841b20bb813b9000976",
+        "verification results:: 587 verified, 0 errors",
+        "available_cpu_threads=4",
+        "verus_num_threads=4",
+        "verus_mutation_workers=4",
+        "formal_bridge_tests=enabled",
+        "mrs_proof_kernel_verus_bridge_tests=passed",
+        "mrs_proover_loaded_job_verus_bridge_tests=passed",
+        "mrs_proover_verus_cli_bridge_tests=passed",
+        "reproducible verified runtime and DAG regressions passed",
+        "mutation rejected at compile: first_order_core_identifier_classifier_accepts_invalid_start",
+        "mutation gate passed: verifier_negative=59 compiled_runtime=51"
+      ],
+      "resources": [
+        "CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core)",
+        "Verus threads: 4",
+        "Mutation workers: 4",
+        "First-order core SMT rlimit: 30",
+        "Runtime-mutation compile timeout: 900 seconds"
+      ],
+      "qualification": "Initial local full pinned Verus/runtime/bridge/mutation gate for the standalone F2 identifier-span pilot, before the left token-boundary condition and its mutation control were added. Its original source identity manifest preserves that run; the ledger cross-checks only the still-identical source subset. The boundary-complete result is recorded in the subsequent gate. Four physical cores were selected by affinity; independent-runner reproduction was not run."
+    },
+    {
+      "id": "pinned-verus-f2-identifier-boundaries-4core-2026-11-22",
+      "kind": "pinned_verus_gate",
+      "result": "passed",
+      "source_commit": "f090237993c0ff6d0a029841b20bb813b9000976",
+      "log": {
+        "path": "docs/results/formal-f2-name-boundaries-2026-11-22/verus-verification.log",
+        "sha256": "7bde3295b92accbfc5879a82c985ac7cc3f86848b4f13b36bd26a2e54229dc28"
+      },
+      "source_identity_manifest": {
+        "path": "docs/results/formal-f2-name-boundaries-2026-11-22/source-identities.sha256",
+        "sha256": "41fc680c20b87849fb25cf8f62c8612ef9f107e0ddd87ac486e51619d56a4682"
+      },
+      "checked_sources": [
+        "Cargo.toml",
+        "Cargo.lock",
+        "crates/mrs-bench/Cargo.toml",
+        "crates/mrs-bench/src/tooling.rs",
+        "crates/mrs-bench/src/tooling/formal.rs",
+        "crates/mrs-bench/src/tooling/runtime_mutations.json",
+        "crates/mrs-bench/src/bin/mrs_tools.rs",
+        "crates/mrs-proof-kernel/Cargo.toml",
+        "crates/mrs-proof-kernel/src/verus.rs",
+        "crates/mrs-proof-kernel/tests/verus_bridge.rs",
+        "crates/mrs-proover/Cargo.toml",
+        "crates/mrs-proover/tests/verus_bridge.rs",
+        "formal/superposition-checker/first_order_core.rs",
+        "formal/superposition-checker/superposition_checker.rs",
+        "formal/superposition-checker/variable_superposition.rs",
+        "formal/superposition-checker/target_rigidity.rs",
+        "formal/superposition-checker/supported-rules.json",
+        "formal/superposition-checker/verus-toolchain.json",
+        "formal/superposition-checker/verify.sh",
+        "formal/superposition-checker/tools.sh",
+        "formal/superposition-checker/install-verus.sh",
+        "formal/superposition-checker/build-runtime.sh",
+        "formal/superposition-checker/fixtures/supported-dag-corpus.tsv"
+      ],
+      "required_log_markers": [
+        "verification_source_commit=f090237993c0ff6d0a029841b20bb813b9000976",
+        "verification results:: 587 verified, 0 errors",
+        "available_cpu_threads=4",
+        "verus_num_threads=4",
+        "verus_mutation_workers=4",
+        "formal_bridge_tests=enabled",
+        "mrs_proof_kernel_verus_bridge_tests=passed",
+        "mrs_proover_loaded_job_verus_bridge_tests=passed",
+        "mrs_proover_verus_cli_bridge_tests=passed",
+        "reproducible verified runtime and DAG regressions passed",
+        "mutation rejected at compile: first_order_core_identifier_classifier_accepts_invalid_start",
+        "mutation rejected at compile: first_order_core_identifier_classifier_accepts_midword_suffix",
+        "mutation gate passed: verifier_negative=59 compiled_runtime=52"
+      ],
+      "resources": [
+        "CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core)",
+        "Verus threads: 4",
+        "Mutation workers: 4",
+        "First-order core SMT rlimit: 30",
+        "Runtime-mutation compile timeout: 900 seconds"
+      ],
+      "qualification": "Boundary-complete local full pinned Verus/runtime/bridge/mutation gate for the standalone bounded F2 identifier-span pilot. The worktree was dirty at the declared parent commit; the source-identity manifest binds the exact checked inputs. Four physical cores were selected by affinity. The helper is not dispatched by the TPTP parser or production certification path; independent-runner reproduction was not run."
     }
   ],
   "corpora": [
@@ -289,7 +405,7 @@
       ],
       "gate_refs": [
         {
-          "gate_id": "pinned-verus-pilot-retirement-4core-2026-11-22",
+          "gate_id": "pinned-verus-f2-identifier-boundaries-4core-2026-11-22",
           "role": "formal"
         }
       ],
@@ -368,7 +484,7 @@
       ],
       "gate_refs": [
         {
-          "gate_id": "pinned-verus-pilot-retirement-4core-2026-11-22",
+          "gate_id": "pinned-verus-f2-identifier-boundaries-4core-2026-11-22",
           "role": "formal"
         }
       ],
@@ -431,7 +547,7 @@
       ],
       "gate_refs": [
         {
-          "gate_id": "pinned-verus-pilot-retirement-4core-2026-11-22",
+          "gate_id": "pinned-verus-f2-identifier-boundaries-4core-2026-11-22",
           "role": "formal"
         }
       ],
@@ -526,7 +642,7 @@
       ],
       "gate_refs": [
         {
-          "gate_id": "pinned-verus-pilot-retirement-4core-2026-11-22",
+          "gate_id": "pinned-verus-f2-identifier-boundaries-4core-2026-11-22",
           "role": "formal"
         }
       ],
@@ -598,7 +714,7 @@
       ],
       "gate_refs": [
         {
-          "gate_id": "pinned-verus-pilot-retirement-4core-2026-11-22",
+          "gate_id": "pinned-verus-f2-identifier-boundaries-4core-2026-11-22",
           "role": "runtime"
         }
       ],
@@ -642,6 +758,10 @@
         {
           "path": "src/coordinator.rs",
           "symbol": "verify_candidate_in_process"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "classify_cnf_identifier_span"
         }
       ],
       "dispatch": {
@@ -675,6 +795,10 @@
         {
           "gate_id": "pinned-verus-pilot-retirement-4core-2026-11-22",
           "role": "scope_only"
+        },
+        {
+          "gate_id": "pinned-verus-f2-identifier-boundaries-4core-2026-11-22",
+          "role": "scope_only"
         }
       ],
       "corpus_evidence": {
@@ -686,10 +810,73 @@
       },
       "limitations": [],
       "evidence_gaps": [
-        "File-mode and rooted-stdin self-check now consume the captured main/include closure at runtime, but this does not establish its meaning.",
+        "A bounded standalone identifier-span classifier is verified but not dispatched; full TPTP tokenization, variable/symbol identity, and clause denotation remain open.",
         "Prove a bounded supported byte grammar, token spans, AST/clause conversion, and symbol/variable identity correspondence.",
         "Establish a verified fail-closed contract for include races, source-name binding, arity consistency, and unsupported syntax."
       ]
+    },
+    {
+      "id": "bounded-cnf-identifier-span-classification",
+      "title": "Bounded ASCII CNF identifier span classification",
+      "status": "proved standalone",
+      "scope": "For an in-memory byte vector and caller-supplied in-bounds span, the verified contract classifies a maximal 1–64-byte ASCII unquoted identifier starting with `a`–`z` as a symbol name or `A`–`Z` as a variable name, with remaining bytes limited to ASCII letters, digits, or underscore. Invalid, empty, overlong, or non-token spans classify as None.",
+      "trust_boundary": "The proof starts from an already acquired byte vector and supplied offsets. This helper is not called by the TPTP parser or proof bridge and does not establish a TPTP formula or clause meaning.",
+      "source_symbols": [
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "classify_cnf_identifier_span"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "cnf_identifier_span_valid"
+        }
+      ],
+      "dispatch": {
+        "status": "standalone_not_dispatched",
+        "symbols": [],
+        "explanation": "The standalone span classifier is exercised by Verus/runtime regressions but is not dispatched by a TPTP tokenizer, parser, or production checker."
+      },
+      "manifest_checks": [
+        {
+          "kind": "standalone_field",
+          "id": "bounded-cnf-identifier-span-classification",
+          "field": "status",
+          "equals": "verified_standalone_not_dispatched"
+        },
+        {
+          "kind": "standalone_field",
+          "id": "bounded-cnf-identifier-span-classification",
+          "field": "max_identifier_bytes",
+          "equals": 64
+        },
+        {
+          "kind": "standalone_field",
+          "id": "bounded-cnf-identifier-span-classification",
+          "field": "token_boundaries_both_sides_required",
+          "equals": true
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/tptp_bridge_verified",
+          "equals": false
+        }
+      ],
+      "gate_refs": [
+        {
+          "gate_id": "pinned-verus-f2-identifier-boundaries-4core-2026-11-22",
+          "role": "formal"
+        }
+      ],
+      "corpus_evidence": {
+        "status": "not_applicable",
+        "corpus_ids": [],
+        "rationale": "The claim is a bounded byte-span contract checked by synthetic positive and negative examples, not by an archived TPTP corpus."
+      },
+      "limitations": [
+        "This validates a supplied identifier span only; it does not discover tokens, parse annotated CNF, assign symbol IDs, or construct clauses.",
+        "Quoted names, dollar words, non-ASCII identifiers, and names longer than 64 bytes are outside the pilot."
+      ],
+      "evidence_gaps": []
     },
     {
       "id": "prepared-input-closure-snapshot",

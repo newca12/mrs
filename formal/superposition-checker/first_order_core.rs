@@ -19062,6 +19062,177 @@ fn wire_tokenizer_boundary_regression() -> bool {
         && exact_byte_limit_ok && over_byte_limit_rejected && too_many_tokens_rejected
 }
 
+const MAX_CNF_IDENTIFIER_BYTES: usize = 64;
+
+/// TPTP-style unquoted identifier class for a restricted CNF byte grammar.
+/// This scanner is a standalone refinement pilot; the host parser does not call it.
+pub enum CnfIdentifierClass {
+    LowerWord,
+    UpperWord,
+}
+
+spec fn cnf_identifier_lower_start(byte: u8) -> bool {
+    97 <= byte <= 122
+}
+
+spec fn cnf_identifier_upper_start(byte: u8) -> bool {
+    65 <= byte <= 90
+}
+
+spec fn cnf_identifier_continue(byte: u8) -> bool {
+    cnf_identifier_lower_start(byte)
+        || cnf_identifier_upper_start(byte)
+        || 48 <= byte <= 57
+        || byte == 95
+}
+
+spec fn cnf_identifier_start_matches(byte: u8, class: CnfIdentifierClass) -> bool {
+    match class {
+        CnfIdentifierClass::LowerWord => cnf_identifier_lower_start(byte),
+        CnfIdentifierClass::UpperWord => cnf_identifier_upper_start(byte),
+    }
+}
+
+spec fn cnf_identifier_span_valid(
+    bytes: Seq<u8>,
+    start: int,
+    end: int,
+    class: CnfIdentifierClass,
+) -> bool {
+    &&& 0 <= start < end <= bytes.len()
+    &&& end - start <= MAX_CNF_IDENTIFIER_BYTES as int
+    &&& (start == 0 || (start > 0 && !cnf_identifier_continue(bytes[start - 1])))
+    &&& cnf_identifier_start_matches(bytes[start], class)
+    &&& forall|i: int| start < i < end ==> cnf_identifier_continue(bytes[i])
+    &&& end == bytes.len() || (end < bytes.len() && !cnf_identifier_continue(bytes[end]))
+}
+
+spec fn cnf_identifier_class_for_span(
+    bytes: Seq<u8>,
+    start: int,
+    end: int,
+) -> Option<CnfIdentifierClass> {
+    if cnf_identifier_span_valid(bytes, start, end, CnfIdentifierClass::LowerWord) {
+        Some(CnfIdentifierClass::LowerWord)
+    } else if cnf_identifier_span_valid(bytes, start, end, CnfIdentifierClass::UpperWord) {
+        Some(CnfIdentifierClass::UpperWord)
+    } else {
+        None
+    }
+}
+
+fn cnf_identifier_continue_byte(byte: u8) -> (answer: bool)
+    ensures answer == cnf_identifier_continue(byte)
+{
+    (97 <= byte && byte <= 122)
+        || (65 <= byte && byte <= 90)
+        || (48 <= byte && byte <= 57)
+        || byte == 95
+}
+
+fn cnf_identifier_start_class_byte(byte: u8) -> (class: Option<CnfIdentifierClass>)
+    ensures
+        class.is_some() ==> cnf_identifier_start_matches(byte, class.unwrap()),
+        class.is_none() ==> !cnf_identifier_lower_start(byte) && !cnf_identifier_upper_start(byte),
+{
+    if 97 <= byte && byte <= 122 {
+        Some(CnfIdentifierClass::LowerWord)
+    } else if 65 <= byte && byte <= 90 {
+        Some(CnfIdentifierClass::UpperWord)
+    } else {
+        None
+    }
+}
+
+/// Classify one caller-supplied byte span as a complete bounded unquoted word.
+/// The byte-range contract is exact but is not yet connected to a TPTP parser.
+fn classify_cnf_identifier_span(
+    bytes: &Vec<u8>,
+    start: usize,
+    end: usize,
+) -> (class: Option<CnfIdentifierClass>)
+    requires start <= end <= bytes.len()
+    ensures class == cnf_identifier_class_for_span(bytes@, start as int, end as int)
+{
+    if start == end || end - start > MAX_CNF_IDENTIFIER_BYTES {
+        return None;
+    }
+    if start > 0 && cnf_identifier_continue_byte(bytes[start - 1]) {
+        return None;
+    }
+
+    let first = bytes[start];
+    let Some(class) = cnf_identifier_start_class_byte(first) else { return None; };
+
+    let mut cursor = start + 1;
+    while cursor < end
+        invariant
+            start < cursor <= end,
+            end <= bytes.len(),
+            end - start <= MAX_CNF_IDENTIFIER_BYTES,
+            cnf_identifier_start_matches(first, class),
+            forall|i: int| #![trigger bytes@[i]]
+                (start as int) < i && i < (cursor as int)
+                    ==> cnf_identifier_continue(bytes@[i]),
+        decreases end - cursor
+    {
+        if !cnf_identifier_continue_byte(bytes[cursor]) {
+            return None;
+        }
+        cursor += 1;
+    }
+
+    if end < bytes.len() && cnf_identifier_continue_byte(bytes[end]) {
+        return None;
+    }
+    Some(class)
+}
+
+fn bounded_cnf_identifier_examples() -> bool {
+    let mixed = vec![102u8, 111, 111, 44, 66, 97, 114, 95, 50, 46]; // foo,Bar_2.
+    let lower_ok = match classify_cnf_identifier_span(&mixed, 0, 3) {
+        Some(CnfIdentifierClass::LowerWord) => true,
+        _ => false,
+    };
+    let upper_ok = match classify_cnf_identifier_span(&mixed, 4, 9) {
+        Some(CnfIdentifierClass::UpperWord) => true,
+        _ => false,
+    };
+    let prefix_is_not_a_token = classify_cnf_identifier_span(&mixed, 0, 2).is_none();
+    let midword_suffix_is_not_a_token = classify_cnf_identifier_span(&mixed, 1, 3).is_none();
+    let exact_maximum_ok = match classify_cnf_identifier_span(
+        &vec![97u8; MAX_CNF_IDENTIFIER_BYTES],
+        0,
+        MAX_CNF_IDENTIFIER_BYTES,
+    ) {
+        Some(CnfIdentifierClass::LowerWord) => true,
+        _ => false,
+    };
+    let overlong_rejected = classify_cnf_identifier_span(
+        &vec![97u8; MAX_CNF_IDENTIFIER_BYTES + 1],
+        0,
+        MAX_CNF_IDENTIFIER_BYTES + 1,
+    )
+    .is_none();
+    let invalid_starts_rejected = classify_cnf_identifier_span(&vec![95u8, 120], 0, 2).is_none()
+        && classify_cnf_identifier_span(&vec![36u8, 120], 0, 2).is_none()
+        && classify_cnf_identifier_span(&vec![49u8, 120], 0, 2).is_none()
+        && classify_cnf_identifier_span(&vec![255u8], 0, 1).is_none();
+    let invalid_interior_rejected = classify_cnf_identifier_span(&vec![97u8, 45, 98], 0, 3)
+        .is_none();
+    let empty_rejected = classify_cnf_identifier_span(&mixed, 3, 3).is_none();
+
+    lower_ok
+        && upper_ok
+        && prefix_is_not_a_token
+        && midword_suffix_is_not_a_token
+        && exact_maximum_ok
+        && overlong_rejected
+        && invalid_starts_rejected
+        && invalid_interior_rejected
+        && empty_rejected
+}
+
 fn executable_clause_permutation_examples() -> bool {
     let predicate = ExecLiteral { positive: true, atom: ExecAtom::Pred0(1) };
     let other = ExecLiteral { positive: true, atom: ExecAtom::Pred0(2) };
@@ -19422,6 +19593,7 @@ fn regression_main<D>() {
     assert!(executable_resolution_chain_examples::<D>(), "resolution-chain DAG regression failed");
     assert!(wire_dispatch_regressions::<D>(), "verified wire-dispatch regression failed");
     assert!(wire_tokenizer_boundary_regression(), "verified wire-tokenizer boundary failed");
+    assert!(bounded_cnf_identifier_examples(), "bounded CNF identifier regression failed");
     assert!(run_examples::<D>(), "DAG certification regression failed");
     assert!(arbitrary_carrier_runtime_regressions(), "arbitrary carrier regression failed");
 }

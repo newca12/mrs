@@ -97,6 +97,9 @@ gate remains a trusted-adapter dual-check, not an end-to-end verified TPTP
 certifier. Its positive result requires the independently implemented strict
 kernel. Shadow results always carry `production_certification=false` to prevent
 mistaking them for an independent formal certification of the original proof.
+A separate F2 lexical pilot verifies classification of a supplied bounded
+ASCII unquoted-identifier span, but the TPTP parser does not call it; it does not
+parse annotated CNF or establish symbol identity or clause meaning.
 The ProoVer proof-DAG loader retains a 32-MiB input cap for proof files, but
 imposes no per-file or aggregate byte cap on TPTP problem and included-source
 files. Include depth, occurrence count, and cycle checks remain. These trusted

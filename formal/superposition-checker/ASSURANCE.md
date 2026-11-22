@@ -74,6 +74,16 @@ introductions may have zero parents; the adapter preserves that shape rather
 than inventing dependencies. Legacy one-parent annotations remain accepted for
 these rules, but their optional parent is not used by the inference.
 
+A bounded F2 lexical pilot now verifies exact classification of a
+caller-supplied ASCII unquoted identifier span: lowercase words are classified
+as symbol names, uppercase words as variable names, continuation bytes are
+restricted to ASCII letters/digits/underscore, and the span must begin and end at
+token boundaries and be at most 64 bytes. This helper is a standalone refinement
+regression only; it is not called by the TPTP parser or proof bridge. It does not
+parse annotated CNF, assign symbol/variable identities, construct clauses, or
+establish a byte-to-clause denotation. Quoted and non-ASCII identifiers remain
+outside this pilot.
+
 The actual archived c502 fixture is now parsed, translated and accepted as a
 local step through the subprocess boundary. Complete supported CNF DAGs,
 including an essential superposition plus exact-atom-resolution refutation,
