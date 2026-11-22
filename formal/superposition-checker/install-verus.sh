@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 source "${ROOT}/formal/superposition-checker/tools.sh"
 formal_tools_setup
-PIN_FILE="$ROOT/formal/superposition-checker/verus-toolchain.json"
+PIN_FILE="${VERUS_TOOLCHAIN_FILE:-$ROOT/formal/superposition-checker/verus-toolchain.json}"
 DESTINATION="${VERUS_INSTALL_DIR:-$HOME/.local/opt/mrs-verus}"
 TOOLCHAIN_HOME="${RUSTUP_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/mrs-verus/rustup}"
 

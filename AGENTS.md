@@ -8,6 +8,11 @@ Do not use the `explore` or `general` subagents (`subagent_type: "explore"` or
 bounded direct searches and file reads, or another explicitly requested tool,
 instead.
 
+This project intentionally has no Python tooling/runtime dependency. Do not add
+Python scripts or require Python in CI; implement repository tooling with the
+existing Rust tools or shell utilities unless the user explicitly approves a
+change to this policy.
+
 ## Rust Module Layout
 Do not add `mod.rs` files. Use `foo.rs` as a module root and `foo/bar.rs` for
 its child modules (for example, `src/tooling.rs` with
@@ -91,8 +96,10 @@ not replace default certification. The theorem covers decoded IR, while TPTP
 lowering and the host bridge remain trusted. The c502 fixture is a local-step
 regression, not certification of the complete archived proof. Current scope is
 defined by `formal/superposition-checker/ASSURANCE.md` and `supported-rules.json`.
-The pinned Verus version/toolchain
-and checksums are recorded in `formal/superposition-checker/verus-toolchain.json`.
+The checked-in `formal/superposition-checker/verus-toolchain.json` records the
+default reproducible Verus version/toolchain and checksums. CI resolves the
+newest published rolling release with a Linux x86_64 asset and SHA-256 digest,
+then shares that per-run manifest across verification and runtime-build jobs.
 
 Use the isolated Verus Nix shell (separate from the workspace Rust 1.100.0
 toolchain):
@@ -111,8 +118,9 @@ specification, executable checker, toolchain pins, or archived fixtures must
 keep this verification gate passing.
 
 GitHub Actions runs on ordinary Ubuntu runners: workspace Rust checks use
-installed Cargo directly, and the pinned Verus installer/verifier scripts run
-without Nix there.
+installed Cargo directly, and the Verus installer/verifier scripts run without
+Nix there. Set `VERUS_TOOLCHAIN_FILE` to select a manifest other than the
+checked-in default.
 
 ## 4. mrs-tptp
 

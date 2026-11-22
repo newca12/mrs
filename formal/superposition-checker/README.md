@@ -84,7 +84,7 @@ not establish that target rigidity is a soundness requirement.
 In this repository's NixOS/WSL development environment:
 
 ```sh
-nix develop .#verus -c formal/superposition-checker/install-verus.sh  # once per pinned version
+  nix develop .#verus -c formal/superposition-checker/install-verus.sh  # once per selected manifest
 nix develop .#verus -c formal/superposition-checker/verify.sh
 ```
 
@@ -92,7 +92,7 @@ On ordinary Linux x86_64 hosts with the workspace Rust toolchain, Cargo, `rustup
 `curl`, `unzip`, and `sha256sum`, run the scripts directly (CI uses this path):
 
 ```sh
-formal/superposition-checker/install-verus.sh  # once per pinned version
+formal/superposition-checker/install-verus.sh  # once per selected manifest
 formal/superposition-checker/verify.sh
 ```
 
@@ -109,9 +109,11 @@ modify the repository or original release install, and the resulting binary hash
 is not the official release hash. This was an ad-hoc verification workaround,
 not a supported installer path; see the checkpoint in `DEVELOPMENT_PLAN.md`.
 
-The installer checksum-verifies the pinned Linux x86_64 release, installs its
-required Rust toolchain selected by `verus-toolchain.json`, and stores Verus under
-`$HOME/.local/opt/mrs-verus/`. Override the binary location with
+The installer checksum-verifies the selected Linux x86_64 release, installs its
+required Rust toolchain from the selected manifest, and stores Verus under
+`$HOME/.local/opt/mrs-verus/`. By default, the scripts use the checked-in
+`verus-toolchain.json`; set `VERUS_TOOLCHAIN_FILE=/path/to/manifest.json` to use
+another manifest. Override the binary location with
 `VERUS_INSTALL_DIR=/path/to/install`. The dedicated Nix shell isolates its
 `RUSTUP_HOME` and `CARGO_HOME` under the user cache; override them if needed.
 Set `VERUS=/path/to/verus` to verify with an already installed binary.
@@ -196,18 +198,25 @@ forbidden-image freshness mutation; removing a redundant check alone is not a
 valid negative test. Separately, the compiled target-parent collision mutant
 must fail the collision-specific runtime assertion.
 
-The current gate uses pinned rolling Verus release `0.2026.11.21.cc615f2` and its
-Linux x86_64 asset, whose SHA-256 and source commit are recorded in
-[`verus-toolchain.json`](verus-toolchain.json). The pin requests Rust
+The checked-in default manifest pins rolling Verus release
+`0.2026.11.21.cc615f2` and its Linux x86_64 asset, with SHA-256 and source commit
+recorded in [`verus-toolchain.json`](verus-toolchain.json). The pin requests Rust
 `1.100.0-x86_64-unknown-linux-gnu`, as declared by the release's
 [`rust-toolchain.toml`](https://github.com/verus-lang/verus/blob/release/rolling/0.2026.11.21.cc615f2/rust-toolchain.toml).
-The verification log records requested and effective toolchains. GitHub release
-tags contain slashes, so the installer percent-encodes the tag as one URL path
-component and tests that URL construction. The prior 2026-11-18 rolling tag was
-source-only (no Linux binary asset); the 2026-11-21 rolling release has the
-published Linux artifact and is used by CI. The first-order core, reproducible
-runtime builds, and
-compiled-runtime mutants use `--rlimit 30`; verifier-negative mutants keep Verus's
+CI resolves the newest published rolling release with a Linux x86_64 archive
+and a GitHub-provided SHA-256 digest at the start of each workflow run. It reads
+the Rust toolchain from that release's `rust-toolchain.toml`, writes a temporary
+manifest using the existing Rust `mrs-tools` resolver, and shares that exact
+manifest across the formal verification and runtime-build jobs. It does not use
+GitHub's `/releases/latest` endpoint because rolling releases are prereleases. A
+rolling tag without the required archive or digest is skipped in favor of the
+newest usable rolling release. The verification
+log records requested and effective toolchains. GitHub release tags contain
+slashes, so the installer percent-encodes the tag as one URL path component and
+tests that URL construction. The prior 2026-11-18 rolling tag was source-only
+(no Linux binary asset), which the resolver now handles. The first-order core,
+reproducible runtime builds, and compiled-runtime mutants use `--rlimit 30`;
+verifier-negative mutants keep Verus's
 default limit so they reject promptly. Mutation jobs use one solver thread each
 and share the `VERUS_MUTATION_WORKERS` Rayon pool. Verus uses its bundled Z3. The
 full 2026-11-21 pin-specific gate passed with module results `5 / 581 / 5 / 5`
@@ -379,11 +388,12 @@ ancestry, nor the full refutation, whose final proof uses unsupported AVATAR/SAT
 rules. The compiled runtime suite also accepts a distinct certificate that
 binds a freshened source variable to a ground target subterm.
 
-Verus rolling release `0.2026.11.21.cc615f2` is pinned in
-[`verus-toolchain.json`](verus-toolchain.json); CI downloads the published Linux
-binary and verifies its recorded archive SHA-256 before extraction. CI runs this
-as a regular required project check. See [`DEVELOPMENT_PLAN.md`](DEVELOPMENT_PLAN.md)
-for the staged scope. Remaining obligations include complete hygiene/resource
+The checked-in [`verus-toolchain.json`](verus-toolchain.json) is the default
+local pin. CI resolves the newest usable Verus rolling release once per workflow
+run and verifies the API-reported archive SHA-256 before extraction; all formal
+jobs use that same generated manifest. CI runs this as a regular required project
+check. See [`DEVELOPMENT_PLAN.md`](DEVELOPMENT_PLAN.md) for the staged scope.
+Remaining obligations include complete hygiene/resource
 refinement, broader calculus coverage, independent adapter review, and a
 default-certification enablement gate.
 The supplied substitution checker establishes equality of instances, not MGU

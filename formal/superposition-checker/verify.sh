@@ -4,17 +4,18 @@ set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 source "$ROOT/formal/superposition-checker/tools.sh"
 formal_tools_setup
+TOOLCHAIN_FILE="${VERUS_TOOLCHAIN_FILE:-$(dirname "$0")/verus-toolchain.json}"
 
 if [[ -n "${VERUS:-}" ]]; then
   VERUS_BIN="$VERUS"
 else
-  VERUS_VERSION="$(mrs_tools verus-pin-field "$(dirname "$0")/verus-toolchain.json" verus)"
+  VERUS_VERSION="$(mrs_tools verus-pin-field "$TOOLCHAIN_FILE" verus)"
   VERUS_BIN="${VERUS_INSTALL_DIR:-$HOME/.local/opt/mrs-verus}/$VERUS_VERSION/verus"
 fi
 
 TOOLCHAIN_HOME="${RUSTUP_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/mrs-verus/rustup}"
 export RUSTUP_HOME="$TOOLCHAIN_HOME"
-export RUSTUP_TOOLCHAIN="$(mrs_tools verus-pin-field "$(dirname "$0")/verus-toolchain.json" rust_toolchain)"
+export RUSTUP_TOOLCHAIN="$(mrs_tools verus-pin-field "$TOOLCHAIN_FILE" rust_toolchain)"
 CORE_SMT_RLIMIT=30
 detect_available_threads() {
   local count
@@ -77,7 +78,7 @@ if [[ -n "${VERUS_LOG:-}" ]]; then
 fi
 
 run_check "$VERUS_BIN" --version
-run_check mrs_tools verus-check-version "$(dirname "$0")/verus-toolchain.json" "$VERUS_BIN"
+run_check mrs_tools verus-check-version "$TOOLCHAIN_FILE" "$VERUS_BIN"
 run_check mrs_tools audit-verus-source --source-dir "$(dirname "$0")"
 run_check mrs_tools validate-json "$(dirname "$0")/supported-rules.json"
 run_check "$VERUS_BIN" --no-cheating --triggers-mode silent --num-threads "$VERUS_THREADS" \
@@ -90,6 +91,6 @@ run_check "$VERUS_BIN" --no-cheating --triggers-mode silent --num-threads "$VERU
 run_check "$VERUS_BIN" --no-cheating --triggers-mode silent --num-threads "$VERUS_THREADS" \
   "$(dirname "$0")/variable_superposition.rs"
 run_check mrs_tools verus-runtime-check "$VERUS_BIN" \
-  "$(dirname "$0")/first_order_core.rs"
+  "$(dirname "$0")/first_order_core.rs" --manifest "$TOOLCHAIN_FILE"
 run_check mrs_tools verus-mutation-check "$VERUS_BIN" \
   "$(dirname "$0")/first_order_core.rs"

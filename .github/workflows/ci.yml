@@ -39,30 +39,63 @@ jobs:
           crates/mrs-bench/check_canary_drift.sh
           crates/mrs-bench/epr_ab_sweep.sh crates/mrs-bench/prephase/ab.sh
           formal/superposition-checker/install-verus.sh
+          formal/superposition-checker/resolve-verus-release.sh
           formal/superposition-checker/verify.sh
           formal/superposition-checker/build-runtime.sh
           formal/superposition-checker/tools.sh
       - name: EPS portfolio worker contract
         run: bash crates/mrs-bench/test_eps_portfolio_workers.sh
 
-  formal-superposition-checker:
+  resolve-verus-release:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
       - uses: dtolnay/rust-toolchain@1.100.0
+      - name: Build Verus release resolver
+        run: cargo build -p mrs-bench --bin mrs_tools
+      - name: Resolve newest usable Verus rolling release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MRS_TOOLS_BIN: ${{ github.workspace }}/target/debug/mrs_tools
+        run: >-
+          formal/superposition-checker/resolve-verus-release.sh
+          "${RUNNER_TEMP}/verus-toolchain.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verus-toolchain-manifest
+          path: ${{ runner.temp }}/verus-toolchain.json
+          if-no-files-found: error
+          retention-days: 1
+
+  formal-superposition-checker:
+    runs-on: ubuntu-24.04
+    needs: resolve-verus-release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/download-artifact@v4
+        with:
+          name: verus-toolchain-manifest
+          path: ${{ runner.temp }}/verus-toolchain
+      - uses: dtolnay/rust-toolchain@1.100.0
       - name: Build shared Rust tools
         run: cargo build -p mrs-bench --bin mrs_tools
-      - name: Install pinned Verus toolchain
+      - name: Install resolved Verus rolling release
         env:
           VERUS_INSTALL_DIR: ${{ runner.temp }}/mrs-verus
+          VERUS_TOOLCHAIN_FILE: ${{ runner.temp }}/verus-toolchain/verus-toolchain.json
           RUSTUP_HOME: ${{ runner.temp }}/mrs-verus-rustup
           MRS_TOOLS_BIN: ${{ github.workspace }}/target/debug/mrs_tools
         run: formal/superposition-checker/install-verus.sh
       - name: Verify superposition checker specifications and executable refinements
         env:
           VERUS_INSTALL_DIR: ${{ runner.temp }}/mrs-verus
+          VERUS_TOOLCHAIN_FILE: ${{ runner.temp }}/verus-toolchain/verus-toolchain.json
           RUSTUP_HOME: ${{ runner.temp }}/mrs-verus-rustup
           MRS_TOOLS_BIN: ${{ github.workspace }}/target/debug/mrs_tools
           VERUS_LOG: ${{ runner.temp }}/superposition-verus.log
@@ -70,17 +103,20 @@ jobs:
         run: formal/superposition-checker/verify.sh
       - name: Audit formal claim ledger and generated evidence
         run: target/debug/mrs_tools audit-formal-claims
-      - name: Upload pinned Verus evidence
+      - name: Upload Verus verification evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: superposition-verus-evidence
-          path: ${{ runner.temp }}/superposition-verus.log
+          path: |
+            ${{ runner.temp }}/superposition-verus.log
+            ${{ runner.temp }}/verus-toolchain/verus-toolchain.json
           if-no-files-found: ignore
 
   formal-runtime-independent-runners:
     name: Verus runtime build (${{ matrix.replica }})
     runs-on: ubuntu-24.04
+    needs: resolve-verus-release
     strategy:
       fail-fast: false
       matrix:
@@ -89,22 +125,28 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+      - uses: actions/download-artifact@v4
+        with:
+          name: verus-toolchain-manifest
+          path: ${{ runner.temp }}/verus-toolchain
       - uses: dtolnay/rust-toolchain@1.100.0
       - name: Build shared Rust tools
         run: cargo build -p mrs-bench --bin mrs_tools
-      - name: Install pinned Verus toolchain
+      - name: Install resolved Verus rolling release
         env:
           VERUS_INSTALL_DIR: ${{ runner.temp }}/mrs-verus
+          VERUS_TOOLCHAIN_FILE: ${{ runner.temp }}/verus-toolchain/verus-toolchain.json
           RUSTUP_HOME: ${{ runner.temp }}/mrs-verus-rustup
           MRS_TOOLS_BIN: ${{ github.workspace }}/target/debug/mrs_tools
         run: formal/superposition-checker/install-verus.sh
       - name: Build verified runtime
         env:
           VERUS_INSTALL_DIR: ${{ runner.temp }}/mrs-verus
+          VERUS_TOOLCHAIN_FILE: ${{ runner.temp }}/verus-toolchain/verus-toolchain.json
           RUSTUP_HOME: ${{ runner.temp }}/mrs-verus-rustup
           MRS_TOOLS_BIN: ${{ github.workspace }}/target/debug/mrs_tools
         run: |
-          verus_version="$(target/debug/mrs_tools verus-pin-field formal/superposition-checker/verus-toolchain.json verus)"
+          verus_version="$(target/debug/mrs_tools verus-pin-field "${VERUS_TOOLCHAIN_FILE}" verus)"
           VERUS="${RUNNER_TEMP}/mrs-verus/${verus_version}/verus" \
             formal/superposition-checker/build-runtime.sh "${RUNNER_TEMP}/superposition-checker"
       - uses: actions/upload-artifact@v4
