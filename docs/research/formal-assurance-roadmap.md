@@ -117,8 +117,12 @@ initial carrier repair.
   - [x] File-mode runtime slice: preparation captures each resolved include's
     source text, path and selection; self-check consumes those snapshots and the
     original main input buffer. This is ordinary Rust behavior, not a verified
-    parser/refinement, and the stdin include path remains separate. See the
+    parser/refinement. See the
     [input-closure snapshot audit](../reports/audits/main-source-snapshot-2026-11-22.md).
+  - [x] Rooted-stdin runtime slice: preparation now uses `--include-root` for
+    include resolution, captures the virtual `stdin.p` closure, and sends those
+    snapshots to strict self-check. This remains trusted Rust, not a parser or
+    byte-to-clause refinement; see the same audit.
 - [ ] Define a small untyped CNF byte grammar and its denotation. Prove bounded
   token spans, identifier classification, variables, polarity, equality, arity
   and complete clause conversion; reject every unsupported construct explicitly.

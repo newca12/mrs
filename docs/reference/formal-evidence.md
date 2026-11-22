@@ -120,24 +120,24 @@ This is a current evidence index, not a proof artifact or self-authenticating at
   - `/checker_status = "verified_decoded_ir_not_end_to_end_tptp"`
   - `/limits/tptp_bridge_verified = false`
   - `/limits/include_resolver_verified = false`
-- **Open evidence:** File-mode self-check now consumes the captured main/include closure at runtime, but this does not establish its meaning; stdin include handling remains separate.
+- **Open evidence:** File-mode and rooted-stdin self-check now consume the captured main/include closure at runtime, but this does not establish its meaning.
 - **Open evidence:** Prove a bounded supported byte grammar, token spans, AST/clause conversion, and symbol/variable identity correspondence.
 - **Open evidence:** Establish a verified fail-closed contract for include races, source-name binding, arity consistency, and unsupported syntax.
 
-### file-mode-main-source-snapshot — File-mode self-check consumes the prepared selected input closure
+### prepared-input-closure-snapshot — Self-check consumes the prepared selected input closure
 
 - **Status:** implemented/pending verification
-- **Scope:** For file-mode candidate checking with includes, preparation captures the original main text plus each selected include's resolved path, selection list, and source text; the isolated strict checker consumes those snapshots instead of reopening the files.
+- **Scope:** For file-mode and rooted-stdin candidate checking with includes, preparation captures the original main text plus each selected include's resolved path, selection list, and source text; the isolated strict checker consumes those snapshots instead of reopening the included files.
 - **Trust boundary:** Snapshot capture, serialization, path identity, and TPTP parsing/lowering are trusted Rust behavior. This runtime closure handoff does not establish a formal input refinement or a verified aggregate memory bound.
-- **Dispatch:** runtime_file_closure_snapshot — The private checker consumes the source/selection snapshots captured by the same preparation pass that lowered the clauses.
+- **Dispatch:** runtime_input_closure_snapshot — The private checker consumes file-mode or rooted-stdin source/selection snapshots captured by the same preparation pass that lowered the clauses.
 - **Sources:** `src/pipeline.rs::prepare_until_with_include_snapshots`, `src/include.rs::resolve_and_lower_with_snapshot_until`, `src/coordinator.rs::verify_candidate_in_process`, `crates/mrs-proover/src/strict.rs::verify_text_with_include_snapshots`, `crates/mrs-proover/src/load.rs::load_text_with_include_snapshots`, `crates/mrs-proover/src/strict.rs::input_identity`
 - **Gate evidence:** `pinned-verus-pilot-retirement-4core-2026-11-22` (scope_only)
-- **Corpus evidence:** not_applicable — no corpus; The regression is a synthetic temporary-directory race test; no archived corpus establishes immutable problem-closure semantics.
+- **Corpus evidence:** not_applicable — no corpus; These are synthetic temporary-directory and CLI regressions; no archived corpus establishes immutable problem-closure semantics.
 - **Support-manifest assertions:**
   - `/checker_status = "verified_decoded_ir_not_end_to_end_tptp"`
   - `/limits/tptp_bridge_verified = false`
   - `/limits/include_resolver_verified = false`
-- **Limitation:** The snapshot route is file-mode only; stdin include handling and filesystem authenticity remain trusted boundaries.
+- **Limitation:** Stdin snapshot checking requires --include-root; path selection, initial reads and filesystem authenticity remain trusted boundaries.
 - **Open evidence:** No formal parser, AST/lowering, symbol-identity, or byte-to-clause refinement is established by this runtime snapshot implementation.
 - **Open evidence:** Add explicit resource accounting for source/AST/bridge memory and a verified selected-include/byte grammar contract.
 

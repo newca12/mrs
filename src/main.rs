@@ -680,9 +680,10 @@ fn run() {
     let prepared = match pipeline::prepare_until_with_include_snapshots(
         &problem,
         Some(&path),
+        include_root.as_deref(),
         input_bytes,
         preparation_deadline,
-        self_check && path != "-",
+        self_check,
     ) {
         Ok(prepared) => prepared,
         Err(_) => {

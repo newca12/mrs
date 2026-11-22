@@ -202,7 +202,7 @@ formal grounding/closure completeness is not implemented.
 | Boundary | Current status / consequence |
 |---|---|
 | Original TPTP bytes → AST | Winnow/parser behavior is tested, not verified. Broad parser dialect support is not semantic support. |
-| Include paths/selections/roles | File-mode self-check now reuses the main input buffer and selected include-source snapshots captured during preparation, including paths/selections. Snapshot capture and file resolution remain trusted Rust; no verified selected-closure semantics or byte-to-clause refinement exists, and the stdin include path is separate. |
+| Include paths/selections/roles | File-mode and stdin-with-`--include-root` self-check now reuse the main input buffer and selected include-source snapshots captured during preparation, including paths/selections. Snapshot capture and file resolution remain trusted Rust; no verified selected-closure semantics or byte-to-clause refinement exists. |
 | AST → clauses / fresh symbols | Trusted lowering, type/role handling and clausification; normal strict replay checks supported transformations, but Verus does not cover the full FOF ancestry. |
 | TPTP → formal IR/certificates | Trusted canonicalization, symbol assignment, alpha/equality/order normalization and certificate discovery. Formal acceptance applies to the resulting IR, not automatically to the original TPTP claim. |
 | Executable/evidence identity | Explicit artifact hash, adjacent manifest/evidence checks and private executable byte snapshot on the formal bridge; metadata is trusted build evidence, not cryptographic proof that a verifier/compiler produced the binary. |

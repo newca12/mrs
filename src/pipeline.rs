@@ -48,8 +48,9 @@ pub struct PreparationTimings {
 
 /// Lower and clausify an already-parsed problem.
 ///
-/// `problem_path` is used only to resolve `%include` directives; pass `None` for
-/// stdin input, which cannot include anything.
+/// `problem_path` is used only to resolve `%include` directives; pass `None` to
+/// disable include resolution. The CLI uses a virtual stdin path and explicit
+/// include root when it needs to resolve includes from stdin.
 #[allow(dead_code)] // public library compatibility API; CLI uses prepare_until
 pub fn prepare(
     problem: &TPTPProblem<'_>,
@@ -69,7 +70,7 @@ pub fn prepare_until(
     input_bytes: Option<u64>,
     deadline: Option<Instant>,
 ) -> Result<Prepared, PreparationTimeout> {
-    prepare_until_with_include_snapshots(problem, problem_path, input_bytes, deadline, false)
+    prepare_until_with_include_snapshots(problem, problem_path, None, input_bytes, deadline, false)
 }
 
 /// Prepare the problem and optionally retain the exact include sources and
@@ -77,6 +78,7 @@ pub fn prepare_until(
 pub fn prepare_until_with_include_snapshots(
     problem: &TPTPProblem<'_>,
     problem_path: Option<&str>,
+    include_root: Option<&Path>,
     input_bytes: Option<u64>,
     deadline: Option<Instant>,
     capture_include_snapshots: bool,
@@ -117,15 +119,32 @@ pub fn prepare_until_with_include_snapshots(
     let include_error = if !problem.includes.is_empty()
         && let Some(path) = problem_path
     {
-        let base_dir = Path::new(path).parent().unwrap_or(Path::new("."));
+        let (base_dir, main_source_path, capture_snapshots) = if path == "-" {
+            let base_dir = include_root.unwrap_or(Path::new("."));
+            let main_source_path = include_root
+                .map(|root| root.join("stdin.p"))
+                .unwrap_or_else(|| PathBuf::from("stdin.p"));
+            (
+                base_dir,
+                main_source_path,
+                capture_include_snapshots && include_root.is_some(),
+            )
+        } else {
+            let main_source_path = Path::new(path);
+            (
+                main_source_path.parent().unwrap_or(Path::new(".")),
+                main_source_path.to_path_buf(),
+                capture_include_snapshots,
+            )
+        };
         let tptp_root: Option<PathBuf> = std::env::var("TPTP").ok().map(PathBuf::from);
         // Keep the established behavior of searching the resolvable top-level
         // formulas after an include failure, but surface that the view is partial.
-        let resolution = if capture_include_snapshots && path != "-" {
+        let resolution = if capture_snapshots {
             crate::include::resolve_and_lower_with_snapshot_until(
                 problem,
                 &mut lowered,
-                Path::new(path),
+                &main_source_path,
                 base_dir,
                 tptp_root.as_deref(),
                 &mut include_source_snapshots,
@@ -289,9 +308,15 @@ mod tests {
         let main_path = directory.path().join("problem.p");
         let main_path = main_path.to_string_lossy();
 
-        let prepared =
-            prepare_until_with_include_snapshots(&problem, Some(&main_path), None, None, true)
-                .unwrap();
+        let prepared = prepare_until_with_include_snapshots(
+            &problem,
+            Some(&main_path),
+            None,
+            None,
+            None,
+            true,
+        )
+        .unwrap();
 
         assert_eq!(prepared.include_source_snapshots.len(), 1);
         assert_eq!(
@@ -301,6 +326,36 @@ mod tests {
         assert_eq!(
             prepared.include_source_snapshots[0].selection,
             Some(vec!["wanted".to_owned()])
+        );
+        assert_eq!(prepared.include_source_snapshots[0].source, include_source);
+        assert_eq!(prepared.lowered.cnf_clauses.len(), 1);
+    }
+
+    #[test]
+    fn stdin_preparation_uses_include_root_for_resolution_and_snapshot_identity() {
+        let directory = tempfile::tempdir().unwrap();
+        let include_source = "cnf(wanted,axiom,p). cnf(unselected,axiom,q).\n";
+        std::fs::write(directory.path().join("selected.ax"), include_source).unwrap();
+        let problem = mrs_tptp::parse_tptp("include('selected.ax',[wanted]).").unwrap();
+
+        let prepared = prepare_until_with_include_snapshots(
+            &problem,
+            Some("-"),
+            Some(directory.path()),
+            None,
+            None,
+            true,
+        )
+        .unwrap();
+
+        assert_eq!(prepared.include_source_snapshots.len(), 1);
+        assert_eq!(
+            prepared.include_source_snapshots[0].including_path,
+            directory.path().join("stdin.p")
+        );
+        assert_eq!(
+            prepared.include_source_snapshots[0].resolved_path,
+            directory.path().join("selected.ax")
         );
         assert_eq!(prepared.include_source_snapshots[0].source, include_source);
         assert_eq!(prepared.lowered.cnf_clauses.len(), 1);
