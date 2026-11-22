@@ -19063,6 +19063,8 @@ fn wire_tokenizer_boundary_regression() -> bool {
 }
 
 const MAX_CNF_IDENTIFIER_BYTES: usize = 64;
+const MAX_CNF_SOURCE_BYTES: usize = 4 * 1024 * 1024;
+const MAX_CNF_TOKENS: usize = 100_000;
 
 /// TPTP-style unquoted identifier class for a restricted CNF byte grammar.
 /// This scanner is a standalone refinement pilot; the host parser does not call it.
@@ -19186,6 +19188,502 @@ fn classify_cnf_identifier_span(
         return None;
     }
     Some(class)
+}
+
+/// Lexical token kinds for the intentionally small, untyped CNF input grammar.
+/// Names retain their exact source spans; this lexer does not assign IR IDs.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum CnfTokenKind {
+    LowerWord,
+    UpperWord,
+    OpenParen,
+    CloseParen,
+    Comma,
+    Dot,
+    Disjunction,
+    Negation,
+    Equality,
+    Inequality,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct CnfToken {
+    kind: CnfTokenKind,
+    start: usize,
+    end: usize,
+}
+
+spec fn cnf_ascii_whitespace(byte: u8) -> bool {
+    byte == 32 || byte == 9 || byte == 10 || byte == 11 || byte == 12 || byte == 13
+}
+
+spec fn cnf_line_end(byte: u8) -> bool {
+    byte == 10 || byte == 13
+}
+
+fn cnf_ascii_whitespace_byte(byte: u8) -> (answer: bool)
+    ensures answer == cnf_ascii_whitespace(byte)
+{
+    byte == 32 || byte == 9 || byte == 10 || byte == 11 || byte == 12 || byte == 13
+}
+
+fn cnf_line_end_byte(byte: u8) -> (answer: bool)
+    ensures answer == cnf_line_end(byte)
+{
+    byte == 10 || byte == 13
+}
+
+spec fn cnf_trivia_next(comment_open: bool, byte: u8) -> bool {
+    if comment_open {
+        !cnf_line_end(byte)
+    } else {
+        byte == 37
+    }
+}
+
+fn cnf_trivia_next_byte(comment_open: bool, byte: u8) -> (next: bool)
+    ensures next == cnf_trivia_next(comment_open, byte)
+{
+    if comment_open {
+        !cnf_line_end_byte(byte)
+    } else {
+        byte == 37
+    }
+}
+
+/// Deterministic trivia automaton. It consumes ASCII whitespace and `%` line
+/// comments; `Some(state)` means every byte in the range was trivia and `state`
+/// records whether EOF currently falls inside a comment.
+spec fn cnf_trivia_after(
+    bytes: Seq<u8>,
+    start: int,
+    end: int,
+    comment_open: bool,
+) -> Option<bool>
+    recommends 0 <= start <= end <= bytes.len()
+    decreases end - start
+{
+    if start < end {
+        let byte = bytes[start];
+        if comment_open || cnf_ascii_whitespace(byte) || byte == 37 {
+            cnf_trivia_after(
+                bytes, start + 1, end, cnf_trivia_next(comment_open, byte),
+            )
+        } else {
+            None
+        }
+    } else {
+        Some(comment_open)
+    }
+}
+
+spec fn cnf_trivia_after_range(
+    bytes: Seq<u8>,
+    start: int,
+    end: int,
+    comment_open: bool,
+) -> Option<bool> {
+    if 0 <= start && start <= end && end <= bytes.len() {
+        cnf_trivia_after(bytes, start, end, comment_open)
+    } else {
+        None
+    }
+}
+
+spec fn cnf_trivia_bytes(bytes: Seq<u8>, start: int, end: int) -> bool {
+    cnf_trivia_after_range(bytes, start, end, false).is_some()
+}
+
+spec fn cnf_trivia_closed(bytes: Seq<u8>, start: int, end: int) -> bool {
+    cnf_trivia_after_range(bytes, start, end, false) == Some(false)
+}
+
+spec fn cnf_prefix_gap_start(tokens: Seq<CnfToken>) -> int {
+    if tokens.len() == 0 {
+        0
+    } else {
+        tokens[(tokens.len() - 1) as int].end as int
+    }
+}
+
+spec fn cnf_token_span_matches(bytes: Seq<u8>, token: CnfToken) -> bool {
+    let start = token.start as int;
+    let end = token.end as int;
+    if 0 <= start && start < end && end <= bytes.len() {
+        match token.kind {
+            CnfTokenKind::LowerWord => cnf_identifier_span_valid(
+                bytes, start, end, CnfIdentifierClass::LowerWord,
+            ),
+            CnfTokenKind::UpperWord => cnf_identifier_span_valid(
+                bytes, start, end, CnfIdentifierClass::UpperWord,
+            ),
+            CnfTokenKind::OpenParen => end - start == 1 && bytes[start] == 40,
+            CnfTokenKind::CloseParen => end - start == 1 && bytes[start] == 41,
+            CnfTokenKind::Comma => end - start == 1 && bytes[start] == 44,
+            CnfTokenKind::Dot => end - start == 1 && bytes[start] == 46,
+            CnfTokenKind::Disjunction => end - start == 1 && bytes[start] == 124,
+            CnfTokenKind::Negation => end - start == 1 && bytes[start] == 126,
+            CnfTokenKind::Equality => end - start == 1 && bytes[start] == 61,
+            CnfTokenKind::Inequality => {
+                end - start == 2 && bytes[start] == 33 && bytes[start + 1] == 61
+            },
+        }
+    } else {
+        false
+    }
+}
+
+/// Prefix invariant at a token boundary: every emitted token is exact,
+/// ordered, and separated only by closed trivia. The cursor is the end of the
+/// last token (or zero before the first token).
+spec fn cnf_tokens_prefix(bytes: Seq<u8>, tokens: Seq<CnfToken>, cursor: int) -> bool
+    decreases tokens.len()
+{
+    if tokens.len() == 0 {
+        cursor == 0
+    } else {
+        let prefix = tokens.subrange(0, (tokens.len() - 1) as int);
+        let last = tokens[(tokens.len() - 1) as int];
+        &&& tokens.len() <= MAX_CNF_TOKENS as nat
+        &&& (last.end as int) == cursor
+        &&& cnf_tokens_prefix(bytes, prefix, cnf_prefix_gap_start(prefix))
+        &&& cnf_token_span_matches(bytes, last)
+        &&& cnf_trivia_closed(bytes, cnf_prefix_gap_start(prefix), last.start as int)
+    }
+}
+
+proof fn lemma_cnf_tokens_prefix_gap_start(
+    bytes: Seq<u8>,
+    tokens: Seq<CnfToken>,
+    cursor: int,
+)
+    requires cnf_tokens_prefix(bytes, tokens, cursor)
+    ensures cnf_prefix_gap_start(tokens) == cursor
+{
+    reveal(cnf_tokens_prefix);
+    if tokens.len() == 0 {
+        assert(cursor == 0);
+    } else {
+        assert(tokens[(tokens.len() - 1) as int].end as int == cursor);
+    }
+}
+
+/// The returned spans form an exact lexical cover: all gaps are whitespace or
+/// comments, and each token span has the declared byte-level shape.
+spec fn cnf_token_sequence_span_correspondence(
+    bytes: Seq<u8>,
+    tokens: Seq<CnfToken>,
+) -> bool {
+    &&& cnf_tokens_prefix(bytes, tokens, cnf_prefix_gap_start(tokens))
+    &&& cnf_trivia_bytes(bytes, cnf_prefix_gap_start(tokens), bytes.len() as int)
+}
+
+proof fn lemma_cnf_trivia_after_append(
+    bytes: Seq<u8>,
+    start: int,
+    end: int,
+    initial_comment_open: bool,
+    comment_open: bool,
+    byte: u8,
+)
+    requires
+        0 <= start <= end,
+        end < bytes.len(),
+        bytes[end] == byte,
+        cnf_trivia_after(bytes, start, end, initial_comment_open) == Some(comment_open),
+        cnf_ascii_whitespace(byte) || byte == 37 || comment_open,
+    ensures cnf_trivia_after(bytes, start, end + 1, initial_comment_open)
+        == Some(cnf_trivia_next(comment_open, byte))
+    decreases end - start
+{
+    if start == end {
+        assert(comment_open == initial_comment_open);
+        assert(cnf_trivia_after(bytes, start, end + 1, initial_comment_open)
+            == Some(cnf_trivia_next(initial_comment_open, byte)));
+    } else {
+        let first = bytes[start];
+        let next_comment_open = cnf_trivia_next(initial_comment_open, first);
+        if initial_comment_open || cnf_ascii_whitespace(first) || first == 37 {
+            assert(cnf_trivia_after(bytes, start, end, initial_comment_open)
+                == cnf_trivia_after(bytes, start + 1, end, next_comment_open));
+            lemma_cnf_trivia_after_append(
+                bytes, start + 1, end, next_comment_open, comment_open, byte,
+            );
+            assert(cnf_trivia_after(bytes, start, end + 1, initial_comment_open)
+                == cnf_trivia_after(bytes, start + 1, end + 1, next_comment_open));
+        } else {
+            assert(cnf_trivia_after(bytes, start, end, initial_comment_open) == None);
+            assert(false);
+        }
+    }
+}
+
+proof fn lemma_cnf_token_prefix_push(
+    bytes: Seq<u8>,
+    old_tokens: Seq<CnfToken>,
+    old_cursor: int,
+    token_start: int,
+    token: CnfToken,
+)
+    requires
+        cnf_tokens_prefix(bytes, old_tokens, old_cursor),
+        old_tokens.len() < MAX_CNF_TOKENS as nat,
+        cnf_trivia_closed(bytes, old_cursor, token_start),
+        (token.start as int) == token_start,
+        cnf_token_span_matches(bytes, token),
+    ensures cnf_tokens_prefix(bytes, old_tokens.push(token), token.end as int)
+{
+    let new_tokens = old_tokens.push(token);
+    lemma_cnf_tokens_prefix_gap_start(bytes, old_tokens, old_cursor);
+    assert(new_tokens.subrange(0, (new_tokens.len() - 1) as int) =~= old_tokens);
+    assert(cnf_tokens_prefix(
+        bytes,
+        new_tokens,
+        token.end as int,
+    )) by {
+        reveal(cnf_tokens_prefix);
+        assert(new_tokens.len() > 0);
+        assert(new_tokens[(new_tokens.len() - 1) as int] == token);
+        assert(cnf_prefix_gap_start(old_tokens) == old_cursor);
+        assert(cnf_tokens_prefix(bytes, old_tokens, cnf_prefix_gap_start(old_tokens)));
+    }
+}
+
+/// Consume only whitespace and `%` line-comment bytes from `start`. If the
+/// result is before EOF, it is the start of a token and no comment is open.
+fn skip_cnf_trivia(
+    bytes: &Vec<u8>,
+    start: usize,
+) -> (result: (usize, bool))
+    requires start <= bytes.len()
+    ensures
+        start <= result.0 <= bytes.len(),
+        cnf_trivia_bytes(bytes@, start as int, result.0 as int),
+        cnf_trivia_after_range(bytes@, start as int, result.0 as int, false) == Some(result.1),
+        result.0 < bytes.len() ==> !result.1,
+{
+    let mut cursor = start;
+    let mut comment_open = false;
+    while cursor < bytes.len()
+        && (cnf_ascii_whitespace_byte(bytes[cursor]) || bytes[cursor] == 37 || comment_open)
+        invariant
+            start <= cursor <= bytes.len(),
+            cnf_trivia_after_range(
+                bytes@, start as int, cursor as int, false,
+            ) == Some(comment_open),
+        decreases bytes.len() - cursor
+    {
+        let byte = bytes[cursor];
+        proof {
+            lemma_cnf_trivia_after_append(
+                bytes@, start as int, cursor as int, false, comment_open, byte,
+            );
+        }
+        comment_open = cnf_trivia_next_byte(comment_open, byte);
+        cursor += 1;
+    }
+    if cursor < bytes.len() {
+        assert(!comment_open);
+    }
+    (cursor, comment_open)
+}
+
+/// Tokenize a bounded ASCII clause-oriented CNF vocabulary while retaining
+/// exact source spans. Quoted names, dollar words, numbers, annotations beyond
+/// the listed punctuation, and non-ASCII token bytes are rejected. This function
+/// is a standalone F2 refinement and is not called by the TPTP parser or bridge.
+fn tokenize_bounded_cnf(bytes: &Vec<u8>) -> (tokens: Option<Vec<CnfToken>>)
+    ensures
+        tokens.is_some() ==> bytes.len() <= MAX_CNF_SOURCE_BYTES,
+        tokens.is_some() ==> tokens.unwrap()@.len() <= MAX_CNF_TOKENS,
+        tokens.is_some() ==> cnf_token_sequence_span_correspondence(
+            bytes@, tokens.unwrap()@,
+        ),
+{
+    if bytes.len() > MAX_CNF_SOURCE_BYTES { return None; }
+    proof { assert(bytes.len() <= MAX_CNF_SOURCE_BYTES); }
+    let mut tokens: Vec<CnfToken> = Vec::new();
+    let mut cursor: usize = 0;
+    while cursor < bytes.len()
+        invariant
+            cursor <= bytes.len(),
+            bytes.len() <= MAX_CNF_SOURCE_BYTES,
+            tokens@.len() <= MAX_CNF_TOKENS,
+            cnf_tokens_prefix(bytes@, tokens@, cursor as int),
+        decreases bytes.len() - cursor
+    {
+        let (token_start, comment_open) = skip_cnf_trivia(bytes, cursor);
+        if token_start == bytes.len() {
+            proof {
+                lemma_cnf_tokens_prefix_gap_start(bytes@, tokens@, cursor as int);
+                assert(cnf_prefix_gap_start(tokens@) == cursor as int);
+                assert(cnf_trivia_bytes(
+                    bytes@, cursor as int, token_start as int,
+                ));
+                assert(cnf_trivia_bytes(
+                    bytes@, cnf_prefix_gap_start(tokens@), bytes@.len() as int,
+                ));
+                assert(cnf_token_sequence_span_correspondence(bytes@, tokens@));
+            }
+            return Some(tokens);
+        }
+        assert(token_start < bytes.len());
+        assert(!comment_open);
+        if tokens.len() >= MAX_CNF_TOKENS { return None; }
+        let start = token_start;
+        let byte = bytes[start];
+        if cnf_identifier_start_class_byte(byte).is_some() {
+            let mut end = start + 1;
+            while end < bytes.len() && cnf_identifier_continue_byte(bytes[end])
+                invariant
+                    start < end <= bytes.len(),
+                    end - start <= MAX_CNF_IDENTIFIER_BYTES,
+                decreases bytes.len() - end
+            {
+                if end - start >= MAX_CNF_IDENTIFIER_BYTES { return None; }
+                end += 1;
+            }
+            let Some(class) = classify_cnf_identifier_span(bytes, start, end) else {
+                return None;
+            };
+            let kind = match class {
+                CnfIdentifierClass::LowerWord => CnfTokenKind::LowerWord,
+                CnfIdentifierClass::UpperWord => CnfTokenKind::UpperWord,
+            };
+            let token = CnfToken { kind, start, end };
+            proof {
+                assert(cnf_trivia_closed(bytes@, cursor as int, start as int)) by {
+                    assert(cnf_trivia_bytes(bytes@, cursor as int, start as int));
+                    assert(!comment_open);
+                }
+                assert(cnf_token_span_matches(bytes@, token));
+                lemma_cnf_token_prefix_push(
+                    bytes@, tokens@, cursor as int, start as int, token,
+                );
+            }
+            tokens.push(token);
+            cursor = end;
+        } else {
+            let (kind, token_end) = match byte {
+                40 => (CnfTokenKind::OpenParen, start + 1),
+                41 => (CnfTokenKind::CloseParen, start + 1),
+                44 => (CnfTokenKind::Comma, start + 1),
+                46 => (CnfTokenKind::Dot, start + 1),
+                124 => (CnfTokenKind::Disjunction, start + 1),
+                126 => (CnfTokenKind::Negation, start + 1),
+                61 => (CnfTokenKind::Equality, start + 1),
+                33 => {
+                    if start + 1 >= bytes.len() { return None; }
+                    if bytes[start + 1] != 61 { return None; }
+                    (CnfTokenKind::Inequality, start + 2)
+                },
+                _ => return None,
+            };
+            let token = CnfToken { kind, start, end: token_end };
+            proof {
+                assert(cnf_trivia_closed(bytes@, cursor as int, start as int)) by {
+                    assert(cnf_trivia_bytes(bytes@, cursor as int, start as int));
+                    assert(!comment_open);
+                }
+                assert(cnf_token_span_matches(bytes@, token));
+                lemma_cnf_token_prefix_push(
+                    bytes@, tokens@, cursor as int, start as int, token,
+                );
+            }
+            tokens.push(token);
+            cursor = token_end;
+        }
+    }
+    proof {
+        assert(cursor == bytes.len());
+        lemma_cnf_tokens_prefix_gap_start(bytes@, tokens@, cursor as int);
+        assert(cnf_prefix_gap_start(tokens@) == cursor as int);
+        assert(cnf_trivia_bytes(
+            bytes@, cnf_prefix_gap_start(tokens@), bytes@.len() as int,
+        ));
+        assert(cnf_token_sequence_span_correspondence(bytes@, tokens@));
+    }
+    Some(tokens)
+}
+
+fn cnf_token_matches(
+    tokens: &Vec<CnfToken>,
+    index: usize,
+    kind: CnfTokenKind,
+    start: usize,
+    end: usize,
+) -> bool {
+    if index >= tokens.len() { return false; }
+    let token = &tokens[index];
+    token.kind == kind && token.start == start && token.end == end
+}
+
+fn bounded_cnf_lexer_examples() -> bool {
+    let sample = vec![
+        112u8, 40, 88, 41, 124, 126, 113, 40, 97, 41, 33, 61, 98, 32, 37, 32, 110,
+        111, 116, 101, 13, 10,
+    ];
+    let Some(tokens) = tokenize_bounded_cnf(&sample) else { return false; };
+    let exact_spans = tokens.len() == 12
+        && cnf_token_matches(&tokens, 0, CnfTokenKind::LowerWord, 0, 1)
+        && cnf_token_matches(&tokens, 1, CnfTokenKind::OpenParen, 1, 2)
+        && cnf_token_matches(&tokens, 2, CnfTokenKind::UpperWord, 2, 3)
+        && cnf_token_matches(&tokens, 3, CnfTokenKind::CloseParen, 3, 4)
+        && cnf_token_matches(&tokens, 4, CnfTokenKind::Disjunction, 4, 5)
+        && cnf_token_matches(&tokens, 5, CnfTokenKind::Negation, 5, 6)
+        && cnf_token_matches(&tokens, 6, CnfTokenKind::LowerWord, 6, 7)
+        && cnf_token_matches(&tokens, 7, CnfTokenKind::OpenParen, 7, 8)
+        && cnf_token_matches(&tokens, 8, CnfTokenKind::LowerWord, 8, 9)
+        && cnf_token_matches(&tokens, 9, CnfTokenKind::CloseParen, 9, 10)
+        && cnf_token_matches(&tokens, 10, CnfTokenKind::Inequality, 10, 12)
+        && cnf_token_matches(&tokens, 11, CnfTokenKind::LowerWord, 12, 13);
+
+    let interleaved_comment = vec![112u8, 37, 32, 99, 111, 109, 109, 101, 110, 116, 10, 40, 88, 41];
+    let interleaved_ok = match tokenize_bounded_cnf(&interleaved_comment) {
+        Some(tokens) => tokens.len() == 4
+            && cnf_token_matches(&tokens, 0, CnfTokenKind::LowerWord, 0, 1)
+            && cnf_token_matches(&tokens, 1, CnfTokenKind::OpenParen, 11, 12)
+            && cnf_token_matches(&tokens, 2, CnfTokenKind::UpperWord, 12, 13)
+            && cnf_token_matches(&tokens, 3, CnfTokenKind::CloseParen, 13, 14),
+        None => false,
+    };
+    let empty_and_comment_only = match tokenize_bounded_cnf(&Vec::new()) {
+        Some(tokens) => tokens.is_empty(),
+        None => false,
+    } && match tokenize_bounded_cnf(&vec![37u8, 32, 99, 111, 109, 109, 101, 110, 116, 32, 116, 111, 32, 69, 79, 70]) {
+        Some(tokens) => tokens.is_empty(),
+        None => false,
+    };
+
+    let bad_punctuation = tokenize_bounded_cnf(&vec![33u8]).is_none()
+        && tokenize_bounded_cnf(&vec![33u8, 120]).is_none();
+    let unsupported_bytes = tokenize_bounded_cnf(&vec![36u8, 102, 97, 108, 115, 101]).is_none()
+        && tokenize_bounded_cnf(&vec![39u8, 113, 117, 111, 116, 101, 100, 39]).is_none()
+        && tokenize_bounded_cnf(&vec![255u8]).is_none();
+    let overlong_name = tokenize_bounded_cnf(
+        &vec![97u8; MAX_CNF_IDENTIFIER_BYTES + 1],
+    )
+    .is_none();
+    let source_limit = tokenize_bounded_cnf(
+        &vec![32u8; MAX_CNF_SOURCE_BYTES + 1],
+    )
+    .is_none();
+    let mut excessive_tokens: Vec<u8> = Vec::new();
+    let mut token_count: usize = 0;
+    while token_count <= MAX_CNF_TOKENS
+        invariant
+            token_count <= MAX_CNF_TOKENS + 1,
+            excessive_tokens@.len() == token_count * 2,
+        decreases MAX_CNF_TOKENS + 1 - token_count
+    {
+        excessive_tokens.push(97u8);
+        excessive_tokens.push(32u8);
+        token_count += 1;
+    }
+    let token_limit = tokenize_bounded_cnf(&excessive_tokens).is_none();
+
+    exact_spans && interleaved_ok && empty_and_comment_only && bad_punctuation
+        && unsupported_bytes && overlong_name && source_limit && token_limit
 }
 
 fn bounded_cnf_identifier_examples() -> bool {
@@ -19594,6 +20092,7 @@ fn regression_main<D>() {
     assert!(wire_dispatch_regressions::<D>(), "verified wire-dispatch regression failed");
     assert!(wire_tokenizer_boundary_regression(), "verified wire-tokenizer boundary failed");
     assert!(bounded_cnf_identifier_examples(), "bounded CNF identifier regression failed");
+    assert!(bounded_cnf_lexer_examples(), "bounded CNF lexer regression failed");
     assert!(run_examples::<D>(), "DAG certification regression failed");
     assert!(arbitrary_carrier_runtime_regressions(), "arbitrary carrier regression failed");
 }

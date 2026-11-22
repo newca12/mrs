@@ -11,7 +11,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 | Status | Claims |
 |---|---:|
 | proved + integrated | 2 |
-| proved standalone | 3 |
+| proved standalone | 4 |
 | runtime checked | 1 |
 | implemented/pending verification | 1 |
 | open | 3 |
@@ -25,7 +25,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** Verus/vstd/SMT, Rust/LLVM runtime compilation, syntax-ID assumptions, and the trusted TPTP-to-IR bridge remain in the TCB. This is not a theorem about original TPTP bytes.
 - **Dispatch:** integrated — The bounded executable node dispatcher is used by the whole-DAG certifier whose postcondition states the no-model result.
 - **Sources:** `formal/superposition-checker/first_order_core.rs::Interpretation`, `formal/superposition-checker/first_order_core.rs::Valuation`, `formal/superposition-checker/first_order_core.rs::dag_inputs_unsatisfiable`, `formal/superposition-checker/first_order_core.rs::certify_dag`
-- **Gate evidence:** `pinned-verus-f2-identifier-boundaries-4core-2026-11-22` (formal)
+- **Gate evidence:** `pinned-verus-f2-cnf-lexer-4core-2026-11-22` (formal)
 - **Corpus evidence:** scope_only — `supported-dag-regressions-14`; The theorem is universally quantified over its declared semantics and is not inferred from a finite proof corpus; the corpus is only executable bridge regression evidence.
 - **Support-manifest assertions:**
   - `/checker_status = "verified_decoded_ir_not_end_to_end_tptp"`
@@ -44,7 +44,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** The host bridge still acquires bytes, encodes requests, supervises the process, and handles responses. The complete wire decoder is not claimed fully verified.
 - **Dispatch:** integrated — The verified wire runtime calls the tokenizer and then the bounded token-level command checker.
 - **Sources:** `formal/superposition-checker/first_order_core.rs::wire_tokens_span_correspondence`, `formal/superposition-checker/first_order_core.rs::check_wire_tokens`, `formal/superposition-checker/first_order_core.rs::wire_tokenize`
-- **Gate evidence:** `pinned-verus-f2-identifier-boundaries-4core-2026-11-22` (formal)
+- **Gate evidence:** `pinned-verus-f2-cnf-lexer-4core-2026-11-22` (formal)
 - **Corpus evidence:** not_applicable — no corpus; The token/span theorem is established by Verus obligations and malformed-wire runtime mutations, not by archived TPTP proof inputs.
 - **Support-manifest assertions:**
   - `/limits/wire_structural_decoder_verified = true`
@@ -61,7 +61,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** The comparator and semantic lemma are Verus-checked, but the DAG/wire paths do not dispatch this normalization; host conclusion rewriting remains outside this theorem.
 - **Dispatch:** standalone_not_dispatched — The support manifest explicitly reports no DAG or wire dispatch for this lemma.
 - **Sources:** `formal/superposition-checker/first_order_core.rs::same_clause_permutation_with_work`, `formal/superposition-checker/first_order_core.rs::accepted_exec_clause_permutation_preserves_validity`
-- **Gate evidence:** `pinned-verus-f2-identifier-boundaries-4core-2026-11-22` (formal)
+- **Gate evidence:** `pinned-verus-f2-cnf-lexer-4core-2026-11-22` (formal)
 - **Corpus evidence:** not_applicable — no corpus; This is a universal standalone lemma; the finite bridge corpus does not turn it into executable normalization dispatch.
 - **Support-manifest assertions:**
   - `standalone[literal-permutation-validity].status = "verified_standalone_not_dispatched"`
@@ -97,7 +97,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** This is finite runtime evidence for the adapter and fixtures. It is not a universal proof, a representative competition archive, or end-to-end TPTP-input certification.
 - **Dispatch:** runtime_test_harness — The archived bridge gate runs the ignored corpus test against the compiled Verus runtime and ordinary strict checker.
 - **Sources:** `crates/mrs-proof-kernel/tests/verus_bridge.rs::supported_dag_fixture_corpus_certifies_with_both_checkers`, `crates/mrs-proof-kernel/src/verus.rs::check_tptp_dag`, `formal/superposition-checker/first_order_core.rs::certify_dag`
-- **Gate evidence:** `pinned-verus-f2-identifier-boundaries-4core-2026-11-22` (runtime)
+- **Gate evidence:** `pinned-verus-f2-cnf-lexer-4core-2026-11-22` (runtime)
 - **Corpus evidence:** exact_identity — `supported-dag-regressions-14`; The checker verifies the corpus TSV and every problem/proof member digest; the passed bridge marker establishes that this regression target ran.
 - **Support-manifest assertions:**
   - `/limits/supported_dag_fixture_corpus_entries = 14`
@@ -113,25 +113,25 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Scope:** No formal refinement currently proves that the exact original TPTP bytes and selected include closure have the same meaning as the clauses supplied to the decoded-IR checker.
 - **Trust boundary:** Parsing, include resolution/selection, lowering, symbol assignment, proof discovery, and normalization are trusted host code.
 - **Dispatch:** trusted_host_bridge — The host adapter constructs the formal IR request; no verified input grammar or byte-to-clause refinement is dispatched.
-- **Sources:** `crates/mrs-tptp/src/parser/top.rs::parse_tptp`, `src/include.rs::resolve_and_lower`, `src/lowering.rs::lower_problem`, `crates/mrs-proof-kernel/src/verus.rs::check_tptp_dag`, `src/coordinator.rs::verify_candidate_in_process`, `formal/superposition-checker/first_order_core.rs::classify_cnf_identifier_span`
-- **Gate evidence:** `pinned-verus-pilot-retirement-4core-2026-11-22` (scope_only), `pinned-verus-f2-identifier-boundaries-4core-2026-11-22` (scope_only)
+- **Sources:** `crates/mrs-tptp/src/parser/top.rs::parse_tptp`, `src/include.rs::resolve_and_lower`, `src/lowering.rs::lower_problem`, `crates/mrs-proof-kernel/src/verus.rs::check_tptp_dag`, `src/coordinator.rs::verify_candidate_in_process`, `formal/superposition-checker/first_order_core.rs::classify_cnf_identifier_span`, `formal/superposition-checker/first_order_core.rs::tokenize_bounded_cnf`
+- **Gate evidence:** `pinned-verus-pilot-retirement-4core-2026-11-22` (scope_only), `pinned-verus-f2-identifier-boundaries-4core-2026-11-22` (scope_only), `pinned-verus-f2-cnf-lexer-4core-2026-11-22` (scope_only)
 - **Corpus evidence:** scope_only — `supported-dag-regressions-14`; The corpus is exact and useful for adapter regression, but finite accepted fixtures do not prove parser or input-closure refinement.
 - **Support-manifest assertions:**
   - `/checker_status = "verified_decoded_ir_not_end_to_end_tptp"`
   - `/limits/tptp_bridge_verified = false`
   - `/limits/include_resolver_verified = false`
-- **Open evidence:** A bounded standalone identifier-span classifier is verified but not dispatched; full TPTP tokenization, variable/symbol identity, and clause denotation remain open.
-- **Open evidence:** Prove a bounded supported byte grammar, token spans, AST/clause conversion, and symbol/variable identity correspondence.
+- **Open evidence:** A bounded standalone lexer verifies a restricted lexical token cover but is not dispatched by the TPTP parser or proof bridge; complete TPTP tokenization, variable/symbol identity, and clause denotation remain open.
+- **Open evidence:** Prove annotated CNF parsing, AST/clause conversion, and symbol/variable identity correspondence for the supported byte grammar.
 - **Open evidence:** Establish a verified fail-closed contract for include races, source-name binding, arity consistency, and unsupported syntax.
 
 ### bounded-cnf-identifier-span-classification — Bounded ASCII CNF identifier span classification
 
 - **Status:** proved standalone
 - **Scope:** For an in-memory byte vector and caller-supplied in-bounds span, the verified contract classifies a maximal 1–64-byte ASCII unquoted identifier starting with `a`–`z` as a symbol name or `A`–`Z` as a variable name, with remaining bytes limited to ASCII letters, digits, or underscore. Invalid, empty, overlong, or non-token spans classify as None.
-- **Trust boundary:** The proof starts from an already acquired byte vector and supplied offsets. This helper is not called by the TPTP parser or proof bridge and does not establish a TPTP formula or clause meaning.
-- **Dispatch:** standalone_not_dispatched — The standalone span classifier is exercised by Verus/runtime regressions but is not dispatched by a TPTP tokenizer, parser, or production checker.
+- **Trust boundary:** The proof starts from an already acquired byte vector and supplied offsets. The helper is called only by the standalone bounded lexer, not by the TPTP parser or proof bridge, and it does not establish a TPTP formula or clause meaning.
+- **Dispatch:** standalone_not_dispatched — The span classifier is used only by the standalone bounded lexer and is not dispatched by the TPTP parser, proof bridge, or production checker.
 - **Sources:** `formal/superposition-checker/first_order_core.rs::classify_cnf_identifier_span`, `formal/superposition-checker/first_order_core.rs::cnf_identifier_span_valid`
-- **Gate evidence:** `pinned-verus-f2-identifier-boundaries-4core-2026-11-22` (formal)
+- **Gate evidence:** `pinned-verus-f2-cnf-lexer-4core-2026-11-22` (formal)
 - **Corpus evidence:** not_applicable — no corpus; The claim is a bounded byte-span contract checked by synthetic positive and negative examples, not by an archived TPTP corpus.
 - **Support-manifest assertions:**
   - `standalone[bounded-cnf-identifier-span-classification].status = "verified_standalone_not_dispatched"`
@@ -140,6 +140,27 @@ This is a current evidence index, not a proof artifact or self-authenticating at
   - `/limits/tptp_bridge_verified = false`
 - **Limitation:** This validates a supplied identifier span only; it does not discover tokens, parse annotated CNF, assign symbol IDs, or construct clauses.
 - **Limitation:** Quoted names, dollar words, non-ASCII identifiers, and names longer than 64 bytes are outside the pilot.
+
+### bounded-cnf-lexical-tokenization — Bounded restricted CNF lexical tokenization
+
+- **Status:** proved standalone
+- **Scope:** For an already-acquired byte vector of at most 4 MiB, tokenize_bounded_cnf returns at most 100,000 exact spans covering every supported lower/upper word and clause punctuation byte; all gaps are ASCII whitespace or percent line comments. Words are maximal ASCII letter/digit/underscore identifiers of at most 64 bytes. Unsupported bytes return None.
+- **Trust boundary:** The byte vector is supplied by the caller; acquisition, source identity, TPTP parsing, symbol/variable ID mapping, signature arity checks, token-to-clause conversion, and formula semantics remain outside this standalone lexical theorem.
+- **Dispatch:** standalone_not_dispatched — The Verus/runtime regression calls this scanner directly; the TPTP parser, formal proof bridge, and production certification path do not dispatch it.
+- **Sources:** `formal/superposition-checker/first_order_core.rs::tokenize_bounded_cnf`, `formal/superposition-checker/first_order_core.rs::cnf_token_sequence_span_correspondence`, `formal/superposition-checker/first_order_core.rs::cnf_token_span_matches`, `formal/superposition-checker/first_order_core.rs::cnf_trivia_after`
+- **Gate evidence:** `pinned-verus-f2-cnf-lexer-4core-2026-11-22` (formal)
+- **Corpus evidence:** not_applicable — no corpus; The source/token correspondence is a bounded formal contract with synthetic positive/negative runtime controls, not an archived TPTP corpus claim.
+- **Support-manifest assertions:**
+  - `standalone[bounded-cnf-lexical-tokenization].status = "verified_standalone_not_dispatched"`
+  - `standalone[bounded-cnf-lexical-tokenization].max_source_bytes = 4194304`
+  - `standalone[bounded-cnf-lexical-tokenization].max_tokens = 100000`
+  - `standalone[bounded-cnf-lexical-tokenization].max_identifier_bytes = 64`
+  - `standalone[bounded-cnf-lexical-tokenization].supports_percent_line_comments = true`
+  - `standalone[bounded-cnf-lexical-tokenization].proof_bridge_dispatch = false`
+  - `/limits/bounded_cnf_lexical_tokenizer_verified = true`
+  - `/limits/bounded_cnf_lexical_tokenizer_integrated = false`
+- **Limitation:** The lexer does not parse annotated CNF or construct terms, atoms, literals, or clauses.
+- **Limitation:** Quoted/dollar name tokens, numeric tokens, and non-ASCII token bytes are unsupported; comment contents are discarded as trivia. Symbol/variable identity, arity consistency, and formula denotation are not established.
 
 ### prepared-input-closure-snapshot — Self-check consumes the prepared selected input closure
 
@@ -219,9 +240,19 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Source commit:** `f090237993c0ff6d0a029841b20bb813b9000976` (the exact checked files are separately identity-bound)
 - **Log:** [`docs/results/formal-f2-name-boundaries-2026-11-22/verus-verification.log`](../../docs/results/formal-f2-name-boundaries-2026-11-22/verus-verification.log) — SHA-256 `7bde3295b92accbfc5879a82c985ac7cc3f86848b4f13b36bd26a2e54229dc28`
 - **Source identity file:** [`docs/results/formal-f2-name-boundaries-2026-11-22/source-identities.sha256`](../../docs/results/formal-f2-name-boundaries-2026-11-22/source-identities.sha256) — SHA-256 `41fc680c20b87849fb25cf8f62c8612ef9f107e0ddd87ac486e51619d56a4682`
+- **Checked source paths:** 19
+- **Gate configuration:** CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core); Verus threads: 4; Mutation workers: 4; First-order core SMT rlimit: 30; Runtime-mutation compile timeout: 900 seconds
+- **Qualification:** Historical boundary-complete local full pinned Verus/runtime/bridge/mutation gate for the standalone bounded F2 identifier-span pilot. Its source-identity manifest preserves the exact run snapshot; the ledger cross-checks only the still-identical source subset, with later changes re-bound by subsequent gates. Four physical cores were selected by affinity. The helper is not dispatched by the TPTP parser or production certification path; independent-runner reproduction was not run.
+
+### pinned-verus-f2-cnf-lexer-4core-2026-11-22
+
+- **Result:** passed (pinned_verus_gate)
+- **Source commit:** `2c87ec4eac4de7a922defd2c4ea8d2bef033592c` (the exact checked files are separately identity-bound)
+- **Log:** [`docs/results/formal-f2-cnf-lexer-2026-11-22/verus-verification.log`](../../docs/results/formal-f2-cnf-lexer-2026-11-22/verus-verification.log) — SHA-256 `e584a5dd4b9dbf016b388560608b9d30e9b9db6786c39ce5b60052633b03cd6f`
+- **Source identity file:** [`docs/results/formal-f2-cnf-lexer-2026-11-22/source-identities.sha256`](../../docs/results/formal-f2-cnf-lexer-2026-11-22/source-identities.sha256) — SHA-256 `da459fd891caf5b26317b8556c2efb2312e06d054e2a8c6b85e5b3f30d08a76e`
 - **Checked source paths:** 23
 - **Gate configuration:** CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core); Verus threads: 4; Mutation workers: 4; First-order core SMT rlimit: 30; Runtime-mutation compile timeout: 900 seconds
-- **Qualification:** Boundary-complete local full pinned Verus/runtime/bridge/mutation gate for the standalone bounded F2 identifier-span pilot. The worktree was dirty at the declared parent commit; the source-identity manifest binds the exact checked inputs. Four physical cores were selected by affinity. The helper is not dispatched by the TPTP parser or production certification path; independent-runner reproduction was not run.
+- **Qualification:** Local full pinned Verus/runtime/bridge/mutation gate for the standalone bounded F2 lexical scanner. The worktree was dirty at the declared parent commit; the source-identity manifest binds the exact checked inputs. Four physical cores were selected by affinity. The pinned-version Verus executable was supplied from the local cache after the release URL returned HTTP 404; its version, effective toolchain, and executable SHA are logged. Independent-runner reproduction was not run. The scanner is not dispatched by the TPTP parser or production certification path.
 
 ## Exact corpus identities
 

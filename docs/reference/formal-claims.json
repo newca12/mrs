@@ -3,7 +3,7 @@
   "updated": "2026-11-22",
   "support_manifest": {
     "path": "formal/superposition-checker/supported-rules.json",
-    "sha256": "989382f14a973d70a657b51dc4e107bc43387f7693f994aadf04cc99964d4723"
+    "sha256": "3091600e1fa94820e8632f7cf7a8cf9f3e692bf972f52de082c3eaa52b6c5edc"
   },
   "gates": [
     {
@@ -129,19 +129,15 @@
         "Cargo.lock",
         "crates/mrs-bench/Cargo.toml",
         "crates/mrs-bench/src/tooling.rs",
-        "crates/mrs-bench/src/tooling/formal.rs",
-        "crates/mrs-bench/src/tooling/runtime_mutations.json",
         "crates/mrs-bench/src/bin/mrs_tools.rs",
         "crates/mrs-proof-kernel/Cargo.toml",
         "crates/mrs-proof-kernel/src/verus.rs",
         "crates/mrs-proof-kernel/tests/verus_bridge.rs",
         "crates/mrs-proover/Cargo.toml",
         "crates/mrs-proover/tests/verus_bridge.rs",
-        "formal/superposition-checker/first_order_core.rs",
         "formal/superposition-checker/superposition_checker.rs",
         "formal/superposition-checker/variable_superposition.rs",
         "formal/superposition-checker/target_rigidity.rs",
-        "formal/superposition-checker/supported-rules.json",
         "formal/superposition-checker/verus-toolchain.json",
         "formal/superposition-checker/verify.sh",
         "formal/superposition-checker/tools.sh",
@@ -171,7 +167,71 @@
         "First-order core SMT rlimit: 30",
         "Runtime-mutation compile timeout: 900 seconds"
       ],
-      "qualification": "Boundary-complete local full pinned Verus/runtime/bridge/mutation gate for the standalone bounded F2 identifier-span pilot. The worktree was dirty at the declared parent commit; the source-identity manifest binds the exact checked inputs. Four physical cores were selected by affinity. The helper is not dispatched by the TPTP parser or production certification path; independent-runner reproduction was not run."
+      "qualification": "Historical boundary-complete local full pinned Verus/runtime/bridge/mutation gate for the standalone bounded F2 identifier-span pilot. Its source-identity manifest preserves the exact run snapshot; the ledger cross-checks only the still-identical source subset, with later changes re-bound by subsequent gates. Four physical cores were selected by affinity. The helper is not dispatched by the TPTP parser or production certification path; independent-runner reproduction was not run."
+    },
+    {
+      "id": "pinned-verus-f2-cnf-lexer-4core-2026-11-22",
+      "kind": "pinned_verus_gate",
+      "result": "passed",
+      "source_commit": "2c87ec4eac4de7a922defd2c4ea8d2bef033592c",
+      "log": {
+        "path": "docs/results/formal-f2-cnf-lexer-2026-11-22/verus-verification.log",
+        "sha256": "e584a5dd4b9dbf016b388560608b9d30e9b9db6786c39ce5b60052633b03cd6f"
+      },
+      "source_identity_manifest": {
+        "path": "docs/results/formal-f2-cnf-lexer-2026-11-22/source-identities.sha256",
+        "sha256": "da459fd891caf5b26317b8556c2efb2312e06d054e2a8c6b85e5b3f30d08a76e"
+      },
+      "checked_sources": [
+        "Cargo.toml",
+        "Cargo.lock",
+        "crates/mrs-bench/Cargo.toml",
+        "crates/mrs-bench/src/tooling.rs",
+        "crates/mrs-bench/src/tooling/formal.rs",
+        "crates/mrs-bench/src/tooling/runtime_mutations.json",
+        "crates/mrs-bench/src/bin/mrs_tools.rs",
+        "crates/mrs-proof-kernel/Cargo.toml",
+        "crates/mrs-proof-kernel/src/verus.rs",
+        "crates/mrs-proof-kernel/tests/verus_bridge.rs",
+        "crates/mrs-proover/Cargo.toml",
+        "crates/mrs-proover/tests/verus_bridge.rs",
+        "formal/superposition-checker/first_order_core.rs",
+        "formal/superposition-checker/superposition_checker.rs",
+        "formal/superposition-checker/variable_superposition.rs",
+        "formal/superposition-checker/target_rigidity.rs",
+        "formal/superposition-checker/supported-rules.json",
+        "formal/superposition-checker/verus-toolchain.json",
+        "formal/superposition-checker/verify.sh",
+        "formal/superposition-checker/tools.sh",
+        "formal/superposition-checker/install-verus.sh",
+        "formal/superposition-checker/build-runtime.sh",
+        "formal/superposition-checker/fixtures/supported-dag-corpus.tsv"
+      ],
+      "required_log_markers": [
+        "verification_source_commit=2c87ec4eac4de7a922defd2c4ea8d2bef033592c",
+        "verus_version=0.2026.11.21.cc615f2",
+        "verus_binary_sha256=c2ba0b04a0195bb76c25e340f3bc3eb5691a268056a733965d2fdf107a89d4d0",
+        "verification results:: 607 verified, 0 errors",
+        "available_cpu_threads=4",
+        "verus_num_threads=4",
+        "verus_mutation_workers=4",
+        "formal_bridge_tests=enabled",
+        "mrs_proof_kernel_verus_bridge_tests=passed",
+        "mrs_proover_loaded_job_verus_bridge_tests=passed",
+        "mrs_proover_verus_cli_bridge_tests=passed",
+        "reproducible verified runtime and DAG regressions passed",
+        "mutation rejected at compile: first_order_core_cnf_lexer_accepts_non_equal_inequality",
+        "mutation rejected at compile: first_order_core_cnf_lexer_accepts_unsupported_byte",
+        "mutation gate passed: verifier_negative=59 compiled_runtime=54"
+      ],
+      "resources": [
+        "CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core)",
+        "Verus threads: 4",
+        "Mutation workers: 4",
+        "First-order core SMT rlimit: 30",
+        "Runtime-mutation compile timeout: 900 seconds"
+      ],
+      "qualification": "Local full pinned Verus/runtime/bridge/mutation gate for the standalone bounded F2 lexical scanner. The worktree was dirty at the declared parent commit; the source-identity manifest binds the exact checked inputs. Four physical cores were selected by affinity. The pinned-version Verus executable was supplied from the local cache after the release URL returned HTTP 404; its version, effective toolchain, and executable SHA are logged. Independent-runner reproduction was not run. The scanner is not dispatched by the TPTP parser or production certification path."
     }
   ],
   "corpora": [
@@ -405,7 +465,7 @@
       ],
       "gate_refs": [
         {
-          "gate_id": "pinned-verus-f2-identifier-boundaries-4core-2026-11-22",
+          "gate_id": "pinned-verus-f2-cnf-lexer-4core-2026-11-22",
           "role": "formal"
         }
       ],
@@ -484,7 +544,7 @@
       ],
       "gate_refs": [
         {
-          "gate_id": "pinned-verus-f2-identifier-boundaries-4core-2026-11-22",
+          "gate_id": "pinned-verus-f2-cnf-lexer-4core-2026-11-22",
           "role": "formal"
         }
       ],
@@ -547,7 +607,7 @@
       ],
       "gate_refs": [
         {
-          "gate_id": "pinned-verus-f2-identifier-boundaries-4core-2026-11-22",
+          "gate_id": "pinned-verus-f2-cnf-lexer-4core-2026-11-22",
           "role": "formal"
         }
       ],
@@ -714,7 +774,7 @@
       ],
       "gate_refs": [
         {
-          "gate_id": "pinned-verus-f2-identifier-boundaries-4core-2026-11-22",
+          "gate_id": "pinned-verus-f2-cnf-lexer-4core-2026-11-22",
           "role": "runtime"
         }
       ],
@@ -762,6 +822,10 @@
         {
           "path": "formal/superposition-checker/first_order_core.rs",
           "symbol": "classify_cnf_identifier_span"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "tokenize_bounded_cnf"
         }
       ],
       "dispatch": {
@@ -799,6 +863,10 @@
         {
           "gate_id": "pinned-verus-f2-identifier-boundaries-4core-2026-11-22",
           "role": "scope_only"
+        },
+        {
+          "gate_id": "pinned-verus-f2-cnf-lexer-4core-2026-11-22",
+          "role": "scope_only"
         }
       ],
       "corpus_evidence": {
@@ -810,8 +878,8 @@
       },
       "limitations": [],
       "evidence_gaps": [
-        "A bounded standalone identifier-span classifier is verified but not dispatched; full TPTP tokenization, variable/symbol identity, and clause denotation remain open.",
-        "Prove a bounded supported byte grammar, token spans, AST/clause conversion, and symbol/variable identity correspondence.",
+        "A bounded standalone lexer verifies a restricted lexical token cover but is not dispatched by the TPTP parser or proof bridge; complete TPTP tokenization, variable/symbol identity, and clause denotation remain open.",
+        "Prove annotated CNF parsing, AST/clause conversion, and symbol/variable identity correspondence for the supported byte grammar.",
         "Establish a verified fail-closed contract for include races, source-name binding, arity consistency, and unsupported syntax."
       ]
     },
@@ -820,7 +888,7 @@
       "title": "Bounded ASCII CNF identifier span classification",
       "status": "proved standalone",
       "scope": "For an in-memory byte vector and caller-supplied in-bounds span, the verified contract classifies a maximal 1–64-byte ASCII unquoted identifier starting with `a`–`z` as a symbol name or `A`–`Z` as a variable name, with remaining bytes limited to ASCII letters, digits, or underscore. Invalid, empty, overlong, or non-token spans classify as None.",
-      "trust_boundary": "The proof starts from an already acquired byte vector and supplied offsets. This helper is not called by the TPTP parser or proof bridge and does not establish a TPTP formula or clause meaning.",
+      "trust_boundary": "The proof starts from an already acquired byte vector and supplied offsets. The helper is called only by the standalone bounded lexer, not by the TPTP parser or proof bridge, and it does not establish a TPTP formula or clause meaning.",
       "source_symbols": [
         {
           "path": "formal/superposition-checker/first_order_core.rs",
@@ -834,7 +902,7 @@
       "dispatch": {
         "status": "standalone_not_dispatched",
         "symbols": [],
-        "explanation": "The standalone span classifier is exercised by Verus/runtime regressions but is not dispatched by a TPTP tokenizer, parser, or production checker."
+        "explanation": "The span classifier is used only by the standalone bounded lexer and is not dispatched by the TPTP parser, proof bridge, or production checker."
       },
       "manifest_checks": [
         {
@@ -863,7 +931,7 @@
       ],
       "gate_refs": [
         {
-          "gate_id": "pinned-verus-f2-identifier-boundaries-4core-2026-11-22",
+          "gate_id": "pinned-verus-f2-cnf-lexer-4core-2026-11-22",
           "role": "formal"
         }
       ],
@@ -875,6 +943,100 @@
       "limitations": [
         "This validates a supplied identifier span only; it does not discover tokens, parse annotated CNF, assign symbol IDs, or construct clauses.",
         "Quoted names, dollar words, non-ASCII identifiers, and names longer than 64 bytes are outside the pilot."
+      ],
+      "evidence_gaps": []
+    },
+    {
+      "id": "bounded-cnf-lexical-tokenization",
+      "title": "Bounded restricted CNF lexical tokenization",
+      "status": "proved standalone",
+      "scope": "For an already-acquired byte vector of at most 4 MiB, tokenize_bounded_cnf returns at most 100,000 exact spans covering every supported lower/upper word and clause punctuation byte; all gaps are ASCII whitespace or percent line comments. Words are maximal ASCII letter/digit/underscore identifiers of at most 64 bytes. Unsupported bytes return None.",
+      "trust_boundary": "The byte vector is supplied by the caller; acquisition, source identity, TPTP parsing, symbol/variable ID mapping, signature arity checks, token-to-clause conversion, and formula semantics remain outside this standalone lexical theorem.",
+      "source_symbols": [
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "tokenize_bounded_cnf"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "cnf_token_sequence_span_correspondence"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "cnf_token_span_matches"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "cnf_trivia_after"
+        }
+      ],
+      "dispatch": {
+        "status": "standalone_not_dispatched",
+        "symbols": [],
+        "explanation": "The Verus/runtime regression calls this scanner directly; the TPTP parser, formal proof bridge, and production certification path do not dispatch it."
+      },
+      "manifest_checks": [
+        {
+          "kind": "standalone_field",
+          "id": "bounded-cnf-lexical-tokenization",
+          "field": "status",
+          "equals": "verified_standalone_not_dispatched"
+        },
+        {
+          "kind": "standalone_field",
+          "id": "bounded-cnf-lexical-tokenization",
+          "field": "max_source_bytes",
+          "equals": 4194304
+        },
+        {
+          "kind": "standalone_field",
+          "id": "bounded-cnf-lexical-tokenization",
+          "field": "max_tokens",
+          "equals": 100000
+        },
+        {
+          "kind": "standalone_field",
+          "id": "bounded-cnf-lexical-tokenization",
+          "field": "max_identifier_bytes",
+          "equals": 64
+        },
+        {
+          "kind": "standalone_field",
+          "id": "bounded-cnf-lexical-tokenization",
+          "field": "supports_percent_line_comments",
+          "equals": true
+        },
+        {
+          "kind": "standalone_field",
+          "id": "bounded-cnf-lexical-tokenization",
+          "field": "proof_bridge_dispatch",
+          "equals": false
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/bounded_cnf_lexical_tokenizer_verified",
+          "equals": true
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/bounded_cnf_lexical_tokenizer_integrated",
+          "equals": false
+        }
+      ],
+      "gate_refs": [
+        {
+          "gate_id": "pinned-verus-f2-cnf-lexer-4core-2026-11-22",
+          "role": "formal"
+        }
+      ],
+      "corpus_evidence": {
+        "status": "not_applicable",
+        "corpus_ids": [],
+        "rationale": "The source/token correspondence is a bounded formal contract with synthetic positive/negative runtime controls, not an archived TPTP corpus claim."
+      },
+      "limitations": [
+        "The lexer does not parse annotated CNF or construct terms, atoms, literals, or clauses.",
+        "Quoted/dollar name tokens, numeric tokens, and non-ASCII token bytes are unsupported; comment contents are discarded as trivia. Symbol/variable identity, arity consistency, and formula denotation are not established."
       ],
       "evidence_gaps": []
     },

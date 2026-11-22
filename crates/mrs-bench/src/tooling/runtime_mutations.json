@@ -876,5 +876,49 @@
     "compile_failure_any": [
       "cnf_identifier_class_for_span"
     ]
+  },
+  {
+    "name": "first_order_core_cnf_lexer_accepts_non_equal_inequality",
+    "source_file": "first_order_core_cnf_lexer_accepts_non_equal_inequality.rs",
+    "binary_name": "first-order-core-cnf-lexer-accepts-non-equal-inequality",
+    "edits": [
+      {
+        "anchor": "if bytes[start + 1] != 61 { return None; }\n",
+        "replacement": "if false { return None; }\n"
+      }
+    ],
+    "expected_failure": null,
+    "wire": false,
+    "no_cheating": false,
+    "timeout_compile_s": 300,
+    "timeout_run_s": 30,
+    "compile_failure_any": [
+      "cnf_token_span_matches",
+      "postcondition not satisfied",
+      "assertion failed",
+      "precondition not satisfied"
+    ]
+  },
+  {
+    "name": "first_order_core_cnf_lexer_accepts_unsupported_byte",
+    "source_file": "first_order_core_cnf_lexer_accepts_unsupported_byte.rs",
+    "binary_name": "first-order-core-cnf-lexer-accepts-unsupported-byte",
+    "edits": [
+      {
+        "anchor": "                _ => return None,\n            };\n            let token = CnfToken { kind, start, end: token_end };\n",
+        "replacement": "                _ => (CnfTokenKind::Dot, start + 1),\n            };\n            let token = CnfToken { kind, start, end: token_end };\n"
+      }
+    ],
+    "expected_failure": null,
+    "wire": false,
+    "no_cheating": false,
+    "timeout_compile_s": 300,
+    "timeout_run_s": 30,
+    "compile_failure_any": [
+      "cnf_token_span_matches",
+      "postcondition not satisfied",
+      "assertion failed",
+      "precondition not satisfied"
+    ]
   }
 ]

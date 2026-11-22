@@ -125,10 +125,10 @@ and machine-readable supported-slice declaration.
 It also runs `mrs-tools verus-mutation-check`, which mutates replay and DAG-validation
 conditions across superposition, resolution, equality resolution, factoring,
 subsumption resolution, weakening, demodulation, instantiation, condensation,
-reflexivity, transitivity, and wire
-tokenization. The verification gate requires Verus to reject all 59 broken
+reflexivity, transitivity, wire tokenization, and bounded CNF lexical tokenization.
+The verification gate requires Verus to reject all 59 broken
 refinements, including skipped node validation, forged input membership,
-forward parents, and nonempty-root acceptance. Fifty compiled-runtime mutations
+forward parents, and nonempty-root acceptance. Fifty-four compiled-runtime mutations
 remove the root-ancestor closure guard, repeated input-comparison node charge,
 duplicate-ID rejection, decimal-token guard, or target-parent freshening avoid
 set, freshening lookup-work charge, clause-collection literal charge, or
@@ -146,7 +146,8 @@ DAG replay resets, reflexivity comparison charge, DAG reflexivity/replay reset,
 transitivity comparison and fallback-scan charges, DAG transitivity/replay reset,
 symmetry comparison charge, DAG symmetry/replay reset, excluded-middle atom charge,
 or DAG excluded-middle/replay reset, congruence term-comparison charge, DAG
-congruence/replay reset, tautology atom-comparison charge, or DAG tautology/replay reset;
+congruence/replay reset, tautology atom-comparison charge, DAG tautology/replay reset,
+or the CNF lexer's invalid-inequality and unsupported-byte guards;
 the structural-to-closure, closure-to-node, and between-node global-counter resets
 are checked by the composed multi-node regression as well. Each mutation must fail
 its corresponding regression. The mutation runner enforces
@@ -165,8 +166,9 @@ source tree is not modified by these negative checks.
 
 The added semantic-scope mutation restricts domains to singletons. It verifies
 the opaque-carrier regression caller explicitly so a changed spec definition
-without postconditions cannot evade the negative gate. All earlier 58 verifier
-mutations and 50 compiled-runtime mutations remain required.
+without postconditions cannot evade the negative gate. The earlier verifier-negative
+and compiled-runtime mutations remain required alongside the semantic-scope and
+CNF-lexer controls.
 The mutation inventory is declarative data in
 `crates/mrs-bench/src/tooling/verifier_mutations.json` and
 `runtime_mutations.json`; the Rust runner validates the inventory size and each
