@@ -1,0 +1,27 @@
+verification_source_commit=cef44237029c7ffe436b640553627c882c000bca
+verus_binary_sha256=c2ba0b04a0195bb76c25e340f3bc3eb5691a268056a733965d2fdf107a89d4d0
+rust_toolchain_requested=1.100.0-x86_64-unknown-linux-gnu
+rust_toolchain_effective=1.100.0-x86_64-unknown-linux-gnu
+first_order_core_smt_rlimit=30
+available_cpu_threads=4
+verus_num_threads=4
+verus_mutation_workers=4
+Verus
+  Version: 0.2026.11.22.1ce6a59
+  Profile: release
+  Platform: linux_x86_64
+  Toolchain: 1.100.0-x86_64-unknown-linux-gnu (overridden by environment variable RUSTUP_TOOLCHAIN)
+
+verus_version=0.2026.11.22.1ce6a59
+effective_rust_toolchain=1.100.0-x86_64-unknown-linux-gnu
+verus_binary_sha256=c2ba0b04a0195bb76c25e340f3bc3eb5691a268056a733965d2fdf107a89d4d0
+verification results:: 5 verified, 0 errors
+verification results:: 685 verified, 0 errors
+verification results:: 5 verified, 0 errors
+verification results:: 5 verified, 0 errors
+verified_runtime_sha256=8f5426d17c9d778f62a42077077178e1b002d227f965687ded4dc4c9adf976d9
+mrs-tools: verified runtime regression failed:
+
+thread 'main' (1794806) panicked at /home/fr22192/EDLA/git/mrs/formal/superposition-checker/first_order_core.rs:23935:5:
+verified wire-dispatch regression failed
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

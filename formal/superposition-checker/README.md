@@ -28,7 +28,7 @@ hand-authored smoke proofs (including exact anonymous input leaves and a
 multi-step unit-demodulation chain), one
 synthetic MRS 0.3.0 Horn-chain proof, and three
 MRS 0.3.0 proofs generated from real TPTP v10.0.0 problems: the 28-node
-`PUZ001-1` Dreadbury Mansion refutation, five-node `SYN343-1`, and 29-node
+`PUZ001-1` Dreadbury Mansion refutation, five-node `SYN343-1`, and 30-node
 `PUZ001-2` equality refutation. `PUZ001-1` has one literal-order normalization
 at `c54`; `PUZ001-2` expands a symmetric source equality into an explicit
 symmetry node before superposition, and exercises equality resolution,
@@ -49,11 +49,14 @@ The first-order core contains a verified, work-metered literal-permutation
 comparator with explicit forward/inverse witnesses and a universal-validity
 preservation lemma. It preserves duplicate-literal multiplicity. The comparator
 is now dispatched by the DAG/wire checker as one-parent kind 19; the host emits
-it for exact-ID literal-order `copy` steps. Positive, malformed-witness,
-duplicate-occurrence, exact-cutoff and compiled shared-meter-reset regressions
-cover the new path. A separate semantic theorem composes literal permutation
-with bijective variable-renaming validity, but executable alpha-renaming and
-permutation/renaming transport remain trusted adapter behavior.
+it for exact-ID literal-order transports. Kind 20 composes that node's checked
+occurrence maps with a bounded sequence of bijective variable transpositions;
+the verifier applies the swaps to the complete clause before checking the exact
+literal order. The host can emit explicit kind-19/kind-20 nodes for input,
+`copy`/`clausify`, and replayed inference conclusion normalization. Its witness
+discovery remains trusted host code, but an incorrect witness cannot pass the
+decoded-IR replay. Positive and forged-witness, duplicate-occurrence, exact-
+cutoff and compiled shared-meter mutation regressions cover both paths.
 See **[`INTERCHANGE.md`](INTERCHANGE.md)** for build/run commands, wire grammar,
 limits, support and provenance. The dual gate requires both the independent
 strict kernel and Verus IR certifier to accept. Wire-v1 structural decoding and

@@ -137,9 +137,24 @@ conclusion position. Both vectors are checked, so duplicates cannot be added,
 removed or collapsed. `same_clause_permutation_with_work` checks the witness
 under the cumulative DAG work meter, and
 `accepted_exec_clause_permutation_preserves_validity` proves universal clause
-validity is preserved. Wire kind 19 carries both vectors. The host currently
-emits the node for exact-ID literal permutations on `copy` edges; discovery and
-alpha-renaming remain outside this verified contract.
+validity is preserved. Wire kind 19 carries both vectors. The host emits the
+node for exact-ID literal-order transports, including `copy` edges and
+normalized replay conclusions. Host witness discovery is not verified, but a
+forged or incomplete witness is rejected by decoded-IR replay.
+
+DAG support also includes **witnessed alpha-renaming plus literal-permutation
+normalization**. Wire kind 20 carries up to 512 ordered variable transpositions
+and the same two occurrence-index vectors. Each transposition swaps two
+variables (a repeated-variable swap is identity), so every sequence is a
+bijective renaming by construction; the checker applies every swap to the whole
+parent clause before checking the exact literal permutation. The theorem
+`alpha_swap_and_literal_permutation_preserve_clause_validity` composes the
+single-swap inverse proof with the literal-permutation validity lemma. The host
+discovers a finite support permutation and serializes it as transpositions; that
+discovery algorithm remains unverified, but its result must pass the verified
+replay. The same explicit node is emitted for alpha/permutation transports on
+input leaves, `copy`/`clausify` edges and replayed inference conclusions. This
+does not verify TPTP parsing, source binding, or the host's witness search.
 
 This document fixes the mathematical rule represented by
 `SuperpositionCertificate` in `first_order_core.rs`. It is an **unordered

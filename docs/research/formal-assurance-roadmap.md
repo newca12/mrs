@@ -170,10 +170,15 @@ Fuzz/differential tests support this gate but do not replace its proof.
   the TPTP host emits it for exact-ID literal-order `copy` steps. The pinned
   four-core formal/runtime/bridge/mutation gate passes; see the
   [F3 permutation audit](../reports/audits/f3-literal-permutation-2026-11-23.md).
-  Host witness discovery, alpha-renaming and its transport remain trusted and
-  are separate follow-on work.
-- [ ] Implement checked executable bijective alpha-renaming and compose it with
+  Host witness discovery remains unverified; alpha-renaming is covered by the
+  following slice.
+- [x] Implement checked executable bijective alpha-renaming and compose it with
   permutation; eliminate the corresponding trusted conclusion rewriting.
+  Kind 20 replays variable transpositions and forward/inverse occurrence maps
+  under one cumulative meter. The host emits explicit alpha/permutation nodes
+  for supported input, copy/clausify and replayed-conclusion transports. The
+  full four-core gate passed; see the
+  [F3 alpha/permutation audit](../reports/audits/f3-alpha-permutation-2026-11-23.md).
 - [ ] Elaborate equality orientation, identity/copy and multi-step rule aliases
   to verified nodes instead of replacing an original conclusion in host code.
 - [ ] Preserve exact original/canonical parent identities and certificate
@@ -321,7 +326,8 @@ been extended with a restricted annotated-CNF syntax/IR mapping and positive plu
 fail-closed runtime controls; its pinned full gate and source-identity audit are
 recorded in the [parser audit](../reports/audits/annotated-cnf-parser-2026-11-22.md).
 F2 still needs exact production Winnow AST/lowering and immutable selected-include
-closure refinement. F3 has an initial exact-ID permutation DAG/wire node, while
-alpha-renaming and the other conclusion transports remain open. Verified TPTP
+closure refinement. F3 now has exact-ID permutation and witnessed
+alpha/permutation DAG/wire nodes; other conclusion transports and exact
+source/parent identity remain open. Verified TPTP
 parsing, FOF/AVATAR/model evaluation and dynamic completeness are not claimed
 complete.

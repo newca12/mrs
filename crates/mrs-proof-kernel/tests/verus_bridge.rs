@@ -539,6 +539,32 @@ fn archived_step_and_real_tptp_dags_traverse_compiled_checker() {
         "{permutation_report:?}"
     );
     assert_eq!(permutation_report.checked_nodes, 6);
+    let alpha_problem = mrs_tptp::parse_tptp(
+        "cnf(a,axiom,p(X)|q(Y)). cnf(notp,axiom,~p(a)). cnf(notq,axiom,~q(a)).",
+    )
+    .unwrap();
+    let alpha_proof = mrs_tptp::parse_tptp(
+        "cnf(a,axiom,q(U)|p(V),file('input',a)). \
+         cnf(notp,axiom,~p(a),file('input',notp)). \
+         cnf(notq,axiom,~q(a),file('input',notq)). \
+         cnf(resolved,plain,q(W),inference(resolution,[status(thm)],[a,notp])). \
+         cnf(bot,plain,$false,inference(resolution,[status(thm)],[resolved,notq])).",
+    )
+    .unwrap();
+    let (alpha_kernel, alpha_report) = verify_with_shadow(
+        &alpha_problem,
+        &alpha_proof,
+        Some("input"),
+        VerificationLimits::default(),
+        &cfg,
+    );
+    assert_eq!(alpha_kernel, KernelVerdict::Certified);
+    assert_eq!(
+        alpha_report.verdict,
+        ShadowVerdict::CertifiedDagIr,
+        "{alpha_report:?}"
+    );
+    assert_eq!(alpha_report.checked_nodes, 7);
     // A complete proof where the superposition conclusion is essential, then
     // exact-atom resolution closes the refutation. No derived clause is an input.
     let sp_problem =

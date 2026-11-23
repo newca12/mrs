@@ -3,7 +3,7 @@
   "updated": "2026-11-23",
   "support_manifest": {
     "path": "formal/superposition-checker/supported-rules.json",
-    "sha256": "3371c7c8dc4414f76eb385e20b4cdc23932f2a426c5c055e3d3bd95991d27e98"
+    "sha256": "a9f7b3b9b57ff4586f1125385444aace88310fc86ff184691e7e56017f56ba08"
   },
   "gates": [
     {
@@ -23,7 +23,6 @@
         "formal/superposition-checker/superposition_checker.rs",
         "formal/superposition-checker/variable_superposition.rs",
         "formal/superposition-checker/target_rigidity.rs",
-        "formal/superposition-checker/fixtures/supported-dag-corpus.tsv",
         "crates/mrs-bench/src/tooling.rs",
         "crates/mrs-proover/tests/verus_bridge.rs"
       ],
@@ -73,8 +72,7 @@
         "formal/superposition-checker/superposition_checker.rs",
         "formal/superposition-checker/variable_superposition.rs",
         "formal/superposition-checker/target_rigidity.rs",
-        "formal/superposition-checker/tools.sh",
-        "formal/superposition-checker/fixtures/supported-dag-corpus.tsv"
+        "formal/superposition-checker/tools.sh"
       ],
       "required_log_markers": [
         "verification_source_commit=f090237993c0ff6d0a029841b20bb813b9000976",
@@ -123,8 +121,7 @@
         "formal/superposition-checker/superposition_checker.rs",
         "formal/superposition-checker/variable_superposition.rs",
         "formal/superposition-checker/target_rigidity.rs",
-        "formal/superposition-checker/tools.sh",
-        "formal/superposition-checker/fixtures/supported-dag-corpus.tsv"
+        "formal/superposition-checker/tools.sh"
       ],
       "required_log_markers": [
         "verification_source_commit=f090237993c0ff6d0a029841b20bb813b9000976",
@@ -174,8 +171,7 @@
         "formal/superposition-checker/superposition_checker.rs",
         "formal/superposition-checker/variable_superposition.rs",
         "formal/superposition-checker/target_rigidity.rs",
-        "formal/superposition-checker/tools.sh",
-        "formal/superposition-checker/fixtures/supported-dag-corpus.tsv"
+        "formal/superposition-checker/tools.sh"
       ],
       "required_log_markers": [
         "verification_source_commit=2c87ec4eac4de7a922defd2c4ea8d2bef033592c",
@@ -224,7 +220,6 @@
         "crates/mrs-proof-kernel/Cargo.toml",
         "crates/mrs-proover/Cargo.toml",
         "crates/mrs-proover/tests/verus_bridge.rs",
-        "formal/superposition-checker/fixtures/supported-dag-corpus.tsv",
         "formal/superposition-checker/superposition_checker.rs",
         "formal/superposition-checker/target_rigidity.rs",
         "formal/superposition-checker/tools.sh",
@@ -282,17 +277,10 @@
           "Cargo.toml",
           "crates/mrs-bench/Cargo.toml",
           "crates/mrs-bench/src/tooling.rs",
-          "crates/mrs-bench/src/tooling/runtime_mutations.json",
-          "crates/mrs-bench/src/tooling/verifier_mutations.json",
           "crates/mrs-proof-kernel/Cargo.toml",
-          "crates/mrs-proof-kernel/src/verus.rs",
-          "crates/mrs-proof-kernel/tests/verus_bridge.rs",
           "crates/mrs-proover/Cargo.toml",
           "crates/mrs-proover/tests/verus_bridge.rs",
           "formal/superposition-checker/build-runtime.sh",
-          "formal/superposition-checker/first_order_core.rs",
-          "formal/superposition-checker/fixtures/supported-dag-corpus.tsv",
-          "formal/superposition-checker/supported-rules.json",
           "formal/superposition-checker/superposition_checker.rs",
           "formal/superposition-checker/target_rigidity.rs",
           "formal/superposition-checker/tools.sh",
@@ -354,19 +342,11 @@
           "crates/mrs-bench/Cargo.toml",
           "crates/mrs-bench/src/bin/mrs_tools.rs",
           "crates/mrs-bench/src/tooling.rs",
-          "crates/mrs-bench/src/tooling/formal.rs",
-          "crates/mrs-bench/src/tooling/runtime_mutations.json",
-          "crates/mrs-bench/src/tooling/verifier_mutations.json",
           "crates/mrs-proof-kernel/Cargo.toml",
-          "crates/mrs-proof-kernel/src/verus.rs",
-          "crates/mrs-proof-kernel/tests/verus_bridge.rs",
           "crates/mrs-proover/Cargo.toml",
           "crates/mrs-proover/tests/verus_bridge.rs",
           "formal/superposition-checker/build-runtime.sh",
-          "formal/superposition-checker/first_order_core.rs",
-          "formal/superposition-checker/fixtures/supported-dag-corpus.tsv",
           "formal/superposition-checker/install-verus.sh",
-          "formal/superposition-checker/supported-rules.json",
           "formal/superposition-checker/superposition_checker.rs",
           "formal/superposition-checker/target_rigidity.rs",
           "formal/superposition-checker/tools.sh",
@@ -401,6 +381,64 @@
           "Runtime-mutation compile timeout: 900 seconds"
         ],
         "qualification": "Full local verification gate for published Verus 0.2026.11.22.1ce6a59 using the SHA-256-verified Linux x86_64 release asset. All four modules, runtime/DAG regressions, bridge suites, and the complete verifier-negative/compiled-runtime mutation inventories passed. The worktree was dirty at source commit 90945bf637884e5d49934ea571755bbb6add8709; the source identity manifest binds the exact checked files. Four physical cores were available, with no CPU affinity set. Full independent-runner verification was not run."
+      },
+      {
+        "id": "pinned-verus-f3-alpha-permutation-4core-2026-11-23",
+        "kind": "pinned_verus_gate",
+        "result": "passed",
+        "source_commit": "cef44237029c7ffe436b640553627c882c000bca",
+        "log": {
+          "path": "docs/results/formal-f3-alpha-permutation-20261123/verus-verification-commit.log",
+          "sha256": "fa033cf64442e062afc0c8fd54d4b514f6299e92562107fdfb1dd7aa8802865b"
+        },
+        "source_identity_manifest": {
+          "path": "docs/results/formal-f3-alpha-permutation-20261123/source-identities-commit.sha256",
+          "sha256": "5348d2c49e6530bf2ae079a76bb5241adb9ed6faa9cfb9fbcf07adcb1110a699"
+        },
+        "checked_sources": [
+          "Cargo.lock",
+          "Cargo.toml",
+          "crates/mrs-bench/src/tooling/formal.rs",
+          "crates/mrs-bench/src/tooling/runtime_mutations.json",
+          "crates/mrs-bench/src/tooling/verifier_mutations.json",
+          "crates/mrs-proof-kernel/src/lib.rs",
+          "crates/mrs-proof-kernel/src/verus.rs",
+          "crates/mrs-proof-kernel/tests/verus_bridge.rs",
+          "crates/mrs-proover/tests/verus_bridge.rs",
+          "formal/superposition-checker/build-runtime.sh",
+          "formal/superposition-checker/first_order_core.rs",
+          "formal/superposition-checker/fixtures/supported-dag-corpus.tsv",
+          "formal/superposition-checker/supported-rules.json",
+          "formal/superposition-checker/superposition_checker.rs",
+          "formal/superposition-checker/target_rigidity.rs",
+          "formal/superposition-checker/variable_superposition.rs",
+          "formal/superposition-checker/verus-toolchain.json",
+          "formal/superposition-checker/verify.sh"
+        ],
+        "required_log_markers": [
+          "verification_source_commit=cef44237029c7ffe436b640553627c882c000bca",
+          "verus_version=0.2026.11.22.1ce6a59",
+          "effective_rust_toolchain=1.100.0-x86_64-unknown-linux-gnu",
+          "available_cpu_threads=4",
+          "verus_num_threads=4",
+          "verus_mutation_workers=4",
+          "verification results:: 687 verified, 0 errors",
+          "verified_runtime_sha256=3f296c98f4133b894d0face921ffd126432419e219e7d109a31542932610d979",
+          "mrs_proof_kernel_verus_bridge_tests=passed",
+          "mrs_proover_loaded_job_verus_bridge_tests=passed",
+          "mrs_proover_verus_cli_bridge_tests=passed",
+          "reproducible verified runtime and DAG regressions passed",
+          "mutation rejected: alpha transposition loses its inverse image",
+          "runtime mutation rejected: first_order_core_without_alpha_swap_charge",
+          "mutation gate passed: verifier_negative=70 compiled_runtime=56"
+        ],
+        "resources": [
+          "CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core)",
+          "Verus threads, mutation workers and Cargo jobs: 4 each",
+          "First-order core SMT rlimit: 30",
+          "Runtime-mutation compile timeout: 900 seconds"
+        ],
+        "qualification": "The complete pinned local gate passed against the dirty source tree at the declared parent commit. The source manifest binds the checked implementation and corpus. Runtime reproducibility was checked on this host only; the guarantee is for decoded IR, not original TPTP bytes."
       }
     ],
     "corpora": [
@@ -409,7 +447,7 @@
       "description": "The 14-row strict/Verus bridge regression corpus: six hand-authored cases, four MRS-generated cases and four archived Prover9 proofs.",
       "manifest": {
         "path": "formal/superposition-checker/fixtures/supported-dag-corpus.tsv",
-        "sha256": "2aa91523ac37a5a272525561d4976225a0f67b81b31a0d8462d5a22838e9eaa1"
+        "sha256": "db4568ee13ac40051e223fa41f9fc1dba8a7e06749f74dc52cbcaf1e98518df4"
       },
       "entry_count": 14,
       "files": [
@@ -638,11 +676,11 @@
           "role": "scope_only"
         },
         {
-          "gate_id": "pinned-verus-f3-literal-permutation-4core-2026-11-23",
+          "gate_id": "pinned-verus-f3-alpha-permutation-4core-2026-11-23",
           "role": "formal"
         },
         {
-          "gate_id": "pinned-verus-f3-literal-permutation-4core-2026-11-23",
+          "gate_id": "pinned-verus-f3-alpha-permutation-4core-2026-11-23",
           "role": "runtime"
         }
       ],
@@ -725,11 +763,11 @@
           "role": "scope_only"
         },
         {
-          "gate_id": "pinned-verus-f3-literal-permutation-4core-2026-11-23",
+          "gate_id": "pinned-verus-f3-alpha-permutation-4core-2026-11-23",
           "role": "formal"
         },
         {
-          "gate_id": "pinned-verus-f3-literal-permutation-4core-2026-11-23",
+          "gate_id": "pinned-verus-f3-alpha-permutation-4core-2026-11-23",
           "role": "runtime"
         }
       ],
@@ -747,8 +785,8 @@
       "id": "literal-permutation-validity",
       "title": "Literal permutation validity preservation",
       "status": "proved + integrated",
-      "scope": "A bounded comparator with checked forward/inverse index witnesses preserves literal multiplicity and universal clause validity. A one-parent kind-19 DAG node dispatches the relation through the verified wire checker under the cumulative work meter; the TPTP host emits that node for exact-ID literal-order copy steps.",
-      "trust_boundary": "The Verus DAG/wire checker validates both occurrence-index witnesses and every literal match. The TPTP host still discovers the witnesses and binds the copy rule; alpha-renaming and its composition with this DAG node remain trusted. This does not certify original TPTP bytes.",
+      "scope": "A bounded comparator with checked forward/inverse index witnesses preserves literal multiplicity and universal clause validity. A one-parent kind-19 DAG node dispatches the relation through the verified wire checker under the cumulative work meter; the host emits it for exact-ID literal-order transports.",
+      "trust_boundary": "The Verus DAG/wire checker validates both occurrence-index witnesses and every literal match. Host witness discovery remains unverified, but an incorrect witness cannot pass decoded-IR replay. Alpha-renaming has its own composed kind-20 node. This does not certify original TPTP bytes.",
       "source_symbols": [
         {
           "path": "formal/superposition-checker/first_order_core.rs",
@@ -795,7 +833,7 @@
             "symbol": "dag_request"
           }
         ],
-        "explanation": "Wire kind 19 decodes explicit forward/inverse occurrence maps, and the DAG validator checks them under the cumulative work meter. The host emits this node for exact-ID literal permutations on copy edges."
+        "explanation": "Wire kind 19 decodes explicit forward/inverse occurrence maps, and the DAG validator checks them under the cumulative work meter. The host emits this node for exact-ID literal-order transports; alpha-renaming plus permutation uses the separate kind-20 node."
       },
       "manifest_checks": [
         {
@@ -851,11 +889,11 @@
           "role": "scope_only"
         },
         {
-          "gate_id": "pinned-verus-f3-literal-permutation-4core-2026-11-23",
+          "gate_id": "pinned-verus-f3-alpha-permutation-4core-2026-11-23",
           "role": "formal"
         },
         {
-          "gate_id": "pinned-verus-f3-literal-permutation-4core-2026-11-23",
+          "gate_id": "pinned-verus-f3-alpha-permutation-4core-2026-11-23",
           "role": "runtime"
         }
       ],
@@ -867,6 +905,45 @@
       "limitations": [
         "The host supplies the exact-ID permutation witness and the TPTP adapter remains trusted; alpha-renaming and permutation/renaming transport are not integrated."
       ],
+      "evidence_gaps": []
+    },
+    {
+      "id": "alpha-permutation-validity",
+      "title": "Witnessed alpha-renaming and literal-permutation validity",
+      "status": "proved + integrated",
+      "scope": "A one-parent kind-20 DAG node applies a bounded sequence of bijective variable transpositions and checks exact forward/inverse occurrence maps against the decoded conclusion. Successful replay preserves universal clause validity over arbitrary carrier D under the declared IR semantics.",
+      "trust_boundary": "The host discovers and encodes witnesses, parses and lowers TPTP, and binds source provenance. The decoded-IR node checks the exact parent and conclusion rather than trusting a host clause rewrite.",
+      "source_symbols": [
+        {"path": "formal/superposition-checker/first_order_core.rs", "symbol": "variable_swap_is_self_inverse"},
+        {"path": "formal/superposition-checker/first_order_core.rs", "symbol": "alpha_swap_and_literal_permutation_preserve_clause_validity"},
+        {"path": "formal/superposition-checker/first_order_core.rs", "symbol": "same_clause_alpha_permutation_with_work"},
+        {"path": "crates/mrs-proof-kernel/src/verus.rs", "symbol": "alpha_permutation_witness_with_fuel"}
+      ],
+      "dispatch": {
+        "status": "integrated",
+        "symbols": [
+          {"path": "formal/superposition-checker/first_order_core.rs", "symbol": "check_dag_alpha_permutation_step_with_work"},
+          {"path": "formal/superposition-checker/first_order_core.rs", "symbol": "wire_dag"},
+          {"path": "crates/mrs-proof-kernel/src/verus.rs", "symbol": "dag_request"}
+        ],
+        "explanation": "Wire kind 20 decodes transpositions and occurrence maps. The DAG replays both under one work meter. The adapter emits explicit normalization nodes for supported input leaves, copy/clausify edges and replayed conclusions."
+      },
+      "manifest_checks": [
+        {"kind": "rule_field", "id": "alpha-permutation-normalization", "field": "status", "equals": "verified_executable_step_and_dag_dispatch"},
+        {"kind": "json_pointer", "pointer": "/limits/wire_dag_alpha_permutation_kind_tag", "equals": 20},
+        {"kind": "json_pointer", "pointer": "/limits/dag_alpha_permutation_global_work_metered", "equals": true},
+        {"kind": "json_pointer", "pointer": "/limits/tptp_host_alpha_witness_discovery_verified", "equals": false}
+      ],
+      "gate_refs": [
+        {"gate_id": "pinned-verus-f3-alpha-permutation-4core-2026-11-23", "role": "formal"},
+        {"gate_id": "pinned-verus-f3-alpha-permutation-4core-2026-11-23", "role": "runtime"}
+      ],
+      "corpus_evidence": {
+        "status": "scope_only",
+        "corpus_ids": ["supported-dag-regressions-14"],
+        "rationale": "Corpus replay checks the bridge and expanded node counts, not the general validity theorem."
+      },
+      "limitations": ["The rule checks alpha-renaming and literal order, not equality orientation, host witness search, TPTP lowering, or original problem provenance."],
       "evidence_gaps": []
     },
     {
@@ -1026,7 +1103,7 @@
           "role": "scope_only"
         },
         {
-          "gate_id": "pinned-verus-f3-literal-permutation-4core-2026-11-23",
+          "gate_id": "pinned-verus-f3-alpha-permutation-4core-2026-11-23",
           "role": "runtime"
         }
       ],
@@ -1203,7 +1280,7 @@
           "role": "scope_only"
         },
         {
-          "gate_id": "pinned-verus-f3-literal-permutation-4core-2026-11-23",
+          "gate_id": "pinned-verus-f3-alpha-permutation-4core-2026-11-23",
           "role": "formal"
         }
       ],
@@ -1301,7 +1378,7 @@
           "role": "scope_only"
         },
         {
-          "gate_id": "pinned-verus-f3-literal-permutation-4core-2026-11-23",
+          "gate_id": "pinned-verus-f3-alpha-permutation-4core-2026-11-23",
           "role": "formal"
         }
       ],
@@ -1387,7 +1464,7 @@
       ],
       "gate_refs": [
         {
-          "gate_id": "pinned-verus-f3-literal-permutation-4core-2026-11-23",
+          "gate_id": "pinned-verus-f3-alpha-permutation-4core-2026-11-23",
           "role": "formal"
         }
       ],
