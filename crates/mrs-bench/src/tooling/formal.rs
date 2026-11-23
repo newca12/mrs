@@ -18,18 +18,19 @@ const CORE_SMT_RLIMIT: &str = "30";
 const MAX_RUNTIME_MUTATION_SMT_RLIMIT: u32 = 1000;
 const VERIFIER_MUTATIONS: &str = include_str!("verifier_mutations.json");
 const RUNTIME_MUTATIONS: &str = include_str!("runtime_mutations.json");
-const VERIFIED_RUNTIME_COMPONENTS: [&str; 6] = [
+const VERIFIED_RUNTIME_COMPONENTS: [&str; 7] = [
     "first-order IR checker and replay refinements",
     "wire-v1 structural decoder",
     "ASCII decimal wire tokenizer and span correspondence",
     "standalone bounded CNF lexical tokenizer and span correspondence",
     "standalone bounded annotated-CNF parser and source-to-clause correspondence",
     "work-metered kind-19 literal-permutation DAG replay",
+    "work-metered kind-20 alpha-renaming and literal-permutation DAG replay",
 ];
 const UNVERIFIED_RUNTIME_BOUNDARY: [&str; 6] = [
     "production TPTP parser (distinct from the standalone restricted CNF parser)",
     "TPTP AST lowering and symbol assignment",
-    "host certificate and permutation-witness discovery; remaining normalization",
+    "host certificate and alpha/permutation-witness discovery; remaining normalization",
     "wire request encoding",
     "bounded caller-byte acquisition",
     "subprocess supervision and response handling",
@@ -750,7 +751,7 @@ pub fn mutation_check(args: MutationCheckArgs) -> ToolResult<()> {
     let source = fs::read_to_string(&source_path)?;
     let verifier_mutations: Vec<VerifierMutation> = serde_json::from_str(VERIFIER_MUTATIONS)?;
     let runtime_mutations: Vec<RuntimeMutation> = serde_json::from_str(RUNTIME_MUTATIONS)?;
-    if verifier_mutations.len() != 69 || runtime_mutations.len() != 55 {
+    if verifier_mutations.len() != 70 || runtime_mutations.len() != 56 {
         return Err(format!(
             "mutation inventory changed: verifier-negative={}, compiled-runtime={}",
             verifier_mutations.len(),
@@ -864,7 +865,7 @@ pub fn mutation_check(args: MutationCheckArgs) -> ToolResult<()> {
     for result in runtime_results {
         result.map_err(|error| -> Box<dyn Error> { error.into() })?;
     }
-    println!("mutation gate passed: verifier_negative=69 compiled_runtime=55");
+    println!("mutation gate passed: verifier_negative=70 compiled_runtime=56");
     Ok(())
 }
 
@@ -1156,6 +1157,11 @@ mod tests {
                 .contains(&"work-metered kind-19 literal-permutation DAG replay")
         );
         assert!(
+            VERIFIED_RUNTIME_COMPONENTS.contains(
+                &"work-metered kind-20 alpha-renaming and literal-permutation DAG replay"
+            )
+        );
+        assert!(
             !UNVERIFIED_RUNTIME_BOUNDARY
                 .iter()
                 .any(|boundary| boundary.contains("wire decoder"))
@@ -1225,7 +1231,7 @@ run_check "$VERUS_BIN" --no-cheating --triggers-mode silent \
     #[test]
     fn verifier_mutation_inventory_is_unique_and_complete() {
         let mutations: Vec<VerifierMutation> = serde_json::from_str(VERIFIER_MUTATIONS).unwrap();
-        assert_eq!(mutations.len(), 69);
+        assert_eq!(mutations.len(), 70);
         let source = formal_source();
         for mutation in mutations {
             let position = source
@@ -1249,7 +1255,7 @@ run_check "$VERUS_BIN" --no-cheating --triggers-mode silent \
     #[test]
     fn runtime_mutation_inventory_has_unique_anchors() {
         let mutations: Vec<RuntimeMutation> = serde_json::from_str(RUNTIME_MUTATIONS).unwrap();
-        assert_eq!(mutations.len(), 55);
+        assert_eq!(mutations.len(), 56);
         let mut source_files = HashSet::new();
         let mut binary_names = HashSet::new();
         for mutation in &mutations {

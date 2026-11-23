@@ -1,13 +1,15 @@
 //! Bounded shadow bridge to the compiled Verus checker.
 //!
-//! The parser, lowering, alpha/orientation normalization, certificate discovery,
-//! wire request encoder and process runner are trusted/unverified. The compiled
+//! The parser, lowering, alpha/permutation witness discovery, equality
+//! orientation, certificate discovery, wire request encoder and process runner
+//! are trusted/unverified. The compiled
 //! artifact's wire decoder/tokenizer are Verus-verified. A positive result is
 //! evidence about the decoded IR only and never upgrades a kernel verdict.
 
 use super::*;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -15,6 +17,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 const MAX_BYTES: usize = 4 * 1024 * 1024;
 const MAX_NODES: usize = 512;
+const MAX_ALPHA_RENAMING_SWAPS: usize = 512;
 const MAX_RUNTIME_EVIDENCE_BYTES: usize = 1024 * 1024;
 const WORK: u64 = 10_000_000;
 const CHILD_MEMORY_BYTES: u64 = 768 * 1024 * 1024;
@@ -337,6 +340,17 @@ impl Wire {
         }
         Ok(())
     }
+    fn variable_swaps(&mut self, swaps: &[(VarId, VarId)]) -> Result<(), String> {
+        if swaps.len() > MAX_ALPHA_RENAMING_SWAPS {
+            return Err("alpha-renaming exceeds the wire swap limit".into());
+        }
+        self.n(swaps.len())?;
+        for (left, right) in swaps {
+            self.n(*left as usize)?;
+            self.n(*right as usize)?;
+        }
+        Ok(())
+    }
     fn finish(self) -> Result<Vec<u8>, String> {
         let text = self
             .words
@@ -354,6 +368,13 @@ impl Wire {
 
 type Bindings = Vec<(VarId, Term)>;
 type LiteralPermutationWitness = (Vec<usize>, Vec<usize>);
+type AlphaPermutationWitness = (Vec<(VarId, VarId)>, Vec<usize>, Vec<usize>);
+
+#[derive(Clone, Default)]
+struct AlphaMatchState {
+    left_to_right: HashMap<VarId, VarId>,
+    right_to_left: HashMap<VarId, VarId>,
+}
 
 #[derive(Clone, Debug)]
 struct Certificate {
@@ -687,8 +708,9 @@ fn freshen(clause: &[Literal], next: &mut VarId) -> Result<(Vec<Literal>, Bindin
     Ok((fresh, map))
 }
 
-/// Discover an unordered, exact-context step. Conclusion alpha conversion and
-/// source equality symmetry are explicitly part of the unverified bridge.
+/// Discover an unordered, exact-context step. Alpha/permutation equivalence is
+/// discovered by this trusted host helper and emitted as a checked DAG node by
+/// `dag_request`; source equality symmetry remains a separate normalization.
 fn certificate(
     source: &[Literal],
     target: &[Literal],
@@ -773,9 +795,10 @@ fn certificate(
                             })
                             .collect::<Result<Vec<_>, _>>()?,
                     );
-                    // Bound the trusted bridge's conclusion normalization by
+                    // Bound the bridge's conclusion-equivalence discovery by
                     // the same search fuel used for unification and replay.
-                    // Contraction and folded demodulation remain unsupported.
+                    // Any alpha/permutation transport is emitted separately;
+                    // contraction and folded demodulation remain unsupported.
                     if expected.len() != goal.len() {
                         continue;
                     }
@@ -2647,15 +2670,6 @@ fn clause_as_formula(clause: &[Literal]) -> Formula {
     )
 }
 
-fn clause_alpha_permutation_match(
-    left: &[Literal],
-    right: &[Literal],
-    limits: VerificationLimits,
-) -> Result<bool, String> {
-    let mut fuel = limits.max_comparison_steps;
-    clause_alpha_permutation_match_with_fuel(left, right, &mut fuel)
-}
-
 fn clause_alpha_permutation_match_with_fuel(
     left: &[Literal],
     right: &[Literal],
@@ -2705,6 +2719,369 @@ fn literal_permutation_witness_with_fuel(
         inverse[original_index] = reordered_index;
     }
     Ok(Some((order, inverse)))
+}
+
+fn spend_alpha_match_fuel(fuel: &mut usize) -> Result<(), String> {
+    *fuel = fuel
+        .checked_sub(1)
+        .ok_or("alpha/permutation comparison ceiling")?;
+    Ok(())
+}
+
+fn match_alpha_term(
+    left: &Term,
+    right: &Term,
+    state: &mut AlphaMatchState,
+    fuel: &mut usize,
+) -> Result<bool, String> {
+    spend_alpha_match_fuel(fuel)?;
+    match (left, right) {
+        (Term::Var(left), Term::Var(right)) => {
+            match (
+                state.left_to_right.get(left),
+                state.right_to_left.get(right),
+            ) {
+                (Some(mapped), Some(reverse)) => Ok(mapped == right && reverse == left),
+                (None, None) => {
+                    if state.left_to_right.len() >= MAX_ALPHA_RENAMING_SWAPS {
+                        return Err("alpha-renaming variable limit exceeded".into());
+                    }
+                    state.left_to_right.insert(*left, *right);
+                    state.right_to_left.insert(*right, *left);
+                    Ok(true)
+                }
+                _ => Ok(false),
+            }
+        }
+        (Term::App(left_symbol, left_args), Term::App(right_symbol, right_args)) => {
+            if left_symbol != right_symbol || left_args.len() != right_args.len() {
+                return Ok(false);
+            }
+            for (left_arg, right_arg) in left_args.iter().zip(right_args) {
+                if !match_alpha_term(left_arg, right_arg, state, fuel)? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        }
+        _ => Ok(false),
+    }
+}
+
+fn match_alpha_atom(
+    left: &Atom,
+    right: &Atom,
+    state: &mut AlphaMatchState,
+    fuel: &mut usize,
+) -> Result<bool, String> {
+    spend_alpha_match_fuel(fuel)?;
+    match (left, right) {
+        (Atom::Pred(left_symbol, left_args), Atom::Pred(right_symbol, right_args)) => {
+            if left_symbol != right_symbol || left_args.len() != right_args.len() {
+                return Ok(false);
+            }
+            for (left_arg, right_arg) in left_args.iter().zip(right_args) {
+                if !match_alpha_term(left_arg, right_arg, state, fuel)? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        }
+        (Atom::Eq(left_a, left_b), Atom::Eq(right_a, right_b)) => {
+            // Equality symmetry is a separate rule/normalization. Do not hide
+            // an orientation change inside an alpha-renaming witness.
+            Ok(match_alpha_term(left_a, right_a, state, fuel)?
+                && match_alpha_term(left_b, right_b, state, fuel)?)
+        }
+        _ => Ok(false),
+    }
+}
+
+fn match_alpha_literal(
+    left: &Literal,
+    right: &Literal,
+    state: &mut AlphaMatchState,
+    fuel: &mut usize,
+) -> Result<bool, String> {
+    spend_alpha_match_fuel(fuel)?;
+    if left.positive != right.positive {
+        return Ok(false);
+    }
+    match_alpha_atom(&left.atom, &right.atom, state, fuel)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn match_alpha_clause_permutation(
+    left: &[Literal],
+    right: &[Literal],
+    index: usize,
+    used: &mut [bool],
+    state: &mut AlphaMatchState,
+    order: &mut [usize],
+    inverse: &mut [usize],
+    fuel: &mut usize,
+) -> Result<bool, String> {
+    if index == left.len() {
+        return Ok(true);
+    }
+    for (right_index, candidate) in right.iter().enumerate() {
+        if used[right_index] {
+            continue;
+        }
+        spend_alpha_match_fuel(fuel)?;
+        let mut branch = state.clone();
+        if !match_alpha_literal(&left[index], candidate, &mut branch, fuel)? {
+            continue;
+        }
+        used[right_index] = true;
+        order[right_index] = index;
+        inverse[index] = right_index;
+        if match_alpha_clause_permutation(
+            left,
+            right,
+            index + 1,
+            used,
+            &mut branch,
+            order,
+            inverse,
+            fuel,
+        )? {
+            *state = branch;
+            return Ok(true);
+        }
+        used[right_index] = false;
+        order[right_index] = usize::MAX;
+        inverse[index] = usize::MAX;
+    }
+    Ok(false)
+}
+
+/// Find a bounded witness that the right clause is the left clause after a
+/// bijective variable renaming and literal permutation. The finite source to
+/// target variable map is extended to a permutation on its finite support and
+/// decomposed into ordered transpositions. The decoded-IR checker independently
+/// replays those transpositions and checks both literal-occurrence maps.
+fn alpha_permutation_witness_with_fuel(
+    left: &[Literal],
+    right: &[Literal],
+    fuel: &mut usize,
+) -> Result<Option<AlphaPermutationWitness>, String> {
+    if left.len() != right.len() {
+        return Ok(None);
+    }
+    if left.len() > 64 {
+        return Err("alpha/permutation clause exceeds the wire literal limit".into());
+    }
+    let mut state = AlphaMatchState::default();
+    let mut used = vec![false; right.len()];
+    let mut order = vec![usize::MAX; right.len()];
+    let mut inverse = vec![usize::MAX; left.len()];
+    if !match_alpha_clause_permutation(
+        left,
+        right,
+        0,
+        &mut used,
+        &mut state,
+        &mut order,
+        &mut inverse,
+        fuel,
+    )? {
+        return Ok(None);
+    }
+
+    let left_variables: BTreeSet<_> = left
+        .iter()
+        .flat_map(|literal| atom_vars(&literal.atom))
+        .collect();
+    let right_variables: BTreeSet<_> = right
+        .iter()
+        .flat_map(|literal| atom_vars(&literal.atom))
+        .collect();
+    if state.left_to_right.len() != left_variables.len()
+        || state.right_to_left.len() != right_variables.len()
+        || state.left_to_right.iter().any(|(source, target)| {
+            !left_variables.contains(source) || !right_variables.contains(target)
+        })
+    {
+        return Ok(None);
+    }
+
+    let support: BTreeSet<_> = left_variables.union(&right_variables).copied().collect();
+    let mapped_targets: BTreeSet<_> = state.left_to_right.values().copied().collect();
+    let remaining_sources: Vec<_> = support.difference(&left_variables).copied().collect();
+    let remaining_targets: Vec<_> = support.difference(&mapped_targets).copied().collect();
+    if remaining_sources.len() != remaining_targets.len() {
+        return Ok(None);
+    }
+
+    let mut permutation: BTreeMap<VarId, VarId> = state.left_to_right.into_iter().collect();
+    for (source, target) in remaining_sources.into_iter().zip(remaining_targets) {
+        if permutation.insert(source, target).is_some() {
+            return Ok(None);
+        }
+    }
+    let images: BTreeSet<_> = permutation.values().copied().collect();
+    let domains: BTreeSet<_> = permutation.keys().copied().collect();
+    if domains != support || images != support {
+        return Ok(None);
+    }
+
+    let mut visited = BTreeSet::new();
+    let mut swaps = Vec::new();
+    for start in support.iter().copied() {
+        if visited.contains(&start) {
+            continue;
+        }
+        let mut cycle = Vec::new();
+        let mut current = start;
+        loop {
+            if visited.contains(&current) {
+                if current != start {
+                    return Ok(None);
+                }
+                break;
+            }
+            visited.insert(current);
+            cycle.push(current);
+            current = *permutation
+                .get(&current)
+                .ok_or("incomplete alpha-renaming permutation")?;
+            if current == start {
+                break;
+            }
+        }
+        // Applying these swaps from left to right realizes the cycle's forward
+        // map: x0 -> x1 -> ... -> x(n-1) -> x0.
+        for edge in (1..cycle.len()).rev() {
+            swaps.push((cycle[edge - 1], cycle[edge]));
+        }
+        if swaps.len() > MAX_ALPHA_RENAMING_SWAPS {
+            return Err("alpha-renaming exceeds the wire swap limit".into());
+        }
+    }
+    if order.contains(&usize::MAX) || inverse.contains(&usize::MAX) {
+        return Ok(None);
+    }
+    Ok(Some((swaps, order, inverse)))
+}
+
+#[cfg(test)]
+mod alpha_permutation_witness_tests {
+    use super::*;
+
+    fn positive_predicate(symbol: mrs_core::symbol::SymbolId, variable: VarId) -> Literal {
+        Literal {
+            positive: true,
+            atom: Atom::Pred(symbol, vec![Term::Var(variable)]),
+        }
+    }
+
+    fn apply_swaps(mut clause: Vec<Literal>, swaps: &[(VarId, VarId)]) -> Vec<Literal> {
+        // These fixtures use unary predicates on variables. Do not use the
+        // strict kernel's recursive unifier substitution for a simultaneous swap.
+        for &(left, right) in swaps {
+            for literal in &mut clause {
+                let Atom::Pred(_, args) = &mut literal.atom else {
+                    panic!("expected a test predicate");
+                };
+                let [Term::Var(id)] = args.as_mut_slice() else {
+                    panic!("expected a unary variable argument");
+                };
+                *id = match *id {
+                    id if id == left => right,
+                    id if id == right => left,
+                    id => id,
+                };
+            }
+        }
+        clause
+    }
+
+    #[test]
+    fn discovers_and_replays_a_three_cycle_with_literal_reordering() {
+        let mut symbols = SymbolTable::new();
+        let p = symbols.intern("p");
+        let q = symbols.intern("q");
+        let r = symbols.intern("r");
+        let parent = vec![
+            positive_predicate(p, 1),
+            positive_predicate(q, 2),
+            positive_predicate(r, 3),
+        ];
+        let conclusion = vec![
+            positive_predicate(r, 1),
+            positive_predicate(p, 2),
+            positive_predicate(q, 3),
+        ];
+        let mut fuel = 10_000;
+        let (swaps, order, inverse) =
+            alpha_permutation_witness_with_fuel(&parent, &conclusion, &mut fuel)
+                .unwrap()
+                .expect("the clauses are alpha/permutation equivalent");
+        assert_eq!(swaps, vec![(2, 3), (1, 2)]);
+        assert_eq!(order, vec![2, 0, 1]);
+        assert_eq!(inverse, vec![1, 2, 0]);
+
+        let renamed = apply_swaps(parent, &swaps);
+        let ordered = order
+            .iter()
+            .map(|index| renamed[*index].clone())
+            .collect::<Vec<_>>();
+        assert_eq!(ordered, conclusion);
+        for (parent_index, conclusion_index) in inverse.iter().enumerate() {
+            assert_eq!(order[*conclusion_index], parent_index);
+        }
+    }
+
+    #[test]
+    fn rejects_variable_identification_and_ground_equality_reversal() {
+        let mut symbols = SymbolTable::new();
+        let p = symbols.intern("p");
+        let q = symbols.intern("q");
+        let identified = vec![positive_predicate(p, 1), positive_predicate(q, 2)];
+        let collision = vec![positive_predicate(p, 3), positive_predicate(q, 3)];
+        let mut fuel = 10_000;
+        assert!(
+            alpha_permutation_witness_with_fuel(&identified, &collision, &mut fuel)
+                .unwrap()
+                .is_none()
+        );
+
+        let a = Term::App(symbols.intern("a"), Vec::new());
+        let b = Term::App(symbols.intern("b"), Vec::new());
+        let forward = vec![Literal {
+            positive: true,
+            atom: Atom::Eq(a.clone(), b.clone()),
+        }];
+        let reversed = vec![Literal {
+            positive: true,
+            atom: Atom::Eq(b, a),
+        }];
+        let mut fuel = 10_000;
+        assert!(
+            alpha_permutation_witness_with_fuel(&forward, &reversed, &mut fuel)
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn extends_a_partial_alpha_map_to_a_finite_permutation() {
+        let mut symbols = SymbolTable::new();
+        let p = symbols.intern("p");
+        let q = symbols.intern("q");
+        let parent = vec![positive_predicate(p, 1), positive_predicate(q, 2)];
+        let conclusion = vec![positive_predicate(p, 3), positive_predicate(q, 4)];
+        let mut fuel = 10_000;
+        let (swaps, order, inverse) =
+            alpha_permutation_witness_with_fuel(&parent, &conclusion, &mut fuel)
+                .unwrap()
+                .expect("disjoint variable-ID sets admit a finite permutation extension");
+        assert_eq!(swaps, vec![(1, 3), (2, 4)]);
+        assert_eq!(order, vec![0, 1]);
+        assert_eq!(inverse, vec![0, 1]);
+        assert_eq!(apply_swaps(parent, &swaps), conclusion);
+    }
 }
 
 fn clause_single_equality_symmetry(parent: &[Literal], conclusion: &[Literal]) -> bool {
@@ -2791,6 +3168,11 @@ enum Kind {
     Input,
     Superposition(Certificate),
     LiteralPermutation {
+        order: Vec<usize>,
+        inverse: Vec<usize>,
+    },
+    AlphaPermutation {
+        swaps: Vec<(VarId, VarId)>,
         order: Vec<usize>,
         inverse: Vec<usize>,
     },
@@ -3280,7 +3662,8 @@ fn dag_request(
                 return Err("nested/annotated inference parents require explicit replay".into());
             }
         }
-        let mut raw = supported_clause(&mut symbols, node_formula, limits)?;
+        let raw = supported_clause(&mut symbols, node_formula, limits)?;
+        let raw_conclusion = raw.clone();
         for l in &raw {
             register_signatures(&Formula::Atom(l.atom.clone()), &mut signatures)?;
         }
@@ -3327,14 +3710,16 @@ fn dag_request(
                 // so the verified DAG membership test remains syntactic.
                 let mut canonical = None;
                 for input in &inputs {
-                    if clause_alpha_permutation_match(&raw, input, limits)? {
+                    let mut comparison_fuel = limits.max_comparison_steps;
+                    if alpha_permutation_witness_with_fuel(input, &raw, &mut comparison_fuel)?
+                        .is_some()
+                    {
                         canonical = Some(input.clone());
                         break;
                     }
                 }
                 let canonical = canonical.ok_or("leaf differs from every problem clause")?;
-                raw = canonical;
-                (Kind::Input, raw, parents)
+                (Kind::Input, canonical, parents)
             }
         } else if (matches!(
             node.rule,
@@ -3762,14 +4147,18 @@ fn dag_request(
                             raw.clone(),
                             parents,
                         )
-                    } else if clause_alpha_permutation_match_with_fuel(
-                        parent,
-                        &raw,
-                        &mut comparison_fuel,
-                    )? {
-                        let c = instantiation_certificate(parent, parent, limits)?;
-                        let conclusion = c.conclusion.clone();
-                        (Kind::Instantiation(c), conclusion, parents)
+                    } else if let Some((swaps, order, inverse)) =
+                        alpha_permutation_witness_with_fuel(parent, &raw, &mut comparison_fuel)?
+                    {
+                        (
+                            Kind::AlphaPermutation {
+                                swaps,
+                                order,
+                                inverse,
+                            },
+                            raw.clone(),
+                            parents,
+                        )
                     } else if let Ok(c) = condensation_certificate(parent, &raw, limits) {
                         // Some producers label duplicate-literal contraction
                         // as `copy`; the runtime still checks the verified
@@ -3805,16 +4194,45 @@ fn dag_request(
                     (Kind::Instantiation(c), conclusion, parents)
                 }
                 Some("clausify") => {
-                    if !clause_alpha_permutation_match(parent, &raw, limits)? {
-                        return Err("clausify conclusion is not the same universal clause".into());
+                    if parent.as_slice() == raw.as_slice() {
+                        // The independent strict kernel checks the original
+                        // FOF-to-CNF annotation; this formal edge is an exact
+                        // identity when no clause transport is required.
+                        let c = instantiation_certificate(parent, parent, limits)?;
+                        let conclusion = c.conclusion.clone();
+                        (Kind::Instantiation(c), conclusion, parents)
+                    } else {
+                        let mut comparison_fuel = limits.max_comparison_steps;
+                        if let Some((order, inverse)) = literal_permutation_witness_with_fuel(
+                            parent,
+                            &raw,
+                            &mut comparison_fuel,
+                        )? {
+                            (
+                                Kind::LiteralPermutation { order, inverse },
+                                raw.clone(),
+                                parents,
+                            )
+                        } else if let Some((swaps, order, inverse)) =
+                            alpha_permutation_witness_with_fuel(parent, &raw, &mut comparison_fuel)?
+                        {
+                            (
+                                Kind::AlphaPermutation {
+                                    swaps,
+                                    order,
+                                    inverse,
+                                },
+                                raw.clone(),
+                                parents,
+                            )
+                        } else if clause_single_equality_symmetry(parent, &raw) {
+                            (Kind::Symmetry, raw.clone(), parents)
+                        } else {
+                            return Err(
+                                "clausify conclusion is not an explicitly supported clause normalization".into(),
+                            );
+                        }
                     }
-                    // This adapter slice only accepts clausification that
-                    // preserves the clause. Store the parent's exact ordered
-                    // representation; the independent strict kernel checks
-                    // the original FOF-to-CNF annotation.
-                    let c = instantiation_certificate(parent, parent, limits)?;
-                    let conclusion = c.conclusion.clone();
-                    (Kind::Instantiation(c), conclusion, parents)
                 }
                 Some("reflexivity") => {
                     if raw.len() != 1 || !raw[0].positive {
@@ -4053,15 +4471,54 @@ fn dag_request(
         } else {
             return Err("unsupported parent count".into());
         };
-        if nodes.len() >= MAX_NODES {
+        let inference_index = nodes.len();
+        if inference_index >= MAX_NODES {
             return Err("expanded DAG node ceiling".into());
         }
-        indices.insert(node.name, nodes.len());
         nodes.push(WireNode {
             clause,
             parents,
             kind,
         });
+        let output_index = if nodes[inference_index].clause != raw_conclusion {
+            let mut normalization_fuel = limits.max_comparison_steps;
+            let normalization_kind = if let Some((order, inverse)) =
+                literal_permutation_witness_with_fuel(
+                    &nodes[inference_index].clause,
+                    &raw_conclusion,
+                    &mut normalization_fuel,
+                )? {
+                Kind::LiteralPermutation { order, inverse }
+            } else if let Some((swaps, order, inverse)) = alpha_permutation_witness_with_fuel(
+                &nodes[inference_index].clause,
+                &raw_conclusion,
+                &mut normalization_fuel,
+            )? {
+                Kind::AlphaPermutation {
+                    swaps,
+                    order,
+                    inverse,
+                }
+            } else {
+                return Err(format!(
+                    "node `{}` conclusion requires an unsupported or unverified transport",
+                    node.name,
+                ));
+            };
+            if nodes.len() >= MAX_NODES {
+                return Err("expanded DAG node ceiling".into());
+            }
+            let normalization_index = nodes.len();
+            nodes.push(WireNode {
+                clause: raw_conclusion,
+                parents: vec![inference_index],
+                kind: normalization_kind,
+            });
+            normalization_index
+        } else {
+            inference_index
+        };
+        indices.insert(node.name, output_index);
     }
     let roots: Vec<_> = nodes
         .iter()
@@ -4086,6 +4543,7 @@ fn dag_request(
             Kind::Input => 0,
             Kind::Superposition(_) => 1,
             Kind::LiteralPermutation { .. } => 19,
+            Kind::AlphaPermutation { .. } => 20,
             Kind::Resolution(_, _) => 3,
             Kind::FirstOrderResolution(_) => 4,
             Kind::EqualityResolution(_) => 5,
@@ -4111,6 +4569,15 @@ fn dag_request(
             Kind::Input => {}
             Kind::Superposition(c) => c.encode(&mut wire)?,
             Kind::LiteralPermutation { order, inverse } => {
+                wire.indices(order)?;
+                wire.indices(inverse)?;
+            }
+            Kind::AlphaPermutation {
+                swaps,
+                order,
+                inverse,
+            } => {
+                wire.variable_swaps(swaps)?;
                 wire.indices(order)?;
                 wire.indices(inverse)?;
             }
@@ -4358,7 +4825,9 @@ mod dag_boundary_tests {
             VerificationLimits::default(),
         )
         .unwrap();
-        assert_eq!(node_count, 7);
+        // The compiled bridge suite checks exact expanded counts against the
+        // corpus manifest. Here check that lowering retains explicit steps.
+        assert!(node_count > proof.formulas.len());
         assert!(!request.is_empty());
     }
 
@@ -4379,7 +4848,7 @@ mod dag_boundary_tests {
             VerificationLimits::default(),
         )
         .unwrap();
-        assert_eq!(node_count, 31);
+        assert!(node_count > proof.formulas.len());
         assert!(!request.is_empty());
     }
 
@@ -4400,7 +4869,7 @@ mod dag_boundary_tests {
             VerificationLimits::default(),
         )
         .unwrap();
-        assert_eq!(node_count, 42);
+        assert!(node_count > proof.formulas.len());
         assert!(!request.is_empty());
     }
 }

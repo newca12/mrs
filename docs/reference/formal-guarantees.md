@@ -36,7 +36,7 @@ parser; tests and accepted archives are not universal soundness proofs.
 | Ordinary `Satisfiable` / `CounterSatisfiable` | Separate bounded ground/EPR routes, with checked grounding/closure or finite-model evidence; heuristic saturation is demoted. | Not whole-engine completeness. Some ground-closure results carry no emitted model. |
 | Model result under `--self-check` | A present finite certificate is independently evaluated against the original problem and conjecture polarity; unsupported/incomplete input cannot earn model credit. | A missing model is not silently replaced by a formal model theorem: supported ground-closure witnesses may still supply the claim. Neither route is Verus-verified. |
 | `mrs-proover --verus-shadow PATH --verus-sha256 HASH proof.p` | Ordinary strict verdict plus separate formal IR evidence. | Formal Unknown does not suppress a successful strict verdict; `production_certification=false` remains explicit. |
-| `mrs-proover --verus-gate PATH --verus-sha256 HASH proof.p` | Both strict replay and the supplied, hash-checked formal runtime must accept. | TPTP parsing/lowering, certificate discovery and normalization are still trusted. This is not direct formal certification of arbitrary original TPTP bytes. |
+| `mrs-proover --verus-gate PATH --verus-sha256 HASH proof.p` | Both strict replay and the supplied, hash-checked formal runtime must accept. | TPTP parsing/lowering and host certificate/witness discovery remain trusted. Literal/alpha-permutation transports are replayed as kind-19/kind-20 nodes; equality and other unsupported conclusion transports remain separate or fail closed. This is not direct formal certification of arbitrary original TPTP bytes. |
 | Competition / ATP-assisted verifier | Broader step checks, external ATPs and the proof-wide assumption/AVATAR gate. | Not strict-kernel-only verification, not Verus certification, and not independent when a diagnostic invokes MRS search itself. |
 
 Sources: `src/main.rs`, `src/coordinator.rs`,
@@ -118,6 +118,7 @@ algorithms.
 | Transitivity / symmetry | Checked equality orientation/chaining and unchanged residual literals. |
 | Congruence | A checked nonempty unary/binary single-hole function context, including unchanged siblings and symbols. |
 | Literal-permutation normalization | One-parent, exact-literal reordering with checked forward/inverse occurrence-index witnesses; the work-metered kind-19 DAG node preserves duplicate multiplicity. |
+| Alpha-renaming plus literal-permutation normalization | A one-parent kind-20 node replays a bounded sequence of bijective variable transpositions, then checks both literal-occurrence maps and exact literals under the shared work meter. |
 
 The support manifest and [rule contract](../../formal/superposition-checker/RULE_CONTRACT.md)
 are authoritative for exact premises. The currently dispatched syntax supports
@@ -129,17 +130,19 @@ higher-order semantics, AC reasoning, FOF Skolemization or AVATAR.
 
 - `same_clause_permutation_with_work` checks forward/inverse literal-index
   witnesses and preserves duplicate occurrences. Its semantic theorem proves
-  validity preservation, and the DAG/wire checker now dispatches it as a
-  one-parent kind-19 node under the shared work meter. The TPTP adapter emits the
-  node for exact-ID literal-order `copy` steps; the host still discovers the
-  witnesses.
-- Bijective variable-renaming validity and its composition with certified
-  literal permutation are proved. Executable alpha-renaming discovery and its
-  composition with this DAG node are not thereby verified; other host
-  normalizations remain trusted.
-  The equality lemma assumes mutually inverse renamings on all variable IDs;
-  an arbitrary host-discovered map on a clause's finite variables does not
-  automatically satisfy that contract without extension/transport evidence.
+  validity preservation, and the DAG/wire checker dispatches it as a
+  one-parent kind-19 node under the shared work meter. The adapter can emit this
+  node for exact-ID literal-order transports, including normalized conclusions;
+  host witness discovery remains unverified, but the witness is replay-checked.
+- `same_clause_alpha_permutation_with_work` applies a bounded sequence of
+  variable transpositions, then invokes the same occurrence-preserving literal
+  comparator. The kind-20 checker is work-metered and its semantic theorem
+  composes each transposition's inverse proof with literal-permutation validity.
+  The adapter emits this node for alpha/permutation transports on input leaves,
+  `copy`/`clausify` edges and inference conclusions. The finite permutation
+  discovery and serialization are trusted host computations; an incorrect
+  witness cannot be accepted by the decoded-IR checker. Equality orientation
+  remains a separate transformation.
 
 The support manifest marks `superposition_checker.rs` and
 `variable_superposition.rs` as **retired verified prototypes**. Their narrow
@@ -209,7 +212,7 @@ formal grounding/closure completeness is not implemented.
 | Original TPTP bytes → AST | Winnow/parser behavior is tested, not verified. Standalone bounded identifier/lexer helpers and a restricted single-annotated-CNF byte-to-`ExecClause` refinement are formally checked in Verus, but are not dispatched by the TPTP parser or proof bridge (see the [implementation and gate audit](../reports/audits/annotated-cnf-parser-2026-11-22.md)). This does not refine the production Winnow AST, includes, or broader dialects. |
 | Include paths/selections/roles | File-mode and stdin-with-`--include-root` self-check now reuse the main input buffer and selected include-source snapshots captured during preparation, including paths/selections. Snapshot capture and file resolution remain trusted Rust; no verified selected-closure semantics or production byte-to-clause bridge exists. The standalone restricted-CNF slice is separate and does not resolve or authenticate includes. |
 | AST → clauses / fresh symbols | Trusted lowering, type/role handling and clausification; normal strict replay checks supported transformations, but Verus does not cover the full FOF ancestry. |
-| TPTP → formal IR/certificates | Trusted canonicalization, symbol assignment, alpha/equality normalization and certificate discovery. Exact-ID literal permutation on a `copy` edge is emitted as a verified witnessed DAG node; its host witness discovery remains trusted. Formal acceptance applies to the resulting IR, not automatically to the original TPTP claim. |
+| TPTP → formal IR/certificates | Parsing, symbol assignment, certificate discovery and witness discovery remain trusted host code. Exact-ID literal permutations and alpha-renaming plus literal permutation are emitted as explicit kind-19/kind-20 nodes and replay-checked; unsupported equality/other conclusion transports fail closed. Formal acceptance applies to the resulting IR, not automatically to the original TPTP claim. |
 | Executable/evidence identity | Explicit artifact hash, adjacent manifest/evidence checks and private executable byte snapshot on the formal bridge; metadata is trusted build evidence, not cryptographic proof that a verifier/compiler produced the binary. |
 | Runtime containment | Formal bridge has private process group, OS limits and Linux `NO_NEW_PRIVS`; the self-check coordinator kills/reaps its child at its original deadline. Neither is a formal sandbox theorem. Synchronous model/parser/host operations can overrun cooperative budgets. |
 | Toolchain | Pinned Verus and Rust, Verus VC generation, bundled SMT solver, vstd specifications, compiler/LLVM, build commands and host OS remain in the TCB. `--no-cheating` and source audit are safeguards, not verification of that TCB. |

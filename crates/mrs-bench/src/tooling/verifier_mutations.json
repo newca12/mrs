@@ -345,5 +345,11 @@
     "    if permutation_result != Some(true) {\n        return false;\n    }\n    // Re-establish the inverse fact at this call boundary as a loop invariant;\n",
     "    if false {\n        return false;\n    }\n    // Re-establish the inverse fact at this call boundary as a loop invariant;\n",
     "check_dag_literal_permutation_step_with_work"
+  ],
+  [
+    "alpha transposition loses its inverse image",
+    "            (right, Term::Var(left)),\n",
+    "            (right, Term::Var(right)),\n",
+    "variable_swap_lookup"
   ]
 ]

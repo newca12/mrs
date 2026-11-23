@@ -2326,6 +2326,171 @@ proof fn alpha_and_literal_permutation_preserve_clause_validity<D>(
     assert(clause_valid(reordered, interp) == clause_valid(original, interp));
 }
 
+/// A variable transposition is encoded as a simultaneous substitution. Unlike
+/// a general finite substitution, every such step is bijective by
+/// construction, and a sequence of transpositions can represent any finite
+/// variable permutation.
+spec fn variable_swap_substitution(left: u64, right: u64) -> Substitution {
+    if left == right {
+        Substitution { bindings: seq![(left, Term::Var(left))] }
+    } else {
+        Substitution { bindings: seq![
+            (left, Term::Var(right)),
+            (right, Term::Var(left)),
+        ] }
+    }
+}
+
+/// Apply the first `count` transpositions from left to right. The recursive
+/// definition applies the last transposition to the result of its prefix.
+spec fn apply_variable_swap_sequence(
+    clause: Clause,
+    swaps: Seq<(u64, u64)>,
+    count: nat,
+) -> Clause
+    recommends count <= swaps.len()
+    decreases count
+{
+    if count == 0 {
+        clause
+    } else {
+        substitute_clause(
+            apply_variable_swap_sequence(clause, swaps, (count - 1) as nat),
+            variable_swap_substitution(
+                swaps[(count - 1) as int].0,
+                swaps[(count - 1) as int].1,
+            ),
+        )
+    }
+}
+
+proof fn variable_swap_lookup(left: u64, right: u64, variable: u64)
+    ensures lookup(variable_swap_substitution(left, right), variable)
+        == if left == right {
+            if variable == left { Some(Term::Var(left)) } else { None }
+        } else if variable == left {
+            Some(Term::Var(right))
+        } else if variable == right {
+            Some(Term::Var(left))
+        } else {
+            None
+        }
+{
+    reveal(variable_swap_substitution);
+    reveal(lookup);
+    reveal_with_fuel(lookup_rec, 3);
+}
+
+proof fn variable_swap_is_self_inverse(left: u64, right: u64)
+    ensures inverse_renamings(
+        variable_swap_substitution(left, right),
+        variable_swap_substitution(left, right),
+    )
+{
+    assert forall|variable: u64|
+        apply(
+            apply(Term::Var(variable), variable_swap_substitution(left, right)),
+            variable_swap_substitution(left, right),
+        ) == Term::Var(variable) by {
+        variable_swap_lookup(left, right, variable);
+        if left == right {
+            assert(apply(
+                Term::Var(variable), variable_swap_substitution(left, right),
+            ) == Term::Var(variable)) by { reveal(apply); }
+        } else if variable == left {
+            variable_swap_lookup(left, right, right);
+            assert(apply(
+                Term::Var(left), variable_swap_substitution(left, right),
+            ) == Term::Var(right)) by { reveal(apply); }
+            assert(apply(
+                Term::Var(right), variable_swap_substitution(left, right),
+            ) == Term::Var(left)) by { reveal(apply); }
+        } else if variable == right {
+            variable_swap_lookup(left, right, left);
+            assert(apply(
+                Term::Var(right), variable_swap_substitution(left, right),
+            ) == Term::Var(left)) by { reveal(apply); }
+            assert(apply(
+                Term::Var(left), variable_swap_substitution(left, right),
+            ) == Term::Var(right)) by { reveal(apply); }
+        } else {
+            assert(apply(
+                Term::Var(variable), variable_swap_substitution(left, right),
+            ) == Term::Var(variable)) by { reveal(apply); }
+        }
+    }
+}
+
+proof fn variable_swap_sequence_preserves_clause_validity<D>(
+    clause: Clause,
+    swaps: Seq<(u64, u64)>,
+    count: nat,
+    interp: Interpretation<D>,
+)
+    requires interpretation_well_formed(interp), count <= swaps.len()
+    ensures clause_valid(apply_variable_swap_sequence(clause, swaps, count), interp)
+        == clause_valid(clause, interp)
+    decreases count
+{
+    if count > 0 {
+        let previous = apply_variable_swap_sequence(clause, swaps, (count - 1) as nat);
+        let left = swaps[(count - 1) as int].0;
+        let right = swaps[(count - 1) as int].1;
+        variable_swap_sequence_preserves_clause_validity(
+            clause, swaps, (count - 1) as nat, interp,
+        );
+        variable_swap_is_self_inverse(left, right);
+        standardization_apart_preserves_clause_validity(
+            previous,
+            variable_swap_substitution(left, right),
+            variable_swap_substitution(left, right),
+            interp,
+        );
+    }
+}
+
+/// Bijections assembled from transpositions, followed by a witnessed literal
+/// permutation, preserve universal clause validity. This is the semantic rule
+/// used by the executable alpha/permutation DAG node below.
+proof fn alpha_swap_and_literal_permutation_preserve_clause_validity<D>(
+    original: Clause,
+    reordered: Clause,
+    swaps: Seq<(u64, u64)>,
+    order: Seq<usize>,
+    inverse_order: Seq<usize>,
+    interp: Interpretation<D>,
+)
+    requires
+        interpretation_well_formed(interp),
+        apply_variable_swap_sequence(original, swaps, swaps.len()).literals.len()
+            == reordered.literals.len(),
+        order.len() == apply_variable_swap_sequence(original, swaps, swaps.len()).literals.len(),
+        inverse_order.len()
+            == apply_variable_swap_sequence(original, swaps, swaps.len()).literals.len(),
+        forall|i: int| 0 <= i < order.len()
+            ==> #[trigger] literal_permutation_forward_at(
+                apply_variable_swap_sequence(original, swaps, swaps.len()),
+                reordered,
+                order,
+                i,
+            ),
+        forall|i: int| 0 <= i < inverse_order.len()
+            ==> #[trigger] literal_permutation_inverse_at(order, inverse_order, i),
+    ensures clause_valid(reordered, interp) == clause_valid(original, interp)
+{
+    variable_swap_sequence_preserves_clause_validity(
+        original, swaps, swaps.len(), interp,
+    );
+    clause_validity_is_stable_under_certified_literal_permutation(
+        apply_variable_swap_sequence(original, swaps, swaps.len()),
+        reordered,
+        order,
+        inverse_order,
+        interp,
+    );
+    assert(clause_valid(reordered, interp) == clause_valid(original, interp));
+}
+
 proof fn permutation_reindexed_sequence(
     source: Clause,
     source_equality_index: int,
@@ -4076,6 +4241,8 @@ pub struct ExecClause {
     literals: Vec<ExecLiteral>,
 }
 
+const MAX_ALPHA_RENAMING_SWAPS: usize = 512;
+
 pub struct SuperpositionCertificate {
     source: ExecClause,
     target: ExecClause,
@@ -4209,6 +4376,10 @@ pub enum ProofNodeKind {
     /// for conclusion position `j`; `inverse[i]` selects that occurrence's
     /// conclusion position. Both directions are checked to preserve duplicates.
     LiteralPermutation(Vec<usize>, Vec<usize>),
+    /// Alpha-renaming and literal-order normalization. The ordered sequence of
+    /// variable transpositions is bijective by construction; `order` and
+    /// `inverse` are checked exactly as for LiteralPermutation.
+    AlphaPermutation(Vec<(u64, u64)>, Vec<usize>, Vec<usize>),
     Unsupported,
 }
 
@@ -4222,7 +4393,7 @@ spec fn supported_inference(kind: ProofNodeKind) -> bool {
         || kind == ProofNodeKind::Reflexivity || kind == ProofNodeKind::Transitivity
         || kind == ProofNodeKind::Symmetry || kind == ProofNodeKind::ExcludedMiddle
         || kind == ProofNodeKind::Congruence || kind == ProofNodeKind::Tautology
-        || kind is LiteralPermutation
+        || kind is LiteralPermutation || kind is AlphaPermutation
 }
 
 pub struct ProofNode {
@@ -8226,6 +8397,35 @@ fn append_literal_copy(literals: &mut Vec<ExecLiteral>, literal: &ExecLiteral)
     assert(view_literal(literals@[old(literals)@.len() as int]) == view_literal(*literal));
 }
 
+fn copy_clause_exec(clause: &ExecClause) -> (copy: ExecClause)
+    ensures view_clause(copy) == view_clause(*clause),
+        copy.literals@.len() == clause.literals@.len(),
+        forall|i: int| 0 <= i < copy.literals@.len()
+            ==> view_literal(copy.literals@[i]) == view_literal(clause.literals@[i])
+{
+    let mut literals: Vec<ExecLiteral> = Vec::new();
+    let mut i: usize = 0;
+    while i < clause.literals.len()
+        invariant i <= clause.literals.len(),
+            literals@.len() == i,
+            forall|j: int| 0 <= j < i as int
+                ==> view_literal(literals@[j]) == view_literal(clause.literals@[j]),
+        decreases clause.literals.len() - i
+    {
+        append_literal_copy(&mut literals, &clause.literals[i]);
+        i += 1;
+    }
+    let copy = ExecClause { literals };
+    assert(copy.literals@.len() == clause.literals@.len());
+    assert forall|j: int| 0 <= j < copy.literals@.len()
+        implies view_literal(copy.literals@[j]) == view_literal(clause.literals@[j]) by {
+        assert(j < i as int);
+    }
+    assert(view_clause(copy).literals =~= view_clause(*clause).literals);
+    assert(view_clause(copy) == view_clause(*clause));
+    copy
+}
+
 fn build_superposition_conclusion_exec(
     source: &ExecClause,
     source_equality_index: usize,
@@ -9305,6 +9505,188 @@ fn same_clause_exact_checked_with_work(
         Some(same) => same,
         None => false,
     }
+}
+
+fn apply_variable_swaps_to_clause_with_work(
+    clause: &ExecClause,
+    swaps: &Vec<(u64, u64)>,
+    work: &mut usize,
+    work_limit: usize,
+) -> (result: Option<ExecClause>)
+    requires *old(work) <= work_limit,
+    ensures *final(work) <= work_limit,
+        result.is_some() ==> view_clause(result.unwrap())
+            == apply_variable_swap_sequence(
+                view_clause(*clause), swaps@, swaps@.len() as nat,
+            )
+{
+    if swaps.len() > MAX_ALPHA_RENAMING_SWAPS {
+        return None;
+    }
+    // The initial copy is charged once; each transposition below is charged
+    // while the whole clause is substituted and materialized.
+    if !charge_clause_structure(clause, work, work_limit) {
+        return None;
+    }
+    let mut current = copy_clause_exec(clause);
+    let mut i: usize = 0;
+    while i < swaps.len()
+        invariant
+            i <= swaps.len(),
+            swaps.len() <= MAX_ALPHA_RENAMING_SWAPS,
+            *work <= work_limit,
+            i as nat <= swaps@.len(),
+            view_clause(current)
+                == apply_variable_swap_sequence(view_clause(*clause), swaps@, i as nat),
+        decreases swaps.len() - i
+    {
+        if !consume_work(work, work_limit) {
+            return None;
+        }
+        let left = swaps[i].0;
+        let right = swaps[i].1;
+        let bindings: Vec<ExecBinding> = if left == right {
+            vec![ExecBinding {
+                variable: left,
+                replacement: ExecTerm::Var(left),
+            }]
+        } else {
+            vec![
+                ExecBinding {
+                    variable: left,
+                    replacement: ExecTerm::Var(right),
+                },
+                ExecBinding {
+                    variable: right,
+                    replacement: ExecTerm::Var(left),
+                },
+            ]
+        };
+        let Some(next) = substitute_clause_exec_with_work(
+            &current, &bindings, work, work_limit,
+        ) else {
+            return None;
+        };
+        assert(view_subst(bindings@).bindings
+            =~= variable_swap_substitution(left, right).bindings) by {
+            reveal(view_subst);
+            reveal(view);
+            reveal(variable_swap_substitution);
+        }
+        assert(view_subst(bindings@) == variable_swap_substitution(left, right));
+        assert(view_clause(next)
+            == apply_variable_swap_sequence(view_clause(*clause), swaps@, (i + 1) as nat)) by {
+            reveal(apply_variable_swap_sequence);
+        }
+        current = next;
+        i += 1;
+    }
+    Some(current)
+}
+
+/// Compare a parent after a sequence of bijective variable transpositions and
+/// a witnessed literal permutation. Every transformation and comparison uses
+/// the same caller-owned work meter.
+fn same_clause_alpha_permutation_with_work(
+    original: &ExecClause,
+    reordered: &ExecClause,
+    swaps: &Vec<(u64, u64)>,
+    order: &Vec<usize>,
+    inverse: &Vec<usize>,
+    work: &mut usize,
+    work_limit: usize,
+) -> (result: Option<bool>)
+    requires *old(work) <= work_limit,
+    ensures *final(work) <= work_limit,
+        result == Some(true) ==> (
+            apply_variable_swap_sequence(
+                view_clause(*original), swaps@, swaps@.len() as nat,
+            ).literals.len()
+                == view_clause(*reordered).literals.len()
+            && order@.len() == view_clause(*reordered).literals.len()
+            && inverse@.len()
+                == apply_variable_swap_sequence(
+                    view_clause(*original), swaps@, swaps@.len() as nat,
+                ).literals.len()
+            && forall|i: int| 0 <= i < order@.len()
+                ==> #[trigger] literal_permutation_forward_at(
+                    apply_variable_swap_sequence(
+                        view_clause(*original), swaps@, swaps@.len() as nat,
+                    ),
+                    view_clause(*reordered),
+                    order@,
+                    i,
+                )
+            && forall|i: int| 0 <= i < inverse@.len()
+                ==> #[trigger] literal_permutation_inverse_at(order@, inverse@, i)
+        )
+{
+    if swaps.len() > MAX_ALPHA_RENAMING_SWAPS {
+        return Some(false);
+    }
+    let Some(renamed) = apply_variable_swaps_to_clause_with_work(
+        original, swaps, work, work_limit,
+    ) else {
+        return None;
+    };
+    let permutation_result = same_clause_permutation_with_work(
+        &renamed, reordered, order, inverse, work, work_limit,
+    );
+    if permutation_result != Some(true) {
+        return permutation_result;
+    }
+    assert(permutation_result == Some(true));
+    let mut inverse_index: usize = 0;
+    while inverse_index < inverse.len()
+        invariant
+            inverse_index <= inverse.len(),
+            *work <= work_limit,
+            forall|i: int| 0 <= i < inverse_index as int
+                ==> #[trigger] literal_permutation_inverse_at(order@, inverse@, i),
+        decreases inverse.len() - inverse_index
+    {
+        if !consume_work(work, work_limit) {
+            return None;
+        }
+        let reordered_index = inverse[inverse_index];
+        if reordered_index >= order.len() || order[reordered_index] != inverse_index {
+            return Some(false);
+        }
+        assert(literal_permutation_inverse_at(
+            order@,
+            inverse@,
+            inverse_index as int,
+        ));
+        inverse_index += 1;
+    }
+    assert(inverse_index == inverse.len());
+    assert forall|i: int| 0 <= i < inverse@.len()
+        implies #[trigger] literal_permutation_inverse_at(order@, inverse@, i) by {
+        assert(i < inverse_index as int);
+    }
+    assert(view_clause(renamed)
+        == apply_variable_swap_sequence(
+            view_clause(*original), swaps@, swaps@.len() as nat,
+        ));
+    assert forall|i: int| 0 <= i < order@.len()
+        implies #[trigger] literal_permutation_forward_at(
+            apply_variable_swap_sequence(
+                view_clause(*original), swaps@, swaps@.len() as nat,
+            ),
+            view_clause(*reordered),
+            order@,
+            i,
+        ) by {
+        assert(literal_permutation_forward_at(
+            view_clause(renamed), view_clause(*reordered), order@, i,
+        ));
+    }
+    assert forall|i: int| 0 <= i < inverse@.len()
+        implies #[trigger] literal_permutation_inverse_at(order@, inverse@, i) by {
+        assert(permutation_result == Some(true));
+        assert(i < inverse_index as int);
+    }
+    Some(true)
 }
 
 /// Compare clauses under a caller-supplied literal-position permutation.
@@ -14211,6 +14593,90 @@ fn check_dag_literal_permutation_step_with_work<D>(
     true
 }
 
+fn check_dag_alpha_permutation_step_with_work<D>(
+    node: &ProofNode,
+    nodes: &Vec<ProofNode>,
+    work: &mut usize,
+    work_limit: usize,
+) -> (accepted: bool)
+    requires *old(work) <= work_limit,
+    ensures *final(work) <= work_limit,
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
+            ==> local_node_entails_from_parents(*node, nodes@, interp),
+{
+    let ProofNodeKind::AlphaPermutation(swaps, order, inverse) = &node.kind else {
+        return false;
+    };
+    if node.parents.len() != 1 || node.parents[0] >= nodes.len() {
+        return false;
+    }
+    let parent_index = node.parents[0];
+    let alpha_result = same_clause_alpha_permutation_with_work(
+        &nodes[parent_index].clause,
+        &node.clause,
+        swaps,
+        order,
+        inverse,
+        work,
+        work_limit,
+    );
+    if alpha_result != Some(true) {
+        return false;
+    }
+    let mut inverse_index: usize = 0;
+    while inverse_index < inverse.len()
+        invariant
+            inverse_index <= inverse.len(),
+            *work <= work_limit,
+            forall|i: int| 0 <= i < inverse_index as int
+                ==> #[trigger] literal_permutation_inverse_at(order@, inverse@, i),
+        decreases inverse.len() - inverse_index
+    {
+        if !consume_work(work, work_limit) {
+            return false;
+        }
+        let reordered_index = inverse[inverse_index];
+        if reordered_index >= order.len() || order[reordered_index] != inverse_index {
+            return false;
+        }
+        assert(literal_permutation_inverse_at(
+            order@,
+            inverse@,
+            inverse_index as int,
+        ));
+        inverse_index += 1;
+    }
+    assert(inverse_index == inverse.len());
+    proof {
+        assert(alpha_result == Some(true));
+        assert forall|i: int| 0 <= i < inverse@.len()
+            implies #[trigger] literal_permutation_inverse_at(order@, inverse@, i) by {
+            assert(i < inverse_index as int);
+        }
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
+            implies local_node_entails_from_parents(*node, nodes@, interp) by {
+            if forall|j: int| 0 <= j < node.parents@.len()
+                ==> clause_valid(view_clause(nodes@[node.parents@[j] as int].clause), interp)
+            {
+                assert(node.parents@.len() == 1);
+                assert(clause_valid(
+                    view_clause(nodes@[parent_index as int].clause), interp,
+                ));
+                alpha_swap_and_literal_permutation_preserve_clause_validity(
+                    view_clause(nodes@[parent_index as int].clause),
+                    view_clause(node.clause),
+                    swaps@,
+                    order@,
+                    inverse@,
+                    interp,
+                );
+                assert(clause_valid(view_clause(node.clause), interp));
+            }
+        };
+    }
+    true
+}
+
 proof fn replayed_conclusion_has_source_target_context_split(
     certificate: SuperpositionCertificate,
     work_limit: nat,
@@ -14315,6 +14781,8 @@ fn check_dag_structure_with_work(
                 || dag.nodes[i].kind == ProofNodeKind::Tautology
                     && dag.nodes[i].parents@.len() <= 1
                 || dag.nodes[i].kind is LiteralPermutation
+                    && dag.nodes[i].parents@.len() == 1
+                || dag.nodes[i].kind is AlphaPermutation
                     && dag.nodes[i].parents@.len() == 1
         && verdict == DagVerdict::Unknown ==> forall|i: int, j: int|
             0 <= i < j < dag.nodes.len() ==> dag.nodes[i].id != dag.nodes[j].id
@@ -14795,6 +15263,24 @@ fn check_dag_structure_with_work(
                 Some(false) | None => return DagVerdict::Rejected,
             }
         }
+        if let ProofNodeKind::AlphaPermutation(swaps, order, inverse) = &node.kind {
+            if node.parents.len() != 1 {
+                return DagVerdict::Rejected;
+            }
+            assert(node.parents[0] < dag.nodes.len());
+            match same_clause_alpha_permutation_with_work(
+                &dag.nodes[node.parents[0]].clause,
+                &node.clause,
+                swaps,
+                order,
+                inverse,
+                work,
+                work_limit,
+            ) {
+                Some(true) => {},
+                Some(false) | None => return DagVerdict::Rejected,
+            }
+        }
         i += 1;
     }
     let mut input_index: usize = 0;
@@ -14908,6 +15394,17 @@ fn validate_dag_node_with_work<D>(
             return false;
         }
         return check_dag_literal_permutation_step_with_work::<D>(
+            node,
+            &dag.nodes,
+            work,
+            work_limit,
+        );
+    }
+    if let ProofNodeKind::AlphaPermutation(_, _, _) = &node.kind {
+        if !charge_clause_structure(&node.clause, work, work_limit) {
+            return false;
+        }
+        return check_dag_alpha_permutation_step_with_work::<D>(
             node,
             &dag.nodes,
             work,
@@ -15035,6 +15532,7 @@ fn validate_dag_node_with_work<D>(
         check_dag_tautology_step_with_work::<D>(node, &dag.nodes, work, work_limit)
         },
         ProofNodeKind::LiteralPermutation(_, _) => false,
+        ProofNodeKind::AlphaPermutation(_, _, _) => false,
         ProofNodeKind::Unsupported => false,
     }
 }
@@ -18502,6 +19000,32 @@ fn wire_indices(tokens: &Vec<u64>, cursor: &mut usize)
     Some(indices)
 }
 
+fn wire_variable_swaps(tokens: &Vec<u64>, cursor: &mut usize)
+    -> (swaps: Option<Vec<(u64, u64)>>)
+    requires *old(cursor) <= tokens.len()
+    ensures *final(cursor) <= tokens.len(),
+        swaps.is_some() ==> swaps.unwrap()@.len() <= MAX_ALPHA_RENAMING_SWAPS
+{
+    let Some(count) = wire_count(tokens, cursor, MAX_ALPHA_RENAMING_SWAPS) else {
+        return None;
+    };
+    let mut swaps: Vec<(u64, u64)> = Vec::new();
+    let mut i: usize = 0;
+    while i < count
+        invariant i <= count,
+            swaps@.len() == i,
+            count <= MAX_ALPHA_RENAMING_SWAPS,
+            *cursor <= tokens.len(),
+        decreases count - i
+    {
+        let Some(left) = wire_number(tokens, cursor) else { return None; };
+        let Some(right) = wire_number(tokens, cursor) else { return None; };
+        swaps.push((left, right));
+        i += 1;
+    }
+    Some(swaps)
+}
+
 fn wire_certificate(tokens: &Vec<u64>, cursor: &mut usize)
     -> (certificate: Option<SuperpositionCertificate>)
     requires *old(cursor) <= tokens.len()
@@ -18806,6 +19330,13 @@ fn wire_dag(tokens: &Vec<u64>, cursor: &mut usize) -> (dag: Option<ProofDag>)
                 let Some(order) = wire_indices(tokens, cursor) else { return None; };
                 let Some(inverse) = wire_indices(tokens, cursor) else { return None; };
                 (ProofNodeKind::LiteralPermutation(order, inverse),
+                    None, None, None, None, None, None, None, None, None, None)
+            },
+            20 => {
+                let Some(swaps) = wire_variable_swaps(tokens, cursor) else { return None; };
+                let Some(order) = wire_indices(tokens, cursor) else { return None; };
+                let Some(inverse) = wire_indices(tokens, cursor) else { return None; };
+                (ProofNodeKind::AlphaPermutation(swaps, order, inverse),
                     None, None, None, None, None, None, None, None, None, None)
             },
             _ => return None,
@@ -19192,6 +19723,95 @@ fn wire_dispatch_regressions<D>() -> bool {
         && check_wire_tokens::<D>(&bad_permutation_inverse) == 3
         && check_wire_tokens::<D>(&out_of_range_permutation) == 4
         && check_wire_tokens::<D>(&no_permutation_work) == 4
+        && alpha_wire_dispatch_status::<D>() == 0
+}
+
+fn alpha_wire_dispatch_status<D>() -> (status: u64) {
+    let alpha_permutation_dag = vec![
+        1u64, 2, 1_000_000, 8, 7, 4,
+        // Supplied clauses: p1(X) | p2(Y) | p3(Z), ~p3(X), ~p1(Y), ~p2(Z).
+        3, 1, 1, 1, 0, 1, 1, 1, 2, 0, 2, 1, 1, 3, 0, 3,
+        1, 0, 1, 3, 0, 1,
+        1, 0, 1, 1, 0, 2,
+        1, 0, 1, 2, 0, 3,
+        // Input nodes.
+        1, 3, 1, 1, 1, 0, 1, 1, 1, 2, 0, 2, 1, 1, 3, 0, 3, 0, 0,
+        2, 1, 0, 1, 3, 0, 1, 0, 0,
+        3, 1, 0, 1, 1, 0, 2, 0, 0,
+        4, 1, 0, 1, 2, 0, 3, 0, 0,
+        // Kind 20: alpha-renamed and reordered clause, with a witnessed 3-cycle.
+        5, 3, 1, 1, 3, 0, 1, 1, 1, 1, 0, 2, 1, 1, 2, 0, 3,
+        20, 1, 0, 2, 2, 3, 1, 2, 3, 2, 0, 1, 3, 1, 2, 0,
+        // Resolve p3, then p1, then close the empty root.
+        6, 2, 1, 1, 1, 0, 2, 1, 1, 2, 0, 3, 3, 2, 4, 1, 0, 0,
+        7, 1, 1, 1, 2, 0, 3, 3, 2, 5, 2, 0, 0,
+        8, 0, 3, 2, 6, 3, 0, 0,
+    ];
+    let mut bad_alpha_swap = alpha_permutation_dag.clone();
+    bad_alpha_swap[108] = 4;
+    let mut bad_alpha_order = alpha_permutation_dag.clone();
+    bad_alpha_order[112] = 0;
+    let mut bad_alpha_inverse = alpha_permutation_dag.clone();
+    bad_alpha_inverse[116] = 0;
+    let mut excessive_alpha_swaps = alpha_permutation_dag.clone();
+    excessive_alpha_swaps[106] = 513;
+    let mut no_alpha_work = alpha_permutation_dag.clone();
+    no_alpha_work[2] = 0;
+    let positive_result = check_wire_tokens::<D>(&alpha_permutation_dag);
+    if positive_result != 2 {
+        let mut cursor: usize = 0;
+        if wire_number(&alpha_permutation_dag, &mut cursor).is_none()
+            || wire_number(&alpha_permutation_dag, &mut cursor).is_none()
+            || wire_number(&alpha_permutation_dag, &mut cursor).is_none()
+        {
+            return 10;
+        }
+        let Some(dag) = wire_dag(&alpha_permutation_dag, &mut cursor) else {
+            return 11;
+        };
+        if cursor != alpha_permutation_dag.len() {
+            return 12;
+        }
+        if check_dag_structure(&dag, 512, 1_000_000) == DagVerdict::Rejected {
+            return 13;
+        }
+        let mut node_index: usize = 0;
+        while node_index < dag.nodes.len()
+            invariant node_index <= dag.nodes.len(),
+            decreases dag.nodes.len() - node_index
+        {
+            if !validate_dag_node::<D>(&dag, node_index, 1_000_000) {
+                if node_index >= 512 {
+                    return 999;
+                }
+                return 100 + node_index as u64;
+            }
+            node_index += 1;
+        }
+        let certification = certify_dag::<D>(&dag, 512, 1_000_000);
+        return match certification {
+            DagVerdict::Certified => 200,
+            DagVerdict::Rejected => 201,
+            DagVerdict::Inconclusive => 202,
+            DagVerdict::Unknown => 203,
+        };
+    }
+    if check_wire_tokens::<D>(&bad_alpha_swap) != 3 {
+        return 2;
+    }
+    if check_wire_tokens::<D>(&bad_alpha_order) != 3 {
+        return 3;
+    }
+    if check_wire_tokens::<D>(&bad_alpha_inverse) != 3 {
+        return 4;
+    }
+    if check_wire_tokens::<D>(&excessive_alpha_swaps) != 4 {
+        return 5;
+    }
+    if check_wire_tokens::<D>(&no_alpha_work) != 4 {
+        return 6;
+    }
+    0
 }
 
 fn wire_tokenizer_boundary_regression() -> bool {
@@ -22997,6 +23617,109 @@ fn executable_dag_literal_permutation_shared_work_example<D>() -> bool {
     certify_dag::<D>(&refutation, 10, 100_000) == DagVerdict::Certified
 }
 
+fn executable_dag_alpha_permutation_shared_work_example<D>() -> bool {
+    let empty_clause = ExecClause { literals: Vec::new() };
+    let one_swap = vec![(1u64, 2u64)];
+    let mut swap_exact_work: usize = 0;
+    let Some(swapped_empty) = apply_variable_swaps_to_clause_with_work(
+        &empty_clause,
+        &one_swap,
+        &mut swap_exact_work,
+        1,
+    ) else {
+        return false;
+    };
+    if !swapped_empty.literals.is_empty() || swap_exact_work != 1 {
+        return false;
+    }
+    let mut swap_short_work: usize = 0;
+    if apply_variable_swaps_to_clause_with_work(
+        &empty_clause,
+        &one_swap,
+        &mut swap_short_work,
+        0,
+    )
+    .is_some()
+        || swap_short_work != 0
+    {
+        return false;
+    }
+
+    let parent = ExecClause { literals: vec![
+        ExecLiteral { positive: true, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Var(1))) },
+        ExecLiteral { positive: true, atom: ExecAtom::Pred1(2, Box::new(ExecTerm::Var(2))) },
+        ExecLiteral { positive: true, atom: ExecAtom::Pred1(3, Box::new(ExecTerm::Var(3))) },
+    ] };
+    // The source variables map through the three-cycle 1 -> 2 -> 3 -> 1.
+    // The two transpositions are applied left to right, then the literals are
+    // reordered with both occurrence-index maps checked by the DAG node.
+    let reordered = ExecClause { literals: vec![
+        ExecLiteral { positive: true, atom: ExecAtom::Pred1(3, Box::new(ExecTerm::Var(1))) },
+        ExecLiteral { positive: true, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Var(2))) },
+        ExecLiteral { positive: true, atom: ExecAtom::Pred1(2, Box::new(ExecTerm::Var(3))) },
+    ] };
+    let swaps = vec![(2u64, 3u64), (1u64, 2u64)];
+    let order = vec![2usize, 0, 1];
+    let inverse = vec![1usize, 2, 0];
+    let local_dag = ProofDag {
+        nodes: vec![
+            permutation_test_node(1, parent, ProofNodeKind::Input, Vec::new()),
+            permutation_test_node(
+                2,
+                reordered,
+                ProofNodeKind::AlphaPermutation(swaps.clone(), order.clone(), inverse.clone()),
+                vec![0usize],
+            ),
+        ],
+        input_clauses: vec![ExecClause { literals: vec![
+            ExecLiteral { positive: true, atom: ExecAtom::Pred1(1, Box::new(ExecTerm::Var(1))) },
+            ExecLiteral { positive: true, atom: ExecAtom::Pred1(2, Box::new(ExecTerm::Var(2))) },
+            ExecLiteral { positive: true, atom: ExecAtom::Pred1(3, Box::new(ExecTerm::Var(3))) },
+        ] }],
+        root: 1,
+    };
+
+    let mut measured_work: usize = 0;
+    if !validate_dag_node_with_work::<D>(
+        &local_dag, 1, &mut measured_work, usize::MAX,
+    ) || measured_work == 0
+    {
+        return false;
+    }
+    let required_work = measured_work;
+    let mut exact_work: usize = 0;
+    if !validate_dag_node_with_work::<D>(
+        &local_dag, 1, &mut exact_work, required_work,
+    ) || exact_work != required_work
+    {
+        return false;
+    }
+    let mut short_work: usize = 0;
+    if validate_dag_node_with_work::<D>(
+        &local_dag, 1, &mut short_work, required_work - 1,
+    ) || short_work != required_work - 1
+    {
+        return false;
+    }
+
+    let mut forged_swap = local_dag;
+    forged_swap.nodes[1].kind = ProofNodeKind::AlphaPermutation(
+        vec![(2u64, 4u64), (1u64, 2u64)],
+        order.clone(),
+        inverse.clone(),
+    );
+    if validate_dag_node::<D>(&forged_swap, 1, 100_000) {
+        return false;
+    }
+    let mut forged_permutation = forged_swap;
+    forged_permutation.nodes[1].kind = ProofNodeKind::AlphaPermutation(
+        swaps,
+        vec![0usize, 0, 1],
+        vec![0usize, 2, 2],
+    );
+    !validate_dag_node::<D>(&forged_permutation, 1, 100_000)
+}
+
 fn arbitrary_carrier_runtime_regressions() -> bool {
     proof {
         opaque_carrier_semantics_regression();
@@ -23013,6 +23736,7 @@ fn run_examples<D>() -> bool {
     proof { variable_substitution_is_an_instance(); }
     if !executable_clause_permutation_examples() { return false; }
     if !executable_dag_literal_permutation_shared_work_example::<D>() { return false; }
+    if !executable_dag_alpha_permutation_shared_work_example::<D>() { return false; }
     executable_literal_replay_examples();
     executable_clause_replay_example();
     executable_unifier_certificate_examples();
@@ -23258,7 +23982,12 @@ fn regression_main<D>() {
         "DAG tautology shared work regression failed");
     assert!(executable_dag_literal_permutation_shared_work_example::<D>(),
         "DAG literal permutation shared work regression failed");
+    assert!(executable_dag_alpha_permutation_shared_work_example::<D>(),
+        "DAG alpha/permutation work regression failed");
     assert!(executable_resolution_chain_examples::<D>(), "resolution-chain DAG regression failed");
+    let alpha_wire_status = alpha_wire_dispatch_status::<D>();
+    assert!(alpha_wire_status == 0,
+        "alpha wire dispatch regression failed with status {alpha_wire_status}");
     assert!(wire_dispatch_regressions::<D>(), "verified wire-dispatch regression failed");
     assert!(wire_tokenizer_boundary_regression(), "verified wire-tokenizer boundary failed");
     assert!(bounded_cnf_identifier_examples(), "bounded CNF identifier regression failed");

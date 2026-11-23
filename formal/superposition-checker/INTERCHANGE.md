@@ -143,9 +143,9 @@ interpreted functions, numbers, distinct objects, larger arities, typed
 declarations, unimplemented rules and conjecture transformations return
 Unknown. Literal order and multiplicity are preserved except at the explicitly
 checked input, clausify, resolution and superposition normalizations described
-below, and by the explicit witnessed exact-ID literal-permutation DAG node. No
-unsupported literal is silently dropped. A shared signature check rejects
-inconsistent symbol arities.
+below, and by explicit kind-19 literal-permutation or kind-20
+alpha/permutation DAG nodes. No unsupported literal is silently dropped. A
+shared signature check rejects inconsistent symbol arities.
 
 Input leaves require `file(...)` provenance and a strict-kernel match on source,
 compatible role and formula. Named sources must also match the problem formula
@@ -155,15 +155,15 @@ leaf equivalence; the source path alone never identifies a premise. This accepts
 equivalent anonymous leaves, not one-way premise instances or a reinterpretation
 of TPTP constants as variables. A producer may label a source
 `negated_conjecture` clause as an axiom/premise; an unnegated `conjecture` is
-never admitted as a premise. The trusted adapter then normalizes a matching
-leaf to the exact supplied input clause under universal closure, variable
-alpha-renaming and literal permutation. A `clausify` edge is supported only
-when its restricted FOF clause and CNF conclusion are the same under those
-equivalences; the emitted IR edge is an identity instance, while the strict
-kernel independently checks the original clausification annotation. A
-`resolve` and superposition/`paramod` conclusions can be normalized to the exact
-parent-order inference result after a bounded, shared-fuel alpha/permutation
-comparison; the strict kernel checks the unmodified TSTP step. The `paramod`
+never admitted as a premise. The trusted adapter matches a leaf to a source
+premise, then inserts an exact input node followed, when needed, by explicit
+literal-permutation or alpha/permutation nodes. A `clausify` edge is supported
+only when its restricted FOF clause and CNF conclusion are the same under those
+equivalences; the adapter emits the checked normalization rather than replacing
+the raw conclusion in host code, and the strict kernel independently checks the
+original annotation. For `resolve` and superposition/`paramod`, bounded host
+search discovers the ordered inference result and any needed explicit
+alpha/permutation node; the strict kernel checks the unmodified TSTP step. The `paramod`
 alias searches both equality orientations and then uses verified superposition
 replay. A `copy` edge is limited to clause identity modulo alpha/literal
 permutation, checked clause condensation, or one equality-symmetry step with
@@ -171,8 +171,16 @@ unchanged context. When a `copy` conclusion is an exact-ID literal permutation,
 the adapter now emits a one-parent kind-19 normalization node with explicit
 forward and inverse occurrence-index witnesses. The Verus checker verifies both
 maps and the literal matches under the cumulative DAG work meter, preserving
-duplicate multiplicity. Alpha-renaming and the other normalizations remain in
-the unverified adapter boundary. Proof
+duplicate multiplicity. For alpha-renamed clauses it emits kind 20: a bounded
+left-to-right sequence of variable transpositions plus the same forward and
+inverse literal-occurrence witnesses. Each transposition is a bijection by
+construction; the checker applies every swap to the whole parent clause and
+checks the reordered result under the same cumulative work meter. Explicit
+normalization nodes are also inserted when input leaves or replayed inference
+conclusions need alpha/permutation transport. Host witness discovery remains
+unverified, but an incorrect witness cannot pass decoded-IR replay. Equality
+orientation and unsupported conclusion transports remain separate and fail
+closed. Proof
 names must be unique; missing parents, cycles, nonempty roots and disconnected
 nodes cannot obtain a formal positive result. The whole DAG is transmitted;
 unused proof nodes are not silently deleted to obtain closure.
@@ -182,22 +190,23 @@ standardized-apart first-order resolution; equality resolution; clause and
 equality factoring; subsumption resolution; weakening; unit-equality
 demodulation; clause instantiation; clause condensation; equality reflexivity;
 equality transitivity; equality symmetry; clause excluded middle; equality congruence;
-clause tautology; and witnessed literal-permutation normalization. The executable checker validates each
+clause tautology; witnessed literal-permutation normalization; and witnessed
+alpha/permutation normalization. The executable checker validates each
 certificate and its exact cited parents and conclusion. Superposition and
 first-order resolution discovery independently freshen the parents and find a
 bounded syntactic unifier. Superposition preserves both complete contexts and
 the wire certificate uses its exact ordered conclusion. The trusted adapter
-matches a raw conclusion modulo literal permutation and a bijective variable
-renaming before emitting that exact order. The `paramod` TPTP alias may orient
+compares a raw conclusion modulo literal permutation and bijective variable
+renaming, then emits the reconstructed inference followed by an explicit
+normalization node when the raw representation differs. The `paramod` TPTP alias may orient
 the selected source equality in either direction; ordinary whole-DAG
 `superposition` still requires its original left-to-right orientation.
-Alpha-normalized conclusions become the representation used by subsequent
-nodes. Exact-ID literal permutation on a `copy` edge is the exception: it is
-carried as a kind-19 node and checked by Verus with both occurrence-index maps.
-The host still discovers those maps, while alpha-renaming and the other listed
-normalizations remain trusted transformations, not Verus-refined lowering. AC
-reasoning, ordered-calculus conditions and broader transformations remain
-unsupported.
+Exact-ID literal permutation and alpha-renaming plus literal permutation are
+explicit kind-19/kind-20 nodes, including when a replayed conclusion needs a
+different variable or literal order. The host still discovers witnesses, but
+the checker replays them rather than trusting the rewrite. Equality orientation,
+AC reasoning, ordered-calculus conditions and broader transformations remain
+unsupported unless handled by their separate checked rule.
 
 Exact and standardized first-order resolution accept equality pivots in either
 ordered or swapped orientation. Multi-parent Horn, consequence and contrapositive
@@ -231,8 +240,8 @@ type-declaration guard; it is not certified. CI also checks actual supported CNF
 complete refutations, including one with an essential superposition followed by
 exact unary-predicate resolution. The fourteen-entry dual-check corpus now
 includes an exact anonymous-leaf case and four complete public Prover9 2026-6A
-proofs: seven-node `SYN343-1`, 13-node `SYN052-1` (including `copy` clause
-condensation), 31-node `PUZ001-1`, and 42-node equality `PUZ001-2`. Their archive headers name TPTP
+proofs: `SYN343-1` (9 checked nodes), `SYN052-1` (17, including `copy` clause
+condensation), `PUZ001-1` (39), and equality `PUZ001-2` (53). Their archive headers name TPTP
 v9.3.1; each is checked against its vendored TPTP v10.0.0 problem fixture. The
 vendored proofs remove only trailing horizontal whitespace; raw archive and
 normalized fixture hashes are both recorded in the support manifest. These
@@ -273,12 +282,14 @@ kind          := 0 (input) | 1 (superposition) | 2 (nullary resolution)
                | 9 (clause weakening) | 10 (demodulation) | 11 (instantiation)
                | 12 (condensation) | 13 (reflexivity) | 14 (transitivity)
                | 15 (symmetry) | 16 (excluded middle) | 17 (congruence)
-               | 18 (tautology) | 19 (literal permutation normalization)
+                | 18 (tautology) | 19 (literal permutation normalization)
+                | 20 (alpha-renaming plus literal permutation normalization)
 rule_payload  := empty | certificate | resolution_certificate | eq_resolution_certificate
                | factoring_certificate | eq_factoring_certificate
                | subsumption_resolution_certificate | weakening_certificate
                | demodulation_certificate | instantiation_certificate | condensation_certificate
-               | left_pivot right_pivot | literal_permutation_witness
+                | left_pivot right_pivot | literal_permutation_witness
+                | variable_swap_sequence literal_permutation_witness
 certificate   := source_clause target_clause conclusion_clause
                  source_freshening target_freshening unifier
                  source_equality_index target_literal_index argument_slot
@@ -302,7 +313,8 @@ instantiation_certificate := parent_clause substitution conclusion_clause
 condensation_certificate := parent_clause substitution conclusion_clause
                             inclusions_count inclusion_index*
 literal_permutation_witness := order_count order_index*
-                               inverse_count inverse_index*
+                                inverse_count inverse_index*
+variable_swap_sequence := swap_count (left_variable right_variable)*
 clause        := literal_count (polarity atom)*
 polarity      := 0 (negative) | 1 (positive)
 atom          := 0 symbol | 1 symbol term | 2 symbol term term | 3 term term
@@ -328,7 +340,12 @@ node replay in checker-defined work units; it is not an instruction-level cost
 model or a completeness claim. A kind-19 node has exactly one parent and two
 index vectors, each with at most 64 entries; the verified checker requires equal
 clause/vector lengths and checks both witness directions using that same
-cumulative work counter.
+cumulative work counter. A kind-20 node has exactly one parent, at most 512
+variable transpositions, and the same two bounded index vectors. The decoded
+checker defines each transposition as a simultaneous two-variable swap and
+checks the fully transformed clause under the shared work counter. A sequence
+of swaps is bijective, including the empty sequence; excess swap count or work
+fails closed.
 The tokenizer's Verus postcondition proves both the output token-count ceiling
 and the quantified byte-span-to-token-value correspondence (`wire_tokens_span_correspondence`).
 The MRS subprocess runner bounds output to 1 KiB and the wall clock to the
@@ -374,13 +391,13 @@ with their recorded node counts. The set includes six hand-authored smoke proofs
 (one with exact anonymous input leaves and a two-step unit-demodulation chain), a synthetic MRS 0.3.0 seven-node
 function-bearing Horn chain, three MRS 0.3.0
 proofs generated from real TPTP v10.0.0 problems, and four complete archived
-Prover9 2026-6A proofs: `SYN343-1` (7 nodes), `SYN052-1` (13 nodes), `PUZ001-1` (31 nodes) and
-`PUZ001-2` (42 nodes). Their archive headers name TPTP v9.3.1; their proof nodes
+Prover9 2026-6A proofs: `SYN343-1` (9 checked nodes), `SYN052-1` (17), `PUZ001-1` (39) and
+`PUZ001-2` (53). Their archive headers name TPTP v9.3.1; their proof nodes
 are checked against the vendored v10.0.0 problem fixtures. The equality proof
 exercises the restricted `copy` symmetry and `paramod` adapter paths.
 The generated cases are `PUZ001-1` (28 nodes,
 instantiation/resolution), `SYN343-1` (5 nodes, condensation/subsumption
-resolution), and `PUZ001-2` (29 nodes, equality and superposition rules).
+resolution), and `PUZ001-2` (30 nodes, equality and superposition rules).
 `PUZ001-2` expands a symmetric source equality into an explicit symmetry node;
 `PUZ001-1` normalizes one conclusion's literal order to the exact ordered-
 resolvent contract. For every case, formal CI also changes the first cited
@@ -463,7 +480,12 @@ Literal-permutation DAG replay has a computed exact/one-short work cutoff with
 repeated literal occurrences; a compiled mutant that resets the meter at its
 node handoff must fail that regression. The wire dispatch fixture also certifies
 a complete refutation through kind 19 and rejects malformed forward/inverse
-witnesses, out-of-range indices and zero work.
+witnesses, out-of-range indices and zero work. The kind-20 fixture certifies a
+complete refutation through a nontrivial three-variable cycle plus literal
+reordering, and rejects forged swap sequences and either malformed occurrence
+map, an excessive swap count and zero work. Its standalone DAG check has an
+exact/one-short cutoff, guarded by a compiled mutation that removes the
+per-swap work charge.
 `certify_dag` uses one mutable work counter across shape preflight, root closure and
 the topological node loop. A three-node refutation tests the exact composed cutoff;
 compiled mutants that reset the counter at each of those three handoffs must fail.

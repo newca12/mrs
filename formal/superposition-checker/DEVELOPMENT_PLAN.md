@@ -11,9 +11,11 @@ adds an infinite successor model regression. Full gate evidence belongs in the
 dated audit. The following F1 slice now parameterizes the semantic/replay/DAG
 core by arbitrary `D`, with opaque and integer-set carrier regressions and no
 assumed countable-model transport. The narrower pilot modules remain a separate
-alignment/retirement task. Verified TPTP lowering, permutation
-dispatch, FOF conservative extensions, AVATAR/SAT and finite-model assurance
-remain distinct open work packages.
+alignment/retirement task. The current F3 implementation now has explicit
+kind-19 literal permutation and kind-20 alpha/permutation DAG nodes; host witness
+discovery and production TPTP lowering remain trusted. F2 input/closure fidelity,
+FOF conservative extensions, AVATAR/SAT and finite-model assurance remain
+distinct open work packages.
 
 ## Integration implementation update (2026-10-20)
 

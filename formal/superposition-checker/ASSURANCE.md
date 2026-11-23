@@ -59,9 +59,11 @@ Crashes, timeouts, unsupported syntax, malformed/version-mismatched responses,
 hash mismatches and disagreements suppress certification in that gate.
 
 The mathematical theorem still covers **decoded IR**, not the TPTP bytes.
-Production parsing, syntax lowering, symbol assignment, equality orientation, ordered
-alpha conversion, certificate discovery and subprocess orchestration are
-unverified. Wire-v1 structural decoding and the tokenizer's limits, checked
+Production parsing, syntax lowering, symbol assignment, host equality-orientation
+discovery, alpha/permutation witness discovery, certificate discovery and
+subprocess orchestration are unverified. The decoded-IR checker now validates
+explicit kind-19 literal permutations and kind-20 alpha-renaming/permutation
+transport; this does not verify how the host found those witnesses. Wire-v1 structural decoding and the tokenizer's limits, checked
 arithmetic, and exact decimal-value/byte-span correspondence are verified by
 `wire_*` with quantified postcondition `wire_tokens_span_correspondence`;
 bounded byte acquisition and response I/O are still host shims. Reports explicitly retain
@@ -152,15 +154,15 @@ seven-node synthetic MRS 0.3.0
 function-bearing Horn-resolution chain, and three MRS 0.3.0 proofs generated
 from real TPTP v10.0.0 CNF problems: a 28-node `PUZ001-1` Dreadbury Mansion
 proof using instantiation/resolution, a five-node `SYN343-1` proof using
-condensation/subsumption resolution, and a 29-node `PUZ001-2` equality proof
+condensation/subsumption resolution, and a 30-node `PUZ001-2` equality proof
 using superposition, equality resolution, demodulation and subsumption
 resolution. The `PUZ001-2` proof expands a symmetric source equality into an
 explicit symmetry node before superposition. One `PUZ001-1` conclusion has its
 literal order normalized to the exact ordered-resolvent contract. The corpus
 also includes four archived Prover9 2026-6A proofs from the public TPTP
-solution archive: `SYN343-1` (7 nodes), `SYN052-1` (13 nodes, including
-first-order resolution and copy condensation), `PUZ001-1` (31 nodes), and
-`PUZ001-2` (42 nodes, equality/paramodulation). Their v9.3.1 proofs are checked
+solution archive: `SYN343-1` (9 checked nodes), `SYN052-1` (17, including
+first-order resolution and copy condensation), `PUZ001-1` (39), and
+`PUZ001-2` (53, equality/paramodulation). Their v9.3.1 proofs are checked
 against the vendored v10.0.0 problems after strict source/formula validation and
 bounded adapter normalization of FOF universal clauses, condensation in
 `copy`, equality symmetry in `copy`, Prover9 `paramod`, and
@@ -225,7 +227,7 @@ checked. A two-independent-runner same-image comparison is configured, but its
 result is pending; cross-distribution reproducibility and verified TPTP lowering
 remain open.
 
-The current mutation inventory has sixty-eight verifier-negative checks and fifty-four
+The current mutation inventory has 70 verifier-negative checks and 56
 compiled-runtime checks plus one valid assumption probe (accepted without strict mode,
 rejected with `--no-cheating`). Prior claims that the redundant target-freshening
 guard mutation failed were incorrect; the actual forbidden-image check is now
@@ -243,13 +245,15 @@ unifier. Successful `check_superposition_and_replay` now establishes the semanti
 premises and proves universal validity preservation for its exact conclusion.
 It also contains a bounded literal-permutation comparator, whose
 forward/inverse witness preserves duplicate occurrences and whose verified
-semantic lemma preserves clause validity. A one-parent kind-19 node now
-dispatches the comparator through the DAG and wire checker under the cumulative
-work meter. The TPTP adapter emits it for exact-ID literal-order `copy` steps;
-the host still discovers the witnesses. A separate theorem composes literal
-permutation with the existing bijective variable-renaming theorem, but
-executable alpha-renaming and its dispatch remain trusted and are not composed
-with this node.
+semantic lemma preserves clause validity. A one-parent kind-19 node dispatches
+the comparator through the DAG and wire checker under the cumulative work meter.
+Kind 20 composes that exact occurrence map with a bounded sequence of variable
+transpositions. Each transposition is bijective by construction; the checker
+replays the whole clause through every swap and the combined semantic lemma proves
+validity preservation. The host now emits explicit kind-19/kind-20 nodes instead
+of rewriting alpha/permutation-normalized input leaves or replayed conclusions
+into a different IR clause. Host witness discovery, parsing, lowering and the
+other transformations remain outside the verified contract.
 `check_dag_superposition_step` checks the certificate against its cited parent
 nodes and conclusion and proves local entailment from universally valid parents.
 The ground-unit checker and fixed two-literal schema are narrower verified
@@ -482,13 +486,14 @@ for both artifacts. This checks independent-host reproducibility for the same
 pinned OS/toolchain, not cross-distribution reproducibility; it remains
 unestablished until that CI comparison passes.
 
-The verification gate enforces 69 verifier-negative mutations across inference
+The verification gate enforces 70 verifier-negative mutations across inference
 replay, DAG dispatch (including rejection of a forged permutation witness), wire
 tokenization, bounded CNF lexical tokenization, and the restricted annotated-CNF
-parser.
+parser. The alpha-transposition case targets the lookup lemma that connects the
+executable swap representation to its inverse proof.
 Each mutated temporary source must fail Verus verification. This samples key
 executable/model refinement contracts; it is not comprehensive threat-model
-coverage. Fifty-five
+coverage. Fifty-six
 compiled-runtime mutations cover root-ancestor closure, input and node identity,
 target-parent freshening, freshening and replay work charges, clause/term
 comparison, and shared work across local inference replay and DAG nodes. Each

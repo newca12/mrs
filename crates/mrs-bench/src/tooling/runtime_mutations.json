@@ -939,5 +939,21 @@
     "no_cheating": true,
     "timeout_compile_s": 300,
     "timeout_run_s": 30
+  },
+  {
+    "name": "first_order_core_without_alpha_swap_charge",
+    "source_file": "first_order_core_without_alpha_swap_charge.rs",
+    "binary_name": "first-order-core-without-alpha-swap-charge",
+    "edits": [
+      {
+        "anchor": "        if !consume_work(work, work_limit) {\n            return None;\n        }\n        let left = swaps[i].0;\n",
+        "replacement": "        // Mutant omits the per-transposition work charge.\n        let left = swaps[i].0;\n"
+      }
+    ],
+    "expected_failure": "DAG alpha/permutation work regression failed",
+    "wire": false,
+    "no_cheating": true,
+    "timeout_compile_s": 300,
+    "timeout_run_s": 30
   }
 ]
