@@ -433,21 +433,25 @@ directory and requires a matching strict invocation in `verify.sh`; a unit
 regression rejects a nested source omitted from the verification list. It does not
 audit Rust modules outside this formal directory.
 
-The CI-installable Verus executable is pinned to rolling release
-`0.2026.11.21.cc615f2`, source commit
-`cc615f27c3d3dec80a83324ed333e48f32d8686c`, with a verified Linux x86_64
-asset SHA-256. Its `rust-toolchain.toml` declares Rust
-`1.100.0-x86_64-unknown-linux-gnu`, matching the requested toolchain.
-`verify.sh` records both requested and effective values. The previous
-`0.2026.11.18.a95764f` rolling tag exposed source archives but no Linux binary
-asset; local validation with an already installed binary did not exercise the
-CI installer, which caused the release-asset 404. The installer now builds the
-asset URL from the manifest and percent-encodes the slash-containing tag as one
-path component. The pinned 2026-11-21 rolling tag's Linux asset is present and
-checksum-verified. The full source/runtime/bridge/mutation gate passed with that
-binary and is archived in
-[`docs/results/verus-release-asset-404-20261121/`](../../docs/results/verus-release-asset-404-20261121/).
-Updating either pin requires a fresh full verification run and recorded evidence.
+The CI-installable Verus executable is pinned to the published release
+`0.2026.11.22.1ce6a59` (tag `release/0.2026.11.22.1ce6a59`), source commit
+`1ce6a59bd72713cf486a7660097fe5ac57519617`, with a verified Linux x86_64 asset
+SHA-256 recorded in `verus-toolchain.json`. Its `rust-toolchain.toml` declares
+Rust `1.100.0-x86_64-unknown-linux-gnu`, matching the requested toolchain.
+`verify.sh` records both requested and effective values. CI uses this checked-in
+manifest directly for installation, verification, and runtime builds; there is
+no rolling-release discovery or per-run manifest generation. The earlier
+2026-11-21 rolling-release installer and verification evidence remains archived
+at [`docs/results/verus-release-asset-404-20261121/`](../../docs/results/verus-release-asset-404-20261121/)
+as history for that previous pin. Updating the current pin requires a fresh full
+verification run and recorded evidence.
+The full local source/runtime/bridge/mutation gate for the current release
+passed on 2026-11-23 with module counts `5 / 668 / 5 / 5`, zero errors, all
+bridge tests passing, and all 69 verifier-negative plus 55 compiled-runtime
+mutations rejected. Its release metadata, verification log, and checked-source
+identities are archived at
+[`docs/results/verus-release-20261123/`](../../docs/results/verus-release-20261123/).
+This does not constitute a full independent-runner verification.
 The first-order core and reproducible runtime builds use the explicit Verus SMT
 `--rlimit 30`; the default limit of 10 reproducibly exhausted resources in the
 structural-preflight loop. Compiled-runtime mutations use `--rlimit 30` by default.

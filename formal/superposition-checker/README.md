@@ -201,32 +201,32 @@ forbidden-image freshness mutation; removing a redundant check alone is not a
 valid negative test. Separately, the compiled target-parent collision mutant
 must fail the collision-specific runtime assertion.
 
-The checked-in default manifest pins rolling Verus release
-`0.2026.11.21.cc615f2` and its Linux x86_64 asset, with SHA-256 and source commit
-recorded in [`verus-toolchain.json`](verus-toolchain.json). The pin requests Rust
-`1.100.0-x86_64-unknown-linux-gnu`, as declared by the release's
-[`rust-toolchain.toml`](https://github.com/verus-lang/verus/blob/release/rolling/0.2026.11.21.cc615f2/rust-toolchain.toml).
-CI resolves the newest published rolling release with a Linux x86_64 archive
-and a GitHub-provided SHA-256 digest at the start of each workflow run. It reads
-the Rust toolchain from that release's `rust-toolchain.toml`, writes a temporary
-manifest using the existing Rust `mrs-tools` resolver, and shares that exact
-manifest across the formal verification and runtime-build jobs. It does not use
-GitHub's `/releases/latest` endpoint because rolling releases are prereleases. A
-rolling tag without the required archive or digest is skipped in favor of the
-newest usable rolling release. The verification
-log records requested and effective toolchains. GitHub release tags contain
-slashes, so the installer percent-encodes the tag as one URL path component and
-tests that URL construction. The prior 2026-11-18 rolling tag was source-only
-(no Linux binary asset), which the resolver now handles. The first-order core,
-reproducible runtime builds, and compiled-runtime mutants use `--rlimit 30`;
-verifier-negative mutants keep Verus's
-default limit so they reject promptly. Mutation jobs use one solver thread each
-and share the `VERUS_MUTATION_WORKERS` Rayon pool. Verus uses its bundled Z3. The
-full 2026-11-21 pin-specific gate passed with module results `5 / 581 / 5 / 5`
-(zero errors), reproducible runtime/DAG checks, real bridge and CLI controls, and
-all 59 verifier-negative plus 50 compiled-runtime mutations. Its evidence is
+The checked-in manifest pins Verus release `0.2026.11.22.1ce6a59` (tag
+`release/0.2026.11.22.1ce6a59`) and its Linux x86_64 asset, SHA-256, source
+commit, and Rust toolchain in [`verus-toolchain.json`](verus-toolchain.json). The
+pin requests Rust `1.100.0-x86_64-unknown-linux-gnu`, as declared by the
+release's
+[`rust-toolchain.toml`](https://github.com/verus-lang/verus/blob/release/0.2026.11.22.1ce6a59/rust-toolchain.toml).
+CI uses this exact checked-in manifest for installation, verification, and the
+independent runtime builds. It does not discover releases or generate a
+per-workflow pin; updating Verus is an explicit manifest change. The installer
+downloads the pinned release asset and verifies its recorded checksum before
+extraction. The verification log records requested and effective toolchains.
+The first-order core, reproducible runtime builds, and compiled-runtime mutants
+use `--rlimit 30`; verifier-negative mutants keep Verus's default limit so they
+reject promptly. Mutation jobs use one solver thread each and share the
+`VERUS_MUTATION_WORKERS` Rayon pool. Verus uses its bundled Z3. The earlier
+2026-11-21 rolling-release verification is historical evidence for that pin,
 archived at
 [`docs/results/verus-release-asset-404-20261121/`](../../docs/results/verus-release-asset-404-20261121/).
+The full local gate for the current release passed on 2026-11-23: module counts
+were `5 / 668 / 5 / 5` with zero errors, the runtime and DAG regressions and all
+three bridge suites passed, and all 69 verifier-negative plus 55 compiled-runtime
+mutations were rejected. Its log, release metadata, and source identities are
+archived at
+[`docs/results/verus-release-20261123/`](../../docs/results/verus-release-20261123/).
+This is local verification evidence; a full independent-runner verification has
+not been recorded.
 
 ## Scope and limitations
 
@@ -391,11 +391,11 @@ ancestry, nor the full refutation, whose final proof uses unsupported AVATAR/SAT
 rules. The compiled runtime suite also accepts a distinct certificate that
 binds a freshened source variable to a ground target subterm.
 
-The checked-in [`verus-toolchain.json`](verus-toolchain.json) is the default
-local pin. CI resolves the newest usable Verus rolling release once per workflow
-run and verifies the API-reported archive SHA-256 before extraction; all formal
-jobs use that same generated manifest. CI runs this as a regular required project
-check. See [`DEVELOPMENT_PLAN.md`](DEVELOPMENT_PLAN.md) for the staged scope.
+The checked-in [`verus-toolchain.json`](verus-toolchain.json) is the shared local
+and CI pin. CI verifies its recorded archive SHA-256 before extraction and uses
+the same release for the formal check and both runtime builds. CI runs this as a
+regular required project check. See [`DEVELOPMENT_PLAN.md`](DEVELOPMENT_PLAN.md)
+for the staged scope.
 Remaining obligations include complete hygiene/resource
 refinement, broader calculus coverage, independent adapter review, and a
 default-certification enablement gate.

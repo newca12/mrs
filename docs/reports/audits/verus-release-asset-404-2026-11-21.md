@@ -1,5 +1,11 @@
 # Verus CI installer 404 — 2026-11-21
 
+> **Superseded on 2026-11-23:** the active pin is now the published Verus
+> release `0.2026.11.22.1ce6a59`. CI consumes the checked-in manifest directly;
+> the rolling-release resolver and release-URL encoding helper described below
+> have been removed. This report remains the historical record for the 2026-11-21
+> pin and its verification run.
+
 ## Finding
 
 The failing CI step ran `formal/superposition-checker/install-verus.sh`. Its

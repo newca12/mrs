@@ -393,8 +393,8 @@ three archived TSTP solutions do not establish campaign provenance or
 representative archived coverage.
 Both `verify.sh` and `build-runtime.sh` reject a Verus executable whose reported
 release or effective Rust toolchain differs from the selected manifest. The
-checked-in `verus-toolchain.json` is selected by default; CI supplies a generated
-per-run manifest through `VERUS_TOOLCHAIN_FILE`.
+checked-in `verus-toolchain.json` is the default local pin and the exact pin used
+by CI; CI does not generate a per-run manifest.
 The compiled-runtime mutation gate weakens the tokenizer's digit guard and maps
 a non-ASCII byte into a digit, then requires the malformed request to remain
 rejected. It also removes the source-fresh variable images from both target

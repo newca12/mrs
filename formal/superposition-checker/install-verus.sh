@@ -13,6 +13,7 @@ json_field() {
 }
 
 VERSION="$(json_field verus)"
+RELEASE_TAG="$(json_field release_tag)"
 ASSET="$(json_field linux_x86_64_asset)"
 EXPECTED_SHA="$(json_field linux_x86_64_sha256)"
 RUST_TOOLCHAIN="$(json_field rust_toolchain)"
@@ -32,7 +33,7 @@ TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/mrs-verus.XXXXXXXX")"
 trap 'rm -rf "$TEMP_DIR"' EXIT
 
 ARCHIVE="$TEMP_DIR/$ASSET"
-URL="$(mrs_tools verus-release-url "$PIN_FILE")"
+URL="https://github.com/verus-lang/verus/releases/download/${RELEASE_TAG}/${ASSET}"
 printf 'Downloading Verus %s from %s\n' "$VERSION" "$URL"
 curl --fail --location --retry 3 --output "$ARCHIVE" "$URL"
 echo "$EXPECTED_SHA  $ARCHIVE" | sha256sum --check --status
