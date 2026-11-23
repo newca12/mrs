@@ -143,7 +143,7 @@ interpreted functions, numbers, distinct objects, larger arities, typed
 declarations, unimplemented rules and conjecture transformations return
 Unknown. Literal order and multiplicity are preserved except at the explicitly
 checked input, clausify, resolution and superposition normalizations described
-below. No
+below, and by the explicit witnessed exact-ID literal-permutation DAG node. No
 unsupported literal is silently dropped. A shared signature check rejects
 inconsistent symbol arities.
 
@@ -167,8 +167,12 @@ comparison; the strict kernel checks the unmodified TSTP step. The `paramod`
 alias searches both equality orientations and then uses verified superposition
 replay. A `copy` edge is limited to clause identity modulo alpha/literal
 permutation, checked clause condensation, or one equality-symmetry step with
-unchanged context. These normalizations remain in the unverified adapter
-boundary. Proof
+unchanged context. When a `copy` conclusion is an exact-ID literal permutation,
+the adapter now emits a one-parent kind-19 normalization node with explicit
+forward and inverse occurrence-index witnesses. The Verus checker verifies both
+maps and the literal matches under the cumulative DAG work meter, preserving
+duplicate multiplicity. Alpha-renaming and the other normalizations remain in
+the unverified adapter boundary. Proof
 names must be unique; missing parents, cycles, nonempty roots and disconnected
 nodes cannot obtain a formal positive result. The whole DAG is transmitted;
 unused proof nodes are not silently deleted to obtain closure.
@@ -177,7 +181,8 @@ Rules include ordinary superposition; exact complementary-atom resolution;
 standardized-apart first-order resolution; equality resolution; clause and
 equality factoring; subsumption resolution; weakening; unit-equality
 demodulation; clause instantiation; clause condensation; equality reflexivity;
-equality transitivity; equality symmetry; clause excluded middle; equality congruence; and clause tautology. The executable checker validates each
+equality transitivity; equality symmetry; clause excluded middle; equality congruence;
+clause tautology; and witnessed literal-permutation normalization. The executable checker validates each
 certificate and its exact cited parents and conclusion. Superposition and
 first-order resolution discovery independently freshen the parents and find a
 bounded syntactic unifier. Superposition preserves both complete contexts and
@@ -187,9 +192,12 @@ renaming before emitting that exact order. The `paramod` TPTP alias may orient
 the selected source equality in either direction; ordinary whole-DAG
 `superposition` still requires its original left-to-right orientation.
 Alpha-normalized conclusions become the representation used by subsequent
-nodes. These trusted transformations are not advertised as Verus-refined
-lowering. AC reasoning, ordered-calculus conditions and broader transformations
-remain unsupported.
+nodes. Exact-ID literal permutation on a `copy` edge is the exception: it is
+carried as a kind-19 node and checked by Verus with both occurrence-index maps.
+The host still discovers those maps, while alpha-renaming and the other listed
+normalizations remain trusted transformations, not Verus-refined lowering. AC
+reasoning, ordered-calculus conditions and broader transformations remain
+unsupported.
 
 Exact and standardized first-order resolution accept equality pivots in either
 ordered or swapped orientation. Multi-parent Horn, consequence and contrapositive
@@ -265,12 +273,12 @@ kind          := 0 (input) | 1 (superposition) | 2 (nullary resolution)
                | 9 (clause weakening) | 10 (demodulation) | 11 (instantiation)
                | 12 (condensation) | 13 (reflexivity) | 14 (transitivity)
                | 15 (symmetry) | 16 (excluded middle) | 17 (congruence)
-               | 18 (tautology)
+               | 18 (tautology) | 19 (literal permutation normalization)
 rule_payload  := empty | certificate | resolution_certificate | eq_resolution_certificate
                | factoring_certificate | eq_factoring_certificate
                | subsumption_resolution_certificate | weakening_certificate
                | demodulation_certificate | instantiation_certificate | condensation_certificate
-               | left_pivot right_pivot
+               | left_pivot right_pivot | literal_permutation_witness
 certificate   := source_clause target_clause conclusion_clause
                  source_freshening target_freshening unifier
                  source_equality_index target_literal_index argument_slot
@@ -293,12 +301,16 @@ demodulation_certificate := target_clause equality_clause conclusion_clause
 instantiation_certificate := parent_clause substitution conclusion_clause
 condensation_certificate := parent_clause substitution conclusion_clause
                             inclusions_count inclusion_index*
+literal_permutation_witness := order_count order_index*
+                               inverse_count inverse_index*
 clause        := literal_count (polarity atom)*
 polarity      := 0 (negative) | 1 (positive)
 atom          := 0 symbol | 1 symbol term | 2 symbol term term | 3 term term
 term          := 0 variable | 1 constant | 2 function term | 3 function term term
 bindings      := count (variable term)*
 path          := count child_index*
+order_index   := 0..63
+inverse_index := 0..63
 ```
 
 Each `*` repeats its preceding count; all collections and fields are positional.
@@ -313,7 +325,10 @@ Limits: 4 MiB request, 500,000 decoded numeric tokens (the producer uses at most
 64, 256 substitution bindings, 64 path entries, work at most 10,000,000. The work
 ceiling is cumulative across DAG structural preflight, root closure and nested
 node replay in checker-defined work units; it is not an instruction-level cost
-model or a completeness claim.
+model or a completeness claim. A kind-19 node has exactly one parent and two
+index vectors, each with at most 64 entries; the verified checker requires equal
+clause/vector lengths and checks both witness directions using that same
+cumulative work counter.
 The tokenizer's Verus postcondition proves both the output token-count ceiling
 and the quantified byte-span-to-token-value correspondence (`wire_tokens_span_correspondence`).
 The MRS subprocess runner bounds output to 1 KiB and the wall clock to the
@@ -444,6 +459,11 @@ function-symbol check must fail the congruence proof.
 Tautology's complementary-literal comparison accepts at 4 units and rejects at 3;
 a compiled mutant removes the atom charge, while a separate DAG reset mutant checks
 the node-meter handoff. Structural preflight uses the same bounded tautology scan.
+Literal-permutation DAG replay has a computed exact/one-short work cutoff with
+repeated literal occurrences; a compiled mutant that resets the meter at its
+node handoff must fail that regression. The wire dispatch fixture also certifies
+a complete refutation through kind 19 and rejects malformed forward/inverse
+witnesses, out-of-range indices and zero work.
 `certify_dag` uses one mutable work counter across shape preflight, root closure and
 the topological node loop. A three-node refutation tests the exact composed cutoff;
 compiled mutants that reset the counter at each of those three handoffs must fail.

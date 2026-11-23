@@ -129,6 +129,18 @@ annotation is also accepted, but that parent is not used by the rule.
 Its theorem `clause_tautology_sound` and checker `check_tautology_and_replay`
 prove universal validity.
 
+DAG support also includes **witnessed literal-permutation normalization**:
+from a parent clause, a conclusion with the same literal occurrences in a new
+order is derived. The forward vector maps every conclusion position to its
+parent position; the inverse vector maps each parent occurrence back to its
+conclusion position. Both vectors are checked, so duplicates cannot be added,
+removed or collapsed. `same_clause_permutation_with_work` checks the witness
+under the cumulative DAG work meter, and
+`accepted_exec_clause_permutation_preserves_validity` proves universal clause
+validity is preserved. Wire kind 19 carries both vectors. The host currently
+emits the node for exact-ID literal permutations on `copy` edges; discovery and
+alpha-renaming remain outside this verified contract.
+
 This document fixes the mathematical rule represented by
 `SuperpositionCertificate` in `first_order_core.rs`. It is an **unordered
 first-order superposition rule**: no KBO/LPO maximality or literal-selection

@@ -148,10 +148,17 @@
       "production_certification": false
     },
     {
+      "id": "literal-permutation-normalization",
+      "module": "first_order_core.rs",
+      "status": "verified_executable_step_and_dag_dispatch",
+      "description": "One-parent clause-literal order normalization with explicit forward and inverse occurrence-index witnesses. Both witnesses and each literal comparison are checked under the shared DAG work meter, preserving duplicate multiplicity. Wire kind tag 19 dispatches ProofNodeKind::LiteralPermutation. The host bridge emits this node for exact-ID copy permutations only; alpha-renaming and other host normalizations remain trusted.",
+      "production_certification": false
+    },
+    {
       "id": "proof-dag-refutation",
       "module": "first_order_core.rs",
       "status": "verified_ir_dag_certification",
-      "description": "certify_dag proves no well-formed interpretation satisfies the supplied universally closed IR inputs. Per-node support includes exact input membership, superposition, nullary and exact-atom resolution, first-order resolution, equality resolution, clause and equality factoring, subsumption resolution, weakening, demodulation, clause instantiation, clause condensation, equality reflexivity, equality transitivity, equality symmetry, clause excluded middle, equality congruence, and clause tautology. Wire v1 decoding is verified; the CNF TPTP bridge remains trusted and provides opt-in MRS shadow and dual-check APIs.",
+      "description": "certify_dag proves no well-formed interpretation satisfies the supplied universally closed IR inputs. Per-node support includes exact input membership, superposition, nullary and exact-atom resolution, first-order resolution, equality resolution, clause and equality factoring, subsumption resolution, weakening, demodulation, clause instantiation, clause condensation, equality reflexivity, equality transitivity, equality symmetry, clause excluded middle, equality congruence, clause tautology, and witnessed literal-permutation normalization. Wire v1 decoding is verified; the CNF TPTP bridge remains trusted and provides opt-in MRS shadow and dual-check APIs.",
       "production_certification": false
     }
   ],
@@ -183,10 +190,12 @@
       "module": "first_order_core.rs",
       "checker": "same_clause_permutation_with_work",
       "semantic_lemma": "accepted_exec_clause_permutation_preserves_validity",
-      "status": "verified_standalone_not_dispatched",
+      "status": "verified_executable_dag_and_wire_dispatch",
       "preserves_duplicate_occurrences": true,
-      "dag_dispatch": false,
-      "wire_dispatch": false,
+      "dag_dispatch": true,
+      "wire_dispatch": true,
+      "wire_kind_tag": 19,
+      "dag_rule_id": "literal-permutation-normalization",
       "production_certification": false
     },
     {
@@ -458,6 +467,13 @@
     "tautology_atom_comparison_compiled_mutation_checked": true,
     "dag_node_tautology_shared_work_meter_exact_cutoff_tested": true,
     "dag_node_tautology_counter_reset_compiled_mutation_checked": true,
+    "dag_literal_permutation_normalization": true,
+    "dag_literal_permutation_requires_one_parent": true,
+    "dag_literal_permutation_forward_inverse_witnesses_checked": true,
+    "dag_literal_permutation_preserves_duplicate_occurrences": true,
+    "dag_literal_permutation_global_work_metered": true,
+    "dag_literal_permutation_exact_cutoff_tested": true,
+    "dag_literal_permutation_counter_reset_compiled_mutation_checked": true,
     "dag_structural_preflight_tautology_scan_metered": true,
     "superposition_replay_parent_substitution_shared_meter_exact_cutoff_tested": true,
     "superposition_replay_parent_substitution_meter_compiled_mutation_checked": true,
@@ -476,6 +492,9 @@
     "wire_max_term_depth": 64,
     "wire_max_clause_literals": 64,
     "wire_max_bindings": 256,
+    "wire_dag_literal_permutation_kind_tag": 19,
+    "wire_literal_permutation_index_count_max": 64,
+    "wire_literal_permutation_index_max": 63,
     "wire_structural_decoder_verified": true,
     "wire_byte_tokenizer_verified": true,
     "wire_token_value_correspondence_postcondition": true,
@@ -509,10 +528,13 @@
     "tptp_superposition_conclusion_alpha_permutation_normalization_trusted": true,
     "tptp_paramod_alias_dispatches_to_verified_superposition_replay": true,
     "tptp_copy_alias_supported_normalizations": [
-      "clause_alpha_literal_permutation",
+      "exact_id_literal_permutation_via_verified_kind_19",
+      "alpha_renaming_with_literal_permutation_via_trusted_identity_normalization",
       "single_equality_symmetry_with_unchanged_context",
       "clause_condensation"
     ],
+    "tptp_copy_exact_literal_permutation_uses_verified_node": true,
+    "tptp_copy_alpha_permutation_normalization_trusted": true,
     "tptp_input_leaf_alpha_permutation_normalization_trusted": true,
     "tptp_anonymous_leaf_requires_bounded_premise_formula_match": true,
     "tptp_anonymous_leaf_instance_matching_supported": false,

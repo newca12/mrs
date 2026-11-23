@@ -1,0 +1,95 @@
+verification_source_commit=f028182991b60e346d142606062833c94b5dd81c
+verus_binary_sha256=c2ba0b04a0195bb76c25e340f3bc3eb5691a268056a733965d2fdf107a89d4d0
+rust_toolchain_requested=1.100.0-x86_64-unknown-linux-gnu
+rust_toolchain_effective=1.100.0-x86_64-unknown-linux-gnu
+first_order_core_smt_rlimit=30
+available_cpu_threads=4
+verus_num_threads=4
+verus_mutation_workers=4
+Verus
+  Version: 0.2026.11.21.cc615f2
+  Profile: release
+  Platform: linux_x86_64
+  Toolchain: 1.100.0-x86_64-unknown-linux-gnu (overridden by environment variable RUSTUP_TOOLCHAIN)
+
+verus_version=0.2026.11.21.cc615f2
+effective_rust_toolchain=1.100.0-x86_64-unknown-linux-gnu
+verus_binary_sha256=c2ba0b04a0195bb76c25e340f3bc3eb5691a268056a733965d2fdf107a89d4d0
+verification results:: 5 verified, 0 errors
+verification results:: 668 verified, 0 errors
+verification results:: 5 verified, 0 errors
+verification results:: 5 verified, 0 errors
+verified_runtime_sha256=73eeb4f09dcea9d4a4cfcbe396599977f848ff3a712859fbf049d4b05fe897bf
+formal_bridge_tests=enabled
+mrs-tools: Verus bridge regression failed:
+
+running 16 tests
+test archived_prover9_syn052_proof_certifies_in_strict_kernel ... ok
+test archived_prover9_puz001_proof_certifies_in_the_strict_kernel ... ok
+test archived_prover9_syn343_proof_certifies_in_the_strict_kernel ... ok
+test archived_prover9_puz001_equality_proof_certifies_in_the_strict_kernel ... ok
+test archived_spass_syn343_proof_fails_closed_on_lowercase_tptp_constants ... ok
+test archived_swv406_leo_iii_thf_proof_fails_closed_before_lowering ... ok
+test multi_step_demodulation_fixture_certifies_in_strict_kernel ... ok
+test clause_tautology_refutations_and_mutations ... ok
+test strict_leaf_role_mapping_accepts_negated_conjectures_but_not_goals ... ok
+test supported_dag_fixture_corpus_certifies_with_both_checkers ... FAILED
+test tptp_10_type_declaration_roles_fail_closed_in_problem_and_proof ... ok
+test unsupported_and_missing_checker_never_upgrade_kernel ... ok
+test unsupported_tptp_constructs_are_not_erased_by_lowering ... ok
+test nested_congruence_refutations_and_deep_mutations ... ok
+test multi_step_and_multi_parent_demodulation_refutations ... ok
+test archived_step_and_real_tptp_dags_traverse_compiled_checker ... ok
+
+failures:
+
+---- supported_dag_fixture_corpus_certifies_with_both_checkers stdout ----
+
+thread 'supported_dag_fixture_corpus_certifies_with_both_checkers' (1597286) panicked at crates/mrs-proof-kernel/tests/verus_bridge.rs:1580:9:
+assertion `left == right` failed
+  left: Bool(true)
+ right: false
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    supported_dag_fixture_corpus_certifies_with_both_checkers
+
+test result: FAILED. 15 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.94s
+
+   Compiling libc v0.2.191
+   Compiling autocfg v1.5.1
+   Compiling unicode-ident v1.0.27
+   Compiling memchr v2.8.3
+   Compiling proc-macro2 v1.0.107
+   Compiling num-traits v0.2.19
+   Compiling quote v1.0.47
+   Compiling zmij v1.0.23
+   Compiling find-msvc-tools v0.1.15
+   Compiling cfg-if v1.0.5
+   Compiling shlex v2.0.1
+   Compiling syn v3.0.9
+   Compiling serde_json v1.0.154
+   Compiling num-integer v0.1.47
+   Compiling jobserver v0.1.35
+   Compiling num-bigint v0.4.8
+   Compiling cc v1.11.1
+   Compiling sha2 v0.11.1
+   Compiling serde_derive v1.0.229
+   Compiling winnow v1.0.5
+   Compiling rustc-hash v2.1.3
+   Compiling rustix v1.1.6
+   Compiling mrs-cadical-sys v0.3.0 (/home/fr22192/EDLA/git/mrs/crates/mrs-cadical-sys)
+   Compiling num-rational v0.4.2
+   Compiling mrs-tptp v0.4.0 (/home/fr22192/EDLA/git/mrs/crates/mrs-tptp)
+   Compiling getrandom v0.4.3
+   Compiling tempfile v3.27.0
+   Compiling serde v1.0.229
+   Compiling mrs-core v0.3.0 (/home/fr22192/EDLA/git/mrs/crates/mrs-core)
+   Compiling mrs-cnf v0.3.0 (/home/fr22192/EDLA/git/mrs/crates/mrs-cnf)
+   Compiling mrs-arithmetic v0.3.0 (/home/fr22192/EDLA/git/mrs/crates/mrs-arithmetic)
+   Compiling mrs-cadical v0.3.0 (/home/fr22192/EDLA/git/mrs/crates/mrs-cadical)
+   Compiling mrs-proof-kernel v0.3.0 (/home/fr22192/EDLA/git/mrs/crates/mrs-proof-kernel)
+    Finished `test` profile [unoptimized] target(s) in 2m 05s
+     Running tests/verus_bridge.rs (target/debug/build/mrs-proof-kernel/5526da06c2492f3c/out/verus_bridge-5526da06c2492f3c)
+error: test failed, to rerun pass `-p mrs-proof-kernel --test verus_bridge`

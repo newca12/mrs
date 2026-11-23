@@ -91,8 +91,8 @@
   ],
   [
     "DAG resolution checks a parent instead of the conclusion",
-    "        &nodes[node.parents[1]].clause,\n        lp,\n        rp,\n        &node.clause,\n        work,\n        work_limit,\n    );",
-    "        &nodes[node.parents[1]].clause,\n        lp,\n        rp,\n        &nodes[node.parents[0]].clause,\n        work,\n        work_limit,\n    );"
+    "        &nodes[node.parents[1]].clause,\n        *lp,\n        *rp,\n        &node.clause,\n        work,\n        work_limit,\n    );",
+    "        &nodes[node.parents[1]].clause,\n        *lp,\n        *rp,\n        &nodes[node.parents[0]].clause,\n        work,\n        work_limit,\n    );"
   ],
   [
     "tokenizer span correspondence omits inductive decimal append lemma",
@@ -339,5 +339,11 @@
     "CNF variable binding push omits ID-collision premise",
     "binding.id == binding.name.start as u64,\n        forall|i: int| #![trigger old_bindings[i]]\n            0 <= i < old_bindings.len()\n                ==> !cnf_token_name_equal_spec(bytes, old_bindings[i].name, binding.name)\n                    && old_bindings[i].id != binding.id,",
     "binding.id == binding.name.start as u64,\n        forall|i: int| #![trigger old_bindings[i]]\n            0 <= i < old_bindings.len()\n                ==> !cnf_token_name_equal_spec(bytes, old_bindings[i].name, binding.name),"
+  ],
+  [
+    "literal permutation accepts a forged witness",
+    "    if permutation_result != Some(true) {\n        return false;\n    }\n    // Re-establish the inverse fact at this call boundary as a loop invariant;\n",
+    "    if false {\n        return false;\n    }\n    // Re-establish the inverse fact at this call boundary as a loop invariant;\n",
+    "check_dag_literal_permutation_step_with_work"
   ]
 ]

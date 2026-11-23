@@ -4205,6 +4205,10 @@ pub enum ProofNodeKind {
     Congruence,
     /// Clause tautology (clause containing reflexive equality s = s or complementary literals A and ~A).
     Tautology,
+    /// Literal-order normalization. `order[j]` selects the parent occurrence
+    /// for conclusion position `j`; `inverse[i]` selects that occurrence's
+    /// conclusion position. Both directions are checked to preserve duplicates.
+    LiteralPermutation(Vec<usize>, Vec<usize>),
     Unsupported,
 }
 
@@ -4218,6 +4222,7 @@ spec fn supported_inference(kind: ProofNodeKind) -> bool {
         || kind == ProofNodeKind::Reflexivity || kind == ProofNodeKind::Transitivity
         || kind == ProofNodeKind::Symmetry || kind == ProofNodeKind::ExcludedMiddle
         || kind == ProofNodeKind::Congruence || kind == ProofNodeKind::Tautology
+        || kind is LiteralPermutation
 }
 
 pub struct ProofNode {
@@ -9315,7 +9320,7 @@ fn same_clause_permutation_with_work(
 ) -> (result: Option<bool>)
     requires *old(work) <= work_limit,
     ensures *final(work) <= work_limit,
-        result.is_some() && result.unwrap() ==> (
+        result == Some(true) ==> (
             view_clause(*original).literals.len() == view_clause(*reordered).literals.len()
                 && order@.len() == view_clause(*reordered).literals.len()
                 && inverse@.len() == view_clause(*original).literals.len()
@@ -9664,7 +9669,7 @@ fn check_dag_exact_resolution_step_with_work<D>(
         accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
-    let ProofNodeKind::ExactResolution(lp, rp) = node.kind else { return false; };
+    let ProofNodeKind::ExactResolution(lp, rp) = &node.kind else { return false; };
     if node.parents.len() != 2 { return false; }
     if node.parents[0] >= nodes.len() || node.parents[1] >= nodes.len() { return false; }
     if !charge_clause_structure(&node.clause, work, work_limit)
@@ -9674,7 +9679,7 @@ fn check_dag_exact_resolution_step_with_work<D>(
     // Keep node and cited-parent charges in exact-resolution replay's meter.
     if !check_exact_resolution_with_work::<D>(
         &nodes[node.parents[0]].clause, &nodes[node.parents[1]].clause,
-        lp, rp, &node.clause, work, work_limit,
+        *lp, *rp, &node.clause, work, work_limit,
     ) { return false; }
     proof {
         assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
@@ -9709,7 +9714,7 @@ fn check_dag_resolution_step_with_work<D>(
         accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
             ==> local_node_entails_from_parents(*node, nodes@, interp),
 {
-    let ProofNodeKind::Resolution(lp, rp) = node.kind else { return false; };
+    let ProofNodeKind::Resolution(lp, rp) = &node.kind else { return false; };
     if node.parents.len() != 2 { return false; }
     if node.parents[0] >= nodes.len() || node.parents[1] >= nodes.len() { return false; }
     if !charge_clause_structure(&node.clause, work, work_limit)
@@ -9720,8 +9725,8 @@ fn check_dag_resolution_step_with_work<D>(
     let checked = check_nullary_resolution_with_work::<D>(
         &nodes[node.parents[0]].clause,
         &nodes[node.parents[1]].clause,
-        lp,
-        rp,
+        *lp,
+        *rp,
         &node.clause,
         work,
         work_limit,
@@ -14098,6 +14103,114 @@ fn check_dag_tautology_step<D>(node: &ProofNode, nodes: &Vec<ProofNode>,
     check_dag_tautology_step_with_work::<D>(node, nodes, &mut work, work_limit)
 }
 
+fn check_dag_literal_permutation_step_with_work<D>(
+    node: &ProofNode,
+    nodes: &Vec<ProofNode>,
+    work: &mut usize,
+    work_limit: usize,
+) -> (accepted: bool)
+    requires *old(work) <= work_limit,
+    ensures *final(work) <= work_limit,
+        accepted ==> forall|interp: Interpretation<D>| interpretation_well_formed(interp)
+            ==> local_node_entails_from_parents(*node, nodes@, interp),
+{
+    let ProofNodeKind::LiteralPermutation(order, inverse) = &node.kind else {
+        return false;
+    };
+    if node.parents.len() != 1 || node.parents[0] >= nodes.len() {
+        return false;
+    }
+    let parent_index = node.parents[0];
+    let permutation_result = same_clause_permutation_with_work(
+        &nodes[parent_index].clause,
+        &node.clause,
+        order,
+        inverse,
+        work,
+        work_limit,
+    );
+    if permutation_result != Some(true) {
+        return false;
+    }
+    // Re-establish the inverse fact at this call boundary as a loop invariant;
+    // the comparator has already checked it, and this scan keeps the local
+    // semantic proof independent of quantified postcondition instantiation.
+    let mut inverse_index: usize = 0;
+    while inverse_index < inverse.len()
+        invariant
+            inverse_index <= inverse.len(),
+            *work <= work_limit,
+            forall|i: int| 0 <= i < inverse_index as int
+                ==> #[trigger] literal_permutation_inverse_at(
+                    order@, inverse@, i,
+                ),
+        decreases inverse.len() - inverse_index
+    {
+        if !consume_work(work, work_limit) {
+            return false;
+        }
+        let reordered_index = inverse[inverse_index];
+        if reordered_index >= order.len() || order[reordered_index] != inverse_index {
+            return false;
+        }
+        assert(literal_permutation_inverse_at(
+            order@,
+            inverse@,
+            inverse_index as int,
+        ));
+        inverse_index += 1;
+    }
+    assert(inverse_index == inverse.len());
+    proof {
+        assert(inverse_index as int == inverse@.len());
+        assert forall|i: int| 0 <= i < inverse@.len()
+            implies #[trigger] literal_permutation_inverse_at(
+                order@, inverse@, i,
+            ) by {
+            assert(i < inverse_index as int);
+        }
+    }
+    proof {
+        assert(permutation_result == Some(true));
+        assert forall|i: int| 0 <= i < order@.len()
+            implies #[trigger] literal_permutation_forward_at(
+                view_clause(nodes@[parent_index as int].clause),
+                view_clause(node.clause),
+                order@,
+                i,
+            ) by {
+            assert(literal_permutation_forward_at(
+                view_clause(nodes@[parent_index as int].clause),
+                view_clause(node.clause),
+                order@,
+                i,
+            ));
+        }
+    }
+    proof {
+        assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
+            implies local_node_entails_from_parents(*node, nodes@, interp) by {
+            if forall|j: int| 0 <= j < node.parents@.len()
+                ==> clause_valid(view_clause(nodes@[node.parents@[j] as int].clause), interp)
+            {
+                assert(node.parents@.len() == 1);
+                assert(clause_valid(
+                    view_clause(nodes@[parent_index as int].clause), interp,
+                ));
+                accepted_exec_clause_permutation_preserves_validity(
+                    nodes@[parent_index as int].clause,
+                    node.clause,
+                    order@,
+                    inverse@,
+                    interp,
+                );
+                assert(clause_valid(view_clause(node.clause), interp));
+            }
+        }
+    }
+    true
+}
+
 proof fn replayed_conclusion_has_source_target_context_split(
     certificate: SuperpositionCertificate,
     work_limit: nat,
@@ -14201,6 +14314,8 @@ fn check_dag_structure_with_work(
                     && dag.nodes[i].parents@.len() == 1
                 || dag.nodes[i].kind == ProofNodeKind::Tautology
                     && dag.nodes[i].parents@.len() <= 1
+                || dag.nodes[i].kind is LiteralPermutation
+                    && dag.nodes[i].parents@.len() == 1
         && verdict == DagVerdict::Unknown ==> forall|i: int, j: int|
             0 <= i < j < dag.nodes.len() ==> dag.nodes[i].id != dag.nodes[j].id
         && verdict == DagVerdict::Unknown ==> forall|i: int|
@@ -14663,6 +14778,23 @@ fn check_dag_structure_with_work(
                 return DagVerdict::Rejected;
             }
         }
+        if let ProofNodeKind::LiteralPermutation(order, inverse) = &node.kind {
+            if node.parents.len() != 1 {
+                return DagVerdict::Rejected;
+            }
+            assert(node.parents[0] < dag.nodes.len());
+            match same_clause_permutation_with_work(
+                &dag.nodes[node.parents[0]].clause,
+                &node.clause,
+                order,
+                inverse,
+                work,
+                work_limit,
+            ) {
+                Some(true) => {},
+                Some(false) | None => return DagVerdict::Rejected,
+            }
+        }
         i += 1;
     }
     let mut input_index: usize = 0;
@@ -14771,7 +14903,18 @@ fn validate_dag_node_with_work<D>(
         parent += 1;
     }
     assert(forall|j: int| 0 <= j < node.parents@.len() ==> node.parents@[j] < index);
-    match node.kind {
+    if let ProofNodeKind::LiteralPermutation(_, _) = &node.kind {
+        if !charge_clause_structure(&node.clause, work, work_limit) {
+            return false;
+        }
+        return check_dag_literal_permutation_step_with_work::<D>(
+            node,
+            &dag.nodes,
+            work,
+            work_limit,
+        );
+    }
+    match &node.kind {
         ProofNodeKind::Input => {
         if node.parents.len() != 0 { return false; }
         let mut k: usize = 0;
@@ -14891,6 +15034,7 @@ fn validate_dag_node_with_work<D>(
         if !charge_clause_structure(&node.clause, work, work_limit) { return false; }
         check_dag_tautology_step_with_work::<D>(node, &dag.nodes, work, work_limit)
         },
+        ProofNodeKind::LiteralPermutation(_, _) => false,
         ProofNodeKind::Unsupported => false,
     }
 }
@@ -18334,6 +18478,30 @@ fn wire_path(tokens: &Vec<u64>, cursor: &mut usize) -> (path: Option<Vec<u64>>)
     Some(path)
 }
 
+fn wire_indices(tokens: &Vec<u64>, cursor: &mut usize)
+    -> (indices: Option<Vec<usize>>)
+    requires *old(cursor) <= tokens.len()
+    ensures *final(cursor) <= tokens.len(),
+        indices.is_some() ==> indices.unwrap()@.len() <= 64,
+        indices.is_some() ==> forall|i: int| 0 <= i < indices.unwrap()@.len()
+            ==> indices.unwrap()@[i] <= 63,
+{
+    let Some(count) = wire_count(tokens, cursor, 64) else { return None; };
+    let mut indices: Vec<usize> = Vec::new();
+    let mut i: usize = 0;
+    while i < count
+        invariant i <= count, indices@.len() == i, *cursor <= tokens.len(),
+            count <= 64,
+            forall|j: int| 0 <= j < indices@.len() ==> indices@[j] <= 63,
+        decreases count - i
+    {
+        let Some(index) = wire_count(tokens, cursor, 63) else { return None; };
+        indices.push(index);
+        i += 1;
+    }
+    Some(indices)
+}
+
 fn wire_certificate(tokens: &Vec<u64>, cursor: &mut usize)
     -> (certificate: Option<SuperpositionCertificate>)
     requires *old(cursor) <= tokens.len()
@@ -18634,6 +18802,12 @@ fn wire_dag(tokens: &Vec<u64>, cursor: &mut usize) -> (dag: Option<ProofDag>)
             16 => (ProofNodeKind::ExcludedMiddle, None, None, None, None, None, None, None, None, None, None),
             17 => (ProofNodeKind::Congruence, None, None, None, None, None, None, None, None, None, None),
             18 => (ProofNodeKind::Tautology, None, None, None, None, None, None, None, None, None, None),
+            19 => {
+                let Some(order) = wire_indices(tokens, cursor) else { return None; };
+                let Some(inverse) = wire_indices(tokens, cursor) else { return None; };
+                (ProofNodeKind::LiteralPermutation(order, inverse),
+                    None, None, None, None, None, None, None, None, None, None)
+            },
             _ => return None,
         };
         nodes.push(ProofNode { id, clause, kind, parents, step, res_step, eq_step, fact_step, eq_fact_step, sub_step, weaken_step, demod_step, inst_step, cond_step }); n += 1;
@@ -18972,6 +19146,34 @@ fn wire_dispatch_regressions<D>() -> bool {
     };
     let empty: Vec<u8> = Vec::new();
     let spaces = vec![32u8, 9, 10, 13, 12, 11];
+    let mut permutation_dag = vec![
+        1u64, 2, 1_000_000, 7, 6, 3,
+        // Supplied clauses: p1 | p1 | p2, ~p2, ~p1.
+        3, 1, 0, 1, 1, 0, 1, 1, 0, 2,
+        1, 0, 0, 2,
+        1, 0, 0, 1,
+        // Input nodes.
+        1, 3, 1, 0, 1, 1, 0, 1, 1, 0, 2, 0, 0,
+        2, 1, 0, 0, 2, 0, 0,
+        3, 1, 0, 0, 1, 0, 0,
+        // Kind 19: p2 | p1 | p1, with forward and inverse witnesses.
+        4, 3, 1, 0, 2, 1, 0, 1, 1, 0, 1, 19, 1, 0,
+        3, 2, 0, 1, 3, 1, 2, 0,
+        // Resolve p2, then duplicate p1, then close the empty root.
+        5, 2, 1, 0, 1, 1, 0, 1, 3, 2, 3, 1, 0, 0,
+        6, 1, 1, 0, 1, 3, 2, 4, 2, 0, 0,
+        7, 0, 3, 2, 5, 2, 0, 0,
+    ];
+    let mut bad_permutation_order = permutation_dag.clone();
+    // The first forward index in node 3 (zero-based position 66).
+    bad_permutation_order[66] = 0;
+    let mut bad_permutation_inverse = permutation_dag.clone();
+    // The first inverse index in node 3 (zero-based position 70).
+    bad_permutation_inverse[70] = 0;
+    let mut out_of_range_permutation = permutation_dag.clone();
+    out_of_range_permutation[66] = 64;
+    let mut no_permutation_work = permutation_dag.clone();
+    no_permutation_work[2] = 0;
     check_wire_tokens::<D>(&ready) == 0
         && check_wire_tokens::<D>(&wrong_version) == 4
         && check_wire_tokens::<D>(&unknown_command) == 4
@@ -18985,6 +19187,11 @@ fn wire_dispatch_regressions<D>() -> bool {
         && wire_tokenize(&vec![50u8; 20]).is_none()
         && match wire_tokenize(&empty) { Some(tokens) => tokens.len() == 0, None => false }
         && match wire_tokenize(&spaces) { Some(tokens) => tokens.len() == 0, None => false }
+        && check_wire_tokens::<D>(&permutation_dag) == 2
+        && check_wire_tokens::<D>(&bad_permutation_order) == 3
+        && check_wire_tokens::<D>(&bad_permutation_inverse) == 3
+        && check_wire_tokens::<D>(&out_of_range_permutation) == 4
+        && check_wire_tokens::<D>(&no_permutation_work) == 4
 }
 
 fn wire_tokenizer_boundary_regression() -> bool {
@@ -22626,6 +22833,170 @@ fn executable_clause_permutation_examples() -> bool {
     ).is_none()
 }
 
+fn permutation_test_literal(predicate: u64, positive: bool) -> ExecLiteral {
+    ExecLiteral { positive, atom: ExecAtom::Pred0(predicate) }
+}
+
+fn permutation_test_parent() -> ExecClause {
+    ExecClause { literals: vec![
+        permutation_test_literal(1, true),
+        permutation_test_literal(1, true),
+        permutation_test_literal(2, true),
+    ] }
+}
+
+fn permutation_test_reordered() -> ExecClause {
+    ExecClause { literals: vec![
+        permutation_test_literal(2, true),
+        permutation_test_literal(1, true),
+        permutation_test_literal(1, true),
+    ] }
+}
+
+fn permutation_test_node(
+    id: u64,
+    clause: ExecClause,
+    kind: ProofNodeKind,
+    parents: Vec<usize>,
+) -> ProofNode {
+    ProofNode {
+        id,
+        clause,
+        kind,
+        parents,
+        step: None,
+        res_step: None,
+        eq_step: None,
+        fact_step: None,
+        eq_fact_step: None,
+        sub_step: None,
+        weaken_step: None,
+        demod_step: None,
+        inst_step: None,
+        cond_step: None,
+    }
+}
+
+fn executable_dag_literal_permutation_shared_work_example<D>() -> bool {
+    let local_dag = ProofDag {
+        nodes: vec![
+            permutation_test_node(
+                1,
+                permutation_test_parent(),
+                ProofNodeKind::Input,
+                Vec::new(),
+            ),
+            permutation_test_node(
+                2,
+                permutation_test_reordered(),
+                ProofNodeKind::LiteralPermutation(
+                    vec![2usize, 0, 1],
+                    vec![1usize, 2, 0],
+                ),
+                vec![0usize],
+            ),
+        ],
+        input_clauses: vec![permutation_test_parent()],
+        root: 1,
+    };
+
+    let mut measured_work: usize = 0;
+    if !validate_dag_node_with_work::<D>(
+        &local_dag,
+        1,
+        &mut measured_work,
+        usize::MAX,
+    ) || measured_work == 0
+    {
+        return false;
+    }
+    let exact_limit = measured_work;
+    let mut exact_work: usize = 0;
+    if !validate_dag_node_with_work::<D>(
+        &local_dag,
+        1,
+        &mut exact_work,
+        exact_limit,
+    ) || exact_work != exact_limit
+    {
+        return false;
+    }
+    let mut short_work: usize = 0;
+    if validate_dag_node_with_work::<D>(
+        &local_dag,
+        1,
+        &mut short_work,
+        exact_limit - 1,
+    ) || short_work != exact_limit - 1
+    {
+        return false;
+    }
+
+    let mut forged = local_dag;
+    forged.nodes[1].kind = ProofNodeKind::LiteralPermutation(
+        vec![2usize, 0, 1],
+        vec![0usize, 2, 2],
+    );
+    if validate_dag_node::<D>(&forged, 1, 100_000) {
+        return false;
+    }
+
+    let one_p1 = ExecClause { literals: vec![permutation_test_literal(1, true)] };
+    let two_p1 = ExecClause { literals: vec![
+        permutation_test_literal(1, true),
+        permutation_test_literal(1, true),
+    ] };
+    let negative_p1 = ExecClause { literals: vec![permutation_test_literal(1, false)] };
+    let negative_p2 = ExecClause { literals: vec![permutation_test_literal(2, false)] };
+    let empty = ExecClause { literals: Vec::new() };
+    let refutation = ProofDag {
+        nodes: vec![
+            permutation_test_node(
+                10,
+                permutation_test_parent(),
+                ProofNodeKind::Input,
+                Vec::new(),
+            ),
+            permutation_test_node(11, negative_p2, ProofNodeKind::Input, Vec::new()),
+            permutation_test_node(12, negative_p1, ProofNodeKind::Input, Vec::new()),
+            permutation_test_node(
+                13,
+                permutation_test_reordered(),
+                ProofNodeKind::LiteralPermutation(
+                    vec![2usize, 0, 1],
+                    vec![1usize, 2, 0],
+                ),
+                vec![0usize],
+            ),
+            permutation_test_node(
+                14,
+                two_p1,
+                ProofNodeKind::ExactResolution(0, 0),
+                vec![3usize, 1usize],
+            ),
+            permutation_test_node(
+                15,
+                one_p1,
+                ProofNodeKind::ExactResolution(0, 0),
+                vec![4usize, 2usize],
+            ),
+            permutation_test_node(
+                16,
+                empty,
+                ProofNodeKind::ExactResolution(0, 0),
+                vec![5usize, 2usize],
+            ),
+        ],
+        input_clauses: vec![
+            permutation_test_parent(),
+            ExecClause { literals: vec![permutation_test_literal(2, false)] },
+            ExecClause { literals: vec![permutation_test_literal(1, false)] },
+        ],
+        root: 6,
+    };
+    certify_dag::<D>(&refutation, 10, 100_000) == DagVerdict::Certified
+}
+
 fn arbitrary_carrier_runtime_regressions() -> bool {
     proof {
         opaque_carrier_semantics_regression();
@@ -22641,6 +23012,7 @@ fn arbitrary_carrier_runtime_regressions() -> bool {
 fn run_examples<D>() -> bool {
     proof { variable_substitution_is_an_instance(); }
     if !executable_clause_permutation_examples() { return false; }
+    if !executable_dag_literal_permutation_shared_work_example::<D>() { return false; }
     executable_literal_replay_examples();
     executable_clause_replay_example();
     executable_unifier_certificate_examples();
@@ -22884,6 +23256,8 @@ fn regression_main<D>() {
         "tautology DAG regression failed");
     assert!(executable_dag_tautology_shared_work_example::<D>(),
         "DAG tautology shared work regression failed");
+    assert!(executable_dag_literal_permutation_shared_work_example::<D>(),
+        "DAG literal permutation shared work regression failed");
     assert!(executable_resolution_chain_examples::<D>(), "resolution-chain DAG regression failed");
     assert!(wire_dispatch_regressions::<D>(), "verified wire-dispatch regression failed");
     assert!(wire_tokenizer_boundary_regression(), "verified wire-tokenizer boundary failed");

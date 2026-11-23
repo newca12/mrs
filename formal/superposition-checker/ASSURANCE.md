@@ -241,12 +241,15 @@ executable refinements. `first_order_core.rs` includes a universally closed
 semantic superposition theorem for standardized parents and a proposed common
 unifier. Successful `check_superposition_and_replay` now establishes the semantic
 premises and proves universal validity preservation for its exact conclusion.
-It also contains a standalone bounded literal-permutation comparator, whose
+It also contains a bounded literal-permutation comparator, whose
 forward/inverse witness preserves duplicate occurrences and whose verified
-semantic lemma preserves clause validity. A separate theorem composes that
-result with the existing bijective variable-renaming theorem. These results are
-not yet dispatched by the DAG or wire checker; active inference replay still
-requires exact literal order, and executable alpha-renaming remains trusted.
+semantic lemma preserves clause validity. A one-parent kind-19 node now
+dispatches the comparator through the DAG and wire checker under the cumulative
+work meter. The TPTP adapter emits it for exact-ID literal-order `copy` steps;
+the host still discovers the witnesses. A separate theorem composes literal
+permutation with the existing bijective variable-renaming theorem, but
+executable alpha-renaming and its dispatch remain trusted and are not composed
+with this node.
 `check_dag_superposition_step` checks the certificate against its cited parent
 nodes and conclusion and proves local entailment from universally valid parents.
 The ground-unit checker and fixed two-literal schema are narrower verified
@@ -302,7 +305,8 @@ clause-factoring DAG, equality-factoring pivot/DAG, subsumption literal/DAG,
 weakening DAG, instantiation/condensation DAG, demodulation DAG, nullary/exact-
 resolution DAG handoffs, reflexivity comparison/DAG charges, transitivity
 comparison/DAG charges, excluded-middle atom/DAG charges, congruence comparison/DAG
-charges, tautology atom/DAG charges, and resets at the three outer DAG handoffs.
+charges, tautology atom/DAG charges, literal-permutation witness/DAG charges,
+and resets at the three outer DAG handoffs.
 A computed boundary
 funds exactly the standalone structure/preflight work and requires replay to fail
 closed at its first charge. The DAG per-node validator carries parent-index,
@@ -377,8 +381,9 @@ exercise the interchange boundary. The DAG dispatch includes first-order
 resolution, equality resolution, clause and equality factoring, subsumption
 resolution, weakening, demodulation, clause instantiation, clause condensation,
 equality reflexivity, equality transitivity, equality symmetry, clause excluded
-middle, equality congruence, and clause tautology in addition to superposition
-and exact-atom resolution. Each accepted replay is bound to its declared parent
+middle, equality congruence, clause tautology, and witnessed literal-permutation
+normalization in addition to superposition and exact-atom resolution. Each
+accepted replay is bound to its declared parent
 edges (or has no edges for a zero-parent tautology introduction) and its
 conclusion, and proves local universal-validity preservation.
 Exact and standardized first-order resolution accept equality pivots in either
@@ -446,9 +451,11 @@ Updating either pin requires a fresh full verification run and recorded evidence
 The first-order core and reproducible runtime builds use the explicit Verus SMT
 `--rlimit 30`; the default limit of 10 reproducibly exhausted resources in the
 structural-preflight loop. Compiled-runtime mutations use `--rlimit 30` by default.
-The source-to-clause parser expansion raised one unrelated replay-mutation VC above
-that budget, so `first_order_core_resets_work_before_replay` has a checked,
-per-mutation `--rlimit 60` override; the gate records this exception. `verify.sh`
+Three targeted compiled-runtime mutations have checked, per-mutation `--rlimit 60`
+overrides: `first_order_core_resets_work_before_replay` (the source-to-clause
+parser expansion), `first_order_core_resets_work_at_dag_tautology`, and
+`first_order_core_without_clause_literal_charge` (the F3 DAG validation expansion).
+The gate records each exception. `verify.sh`
 detects the available CPU count and uses it for Verus verification threads by
 default (`VERUS_THREADS` overrides this); runtime compilation uses the same setting.
 Verifier-negative mutations keep the default SMT limit and run as one-thread
@@ -471,12 +478,13 @@ for both artifacts. This checks independent-host reproducibility for the same
 pinned OS/toolchain, not cross-distribution reproducibility; it remains
 unestablished until that CI comparison passes.
 
-The verification gate enforces 68 verifier-negative mutations across inference
-replay, DAG dispatch, wire tokenization, bounded CNF lexical tokenization, and the
-restricted annotated-CNF parser.
+The verification gate enforces 69 verifier-negative mutations across inference
+replay, DAG dispatch (including rejection of a forged permutation witness), wire
+tokenization, bounded CNF lexical tokenization, and the restricted annotated-CNF
+parser.
 Each mutated temporary source must fail Verus verification. This samples key
 executable/model refinement contracts; it is not comprehensive threat-model
-coverage. Fifty-four
+coverage. Fifty-five
 compiled-runtime mutations cover root-ancestor closure, input and node identity,
 target-parent freshening, freshening and replay work charges, clause/term
 comparison, and shared work across local inference replay and DAG nodes. Each
@@ -486,7 +494,8 @@ positive and negative DAG and annotated-CNF parser examples via
 oracle outside the verified certification API. The new parser mutations target
 negated-inequality polarity, exact formula name/role binding, inconsistent symbol
 arity, repeated variable identity, byte-name comparison, function/variable
-ID-collision rejection, and exact `$false` token bytes/boundary.
+ID-collision rejection, exact `$false` token bytes/boundary, and the literal-
+permutation shared-meter handoff.
 The mutation suite injects `#[verifier::assume_specification]` into a temporary
 source copy and requires `--no-cheating` to reject it.
 Resolution-step fixtures additionally cover complementary pivots, wrong symbols,
@@ -506,10 +515,12 @@ assertion. Freshening-budget mutants remove the binding-lookup, collection-liter
 or materialization charge and must fail their exact local meter regressions. The mutation runner enforces the
 expected inventory counts so an accidental removal of either verifier-negative
 or compiled-runtime coverage fails the gate.
-The standalone literal-permutation regression checks reordering with repeated
-literals, duplicate and out-of-range witnesses, mismatched clauses, zero work,
-and the exact cumulative cutoff; a compiled mutant removes the inverse-witness
-scan charge.
+The literal-permutation regression checks reordering with repeated literals,
+duplicate and out-of-range witnesses, mismatched clauses, zero work, and the
+exact standalone and DAG-node cutoffs; compiled mutants remove the inverse-
+witness scan charge or reset the DAG node's shared meter. The wire dispatch
+fixture also exercises a complete refutation through kind 19 and malformed
+forward/inverse witnesses.
 
 The semantic carrier guard additionally mutates well-formedness to require a
 singleton domain. Its explicit verification root is the opaque-carrier semantic
