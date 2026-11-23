@@ -512,6 +512,33 @@ fn archived_step_and_real_tptp_dags_traverse_compiled_checker() {
     .1;
     assert_eq!(shadow.request_sha256, repeated.request_sha256);
     assert_eq!(shadow.artifact_sha256, repeated.artifact_sha256);
+    let permutation_problem = mrs_tptp::parse_tptp(
+        "cnf(a,axiom,p(a)|q(a)). cnf(notp,axiom,~p(a)). cnf(notq,axiom,~q(a)).",
+    )
+    .unwrap();
+    let permutation_proof = mrs_tptp::parse_tptp(
+        "cnf(a,axiom,p(a)|q(a),file('input',a)). \
+         cnf(notp,axiom,~p(a),file('input',notp)). \
+         cnf(notq,axiom,~q(a),file('input',notq)). \
+         cnf(copy,plain,q(a)|p(a),inference(copy,[status(thm)],[a])). \
+         cnf(resolved,plain,q(a),inference(resolution,[status(thm)],[copy,notp])). \
+         cnf(bot,plain,$false,inference(resolution,[status(thm)],[resolved,notq])).",
+    )
+    .unwrap();
+    let (permutation_kernel, permutation_report) = verify_with_shadow(
+        &permutation_problem,
+        &permutation_proof,
+        Some("input"),
+        VerificationLimits::default(),
+        &cfg,
+    );
+    assert_eq!(permutation_kernel, KernelVerdict::Certified);
+    assert_eq!(
+        permutation_report.verdict,
+        ShadowVerdict::CertifiedDagIr,
+        "{permutation_report:?}"
+    );
+    assert_eq!(permutation_report.checked_nodes, 6);
     // A complete proof where the superposition conclusion is essential, then
     // exact-atom resolution closes the refutation. No derived clause is an input.
     let sp_problem =
@@ -1552,11 +1579,15 @@ fn supported_dag_fixture_corpus_certifies_with_both_checkers() {
         );
         assert_eq!(
             support_manifest["standalone_guarantees"][0]["dag_dispatch"],
-            false
+            true
         );
         assert_eq!(
             support_manifest["standalone_guarantees"][0]["wire_dispatch"],
-            false
+            true
+        );
+        assert_eq!(
+            support_manifest["standalone_guarantees"][0]["wire_kind_tag"],
+            19
         );
 
         let empty_roots = proof

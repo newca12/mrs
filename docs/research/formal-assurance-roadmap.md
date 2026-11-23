@@ -1,6 +1,6 @@
 # Formal assurance implementation roadmap
 
-Active plan, 2026-11-21; starting source `bd04ae44`. The
+Active plan, updated 2026-11-23; starting source `bd04ae44`. The
 [guarantee inventory](../reference/formal-guarantees.md) defines what is true
 today. This plan defines claim expansions, dependencies and acceptance gates;
 it is not a promise that the whole prover has been verified.
@@ -164,9 +164,14 @@ Fuzz/differential tests support this gate but do not replace its proof.
 **Owner area:** formal replay + bridge. **Paths:** `first_order_core.rs`,
 `mrs-proof-kernel/src/verus.rs`, `INTERCHANGE.md`.
 
-- [ ] Integrate the **already proved standalone** literal-permutation comparator
-  into explicit DAG/wire normalization nodes. Preserve multiplicity and require
-  checked forward/inverse witnesses under the cumulative work meter.
+- [x] First DAG/wire slice: integrate the **already proved standalone**
+  literal-permutation comparator as one-parent kind 19. Preserve multiplicity
+  and require checked forward/inverse witnesses under the cumulative work meter;
+  the TPTP host emits it for exact-ID literal-order `copy` steps. The pinned
+  four-core formal/runtime/bridge/mutation gate passes; see the
+  [F3 permutation audit](../reports/audits/f3-literal-permutation-2026-11-23.md).
+  Host witness discovery, alpha-renaming and its transport remain trusted and
+  are separate follow-on work.
 - [ ] Implement checked executable bijective alpha-renaming and compose it with
   permutation; eliminate the corresponding trusted conclusion rewriting.
 - [ ] Elaborate equality orientation, identity/copy and multi-step rule aliases
@@ -313,9 +318,10 @@ F0's first machine-readable claim ledger and generated evidence summary are
 checked in; later phases must add their claims and evidence without upgrading
 unknown or runtime-only evidence to `proved`. The standalone F2 lexer has now
 been extended with a restricted annotated-CNF syntax/IR mapping and positive plus
-fail-closed runtime controls. Its pinned full gate and source-identity audit are
-pending; even when closed as a standalone slice, F2 still needs exact production
-Winnow AST/lowering and immutable selected-include closure refinement. F3
-normalization/certificate transport remains a separate follow-on.
-Verified TPTP parsing, FOF/AVATAR/model evaluation, permutation dispatch and
-dynamic completeness are not claimed complete.
+fail-closed runtime controls; its pinned full gate and source-identity audit are
+recorded in the [parser audit](../reports/audits/annotated-cnf-parser-2026-11-22.md).
+F2 still needs exact production Winnow AST/lowering and immutable selected-include
+closure refinement. F3 has an initial exact-ID permutation DAG/wire node, while
+alpha-renaming and the other conclusion transports remain open. Verified TPTP
+parsing, FOF/AVATAR/model evaluation and dynamic completeness are not claimed
+complete.

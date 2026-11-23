@@ -324,6 +324,19 @@ impl Wire {
         }
         Ok(())
     }
+    fn indices(&mut self, indices: &[usize]) -> Result<(), String> {
+        if indices.len() > 64 {
+            return Err("literal permutation exceeds 64 positions".into());
+        }
+        self.n(indices.len())?;
+        for index in indices {
+            if *index >= 64 {
+                return Err("literal permutation index exceeds 63".into());
+            }
+            self.n(*index)?;
+        }
+        Ok(())
+    }
     fn finish(self) -> Result<Vec<u8>, String> {
         let text = self
             .words
@@ -340,6 +353,7 @@ impl Wire {
 }
 
 type Bindings = Vec<(VarId, Term)>;
+type LiteralPermutationWitness = (Vec<usize>, Vec<usize>);
 
 #[derive(Clone, Debug)]
 struct Certificate {
@@ -2657,6 +2671,42 @@ fn clause_alpha_permutation_match_with_fuel(
     }
 }
 
+fn literal_permutation_witness_with_fuel(
+    original: &[Literal],
+    reordered: &[Literal],
+    fuel: &mut usize,
+) -> Result<Option<LiteralPermutationWitness>, String> {
+    if original.len() != reordered.len() {
+        return Ok(None);
+    }
+    if original.len() > 64 {
+        return Err("literal permutation exceeds the wire width".into());
+    }
+
+    let mut used = vec![false; original.len()];
+    let mut order = Vec::with_capacity(reordered.len());
+    let mut inverse = vec![usize::MAX; original.len()];
+    for (reordered_index, literal) in reordered.iter().enumerate() {
+        let mut found = None;
+        for (original_index, candidate) in original.iter().enumerate() {
+            *fuel = (*fuel)
+                .checked_sub(1)
+                .ok_or("literal permutation comparison ceiling")?;
+            if !used[original_index] && candidate == literal {
+                found = Some(original_index);
+                break;
+            }
+        }
+        let Some(original_index) = found else {
+            return Ok(None);
+        };
+        used[original_index] = true;
+        order.push(original_index);
+        inverse[original_index] = reordered_index;
+    }
+    Ok(Some((order, inverse)))
+}
+
 fn clause_single_equality_symmetry(parent: &[Literal], conclusion: &[Literal]) -> bool {
     if parent.len() != conclusion.len() || parent.is_empty() {
         return false;
@@ -2740,6 +2790,10 @@ pub fn check_tptp_step(
 enum Kind {
     Input,
     Superposition(Certificate),
+    LiteralPermutation {
+        order: Vec<usize>,
+        inverse: Vec<usize>,
+    },
     Resolution(usize, usize),
     FirstOrderResolution(ResolutionCertificate),
     EqualityResolution(EqualityResolutionCertificate),
@@ -3699,7 +3753,20 @@ fn dag_request(
                     (Kind::Weakening(c), conclusion, parents)
                 }
                 Some("copy") => {
-                    if clause_alpha_permutation_match(parent, &raw, limits)? {
+                    let mut comparison_fuel = limits.max_comparison_steps;
+                    if let Some((order, inverse)) =
+                        literal_permutation_witness_with_fuel(parent, &raw, &mut comparison_fuel)?
+                    {
+                        (
+                            Kind::LiteralPermutation { order, inverse },
+                            raw.clone(),
+                            parents,
+                        )
+                    } else if clause_alpha_permutation_match_with_fuel(
+                        parent,
+                        &raw,
+                        &mut comparison_fuel,
+                    )? {
                         let c = instantiation_certificate(parent, parent, limits)?;
                         let conclusion = c.conclusion.clone();
                         (Kind::Instantiation(c), conclusion, parents)
@@ -4018,6 +4085,7 @@ fn dag_request(
         wire.n(match node.kind {
             Kind::Input => 0,
             Kind::Superposition(_) => 1,
+            Kind::LiteralPermutation { .. } => 19,
             Kind::Resolution(_, _) => 3,
             Kind::FirstOrderResolution(_) => 4,
             Kind::EqualityResolution(_) => 5,
@@ -4042,6 +4110,10 @@ fn dag_request(
         match &node.kind {
             Kind::Input => {}
             Kind::Superposition(c) => c.encode(&mut wire)?,
+            Kind::LiteralPermutation { order, inverse } => {
+                wire.indices(order)?;
+                wire.indices(inverse)?;
+            }
             Kind::Resolution(lp, rp) => {
                 wire.n(*lp)?;
                 wire.n(*rp)?;

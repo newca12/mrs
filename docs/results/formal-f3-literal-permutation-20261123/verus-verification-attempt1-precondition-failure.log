@@ -1,0 +1,36 @@
+verification_source_commit=f028182991b60e346d142606062833c94b5dd81c
+verus_binary_sha256=c2ba0b04a0195bb76c25e340f3bc3eb5691a268056a733965d2fdf107a89d4d0
+rust_toolchain_requested=1.100.0-x86_64-unknown-linux-gnu
+rust_toolchain_effective=1.100.0-x86_64-unknown-linux-gnu
+first_order_core_smt_rlimit=30
+available_cpu_threads=4
+verus_num_threads=4
+verus_mutation_workers=4
+Verus
+  Version: 0.2026.11.21.cc615f2
+  Profile: release
+  Platform: linux_x86_64
+  Toolchain: 1.100.0-x86_64-unknown-linux-gnu (overridden by environment variable RUSTUP_TOOLCHAIN)
+
+verus_version=0.2026.11.21.cc615f2
+effective_rust_toolchain=1.100.0-x86_64-unknown-linux-gnu
+verus_binary_sha256=c2ba0b04a0195bb76c25e340f3bc3eb5691a268056a733965d2fdf107a89d4d0
+verification results:: 5 verified, 0 errors
+error: precondition not satisfied
+     --> formal/superposition-checker/first_order_core.rs:14147:17
+      |
+ 2283 | /         forall|i: int| 0 <= i < inverse.len()
+ 2284 | |             ==> #[trigger] literal_permutation_inverse_at(order, inverse, i),
+      | |____________________________________________________________________________- failed precondition
+...
+14147 | /                 accepted_exec_clause_permutation_preserves_validity(
+14148 | |                     nodes@[parent_index as int].clause,
+14149 | |                     node.clause,
+14150 | |                     order@,
+14151 | |                     inverse@,
+14152 | |                     interp,
+14153 | |                 );
+      | |_________________^
+
+verification results:: 666 verified, 1 errors
+error: aborting due to 1 previous error

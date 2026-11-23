@@ -165,8 +165,8 @@
         "replacement": "    // Mutant isolates exact-resolution replay from DAG work.\n    let mut isolated_exact_resolution_work: usize = 0;\n"
       },
       {
-        "anchor": "        lp, rp, &node.clause, work, work_limit,\n",
-        "replacement": "        lp, rp, &node.clause, &mut isolated_exact_resolution_work, work_limit,\n"
+        "anchor": "        *lp, *rp, &node.clause, work, work_limit,\n",
+        "replacement": "        *lp, *rp, &node.clause, &mut isolated_exact_resolution_work, work_limit,\n"
       }
     ],
     "expected_failure": "DAG exact resolution shared work regression failed",
@@ -253,8 +253,8 @@
         "replacement": "    // Mutant isolates nullary-resolution replay from DAG work.\n    let mut isolated_nullary_resolution_work: usize = 0;\n"
       },
       {
-        "anchor": "        rp,\n        &node.clause,\n        work,\n",
-        "replacement": "        rp,\n        &node.clause,\n        &mut isolated_nullary_resolution_work,\n"
+        "anchor": "        *rp,\n        &node.clause,\n        work,\n",
+        "replacement": "        *rp,\n        &node.clause,\n        &mut isolated_nullary_resolution_work,\n"
       }
     ],
     "expected_failure": "DAG nullary resolution shared work regression failed",
@@ -349,7 +349,8 @@
     "wire": false,
     "no_cheating": true,
     "timeout_compile_s": 300,
-    "timeout_run_s": 30
+    "timeout_run_s": 30,
+    "compile_smt_rlimit": 60
   },
   {
     "name": "first_order_core_resets_work_at_dag_transitivity",
@@ -466,7 +467,8 @@
     "wire": false,
     "no_cheating": true,
     "timeout_compile_s": 300,
-    "timeout_run_s": 30
+    "timeout_run_s": 30,
+    "compile_smt_rlimit": 60
   },
   {
     "name": "first_order_core_without_congruence_term_charge",
@@ -921,5 +923,21 @@
       "assertion failed",
       "precondition not satisfied"
     ]
+  },
+  {
+    "name": "first_order_core_resets_work_at_dag_literal_permutation",
+    "source_file": "first_order_core_resets_work_at_dag_literal_permutation.rs",
+    "binary_name": "first-order-core-resets-work-at-dag-literal-permutation",
+    "edits": [
+      {
+        "anchor": "        return check_dag_literal_permutation_step_with_work::<D>(\n            node,\n            &dag.nodes,\n            work,\n",
+        "replacement": "        let mut isolated_permutation_work: usize = 0;\n        return check_dag_literal_permutation_step_with_work::<D>(\n            node,\n            &dag.nodes,\n            &mut isolated_permutation_work,\n"
+      }
+    ],
+    "expected_failure": "DAG literal permutation shared work regression failed",
+    "wire": false,
+    "no_cheating": true,
+    "timeout_compile_s": 300,
+    "timeout_run_s": 30
   }
 ]

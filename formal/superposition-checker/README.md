@@ -45,14 +45,15 @@ solutions do not constitute a representative competition corpus.
 The separately archived SPASS 3.9 `SYN343-1` proof is retained as a fail-closed
 negative: its lowercase `u`/`v` are TPTP constants, so no variable recasing or
 positive SPASS claim is made.
-The first-order core also contains a verified, work-metered literal-permutation
+The first-order core contains a verified, work-metered literal-permutation
 comparator with explicit forward/inverse witnesses and a universal-validity
-preservation lemma. It preserves duplicate-literal multiplicity, with positive,
-malformed-witness and exact-cutoff regressions plus a compiled charge-removal
-mutation. A separate semantic theorem composes literal permutation with
-bijective variable-renaming validity. Neither primitive is dispatched by the
-DAG/wire checker; active replay still compares ordered clauses exactly, and
-executable alpha-renaming remains in the trusted adapter.
+preservation lemma. It preserves duplicate-literal multiplicity. The comparator
+is now dispatched by the DAG/wire checker as one-parent kind 19; the host emits
+it for exact-ID literal-order `copy` steps. Positive, malformed-witness,
+duplicate-occurrence, exact-cutoff and compiled shared-meter-reset regressions
+cover the new path. A separate semantic theorem composes literal permutation
+with bijective variable-renaming validity, but executable alpha-renaming and
+permutation/renaming transport remain trusted adapter behavior.
 See **[`INTERCHANGE.md`](INTERCHANGE.md)** for build/run commands, wire grammar,
 limits, support and provenance. The dual gate requires both the independent
 strict kernel and Verus IR certifier to accept. Wire-v1 structural decoding and
@@ -136,10 +137,11 @@ subsumption resolution, weakening, demodulation, instantiation, condensation,
 reflexivity, transitivity, wire tokenization, and bounded CNF lexical tokenization.
 It now also checks the standalone annotated-CNF grammar, signature interning and
 exact syntax-to-IR mapping, including name/role spans, polarity and equality.
-The verification gate requires Verus to reject all 68 broken
+The verification gate requires Verus to reject all 69 broken
 refinements, including skipped node validation, forged input membership,
-forward parents, nonempty-root acceptance, wrong CNF polarity/identity/arity, and
-false-keyword/token-boundary mutations. Fifty-four compiled-runtime mutations
+forward parents, nonempty-root acceptance, forged literal-permutation witnesses,
+wrong CNF polarity/identity/arity, and false-keyword/token-boundary mutations.
+Fifty-five compiled-runtime mutations
 remove the root-ancestor closure guard, repeated input-comparison node charge,
 duplicate-ID rejection, decimal-token guard, or target-parent freshening avoid
 set, freshening lookup-work charge, clause-collection literal charge, or
@@ -158,7 +160,8 @@ transitivity comparison and fallback-scan charges, DAG transitivity/replay reset
 symmetry comparison charge, DAG symmetry/replay reset, excluded-middle atom charge,
 or DAG excluded-middle/replay reset, congruence term-comparison charge, DAG
 congruence/replay reset, tautology atom-comparison charge, DAG tautology/replay reset,
-or the CNF lexer's invalid-inequality and unsupported-byte guards;
+the DAG literal-permutation shared-meter reset, or the CNF lexer's invalid-
+inequality and unsupported-byte guards;
 the structural-to-closure, closure-to-node, and between-node global-counter resets
 are checked by the composed multi-node regression as well. Each mutation must fail
 its corresponding regression. The mutation runner enforces
