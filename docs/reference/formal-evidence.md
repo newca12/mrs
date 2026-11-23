@@ -241,7 +241,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Source commit:** `5fdd65ec8c38395342b213ec60bc1b2cffa8fc9d` (the exact checked files are separately identity-bound)
 - **Log:** [`docs/results/formal-pilot-retirement-20261122/verus-verification.log`](../../docs/results/formal-pilot-retirement-20261122/verus-verification.log) — SHA-256 `bbab67f69f923c478db6544103afe17a8f6bcf41dae94ec418676cb3a435ffd0`
 - **Source identity file:** [`docs/results/formal-pilot-retirement-20261122/source-identities.sha256`](../../docs/results/formal-pilot-retirement-20261122/source-identities.sha256) — SHA-256 `99f033db7d9f140a73878988326dbc1d9623e085274f66ee279b504730644361`
-- **Checked source paths:** 7
+- **Checked source paths:** 6
 - **Gate configuration:** CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core); Verus threads: 4; Mutation workers: 4; First-order core SMT rlimit: 30; Runtime-mutation compile timeout: 900 seconds
 - **Qualification:** Historical local full gate after explicitly retiring the narrow ground/schema pilots. Its original source identity manifest preserves the full run snapshot; this ledger cross-checks the still-identical source subset, while later formal-source and manifest revisions are bound by subsequent gates. Four physical cores were selected by affinity. Independent-runner reproduction was not run; this gate does not certify original TPTP bytes or production certification policy.
 
@@ -251,7 +251,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Source commit:** `f090237993c0ff6d0a029841b20bb813b9000976` (the exact checked files are separately identity-bound)
 - **Log:** [`docs/results/formal-f2-name-span-2026-11-22/verus-verification.log`](../../docs/results/formal-f2-name-span-2026-11-22/verus-verification.log) — SHA-256 `7a93ec63edf5a9c97f0be3c6c498c1a931007450155b1bf9855db5ff814a0813`
 - **Source identity file:** [`docs/results/formal-f2-name-span-2026-11-22/source-identities.sha256`](../../docs/results/formal-f2-name-span-2026-11-22/source-identities.sha256) — SHA-256 `af4a1e4ba7aeddd2817e88360107a0220b8415d8ae9187498b92924d2a99cf25`
-- **Checked source paths:** 13
+- **Checked source paths:** 12
 - **Gate configuration:** CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core); Verus threads: 4; Mutation workers: 4; First-order core SMT rlimit: 30; Runtime-mutation compile timeout: 900 seconds
 - **Qualification:** Initial local full pinned Verus/runtime/bridge/mutation gate for the standalone F2 identifier-span pilot, before the left token-boundary condition and its mutation control were added. Its original source identity manifest preserves that run; the ledger cross-checks only the still-identical source subset. The boundary-complete result is recorded in the subsequent gate. Four physical cores were selected by affinity; independent-runner reproduction was not run.
 
@@ -261,7 +261,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Source commit:** `f090237993c0ff6d0a029841b20bb813b9000976` (the exact checked files are separately identity-bound)
 - **Log:** [`docs/results/formal-f2-name-boundaries-2026-11-22/verus-verification.log`](../../docs/results/formal-f2-name-boundaries-2026-11-22/verus-verification.log) — SHA-256 `7bde3295b92accbfc5879a82c985ac7cc3f86848b4f13b36bd26a2e54229dc28`
 - **Source identity file:** [`docs/results/formal-f2-name-boundaries-2026-11-22/source-identities.sha256`](../../docs/results/formal-f2-name-boundaries-2026-11-22/source-identities.sha256) — SHA-256 `41fc680c20b87849fb25cf8f62c8612ef9f107e0ddd87ac486e51619d56a4682`
-- **Checked source paths:** 13
+- **Checked source paths:** 12
 - **Gate configuration:** CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core); Verus threads: 4; Mutation workers: 4; First-order core SMT rlimit: 30; Runtime-mutation compile timeout: 900 seconds
 - **Qualification:** Historical boundary-complete local full pinned Verus/runtime/bridge/mutation gate for the standalone bounded F2 identifier-span pilot. Its source-identity manifest preserves the exact run snapshot; the ledger cross-checks only the still-identical source subset, with later changes re-bound by subsequent gates. Four physical cores were selected by affinity. The helper is not dispatched by the TPTP parser or production certification path; independent-runner reproduction was not run.
 
@@ -271,7 +271,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Source commit:** `2c87ec4eac4de7a922defd2c4ea8d2bef033592c` (the exact checked files are separately identity-bound)
 - **Log:** [`docs/results/formal-f2-cnf-lexer-2026-11-22/verus-verification.log`](../../docs/results/formal-f2-cnf-lexer-2026-11-22/verus-verification.log) — SHA-256 `e584a5dd4b9dbf016b388560608b9d30e9b9db6786c39ce5b60052633b03cd6f`
 - **Source identity file:** [`docs/results/formal-f2-cnf-lexer-2026-11-22/source-identities.sha256`](../../docs/results/formal-f2-cnf-lexer-2026-11-22/source-identities.sha256) — SHA-256 `da459fd891caf5b26317b8556c2efb2312e06d054e2a8c6b85e5b3f30d08a76e`
-- **Checked source paths:** 13
+- **Checked source paths:** 12
 - **Gate configuration:** CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core); Verus threads: 4; Mutation workers: 4; First-order core SMT rlimit: 30; Runtime-mutation compile timeout: 900 seconds
 - **Qualification:** Historical local full pinned Verus/runtime/bridge/mutation gate for the standalone bounded F2 lexical scanner. The worktree was dirty at its declared parent commit; the retained source-identity manifest preserves the full run snapshot, while this ledger cross-checks only the still-identical source subset. Later changes are bound by subsequent gates. Four physical cores were selected by affinity. The pinned-version Verus executable was supplied from the local cache after the release URL returned HTTP 404; its version, effective toolchain, and executable SHA are logged. Independent-runner reproduction was not run. The scanner is not dispatched by the TPTP parser or production certification path.
 
@@ -281,7 +281,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Source commit:** `9bf962661076086a02be6592764dd5e72a1001af` (the exact checked files are separately identity-bound)
 - **Log:** [`docs/results/formal-f2-cnf-parser-20261122/verus-verification.log`](../../docs/results/formal-f2-cnf-parser-20261122/verus-verification.log) — SHA-256 `19d47220536601ac224aa4fe123bc9ed63a9e19e4a9d0d075f8d9104100baeb5`
 - **Source identity file:** [`docs/results/formal-f2-cnf-parser-20261122/source-identities.sha256`](../../docs/results/formal-f2-cnf-parser-20261122/source-identities.sha256) — SHA-256 `2e2c3fc859298467782dafe6d3156fbea4b7c9e61d8c9fd35fd046a625555a0e`
-- **Checked source paths:** 13
+- **Checked source paths:** 12
 - **Gate configuration:** CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core); Verus threads: 4; Mutation workers: 4; First-order core SMT rlimit: 30; Runtime-mutation compile timeout: 900 seconds; Runtime-mutation SMT rlimit: 30 default; 60 for first_order_core_resets_work_before_replay
 - **Qualification:** Historical local pinned Verus/runtime/bridge/mutation gate for the standalone restricted annotated-CNF parser. The worktree was dirty at source commit 9bf962661076086a02be6592764dd5e72a1001af; the retained source-identity manifest preserves the full run snapshot, while this ledger cross-checks only the still-identical source subset. Later changes are bound by subsequent gates. Four physical cores were selected by affinity. The release-asset download attempt for this run returned HTTP 404, so Verus was built from exact pinned source commit cc615f27c3d3dec80a83324ed333e48f32d8686c; binary SHA-256 2d590f0e67e7dfc1f49829ec4cd1f254e50e6ad186f4b19fc0fa6cbf2d862420 is recorded and is not claimed to match the published release binary. The gate passed all four modules, runtime/bridge regressions, 68 verifier-negative mutations and 54 compiled-runtime mutations. Independent-runner reproduction was not run. The parser is not dispatched by production TPTP parsing, include handling or certification.
 
@@ -291,9 +291,19 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Source commit:** `f028182991b60e346d142606062833c94b5dd81c` (the exact checked files are separately identity-bound)
 - **Log:** [`docs/results/formal-f3-literal-permutation-20261123/verus-verification.log`](../../docs/results/formal-f3-literal-permutation-20261123/verus-verification.log) — SHA-256 `a44a60f407de2f687964e726543762038cd96ddb2f966975ea1b62b67fbdc9cc`
 - **Source identity file:** [`docs/results/formal-f3-literal-permutation-20261123/source-identities.sha256`](../../docs/results/formal-f3-literal-permutation-20261123/source-identities.sha256) — SHA-256 `5581a3d471115c7710f83f8edcba3fa27a813d0234fbb2ed4eac34322f1ad9c6`
-- **Checked source paths:** 24
+- **Checked source paths:** 20
 - **Gate configuration:** CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core); Verus threads: 4; Mutation workers: 4; Cargo build jobs: 4; First-order core SMT rlimit: 30; Runtime mutation compile timeout: 900 seconds; Runtime mutation SMT rlimit: 30 default; 60 for first_order_core_resets_work_at_dag_tautology, first_order_core_resets_work_before_replay, and first_order_core_without_clause_literal_charge
 - **Qualification:** Passed local full pinned Verus/runtime/bridge/mutation gate for the initial F3 exact-ID literal-permutation DAG/wire slice. Verification used the cached pinned Verus 0.2026.11.21.cc615f2 binary because the release-asset URL returned HTTP 404; version, toolchain and executable hash are logged. The worktree was dirty at source commit f028182991b60e346d142606062833c94b5dd81c; the checked-source identity manifest binds the exact implementation, support manifest, mutation inventory and bridge tests. Four physical cores were selected by affinity. The gate passed all four formal modules (668 main-core checks), reproducible runtime, both bridge suites, 69 verifier-negative mutations and 55 compiled-runtime mutations. No independent-runner reproduction was run. This proves decoded-IR normalization only; host witness discovery and original TPTP fidelity remain trusted.
+
+### pinned-verus-release-2026-11-23
+
+- **Result:** passed (pinned_verus_gate)
+- **Source commit:** `90945bf637884e5d49934ea571755bbb6add8709` (the exact checked files are separately identity-bound)
+- **Log:** [`docs/results/verus-release-20261123/verus-verification.log`](../../docs/results/verus-release-20261123/verus-verification.log) — SHA-256 `43efc3309b3da367a740f9ad8a1bb7dab42fcd18e04f4a5665c069c96e514c03`
+- **Source identity file:** [`docs/results/verus-release-20261123/source-identities.sha256`](../../docs/results/verus-release-20261123/source-identities.sha256) — SHA-256 `a8341071bc8739bc0b64db394323226d81b55fa46cdce23264ed1804ca848400`
+- **Checked source paths:** 24
+- **Gate configuration:** Available CPU threads: 8 (four physical cores); Verus threads: 4; Mutation workers: 4; First-order core SMT rlimit: 30; Runtime-mutation compile timeout: 900 seconds
+- **Qualification:** Full local verification gate for published Verus 0.2026.11.22.1ce6a59 using the SHA-256-verified Linux x86_64 release asset. All four modules, runtime/DAG regressions, bridge suites, and the complete verifier-negative/compiled-runtime mutation inventories passed. The worktree was dirty at source commit 90945bf637884e5d49934ea571755bbb6add8709; the source identity manifest binds the exact checked files. Four physical cores were available, with no CPU affinity set. Full independent-runner verification was not run.
 
 ## Exact corpus identities
 

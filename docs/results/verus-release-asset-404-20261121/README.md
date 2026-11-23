@@ -2,7 +2,8 @@
 
 See the [audit report](../../reports/audits/verus-release-asset-404-2026-11-21.md)
 for the root cause and fix. This directory records the pin-specific validation
-for the CI-installable rolling release `0.2026.11.21.cc615f2`.
+for the historical rolling release `0.2026.11.21.cc615f2`; it is not the
+current pin (`0.2026.11.22.1ce6a59`).
 
 - `verus-version.json`: metadata emitted by the downloaded verifier; it reports
   source commit `cc615f27c3d3dec80a83324ed333e48f32d8686c` and Rust

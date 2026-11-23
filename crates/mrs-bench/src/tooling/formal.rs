@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use clap::Args;
 use rayon::prelude::*;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use wait_timeout::ChildExt;
@@ -79,74 +79,10 @@ pub struct VerusCheckVersionArgs {
     verus: PathBuf,
 }
 
-#[derive(Args, Debug)]
-pub struct VerusReleaseUrlArgs {
-    manifest: PathBuf,
-}
-
-#[derive(Args, Debug)]
-pub struct VerusReleaseSelectArgs {
-    /// JSON response from the GitHub releases API.
-    releases: PathBuf,
-}
-
-#[derive(Args, Debug)]
-pub struct VerusReleaseManifestArgs {
-    selection: PathBuf,
-    rust_toolchain: PathBuf,
-    output: PathBuf,
-}
-
 #[derive(Debug, Deserialize)]
 struct VerusToolchainPin {
     verus: String,
     rust_toolchain: String,
-}
-
-#[derive(Debug, Deserialize)]
-struct VerusReleasePin {
-    release_tag: String,
-    linux_x86_64_asset: String,
-}
-
-#[derive(Debug, Deserialize)]
-struct GitHubRelease {
-    tag_name: String,
-    #[serde(default)]
-    target_commitish: Option<String>,
-    #[serde(default)]
-    published_at: Option<String>,
-    #[serde(default)]
-    draft: bool,
-    #[serde(default)]
-    assets: Vec<GitHubReleaseAsset>,
-}
-
-#[derive(Debug, Deserialize)]
-struct GitHubReleaseAsset {
-    name: String,
-    digest: Option<String>,
-}
-
-#[derive(Debug, Deserialize, PartialEq, Eq, Serialize)]
-struct VerusReleaseSelection {
-    verus: String,
-    release_tag: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    release_commit: Option<String>,
-    linux_x86_64_asset: String,
-    linux_x86_64_sha256: String,
-}
-
-#[derive(Debug, Serialize)]
-struct VerusReleaseManifest {
-    verus: String,
-    release_tag: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    release_commit: Option<String>,
-    rust_toolchain: String,
-    linux_x86_64_asset: String,
-    linux_x86_64_sha256: String,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -1025,200 +961,6 @@ pub fn check_verus_version(args: VerusCheckVersionArgs) -> ToolResult<()> {
     Ok(())
 }
 
-/// Print the binary-asset URL for a Verus release pin.
-///
-/// GitHub release tags containing `/` must be encoded as one path component
-/// (`release%2F...`) in the download URL. The human-readable manifest retains
-/// the real tag; URL encoding belongs at this transport boundary.
-pub fn verus_release_url(args: VerusReleaseUrlArgs) -> ToolResult<String> {
-    let pin: VerusReleasePin = serde_json::from_slice(&fs::read(args.manifest)?)?;
-    if pin.release_tag.is_empty() || pin.linux_x86_64_asset.is_empty() {
-        return Err("Verus release tag and Linux asset must be nonempty".into());
-    }
-    Ok(github_release_asset_url(
-        &pin.release_tag,
-        &pin.linux_x86_64_asset,
-    ))
-}
-
-pub fn select_verus_release(args: VerusReleaseSelectArgs) -> ToolResult<()> {
-    let releases: Vec<GitHubRelease> = serde_json::from_slice(&fs::read(args.releases)?)?;
-    let selection = select_usable_rolling_release(&releases)?;
-    println!("{}", serde_json::to_string_pretty(&selection)?);
-    Ok(())
-}
-
-pub fn write_verus_release_manifest(args: VerusReleaseManifestArgs) -> ToolResult<()> {
-    let selection: VerusReleaseSelection = serde_json::from_slice(&fs::read(args.selection)?)?;
-    let rust_toolchain = rustup_toolchain_from_release(&fs::read_to_string(args.rust_toolchain)?)?;
-    let manifest = VerusReleaseManifest {
-        verus: selection.verus,
-        release_tag: selection.release_tag,
-        release_commit: selection.release_commit,
-        rust_toolchain,
-        linux_x86_64_asset: selection.linux_x86_64_asset,
-        linux_x86_64_sha256: selection.linux_x86_64_sha256,
-    };
-    fs::write(
-        args.output,
-        format!("{}\n", serde_json::to_string_pretty(&manifest)?),
-    )?;
-    Ok(())
-}
-
-fn select_usable_rolling_release(releases: &[GitHubRelease]) -> ToolResult<VerusReleaseSelection> {
-    let mut latest: Option<(String, VerusReleaseSelection)> = None;
-    for release in releases {
-        if release.draft {
-            continue;
-        }
-        let Some(version) = release.tag_name.strip_prefix("release/rolling/") else {
-            continue;
-        };
-        if !safe_release_version(version) {
-            continue;
-        }
-        let asset_name = format!("verus-{version}-x86-linux.zip");
-        let Some(asset) = release.assets.iter().find(|asset| asset.name == asset_name) else {
-            continue;
-        };
-        let Some(sha256) = parse_release_sha256(asset.digest.as_deref().unwrap_or_default()) else {
-            continue;
-        };
-        let Some(published_at) = release
-            .published_at
-            .as_ref()
-            .filter(|published_at| !published_at.is_empty())
-        else {
-            continue;
-        };
-
-        // GitHub returns release timestamps in UTC RFC 3339 form, which sorts
-        // chronologically as text and avoids depending on another date crate.
-        if latest
-            .as_ref()
-            .is_some_and(|(latest_published_at, _)| published_at <= latest_published_at)
-        {
-            continue;
-        }
-        let release_commit = release
-            .target_commitish
-            .as_deref()
-            .filter(|commit| is_full_commit_hash(commit))
-            .map(str::to_ascii_lowercase);
-        latest = Some((
-            published_at.clone(),
-            VerusReleaseSelection {
-                verus: version.to_owned(),
-                release_tag: release.tag_name.clone(),
-                release_commit,
-                linux_x86_64_asset: asset_name,
-                linux_x86_64_sha256: sha256,
-            },
-        ));
-    }
-    latest.map(|(_, selection)| selection).ok_or_else(|| {
-        "no published Verus rolling release has a Linux x86_64 archive with a GitHub SHA-256 digest"
-            .into()
-    })
-}
-
-fn safe_release_version(version: &str) -> bool {
-    version
-        .as_bytes()
-        .first()
-        .is_some_and(|byte| byte.is_ascii_alphanumeric())
-        && version
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'+' | b'-'))
-}
-
-fn parse_release_sha256(digest: &str) -> Option<String> {
-    let hash = digest.strip_prefix("sha256:")?;
-    if hash.len() != 64 || !hash.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        return None;
-    }
-    Some(hash.to_ascii_lowercase())
-}
-
-fn is_full_commit_hash(commit: &str) -> bool {
-    commit.len() == 40 && commit.bytes().all(|byte| byte.is_ascii_hexdigit())
-}
-
-fn rustup_toolchain_from_release(contents: &str) -> ToolResult<String> {
-    let mut in_toolchain_section = false;
-    for line in contents.lines() {
-        let line = line.trim();
-        if line.starts_with('[') && line.ends_with(']') {
-            in_toolchain_section = line == "[toolchain]";
-            continue;
-        }
-        if !in_toolchain_section {
-            continue;
-        }
-        let Some((key, raw_value)) = line.split_once('=') else {
-            continue;
-        };
-        if key.trim() != "channel" {
-            continue;
-        }
-        let raw_value = raw_value.trim();
-        let Some(quote) = raw_value.chars().next() else {
-            return Err("release rust-toolchain.toml channel must be a quoted string".into());
-        };
-        if !matches!(quote, '\'' | '"') {
-            return Err("release rust-toolchain.toml channel must be a quoted string".into());
-        }
-        let Some(value) = raw_value.strip_prefix(quote) else {
-            return Err("invalid release rust-toolchain.toml channel string".into());
-        };
-        let Some(end) = value.find(quote) else {
-            return Err("unterminated release rust-toolchain.toml channel string".into());
-        };
-        let channel = &value[..end];
-        let trailing = value[end + quote.len_utf8()..].trim();
-        if !trailing.is_empty() && !trailing.starts_with('#') {
-            return Err("unexpected text after release rust-toolchain.toml channel".into());
-        }
-        if channel.is_empty()
-            || !channel.bytes().all(|byte| {
-                byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'+' | b'-')
-            })
-        {
-            return Err("release rust-toolchain.toml has an invalid channel".into());
-        }
-        let target = "-x86_64-unknown-linux-gnu";
-        return Ok(if channel.ends_with(target) {
-            channel.to_owned()
-        } else {
-            format!("{channel}{target}")
-        });
-    }
-    Err("release rust-toolchain.toml is missing [toolchain].channel".into())
-}
-
-fn github_release_asset_url(tag: &str, asset: &str) -> String {
-    format!(
-        "https://github.com/verus-lang/verus/releases/download/{}/{}",
-        encode_url_path_component(tag),
-        encode_url_path_component(asset),
-    )
-}
-
-fn encode_url_path_component(value: &str) -> String {
-    use std::fmt::Write as _;
-
-    let mut encoded = String::with_capacity(value.len());
-    for &byte in value.as_bytes() {
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
-            encoded.push(byte as char);
-        } else {
-            write!(encoded, "%{byte:02X}").expect("writing to String cannot fail");
-        }
-    }
-    encoded
-}
-
 fn inspect_verus(verus: &Path, pin: &VerusToolchainPin) -> ToolResult<(VerusIdentity, String)> {
     let output = run_capture(
         Command::new(verus).arg("--version"),
@@ -1373,15 +1115,15 @@ mod tests {
     #[test]
     fn verus_runtime_evidence_matches_the_pinned_verifier_and_toolchain() {
         let pin = VerusToolchainPin {
-            verus: "0.2026.11.21.cc615f2".into(),
+            verus: "0.2026.11.22.1ce6a59".into(),
             rust_toolchain: "1.100.0-x86_64-unknown-linux-gnu".into(),
         };
-        let output = "Verus\n  Version: 0.2026.11.21.cc615f2\n  Profile: release\n  Toolchain: 1.100.0-x86_64-unknown-linux-gnu (overridden by environment variable RUSTUP_TOOLCHAIN)\n";
+        let output = "Verus\n  Version: 0.2026.11.22.1ce6a59\n  Profile: release\n  Toolchain: 1.100.0-x86_64-unknown-linux-gnu (overridden by environment variable RUSTUP_TOOLCHAIN)\n";
         let identity = validate_verus_identity(output, &pin).unwrap();
         assert_eq!(identity.version, pin.verus);
         assert_eq!(identity.rust_toolchain, pin.rust_toolchain);
 
-        let wrong_version = output.replace("0.2026.11.21.cc615f2", "0.2026.11.19.other");
+        let wrong_version = output.replace("0.2026.11.22.1ce6a59", "0.2026.11.19.other");
         assert!(
             validate_verus_identity(&wrong_version, &pin)
                 .unwrap_err()
@@ -1396,125 +1138,6 @@ mod tests {
                 .contains("Verus Rust toolchain mismatch")
         );
         assert!(parse_verus_identity("Verus\n  Profile: release\n").is_err());
-    }
-
-    #[test]
-    fn github_release_download_url_encodes_tag_slashes_as_one_component() {
-        assert_eq!(
-            github_release_asset_url(
-                "release/rolling/0.2026.11.21.cc615f2",
-                "verus-0.2026.11.21.cc615f2-x86-linux.zip",
-            ),
-            "https://github.com/verus-lang/verus/releases/download/release%2Frolling%2F0.2026.11.21.cc615f2/verus-0.2026.11.21.cc615f2-x86-linux.zip",
-        );
-        assert_eq!(encode_url_path_component("a/b c%"), "a%2Fb%20c%25",);
-    }
-
-    #[test]
-    fn release_url_comes_from_the_pinned_manifest() {
-        let directory = tempfile::tempdir().unwrap();
-        let manifest = directory.path().join("verus-toolchain.json");
-        fs::write(
-            &manifest,
-            r#"{"release_tag":"release/rolling/0.2026.11.21.cc615f2","linux_x86_64_asset":"verus-0.2026.11.21.cc615f2-x86-linux.zip"}"#,
-        ).unwrap();
-        assert_eq!(
-            verus_release_url(VerusReleaseUrlArgs { manifest }).unwrap(),
-            github_release_asset_url(
-                "release/rolling/0.2026.11.21.cc615f2",
-                "verus-0.2026.11.21.cc615f2-x86-linux.zip",
-            ),
-        );
-    }
-
-    #[test]
-    fn rolling_release_selection_skips_unusable_and_nonrolling_releases() {
-        let releases: Vec<GitHubRelease> = serde_json::from_value(serde_json::json!([
-            {
-                "tag_name": "release/rolling/0.2026.11.23.aaaaaaa",
-                "published_at": "2026-11-23T04:00:00Z",
-                "draft": false,
-                "assets": []
-            },
-            {
-                "tag_name": "release/rolling/0.2026.11.22.bbbbbbb",
-                "target_commitish": "B".repeat(40),
-                "published_at": "2026-11-22T05:00:00Z",
-                "draft": false,
-                "assets": [{
-                    "name": "verus-0.2026.11.22.bbbbbbb-x86-linux.zip",
-                    "digest": null
-                }]
-            },
-            {
-                "tag_name": "release/rolling/0.2026.11.22.ccccccc",
-                "target_commitish": "C".repeat(40),
-                "published_at": "2026-11-22T04:00:00Z",
-                "draft": false,
-                "assets": [{
-                    "name": "verus-0.2026.11.22.ccccccc-x86-linux.zip",
-                    "digest": format!("sha256:{}", "a".repeat(64))
-                }]
-            },
-            {
-                "tag_name": "release/0.2026.11.24.ddddddd",
-                "published_at": "2026-11-24T04:00:00Z",
-                "draft": false,
-                "assets": [{
-                    "name": "verus-0.2026.11.24.ddddddd-x86-linux.zip",
-                    "digest": format!("sha256:{}", "b".repeat(64))
-                }]
-            }
-        ]))
-        .unwrap();
-
-        let selected = select_usable_rolling_release(&releases).unwrap();
-
-        assert_eq!(selected.verus, "0.2026.11.22.ccccccc");
-        assert_eq!(selected.release_tag, "release/rolling/0.2026.11.22.ccccccc");
-        assert_eq!(selected.release_commit, Some("c".repeat(40)));
-        assert_eq!(selected.linux_x86_64_sha256, "a".repeat(64));
-    }
-
-    #[test]
-    fn rolling_release_selection_requires_a_published_checksummed_linux_asset() {
-        let releases: Vec<GitHubRelease> = serde_json::from_value(serde_json::json!([
-            {
-                "tag_name": "release/rolling/0.2026.11.23.aaaaaaa",
-                "published_at": "2026-11-23T04:00:00Z",
-                "draft": false,
-                "assets": [{
-                    "name": "verus-0.2026.11.23.aaaaaaa-x86-linux.zip",
-                    "digest": "sha256:invalid"
-                }]
-            }
-        ]))
-        .unwrap();
-
-        assert!(
-            select_usable_rolling_release(&releases)
-                .unwrap_err()
-                .to_string()
-                .contains("no published Verus rolling release")
-        );
-    }
-
-    #[test]
-    fn release_rust_toolchain_selects_the_linux_host() {
-        assert_eq!(
-            rustup_toolchain_from_release(
-                "[toolchain]\nchannel = \"1.100.0\"\ncomponents = [\"rustc\"]\n"
-            )
-            .unwrap(),
-            "1.100.0-x86_64-unknown-linux-gnu"
-        );
-        assert_eq!(
-            rustup_toolchain_from_release(
-                "[toolchain]\nchannel = '1.100.0-x86_64-unknown-linux-gnu'\n"
-            )
-            .unwrap(),
-            "1.100.0-x86_64-unknown-linux-gnu"
-        );
     }
 
     #[test]

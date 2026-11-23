@@ -97,9 +97,9 @@ lowering and the host bridge remain trusted. The c502 fixture is a local-step
 regression, not certification of the complete archived proof. Current scope is
 defined by `formal/superposition-checker/ASSURANCE.md` and `supported-rules.json`.
 The checked-in `formal/superposition-checker/verus-toolchain.json` records the
-default reproducible Verus version/toolchain and checksums. CI resolves the
-newest published rolling release with a Linux x86_64 asset and SHA-256 digest,
-then shares that per-run manifest across verification and runtime-build jobs.
+reproducible Verus version/toolchain and asset checksum. CI uses that same
+checked-in pin for verification and runtime-build jobs; it does not resolve a
+release dynamically or generate a per-run manifest.
 
 Use the isolated Verus Nix shell (separate from the workspace Rust 1.100.0
 toolchain):
