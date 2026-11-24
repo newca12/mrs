@@ -123,6 +123,11 @@ initial carrier repair.
     include resolution, captures the virtual `stdin.p` closure, and sends those
     snapshots to strict self-check. This remains trusted Rust, not a parser or
     byte-to-clause refinement; see the same audit.
+  - [x] Host premise binding: carry the exact position selected by strict
+    name/role/provenance matching into the formal bridge instead of searching
+    the lowered clauses a second time. The full four-core gate passed. This is
+    [runtime evidence](../reports/audits/f2-premise-binding-2026-11-24.md), not a
+    formal source-identity or include-selection guarantee.
 - [ ] Define a small untyped CNF byte grammar and its denotation. Prove bounded
   token spans, identifier classification, variables, polarity, equality, arity
   and complete clause conversion; reject every unsupported construct explicitly.

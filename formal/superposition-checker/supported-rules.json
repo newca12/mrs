@@ -570,6 +570,7 @@
     "tptp_copy_alpha_permutation_uses_kind_20": true,
     "tptp_input_leaf_alpha_permutation_normalization_trusted": false,
     "tptp_input_leaf_alpha_permutation_uses_kind_20": true,
+    "tptp_bridge_uses_exact_strict_matched_premise_position": true,
     "tptp_clausify_alpha_permutation_uses_kind_20": true,
     "tptp_alpha_permutation_normalization_trusted": false,
     "tptp_host_alpha_witness_discovery_verified": false,

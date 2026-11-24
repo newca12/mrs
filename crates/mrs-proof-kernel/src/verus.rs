@@ -3700,26 +3700,13 @@ fn dag_request(
             {
                 (Kind::Tautology, raw, parents)
             } else {
-                verify_leaf(node, problem, source, &mut symbols, limits)
+                let premise = verify_leaf(node, problem, source, &mut symbols, limits)
                     .map_err(|v| v.to_string())?;
-                // The strict leaf check binds this proof formula to an
-                // eligible source-bound problem premise. For an `unknown`
-                // formula identifier that requires a bounded complete-formula
-                // match, not a guess from the source path. Normalize the
-                // resulting IR leaf to that clause's exact order/variable IDs
-                // so the verified DAG membership test remains syntactic.
-                let mut canonical = None;
-                for input in &inputs {
-                    let mut comparison_fuel = limits.max_comparison_steps;
-                    if alpha_permutation_witness_with_fuel(input, &raw, &mut comparison_fuel)?
-                        .is_some()
-                    {
-                        canonical = Some(input.clone());
-                        break;
-                    }
-                }
-                let canonical = canonical.ok_or("leaf differs from every problem clause")?;
-                (Kind::Input, canonical, parents)
+                // Inputs are lowered in problem formula order, without
+                // filtering. Use the same premise that passed provenance;
+                // the later checked transport connects it to the raw leaf.
+                let input = inputs.get(premise).ok_or("missing lowered premise")?;
+                (Kind::Input, input.clone(), parents)
             }
         } else if (matches!(
             node.rule,
