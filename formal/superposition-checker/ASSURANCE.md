@@ -227,7 +227,7 @@ checked. A two-independent-runner same-image comparison is configured, but its
 result is pending; cross-distribution reproducibility and verified TPTP lowering
 remain open.
 
-The current mutation inventory has 70 verifier-negative checks and 56
+The current mutation inventory has 71 verifier-negative checks and 57
 compiled-runtime checks plus one valid assumption probe (accepted without strict mode,
 rejected with `--no-cheating`). Prior claims that the redundant target-freshening
 guard mutation failed were incorrect; the actual forbidden-image check is now
@@ -459,10 +459,10 @@ This does not constitute a full independent-runner verification.
 The first-order core and reproducible runtime builds use the explicit Verus SMT
 `--rlimit 30`; the default limit of 10 reproducibly exhausted resources in the
 structural-preflight loop. Compiled-runtime mutations use `--rlimit 30` by default.
-Three targeted compiled-runtime mutations have checked, per-mutation `--rlimit 60`
-overrides: `first_order_core_resets_work_before_replay` (the source-to-clause
-parser expansion), `first_order_core_resets_work_at_dag_tautology`, and
-`first_order_core_without_clause_literal_charge` (the F3 DAG validation expansion).
+Seven targeted compiled-runtime mutations have per-case `--rlimit 60`
+overrides. The mutation inventory and
+[indexed-input audit](../../docs/reports/audits/f2-indexed-input-2026-11-24.md)
+record them separately from the unmodified checker limit.
 The gate records each exception. `verify.sh`
 detects the available CPU count and uses it for Verus verification threads by
 default (`VERUS_THREADS` overrides this); runtime compilation uses the same setting.
@@ -486,14 +486,14 @@ for both artifacts. This checks independent-host reproducibility for the same
 pinned OS/toolchain, not cross-distribution reproducibility; it remains
 unestablished until that CI comparison passes.
 
-The verification gate enforces 70 verifier-negative mutations across inference
+The verification gate enforces 71 verifier-negative mutations across inference
 replay, DAG dispatch (including rejection of a forged permutation witness), wire
 tokenization, bounded CNF lexical tokenization, and the restricted annotated-CNF
 parser. The alpha-transposition case targets the lookup lemma that connects the
 executable swap representation to its inverse proof.
 Each mutated temporary source must fail Verus verification. This samples key
 executable/model refinement contracts; it is not comprehensive threat-model
-coverage. Fifty-six
+coverage. Fifty-seven
 compiled-runtime mutations cover root-ancestor closure, input and node identity,
 target-parent freshening, freshening and replay work charges, clause/term
 comparison, and shared work across local inference replay and DAG nodes. Each

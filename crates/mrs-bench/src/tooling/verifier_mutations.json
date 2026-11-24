@@ -351,5 +351,11 @@
     "            (right, Term::Var(left)),\n",
     "            (right, Term::Var(right)),\n",
     "variable_swap_lookup"
+  ],
+  [
+    "indexed input accepts the wrong clause at the cited position",
+    "    if !same_clause_exact_checked_with_work(&node.clause, &inputs[*index], work, work_limit) {\n        return false;\n    }",
+    "    if false { return false; }",
+    "check_indexed_input_with_work"
   ]
 ]

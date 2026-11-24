@@ -128,6 +128,11 @@ initial carrier repair.
     the lowered clauses a second time. The full four-core gate passed. This is
     [runtime evidence](../reports/audits/f2-premise-binding-2026-11-24.md), not a
     formal source-identity or include-selection guarantee.
+  - [x] Carry that position into the decoded DAG and check exact indexed
+    input membership. Kind 21 is verified and dispatched by the bridge;
+    legacy kind 0 remains supported. The [indexed-input audit](../reports/audits/f2-indexed-input-2026-11-24.md)
+    records the four-core gate. This binds a position in decoded IR, not
+    original TPTP byte provenance.
 - [ ] Define a small untyped CNF byte grammar and its denotation. Prove bounded
   token spans, identifier classification, variables, polarity, equality, arity
   and complete clause conversion; reject every unsupported construct explicitly.
