@@ -47,7 +47,7 @@ pub(super) fn register_avatar_components(
         .iter()
         .zip(&split.component_literal_indices)
     {
-        let component = condense_clause(
+        let component = condense_component(
             &indices
                 .iter()
                 .map(|&index| split.parent_literals[index].clone())
@@ -76,6 +76,51 @@ pub(super) fn register_avatar_components(
         }
     }
     Ok(())
+}
+
+fn condense_component(clause: &[Literal]) -> Vec<Literal> {
+    let mut kept: Vec<Literal> = Vec::with_capacity(clause.len());
+    for literal in clause {
+        let is_duplicate = kept.iter().any(|k| {
+            if k == literal {
+                return true;
+            }
+            if k.positive == literal.positive
+                && let (Atom::Eq(k_l, k_r), Atom::Eq(l_l, l_r)) = (&k.atom, &literal.atom)
+            {
+                return k_l == l_r && k_r == l_l;
+            }
+            false
+        });
+        if !is_duplicate {
+            kept.push(literal.clone());
+        }
+    }
+    kept
+}
+
+fn term_shape_compatible(left: &Term, right: &Term) -> bool {
+    match (left, right) {
+        (Term::Var(_), Term::Var(_)) => true,
+        (Term::App(left_symbol, left_args), Term::App(right_symbol, right_args)) => {
+            left_symbol == right_symbol && left_args.len() == right_args.len()
+        }
+        _ => false,
+    }
+}
+
+fn component_literal_shape_compatible(left: &Literal, right: &Literal) -> bool {
+    left.positive == right.positive
+        && match (&left.atom, &right.atom) {
+            (Atom::Pred(left_symbol, left_args), Atom::Pred(right_symbol, right_args)) => {
+                left_symbol == right_symbol && left_args.len() == right_args.len()
+            }
+            (Atom::Eq(l1, r1), Atom::Eq(l2, r2)) => {
+                (term_shape_compatible(l1, l2) && term_shape_compatible(r1, r2))
+                    || (term_shape_compatible(l1, r2) && term_shape_compatible(r1, l2))
+            }
+            _ => false,
+        }
 }
 
 fn component_equivalent(
@@ -122,7 +167,9 @@ fn component_equivalent(
             }
             let left = self.left[self.order[index]].clone();
             for candidate in 0..self.right.len() {
-                if used[candidate] || !literal_shape_compatible(&left, &self.right[candidate]) {
+                if used[candidate]
+                    || !component_literal_shape_compatible(&left, &self.right[candidate])
+                {
                     continue;
                 }
                 // Equality symmetry must backtrack across the remaining body,
@@ -159,7 +206,7 @@ fn component_equivalent(
     order.sort_by_key(|&i| {
         right
             .iter()
-            .filter(|r| literal_shape_compatible(&left[i], r))
+            .filter(|r| component_literal_shape_compatible(&left[i], r))
             .count()
     });
     Comparison {
