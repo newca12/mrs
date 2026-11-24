@@ -53,7 +53,8 @@
     "wire": false,
     "no_cheating": true,
     "timeout_compile_s": 300,
-    "timeout_run_s": 30
+    "timeout_run_s": 30,
+    "compile_smt_rlimit": 60
   },
   {
     "name": "first_order_core_resets_work_after_dag_structure",
@@ -195,7 +196,8 @@
     "wire": false,
     "no_cheating": true,
     "timeout_compile_s": 300,
-    "timeout_run_s": 30
+    "timeout_run_s": 30,
+    "compile_smt_rlimit": 60
   },
   {
     "name": "first_order_core_resets_work_at_dag_factoring",
@@ -504,7 +506,8 @@
     "wire": false,
     "no_cheating": true,
     "timeout_compile_s": 300,
-    "timeout_run_s": 30
+    "timeout_run_s": 30,
+    "compile_smt_rlimit": 60
   },
   {
     "name": "first_order_core_without_excluded_middle_atom_charge",
@@ -798,7 +801,8 @@
     "wire": false,
     "no_cheating": true,
     "timeout_compile_s": 300,
-    "timeout_run_s": 30
+    "timeout_run_s": 30,
+    "compile_smt_rlimit": 60
   },
   {
     "name": "first_order_core_without_transitivity_fallback_scan_charge",

@@ -23088,6 +23088,127 @@ fn parse_cnf_annotated_syntax(
     Some(syntax)
 }
 
+const MAX_CNF_DOCUMENT_STATEMENTS: usize = 512;
+
+struct CnfStatementSpan {
+    start: usize,
+    end: usize,
+    syntax: CnfAnnotatedSyntax,
+}
+
+struct CnfDocumentSyntax {
+    tokens: Vec<CnfToken>,
+    statements: Vec<CnfStatementSpan>,
+}
+
+spec fn cnf_statement_span_matches(
+    bytes: Seq<u8>, tokens: Seq<CnfToken>, item: CnfStatementSpan, start: int,
+) -> bool {
+    &&& item.start == start
+    &&& 0 <= start < item.end <= tokens.len()
+    &&& item.end - start <= MAX_CNF_ANNOTATED_TOKENS
+    &&& cnf_annotated_syntax_matches(
+        bytes, tokens.subrange(start, item.end as int), item.syntax,
+    )
+}
+
+spec fn cnf_statement_start(statements: Seq<CnfStatementSpan>, index: int) -> int {
+    if index == 0 { 0 } else { statements[index - 1].end as int }
+}
+
+spec fn cnf_document_syntax_matches(bytes: Seq<u8>, document: CnfDocumentSyntax) -> bool {
+    let tokens = document.tokens@;
+    let statements = document.statements@;
+    &&& bytes.len() <= MAX_CNF_SOURCE_BYTES
+    &&& tokens.len() <= MAX_CNF_TOKENS
+    &&& cnf_token_sequence_span_correspondence(bytes, tokens)
+    &&& 0 < statements.len() <= MAX_CNF_DOCUMENT_STATEMENTS
+    &&& statements.last().end == tokens.len()
+    &&& forall|i: int| 0 <= i < statements.len() ==> cnf_statement_span_matches(
+        bytes, tokens, #[trigger] statements[i], cnf_statement_start(statements, i),
+    )
+}
+
+fn parse_next_cnf_statement(
+    bytes: &Vec<u8>, tokens: &Vec<CnfToken>, start: usize,
+) -> (parsed: Option<CnfStatementSpan>)
+    requires start < tokens.len()
+    ensures parsed.is_some() ==> cnf_statement_span_matches(
+        bytes@, tokens@, parsed.unwrap(), start as int,
+    )
+{
+    let mut group: Vec<CnfToken> = Vec::new();
+    let mut end = start;
+    while end < tokens.len() && group.len() < MAX_CNF_ANNOTATED_TOKENS
+        invariant start <= end <= tokens.len(),
+            group.len() <= MAX_CNF_ANNOTATED_TOKENS,
+            group@ == tokens@.subrange(start as int, end as int),
+        decreases tokens.len() - end,
+    {
+        let token = tokens[end];
+        group.push(token);
+        proof {
+            assert(group@ =~= tokens@.subrange(start as int, end as int + 1));
+        }
+        end += 1;
+        if let CnfTokenKind::Dot = token.kind {
+            let Some(syntax) = parse_cnf_annotated_syntax(bytes, &group) else { return None; };
+            let result = CnfStatementSpan { start, end, syntax };
+            assert(cnf_statement_span_matches(bytes@, tokens@, result, start as int));
+            return Some(result);
+        }
+    }
+    None
+}
+
+/// Partition the entire original token stream into nonempty, contiguous, fully
+/// parsed annotated-CNF statements. This phase preserves syntax only; it does
+/// not yet lower a shared document signature or validate premise roles.
+fn parse_bounded_cnf_document_syntax(bytes: &Vec<u8>) -> (result: Option<CnfDocumentSyntax>)
+    ensures result.is_some() ==> cnf_document_syntax_matches(bytes@, result.unwrap())
+{
+    let Some(tokens) = tokenize_bounded_cnf(bytes) else { return None; };
+    if tokens.len() == 0 { return None; }
+    let mut cursor: usize = 0;
+    let mut statements: Vec<CnfStatementSpan> = Vec::new();
+    while cursor < tokens.len()
+        invariant cursor <= tokens.len(),
+            statements.len() <= MAX_CNF_DOCUMENT_STATEMENTS,
+            cursor == if statements@.len() == 0 { 0 } else { statements@.last().end },
+            forall|i: int| 0 <= i < statements@.len() ==> cnf_statement_span_matches(
+                bytes@, tokens@, #[trigger] statements@[i], cnf_statement_start(statements@, i),
+            ),
+        decreases tokens.len() - cursor
+    {
+        if statements.len() == MAX_CNF_DOCUMENT_STATEMENTS { return None; }
+        let Some(statement) = parse_next_cnf_statement(bytes, &tokens, cursor) else {
+            return None;
+        };
+        let ghost prior = statements@;
+        let next = statement.end;
+        assert(cursor < next <= tokens.len());
+        statements.push(statement);
+        proof {
+            assert forall|i: int| 0 <= i < statements@.len()
+                implies cnf_statement_span_matches(
+                    bytes@, tokens@, #[trigger] statements@[i], cnf_statement_start(statements@, i),
+                ) by {
+                if i == prior.len() {
+                    assert(statements@[i] == statement);
+                    assert(cnf_statement_start(statements@, i) == cursor as int);
+                } else {
+                    assert(statements@[i] == prior[i]);
+                    assert(cnf_statement_start(statements@, i) == cnf_statement_start(prior, i));
+                }
+            }
+        }
+        cursor = next;
+    }
+    let result = CnfDocumentSyntax { tokens, statements };
+    assert(cnf_document_syntax_matches(bytes@, result));
+    Some(result)
+}
+
 /// Parse and lower one deliberately restricted annotated CNF statement. The
 /// result retains source token spans and exact name/role text locations; no
 /// host TPTP parser, include resolver, or production bridge calls this pilot.
@@ -23212,6 +23333,31 @@ fn certify_single_cnf_axiom<D>(
         }
     }
     result
+}
+
+fn cnf_document_syntax_examples() -> bool {
+    let bytes = cnf_test_bytes(b"% head\ncnf(a,axiom,p(X)). % .\ncnf(b,axiom,~p(f(a))).\n");
+    let Some(document) = parse_bounded_cnf_document_syntax(&bytes) else { return false; };
+    if document.statements.len() != 2 { return false; }
+    if document.statements[0].start != 0
+        || document.statements[1].start != document.statements[0].end
+        || document.statements[1].end != document.tokens.len()
+    {
+        return false;
+    }
+    parse_bounded_cnf_document_syntax(&cnf_test_bytes(b"% no statements\n")).is_none()
+        && parse_bounded_cnf_document_syntax(
+            &cnf_test_bytes(b"cnf(a,axiom,p). cnf(b,axiom,q)"),
+        ).is_none()
+        && parse_bounded_cnf_document_syntax(
+            &cnf_test_bytes(b"cnf(a,axiom,p). include(f). cnf(b,axiom,q)."),
+        ).is_none()
+        && parse_bounded_cnf_document_syntax(
+            &cnf_test_bytes(b"cnf(a,axiom,p).. cnf(b,axiom,q)."),
+        ).is_none()
+        && parse_bounded_cnf_document_syntax(
+            &cnf_test_bytes(b"cnf(a,axiom,p). garbage"),
+        ).is_none()
 }
 
 fn single_cnf_axiom_examples<D>() -> bool {
@@ -24210,6 +24356,7 @@ fn regression_main<D>() {
     );
     assert!(indexed_input_work_example::<D>(), "indexed input work regression failed");
     assert!(single_cnf_axiom_examples::<D>(), "single CNF axiom binding regression failed");
+    assert!(cnf_document_syntax_examples(), "CNF document syntax regression failed");
     assert!(run_examples::<D>(), "DAG certification regression failed");
     assert!(arbitrary_carrier_runtime_regressions(), "arbitrary carrier regression failed");
 }

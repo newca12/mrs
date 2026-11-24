@@ -369,5 +369,11 @@
     "    if !same_clause_exact_checked_with_work(\n        &parsed.clause, &dag.input_clauses[0], &mut work, work_limit,\n    ) {\n        return DagVerdict::Rejected;\n    }",
     "    if false { return DagVerdict::Rejected; }",
     "certify_single_cnf_axiom"
+  ],
+  [
+    "CNF document parser may skip trailing statements",
+    "        cursor = next;\n    }\n    let result = CnfDocumentSyntax",
+    "        cursor = tokens.len();\n    }\n    let result = CnfDocumentSyntax",
+    "parse_bounded_cnf_document_syntax"
   ]
 ]
