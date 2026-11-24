@@ -227,7 +227,7 @@ checked. A two-independent-runner same-image comparison is configured, but its
 result is pending; cross-distribution reproducibility and verified TPTP lowering
 remain open.
 
-The current mutation inventory has 71 verifier-negative checks and 57
+The current mutation inventory has 73 verifier-negative checks and 57
 compiled-runtime checks plus one valid assumption probe (accepted without strict mode,
 rejected with `--no-cheating`). Prior claims that the redundant target-freshening
 guard mutation failed were incorrect; the actual forbidden-image check is now
@@ -459,7 +459,7 @@ This does not constitute a full independent-runner verification.
 The first-order core and reproducible runtime builds use the explicit Verus SMT
 `--rlimit 30`; the default limit of 10 reproducibly exhausted resources in the
 structural-preflight loop. Compiled-runtime mutations use `--rlimit 30` by default.
-Seven targeted compiled-runtime mutations have per-case `--rlimit 60`
+Nine targeted compiled-runtime mutations have per-case `--rlimit 60`
 overrides. The mutation inventory and
 [indexed-input audit](../../docs/reports/audits/f2-indexed-input-2026-11-24.md)
 record them separately from the unmodified checker limit.
@@ -486,7 +486,7 @@ for both artifacts. This checks independent-host reproducibility for the same
 pinned OS/toolchain, not cross-distribution reproducibility; it remains
 unestablished until that CI comparison passes.
 
-The verification gate enforces 71 verifier-negative mutations across inference
+The verification gate enforces 73 verifier-negative mutations across inference
 replay, DAG dispatch (including rejection of a forged permutation witness), wire
 tokenization, bounded CNF lexical tokenization, and the restricted annotated-CNF
 parser. The alpha-transposition case targets the lookup lemma that connects the

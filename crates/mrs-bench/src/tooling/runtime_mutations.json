@@ -312,7 +312,8 @@
     "wire": false,
     "no_cheating": true,
     "timeout_compile_s": 300,
-    "timeout_run_s": 30
+    "timeout_run_s": 30,
+    "compile_smt_rlimit": 60
   },
   {
     "name": "first_order_core_resets_work_at_dag_symmetry",
@@ -519,7 +520,8 @@
     "wire": false,
     "no_cheating": true,
     "timeout_compile_s": 300,
-    "timeout_run_s": 30
+    "timeout_run_s": 30,
+    "compile_smt_rlimit": 60
   },
   {
     "name": "first_order_core_without_freshening_lookup_charge",

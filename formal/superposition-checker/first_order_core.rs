@@ -23144,6 +23144,106 @@ fn cnf_test_bytes(source: &[u8]) -> (bytes: Vec<u8>)
     bytes
 }
 
+spec fn cnf_axiom_role(bytes: Seq<u8>, role: CnfToken) -> bool {
+    0 <= role.start <= role.end <= bytes.len()
+        && bytes.subrange(role.start as int, role.end as int)
+            == seq![97u8, 120u8, 105u8, 111u8, 109u8]
+}
+
+fn cnf_role_is_axiom(bytes: &Vec<u8>, role: CnfToken) -> (accepted: bool)
+    ensures accepted ==> cnf_axiom_role(bytes@, role)
+{
+    let start = role.start;
+    if start > role.end || role.end > bytes.len() || role.end - start != 5 {
+        return false;
+    }
+    if bytes[start] != 97 || bytes[start + 1] != 120 || bytes[start + 2] != 105
+        || bytes[start + 3] != 111 || bytes[start + 4] != 109
+    {
+        return false;
+    }
+    assert(bytes@.subrange(start as int, role.end as int)
+        =~= seq![97u8, 120u8, 105u8, 111u8, 109u8]);
+    true
+}
+
+/// Standalone F2 slice: bind exactly one caller-owned annotated CNF axiom
+/// to the entire decoded DAG input vector. This is not a filesystem or
+/// multi-statement closure checker. Parser bounds are separate from replay fuel.
+fn certify_single_cnf_axiom<D>(
+    bytes: &Vec<u8>,
+    dag: &ProofDag,
+    work_limit: usize,
+) -> (verdict: DagVerdict)
+    ensures verdict == DagVerdict::Certified ==> exists|parsed: CnfParsedClause|
+        #[trigger] cnf_parsed_clause_refines_input(bytes@, parsed)
+        && cnf_axiom_role(bytes@, parsed.syntax.role)
+        && !(exists|interp: Interpretation<D>| interpretation_well_formed(interp)
+            && clause_valid(view_clause(parsed.clause), interp)),
+{
+    if dag.input_clauses.len() != 1 {
+        return DagVerdict::Rejected;
+    }
+    let Some(parsed) = parse_bounded_annotated_cnf(bytes) else {
+        return DagVerdict::Unknown;
+    };
+    if !cnf_role_is_axiom(bytes, parsed.syntax.role) {
+        return DagVerdict::Unknown;
+    }
+    let mut work = 0;
+    if !same_clause_exact_checked_with_work(
+        &parsed.clause, &dag.input_clauses[0], &mut work, work_limit,
+    ) {
+        return DagVerdict::Rejected;
+    }
+    let result = certify_dag_with_work::<D>(dag, 512, &mut work, work_limit);
+    proof {
+        if result == DagVerdict::Certified {
+            assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
+                && clause_valid(view_clause(parsed.clause), interp) implies false by {
+                assert(view_clause(parsed.clause).literals =~=
+                    view_clause(dag.input_clauses@[0]).literals);
+                assert forall|i: int| 0 <= i < dag.input_clauses@.len()
+                    implies clause_valid(view_clause(dag.input_clauses@[i]), interp) by {
+                    assert(i == 0);
+                }
+            }
+            assert(cnf_parsed_clause_refines_input(bytes@, parsed));
+        }
+    }
+    result
+}
+
+fn single_cnf_axiom_examples<D>() -> bool {
+    let mut dag = ProofDag {
+        nodes: vec![permutation_test_node(
+            1, ExecClause { literals: Vec::new() }, ProofNodeKind::IndexedInput(0), Vec::new(),
+        )],
+        input_clauses: vec![ExecClause { literals: Vec::new() }],
+        root: 0,
+    };
+    let axiom = cnf_test_bytes(b"% test\ncnf(a,axiom,$false).");
+    if certify_single_cnf_axiom::<D>(&axiom, &dag, 1000) != DagVerdict::Certified
+        || certify_single_cnf_axiom::<D>(&axiom, &dag, 0) == DagVerdict::Certified
+        || certify_single_cnf_axiom::<D>(
+            &cnf_test_bytes(b"cnf(a,conjecture,$false)."), &dag, 1000,
+        ) != DagVerdict::Unknown
+        || certify_single_cnf_axiom::<D>(
+            &cnf_test_bytes(b"cnf(axiom,lemma,$false)."), &dag, 1000,
+        ) != DagVerdict::Unknown
+        || certify_single_cnf_axiom::<D>(
+            &cnf_test_bytes(b"cnf(a,axiom,p)."), &dag, 1000,
+        ) != DagVerdict::Rejected
+        || certify_single_cnf_axiom::<D>(
+            &cnf_test_bytes(b"cnf(a,axiom,$false). cnf(b,axiom,p)."), &dag, 1000,
+        ) != DagVerdict::Unknown
+    {
+        return false;
+    }
+    dag.input_clauses.push(ExecClause { literals: Vec::new() });
+    certify_single_cnf_axiom::<D>(&axiom, &dag, 1000) == DagVerdict::Rejected
+}
+
 fn bounded_cnf_annotated_parser_failure_code() -> usize {
     // Keep distinct failure bands so a compiled mutation identifies whether it
     // broke parsing, source/signature identity, clause lowering, polarity, or a
@@ -24109,6 +24209,7 @@ fn regression_main<D>() {
         "bounded annotated-CNF parser regression failed: code {cnf_parser_result}"
     );
     assert!(indexed_input_work_example::<D>(), "indexed input work regression failed");
+    assert!(single_cnf_axiom_examples::<D>(), "single CNF axiom binding regression failed");
     assert!(run_examples::<D>(), "DAG certification regression failed");
     assert!(arbitrary_carrier_runtime_regressions(), "arbitrary carrier regression failed");
 }

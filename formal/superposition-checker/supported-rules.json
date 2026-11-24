@@ -327,6 +327,8 @@
     "bounded_cnf_lexical_tokenizer_integrated": false,
     "bounded_annotated_cnf_parser_verified": true,
     "bounded_annotated_cnf_parser_integrated": false,
+    "single_cnf_axiom_dag_binding_verified_standalone": true,
+    "single_cnf_axiom_dag_binding_wire_dispatched": false,
     "formal_source_audit_recursive": true,
     "formal_rs_modules_require_strict_verify": true,
     "proof_dag_certification": true,
