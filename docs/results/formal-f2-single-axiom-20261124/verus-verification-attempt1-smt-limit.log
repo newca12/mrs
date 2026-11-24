@@ -1,0 +1,203 @@
+verification_source_commit=c7d2bd4a7189cd8676c481516846d22026702e9d
+verus_binary_sha256=c2ba0b04a0195bb76c25e340f3bc3eb5691a268056a733965d2fdf107a89d4d0
+rust_toolchain_requested=1.100.0-x86_64-unknown-linux-gnu
+rust_toolchain_effective=1.100.0-x86_64-unknown-linux-gnu
+first_order_core_smt_rlimit=30
+available_cpu_threads=4
+verus_num_threads=4
+verus_mutation_workers=4
+Verus
+  Version: 0.2026.11.22.1ce6a59
+  Profile: release
+  Platform: linux_x86_64
+  Toolchain: 1.100.0-x86_64-unknown-linux-gnu (overridden by environment variable RUSTUP_TOOLCHAIN)
+
+verus_version=0.2026.11.22.1ce6a59
+effective_rust_toolchain=1.100.0-x86_64-unknown-linux-gnu
+verus_binary_sha256=c2ba0b04a0195bb76c25e340f3bc3eb5691a268056a733965d2fdf107a89d4d0
+verification results:: 5 verified, 0 errors
+verification results:: 694 verified, 0 errors
+verification results:: 5 verified, 0 errors
+verification results:: 5 verified, 0 errors
+verified_runtime_sha256=849969f8f87e3f570b721e8d461469e75846d9fcc180efff9d8e41a04eb83c05
+formal_bridge_tests=enabled
+mrs_proof_kernel_verus_bridge_tests=passed
+mrs_proover_loaded_job_verus_bridge_tests=passed
+mrs_proover_verus_cli_bridge_tests=passed
+reproducible verified runtime and DAG regressions passed
+runtime_mutation_compile_seconds=900
+runtime_mutation_smt_rlimit=60 case=first_order_core_resets_work_at_dag_condensation
+runtime_mutation_smt_rlimit=60 case=first_order_core_resets_work_at_dag_equality_factoring
+runtime_mutation_smt_rlimit=60 case=first_order_core_resets_work_at_dag_nullary_resolution
+runtime_mutation_smt_rlimit=60 case=first_order_core_resets_work_at_dag_tautology
+runtime_mutation_smt_rlimit=60 case=first_order_core_resets_work_before_replay
+runtime_mutation_smt_rlimit=60 case=first_order_core_without_clause_literal_charge
+runtime_mutation_smt_rlimit=60 case=first_order_core_without_freshening_materialization_charge
+mutation rejected: Verus --no-cheating rejects a valid assumption probe
+mutation rejected: exact resolution ignores atom identity
+mutation rejected: exact resolution ignores pivot polarity
+mutation rejected: freshening ignores forbidden variable images
+mutation rejected: literal substitution
+mutation rejected: literal polarity comparison
+mutation rejected: selected term-position lookup
+mutation rejected: superposition resolvent drops the target clause
+mutation rejected: DAG step skips verified replay
+mutation rejected: DAG step ignores cited source parent
+mutation rejected: DAG node validation skips superposition replay
+mutation rejected: certifier skips node validation
+mutation rejected: input validator forges membership
+mutation rejected: node validator admits forward parents
+mutation rejected: certifier accepts a nonempty root
+mutation rejected: resolution checker accepts a forged conclusion
+mutation rejected: resolution checker ignores predicate identity
+mutation rejected: resolution checker ignores oriented polarity
+mutation rejected: DAG resolution skips rule replay
+mutation rejected: DAG resolution checks a parent instead of the conclusion
+mutation rejected: tokenizer span correspondence omits inductive decimal append lemma
+mutation rejected: first-order resolution ignores unified atom equality
+mutation rejected: first-order resolution ignores pivot polarity
+mutation rejected: DAG first-order resolution skips rule replay
+mutation rejected: equality resolution ignores pivot polarity
+mutation rejected: equality resolution ignores unified terms equality
+mutation rejected: DAG equality resolution skips rule replay
+mutation rejected: clause factoring ignores polarity agreement
+mutation rejected: clause factoring ignores unified atom equality
+mutation rejected: DAG clause factoring skips rule replay
+mutation rejected: equality factoring ignores premise literal positive polarity
+mutation rejected: equality factoring ignores unified term equality
+mutation rejected: DAG equality factoring skips rule replay
+mutation rejected: subsumption resolution ignores pivot polarity
+mutation rejected: subsumption resolution ignores pivot atom equality
+mutation rejected: subsumption resolution ignores non-pivot literal match
+mutation rejected: DAG subsumption resolution skips rule replay
+mutation rejected: weakening ignores literal agreement
+mutation rejected: DAG weakening skips rule replay
+mutation rejected: demodulation ignores equality positive polarity
+mutation rejected: demodulation ignores unified term equality
+mutation rejected: DAG demodulation skips rule replay
+mutation rejected: instantiation ignores conclusion agreement
+mutation rejected: DAG instantiation skips rule replay
+mutation rejected: condensation ignores literal agreement
+mutation rejected: DAG condensation skips rule replay
+mutation rejected: reflexivity ignores identical terms
+mutation rejected: transitivity ignores valid chained orientation
+mutation rejected: DAG transitivity skips rule replay
+mutation rejected: symmetry ignores valid commuted orientation
+mutation rejected: DAG symmetry skips rule replay
+mutation rejected: excluded middle ignores opposite polarity or atom agreement
+mutation rejected: DAG excluded middle skips rule replay
+mutation rejected: congruence ignores function symbol or argument agreement
+mutation rejected: nested congruence ignores unchanged binary sibling
+mutation rejected: nested congruence ignores inner unary function symbol
+mutation rejected: DAG congruence skips rule replay
+mutation rejected: tautology skips clause validation
+mutation rejected: DAG tautology skips rule replay
+mutation rejected: semantic carrier silently restricted to singleton
+mutation rejected: CNF literal drops explicit negation of inequality
+mutation rejected: annotated CNF swaps source name and role
+mutation rejected: CNF symbol interning ignores arity conflicts
+mutation rejected: CNF variable interning splits repeated variable identity
+mutation rejected: CNF dollar-false token accepts altered keyword bytes
+mutation rejected: CNF dollar-false token omits word boundary
+mutation rejected: CNF name comparator ignores differing bytes
+mutation rejected: CNF symbol binding push omits ID-collision premise
+mutation rejected: CNF variable binding push omits ID-collision premise
+mutation rejected: literal permutation accepts a forged witness
+mutation rejected: alpha transposition loses its inverse image
+mutation rejected: indexed input accepts the wrong clause at the cited position
+mutation rejected: single CNF axiom role ignores a byte
+mutation rejected: single CNF axiom certifies unrelated decoded input
+runtime mutation rejected: first_order_core_without_equality_factoring_pivot_charge
+runtime mutation rejected: first_order_core_resets_work_at_dag_nullary_resolution
+mutation rejected at compile: first_order_core_accepts_duplicate_node_ids
+runtime mutation rejected: first_order_core_resets_work_at_dag_equality_factoring
+mutation rejected at compile: first_order_core_accepts_nondecimal
+runtime mutation rejected: first_order_core_resets_work_at_dag_reflexivity
+runtime mutation rejected: first_order_core_resets_work_after_dag_closure
+runtime mutation rejected: first_order_core_resets_work_at_dag_equality_resolution
+runtime mutation rejected: first_order_core_resets_work_at_dag_subsumption
+runtime mutation rejected: first_order_core_resets_work_after_dag_structure
+runtime mutation rejected: first_order_core_resets_work_at_dag_exact_resolution
+runtime mutation rejected: first_order_core_without_freshening_lookup_charge
+runtime mutation rejected: first_order_core_resets_work_at_dag_excluded_middle
+runtime mutation rejected: first_order_core_resets_work_at_dag_condensation
+runtime mutation rejected: first_order_core_without_freshening_materialization_charge
+runtime mutation rejected: first_order_core_resets_work_at_dag_factoring
+runtime mutation rejected: first_order_core_resets_work_at_dag_symmetry
+runtime mutation rejected: first_order_core_resets_work_at_dag_congruence
+runtime mutation rejected: first_order_core_without_input_compare_charge
+runtime mutation rejected: first_order_core_resets_work_at_dag_tautology
+runtime mutation rejected: first_order_core_resets_work_at_dag_demodulation
+runtime mutation rejected: first_order_core_resets_work_at_dag_first_order_resolution
+runtime mutation rejected: first_order_core_without_dag_preflight_parent_compare_charge
+runtime mutation rejected: first_order_core_resets_work_at_dag_transitivity
+runtime mutation rejected: first_order_core_resets_work_at_dag_weakening
+runtime mutation rejected: first_order_core_resets_work_at_dag_instantiation
+runtime mutation rejected: first_order_core_without_path_sequence_charge
+runtime mutation rejected: first_order_core_without_atom_comparison_charge
+runtime mutation rejected: first_order_core_resets_work_before_replay
+runtime mutation rejected: first_order_core_resets_work_for_dag_nodes
+runtime mutation rejected: first_order_core_without_reflexivity_term_charge
+runtime mutation rejected: first_order_core_without_clause_permutation_inverse_scan_charge
+runtime mutation rejected: first_order_core_without_clause_deletion_charge
+mutation rejected at compile: first_order_core_identifier_classifier_accepts_invalid_start
+runtime mutation rejected: first_order_core_without_subsumption_literal_charge
+mutation rejected at compile: first_order_core_identifier_classifier_accepts_midword_suffix
+mutation rejected at compile: first_order_core_cnf_lexer_accepts_non_equal_inequality
+mutation rejected at compile: first_order_core_cnf_lexer_accepts_unsupported_byte
+runtime mutation rejected: first_order_core_without_replay_comparison_charge
+runtime mutation rejected: first_order_core_without_clause_literal_charge
+runtime mutation rejected: first_order_core_without_symmetry_term_charge
+runtime mutation rejected: first_order_core_resets_work_at_dag_literal_permutation
+runtime mutation rejected: first_order_core_without_replay_conclusion_build_charge
+runtime mutation rejected: first_order_core_without_congruence_term_charge
+runtime mutation rejected: first_order_core_without_target_freshening_guard
+runtime mutation rejected: first_order_core_without_alpha_swap_charge
+runtime mutation rejected: first_order_core_without_replay_substitution_meter
+runtime mutation rejected: first_order_core_without_indexed_input_charge
+runtime mutation rejected: first_order_core_without_tautology_atom_charge
+runtime mutation rejected: first_order_core_without_transitivity_fallback_scan_charge
+runtime mutation rejected: first_order_core_without_replay_target_replacement_charge
+runtime mutation rejected: first_order_core_without_unifier_term_charge
+runtime mutation rejected: first_order_core_without_transitivity_term_charge
+runtime mutation rejected: first_order_core_without_selected_term_charge
+runtime mutation rejected: first_order_core_without_root_closure
+mrs-tools: first_order_core_resets_work_at_dag_superposition: first_order_core_resets_work_at_dag_superposition mutant failed to compile unexpectedly:
+verification results:: 693 verified, 1 errors
+note: function body check has been running for 2 seconds
+      reporting errors as they are discovered (they may not be in source order)
+     --> /tmp/nix-shell.dB2JUr/.tmpUBRwSC/first_order_core_resets_work_at_dag_superposition.rs:13305:7
+      |
+13305 |   proof fn accepted_replay_preserves_validity<D>(c: SuperpositionCertificate,
+      |  _______^
+13306 | |     work_limit: nat, interp: Interpretation<D>)
+      | |_______________________________________________^
+
+note: function body check finished in 3 seconds
+     --> /tmp/nix-shell.dB2JUr/.tmpUBRwSC/first_order_core_resets_work_at_dag_superposition.rs:13305:7
+      |
+13305 |   proof fn accepted_replay_preserves_validity<D>(c: SuperpositionCertificate,
+      |  _______^
+13306 | |     work_limit: nat, interp: Interpretation<D>)
+      | |_______________________________________________^
+
+note: while loop has been running for 2 seconds
+      reporting errors as they are discovered (they may not be in source order)
+     --> /tmp/nix-shell.dB2JUr/.tmpUBRwSC/first_order_core_resets_work_at_dag_superposition.rs:14971:5
+      |
+14971 |     while i < dag.nodes.len()
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: while loop finished in 145 seconds
+     --> /tmp/nix-shell.dB2JUr/.tmpUBRwSC/first_order_core_resets_work_at_dag_superposition.rs:14971:5
+      |
+14971 |     while i < dag.nodes.len()
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: while loop: resource limit (rlimit) exceeded; consider rerunning with `--profile` for more details
+     --> /tmp/nix-shell.dB2JUr/.tmpUBRwSC/first_order_core_resets_work_at_dag_superposition.rs:14971:5
+      |
+14971 |     while i < dag.nodes.len()
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: aborting due to 1 previous error
