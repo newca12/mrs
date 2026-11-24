@@ -4337,6 +4337,8 @@ pub struct CondensationCertificate {
 #[derive(PartialEq, Eq)]
 pub enum ProofNodeKind {
     Input,
+    /// Exact membership at the declared position, not at an arbitrary match.
+    IndexedInput(usize),
     Superposition,
     /// Positive-left/negative-right nullary-predicate resolution pivot indices.
     Resolution(usize, usize),
@@ -4396,6 +4398,10 @@ spec fn supported_inference(kind: ProofNodeKind) -> bool {
         || kind is LiteralPermutation || kind is AlphaPermutation
 }
 
+spec fn is_input_node(kind: ProofNodeKind) -> bool {
+    kind == ProofNodeKind::Input || kind is IndexedInput
+}
+
 pub struct ProofNode {
     id: u64,
     clause: ExecClause,
@@ -4433,7 +4439,7 @@ spec fn validated_dag_node<D>(dag: ProofDag, i: int) -> bool {
     0 <= i < dag.nodes@.len()
         && (forall|j: int| 0 <= j < dag.nodes@[i].parents@.len()
             ==> dag.nodes@[i].parents@[j] < i)
-        && (dag.nodes@[i].kind == ProofNodeKind::Input
+        && (is_input_node(dag.nodes@[i].kind)
                 && dag.nodes@[i].parents@.len() == 0
                 && input_leaf_is_validated(dag.nodes@[i], dag.input_clauses@)
             || supported_inference(dag.nodes@[i].kind)
@@ -4468,8 +4474,12 @@ spec fn local_node_entails_from_parents<D>(node: ProofNode, nodes: Seq<ProofNode
 }
 
 spec fn input_leaf_is_validated(node: ProofNode, inputs: Seq<ExecClause>) -> bool {
-    exists|i: int| 0 <= i < inputs.len()
-        && clause_equal(view_clause(node.clause), view_clause(inputs[i]))
+    match node.kind {
+        ProofNodeKind::IndexedInput(index) => (index as int) < inputs.len()
+            && clause_equal(view_clause(node.clause), view_clause(inputs[index as int])),
+        _ => exists|i: int| 0 <= i < inputs.len()
+            && clause_equal(view_clause(node.clause), view_clause(inputs[i])),
+    }
 }
 
 spec fn empty_clause(clause: Clause) -> bool {
@@ -4492,7 +4502,7 @@ proof fn proof_dag_nodes_follow_from_local_rule_soundness<D>(
         interpretation_well_formed(interp),
         count <= nodes.len(),
         forall|i: int| 0 <= i < count as int
-            ==> (nodes[i].kind == ProofNodeKind::Input
+            ==> (is_input_node(nodes[i].kind)
                     && input_leaf_is_validated(nodes[i], inputs)
                 || supported_inference(nodes[i].kind)
                     && local_node_entails_from_parents(nodes[i], nodes, interp)),
@@ -4510,9 +4520,13 @@ proof fn proof_dag_nodes_follow_from_local_rule_soundness<D>(
         proof_dag_nodes_follow_from_local_rule_soundness(nodes, inputs, interp, (count - 1) as nat);
         let last = count - 1;
         let node = nodes[last as int];
-        if node.kind == ProofNodeKind::Input {
-            let input_index = choose|k: int| 0 <= k < inputs.len()
-                && clause_equal(view_clause(node.clause), view_clause(inputs[k]));
+        if is_input_node(node.kind) {
+            assert(input_leaf_is_validated(node, inputs));
+            let input_index = match node.kind {
+                ProofNodeKind::IndexedInput(index) => index as int,
+                _ => choose|k: int| 0 <= k < inputs.len()
+                    && clause_equal(view_clause(node.clause), view_clause(inputs[k])),
+            };
             assert forall|valuation: Valuation<D>|
                 valuation_well_formed(interp, valuation)
                     implies clause_holds(view_clause(node.clause), interp, valuation) by {
@@ -4554,7 +4568,7 @@ proof fn certified_empty_dag_implies_unsatisfiable<D>(
         root < nodes.len(),
         empty_clause(view_clause(nodes[root as int].clause)),
         forall|i: int| 0 <= i <= root as int
-            ==> (nodes[i].kind == ProofNodeKind::Input
+            ==> (is_input_node(nodes[i].kind)
                     && input_leaf_is_validated(nodes[i], inputs)
                 || supported_inference(nodes[i].kind)
                     && local_node_entails_from_parents(nodes[i], nodes, interp)),
@@ -14722,6 +14736,54 @@ proof fn replayed_conclusion_has_source_target_context_split(
         == source_context.literals.len() + target_context.literals.len() + 1);
 }
 
+fn check_indexed_input_with_work(
+    node: &ProofNode,
+    inputs: &Vec<ExecClause>,
+    work: &mut usize,
+    work_limit: usize,
+) -> (accepted: bool)
+    requires *old(work) <= work_limit,
+    ensures *final(work) <= work_limit,
+        accepted ==> node.kind is IndexedInput && node.parents@.len() == 0
+            && input_leaf_is_validated(*node, inputs@),
+{
+    let ProofNodeKind::IndexedInput(index) = &node.kind else {
+        return false;
+    };
+    if node.parents.len() != 0 || !consume_work(work, work_limit) || *index >= inputs.len() {
+        return false;
+    }
+    // Neither normalization nor fallback to another position is permitted.
+    if !same_clause_exact_checked_with_work(&node.clause, &inputs[*index], work, work_limit) {
+        return false;
+    }
+    true
+}
+
+// Preflight only needs a decision. Keep the quantified replay facts out of
+// its large structural loop; topological validation uses the full contracts.
+fn permutation_preflight_with_work(
+    node: &ProofNode,
+    parent: &ExecClause,
+    work: &mut usize,
+    work_limit: usize,
+) -> (accepted: bool)
+    requires *old(work) <= work_limit,
+    ensures *final(work) <= work_limit,
+{
+    match &node.kind {
+        ProofNodeKind::LiteralPermutation(order, inverse) =>
+            same_clause_permutation_with_work(
+                parent, &node.clause, order, inverse, work, work_limit,
+            ) == Some(true),
+        ProofNodeKind::AlphaPermutation(swaps, order, inverse) =>
+            same_clause_alpha_permutation_with_work(
+                parent, &node.clause, swaps, order, inverse, work, work_limit,
+            ) == Some(true),
+        _ => false,
+    }
+}
+
 fn check_dag_structure_with_work(
     dag: &ProofDag,
     node_limit: usize,
@@ -14745,7 +14807,7 @@ fn check_dag_structure_with_work(
             && dag.input_clauses.len() <= node_limit
             && dag.root < dag.nodes.len()
         && verdict == DagVerdict::Unknown ==> forall|i: int| 0 <= i < dag.nodes.len()
-            ==> dag.nodes[i].kind == ProofNodeKind::Input && dag.nodes[i].parents@.len() == 0
+            ==> is_input_node(dag.nodes[i].kind) && dag.nodes[i].parents@.len() == 0
                 || dag.nodes[i].kind == ProofNodeKind::Superposition
                     && dag.nodes[i].parents@.len() == 2 && dag.nodes[i].step.is_some()
                 || dag.nodes[i].kind is Resolution && dag.nodes[i].parents@.len() == 2
@@ -15246,39 +15308,20 @@ fn check_dag_structure_with_work(
                 return DagVerdict::Rejected;
             }
         }
-        if let ProofNodeKind::LiteralPermutation(order, inverse) = &node.kind {
+        if matches!(&node.kind, ProofNodeKind::LiteralPermutation(_, _)
+            | ProofNodeKind::AlphaPermutation(_, _, _))
+        {
             if node.parents.len() != 1 {
                 return DagVerdict::Rejected;
             }
             assert(node.parents[0] < dag.nodes.len());
-            match same_clause_permutation_with_work(
+            if !permutation_preflight_with_work(
+                node,
                 &dag.nodes[node.parents[0]].clause,
-                &node.clause,
-                order,
-                inverse,
                 work,
                 work_limit,
             ) {
-                Some(true) => {},
-                Some(false) | None => return DagVerdict::Rejected,
-            }
-        }
-        if let ProofNodeKind::AlphaPermutation(swaps, order, inverse) = &node.kind {
-            if node.parents.len() != 1 {
                 return DagVerdict::Rejected;
-            }
-            assert(node.parents[0] < dag.nodes.len());
-            match same_clause_alpha_permutation_with_work(
-                &dag.nodes[node.parents[0]].clause,
-                &node.clause,
-                swaps,
-                order,
-                inverse,
-                work,
-                work_limit,
-            ) {
-                Some(true) => {},
-                Some(false) | None => return DagVerdict::Rejected,
             }
         }
         i += 1;
@@ -15313,7 +15356,11 @@ fn check_dag_structure_with_work(
     {
         if !consume_work(work, work_limit) { return DagVerdict::Rejected; }
         let node = &dag.nodes[node_index];
-        if node.kind == ProofNodeKind::Input {
+        if let ProofNodeKind::IndexedInput(_) = &node.kind {
+            if !check_indexed_input_with_work(node, &dag.input_clauses, work, work_limit) {
+                return DagVerdict::Rejected;
+            }
+        } else if node.kind == ProofNodeKind::Input {
             let mut found: bool = false;
             let mut candidate: usize = 0;
             while candidate < dag.input_clauses.len()
@@ -15412,6 +15459,9 @@ fn validate_dag_node_with_work<D>(
         );
     }
     match &node.kind {
+        ProofNodeKind::IndexedInput(_) => {
+            check_indexed_input_with_work(node, &dag.input_clauses, work, work_limit)
+        },
         ProofNodeKind::Input => {
         if node.parents.len() != 0 { return false; }
         let mut k: usize = 0;
@@ -15555,7 +15605,7 @@ proof fn validated_dag_has_no_model<D>(dag: ProofDag)
             ==> clause_valid(view_clause(dag.input_clauses@[i]), interp))
         implies false by {
         assert forall|i: int| 0 <= i < dag.nodes@.len()
-            implies (dag.nodes@[i].kind == ProofNodeKind::Input
+            implies (is_input_node(dag.nodes@[i].kind)
                     && input_leaf_is_validated(dag.nodes@[i], dag.input_clauses@)
                 || supported_inference(dag.nodes@[i].kind)
                     && local_node_entails_from_parents(dag.nodes@[i], dag.nodes@, interp)) by {
@@ -15592,6 +15642,9 @@ fn certify_dag_with_work<D>(
     requires *old(work) <= work_limit,
     ensures *final(work) <= work_limit,
         verdict == DagVerdict::Certified ==> dag_inputs_unsatisfiable::<D>(*dag),
+        verdict == DagVerdict::Certified ==> (forall|i: int| 0 <= i < dag.nodes@.len()
+            && dag.nodes@[i].kind is IndexedInput
+            ==> input_leaf_is_validated(dag.nodes@[i], dag.input_clauses@)),
 {
     if dag.nodes.len() == 0 || dag.root >= dag.nodes.len() { return DagVerdict::Rejected; }
     if dag.nodes.len() > node_limit || dag.input_clauses.len() > node_limit {
@@ -15627,11 +15680,19 @@ fn certify_dag_with_work<D>(
         i += 1;
     }
     proof { validated_dag_has_no_model::<D>(*dag); }
+    assert forall|i: int| 0 <= i < dag.nodes@.len()
+        && dag.nodes@[i].kind is IndexedInput
+        implies input_leaf_is_validated(dag.nodes@[i], dag.input_clauses@) by {
+        assert(validated_dag_node::<D>(*dag, i));
+    }
     DagVerdict::Certified
 }
 
 fn certify_dag<D>(dag: &ProofDag, node_limit: usize, work_limit: usize) -> (verdict: DagVerdict)
     ensures verdict == DagVerdict::Certified ==> dag_inputs_unsatisfiable::<D>(*dag),
+        verdict == DagVerdict::Certified ==> (forall|i: int| 0 <= i < dag.nodes@.len()
+            && dag.nodes@[i].kind is IndexedInput
+            ==> input_leaf_is_validated(dag.nodes@[i], dag.input_clauses@)),
 {
     let mut work: usize = 0;
     certify_dag_with_work::<D>(dag, node_limit, &mut work, work_limit)
@@ -19339,6 +19400,11 @@ fn wire_dag(tokens: &Vec<u64>, cursor: &mut usize) -> (dag: Option<ProofDag>)
                 (ProofNodeKind::AlphaPermutation(swaps, order, inverse),
                     None, None, None, None, None, None, None, None, None, None)
             },
+            21 => {
+                let Some(index) = wire_count(tokens, cursor, 511) else { return None; };
+                (ProofNodeKind::IndexedInput(index),
+                    None, None, None, None, None, None, None, None, None, None)
+            },
             _ => return None,
         };
         nodes.push(ProofNode { id, clause, kind, parents, step, res_step, eq_step, fact_step, eq_fact_step, sub_step, weaken_step, demod_step, inst_step, cond_step }); n += 1;
@@ -19724,6 +19790,28 @@ fn wire_dispatch_regressions<D>() -> bool {
         && check_wire_tokens::<D>(&out_of_range_permutation) == 4
         && check_wire_tokens::<D>(&no_permutation_work) == 4
         && alpha_wire_dispatch_status::<D>() == 0
+        && indexed_input_wire_examples::<D>()
+}
+
+fn indexed_input_wire_examples<D>() -> bool {
+    let request = vec![
+        1u64, 2, 10_000, 3, 2, 2,
+        1, 1, 0, 1, // p
+        1, 0, 0, 1, // ~p
+        1, 1, 1, 0, 1, 21, 0, 0, // p at index 0
+        2, 1, 0, 0, 1, 21, 0, 1, // ~p at index 1
+        3, 0, 3, 2, 0, 1, 0, 0, // exact resolution
+    ];
+    let mut wrong_index = request.clone();
+    wrong_index[21] = 1; // p is present, but not at the claimed index
+    let mut missing_index = request.clone();
+    missing_index[21] = 2;
+    let mut oversized_index = request.clone();
+    oversized_index[21] = 512;
+    check_wire_tokens::<D>(&request) == 2
+        && check_wire_tokens::<D>(&wrong_index) == 3
+        && check_wire_tokens::<D>(&missing_index) == 3
+        && check_wire_tokens::<D>(&oversized_index) == 4
 }
 
 fn alpha_wire_dispatch_status<D>() -> (status: u64) {
@@ -23497,6 +23585,29 @@ fn permutation_test_node(
     }
 }
 
+fn indexed_input_work_example<D>() -> bool {
+    let node = permutation_test_node(
+        1,
+        ExecClause { literals: vec![permutation_test_literal(1, true)] },
+        ProofNodeKind::IndexedInput(1),
+        Vec::new(),
+    );
+    let dag = ProofDag {
+        nodes: vec![node],
+        input_clauses: vec![
+            ExecClause { literals: vec![permutation_test_literal(2, true)] },
+            ExecClause { literals: vec![permutation_test_literal(1, true)] },
+        ],
+        root: 0,
+    };
+    // One unit for the index, two for each of the nullary unit clauses.
+    let mut exact: usize = 0;
+    let mut short: usize = 0;
+    let accepted = validate_dag_node_with_work::<D>(&dag, 0, &mut exact, 5);
+    let exhausted = !validate_dag_node_with_work::<D>(&dag, 0, &mut short, 4);
+    accepted && exact == 5 && exhausted && short == 4
+}
+
 fn executable_dag_literal_permutation_shared_work_example<D>() -> bool {
     let local_dag = ProofDag {
         nodes: vec![
@@ -23997,6 +24108,7 @@ fn regression_main<D>() {
         cnf_parser_result == 0,
         "bounded annotated-CNF parser regression failed: code {cnf_parser_result}"
     );
+    assert!(indexed_input_work_example::<D>(), "indexed input work regression failed");
     assert!(run_examples::<D>(), "DAG certification regression failed");
     assert!(arbitrary_carrier_runtime_regressions(), "arbitrary carrier regression failed");
 }

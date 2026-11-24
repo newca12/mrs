@@ -3165,7 +3165,9 @@ pub fn check_tptp_step(
 
 #[derive(Clone, Debug)]
 enum Kind {
+    #[cfg(test)]
     Input,
+    IndexedInput(usize),
     Superposition(Certificate),
     LiteralPermutation {
         order: Vec<usize>,
@@ -3706,7 +3708,7 @@ fn dag_request(
                 // filtering. Use the same premise that passed provenance;
                 // the later checked transport connects it to the raw leaf.
                 let input = inputs.get(premise).ok_or("missing lowered premise")?;
-                (Kind::Input, input.clone(), parents)
+                (Kind::IndexedInput(premise), input.clone(), parents)
             }
         } else if (matches!(
             node.rule,
@@ -4556,7 +4558,9 @@ fn dag_request(
         wire.n(i)?;
         wire.clause(&node.clause)?;
         wire.n(match node.kind {
+            #[cfg(test)]
             Kind::Input => 0,
+            Kind::IndexedInput(_) => 21,
             Kind::Superposition(_) => 1,
             Kind::LiteralPermutation { .. } => 19,
             Kind::AlphaPermutation { .. } => 20,
@@ -4582,7 +4586,9 @@ fn dag_request(
             wire.n(*p)?;
         }
         match &node.kind {
+            #[cfg(test)]
             Kind::Input => {}
+            Kind::IndexedInput(index) => wire.n(*index)?,
             Kind::Superposition(c) => c.encode(&mut wire)?,
             Kind::LiteralPermutation { order, inverse } => {
                 wire.indices(order)?;

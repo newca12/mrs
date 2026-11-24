@@ -10,7 +10,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 
 | Status | Claims |
 |---|---:|
-| proved + integrated | 5 |
+| proved + integrated | 6 |
 | proved standalone | 4 |
 | runtime checked | 2 |
 | implemented/pending verification | 1 |
@@ -25,7 +25,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** Verus/vstd/SMT, Rust/LLVM runtime compilation, syntax-ID assumptions, and the trusted TPTP-to-IR bridge remain in the TCB. This is not a theorem about original TPTP bytes.
 - **Dispatch:** integrated — The bounded executable node dispatcher is used by the whole-DAG certifier whose postcondition states the no-model result.
 - **Sources:** `formal/superposition-checker/first_order_core.rs::Interpretation`, `formal/superposition-checker/first_order_core.rs::Valuation`, `formal/superposition-checker/first_order_core.rs::dag_inputs_unsatisfiable`, `formal/superposition-checker/first_order_core.rs::certify_dag`
-- **Gate evidence:** `pinned-verus-f2-cnf-lexer-4core-2026-11-22` (scope_only), `pinned-verus-f3-alpha-permutation-4core-2026-11-23` (formal), `pinned-verus-f3-alpha-permutation-4core-2026-11-23` (runtime)
+- **Gate evidence:** `pinned-verus-f2-cnf-lexer-4core-2026-11-22` (scope_only), `pinned-verus-f2-indexed-input-4core-2026-11-24` (formal), `pinned-verus-f2-indexed-input-4core-2026-11-24` (runtime)
 - **Corpus evidence:** scope_only — `supported-dag-regressions-14`; The theorem is universally quantified over its declared semantics and is not inferred from a finite proof corpus; the corpus is only executable bridge regression evidence.
 - **Support-manifest assertions:**
   - `/checker_status = "verified_decoded_ir_not_end_to_end_tptp"`
@@ -44,7 +44,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** The host bridge still acquires bytes, encodes requests, supervises the process, and handles responses. The complete wire decoder is not claimed fully verified.
 - **Dispatch:** integrated — The verified wire runtime calls the tokenizer and then the bounded token-level command checker.
 - **Sources:** `formal/superposition-checker/first_order_core.rs::wire_tokens_span_correspondence`, `formal/superposition-checker/first_order_core.rs::check_wire_tokens`, `formal/superposition-checker/first_order_core.rs::wire_tokenize`
-- **Gate evidence:** `pinned-verus-f2-cnf-lexer-4core-2026-11-22` (scope_only), `pinned-verus-f3-alpha-permutation-4core-2026-11-23` (formal), `pinned-verus-f3-alpha-permutation-4core-2026-11-23` (runtime)
+- **Gate evidence:** `pinned-verus-f2-cnf-lexer-4core-2026-11-22` (scope_only), `pinned-verus-f2-indexed-input-4core-2026-11-24` (formal), `pinned-verus-f2-indexed-input-4core-2026-11-24` (runtime)
 - **Corpus evidence:** not_applicable — no corpus; The token/span theorem is established by Verus obligations and malformed-wire runtime mutations, not by archived TPTP proof inputs.
 - **Support-manifest assertions:**
   - `/limits/wire_structural_decoder_verified = true`
@@ -61,7 +61,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** The Verus DAG/wire checker validates both occurrence-index witnesses and every literal match. Host witness discovery remains unverified, but an incorrect witness cannot pass decoded-IR replay. Alpha-renaming has its own composed kind-20 node. This does not certify original TPTP bytes.
 - **Dispatch:** integrated — Wire kind 19 decodes explicit forward/inverse occurrence maps, and the DAG validator checks them under the cumulative work meter. The host emits this node for exact-ID literal-order transports; alpha-renaming plus permutation uses the separate kind-20 node.
 - **Sources:** `formal/superposition-checker/first_order_core.rs::same_clause_permutation_with_work`, `formal/superposition-checker/first_order_core.rs::accepted_exec_clause_permutation_preserves_validity`, `formal/superposition-checker/first_order_core.rs::check_dag_literal_permutation_step_with_work`, `formal/superposition-checker/first_order_core.rs::wire_indices`, `formal/superposition-checker/first_order_core.rs::wire_dag`, `crates/mrs-proof-kernel/src/verus.rs::literal_permutation_witness_with_fuel`, `crates/mrs-proof-kernel/src/verus.rs::dag_request`
-- **Gate evidence:** `pinned-verus-f2-cnf-lexer-4core-2026-11-22` (scope_only), `pinned-verus-f2-premise-binding-4core-2026-11-24` (formal), `pinned-verus-f2-premise-binding-4core-2026-11-24` (runtime)
+- **Gate evidence:** `pinned-verus-f2-cnf-lexer-4core-2026-11-22` (scope_only), `pinned-verus-f2-indexed-input-4core-2026-11-24` (formal), `pinned-verus-f2-indexed-input-4core-2026-11-24` (runtime)
 - **Corpus evidence:** not_applicable — no corpus; the finite bridge fixture only exercises wire/DAG dispatch and does not establish host witness discovery or original TPTP-input fidelity.
 - **Support-manifest assertions:**
   - `rule[literal-permutation-normalization].status = "verified_executable_step_and_dag_dispatch"`
@@ -81,7 +81,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** The host discovers and encodes witnesses, parses and lowers TPTP, and binds source provenance. The decoded-IR node checks the exact parent and conclusion rather than trusting a host clause rewrite.
 - **Dispatch:** integrated — Wire kind 20 decodes transpositions and occurrence maps. The DAG replays both under one work meter. The adapter emits explicit normalization nodes for supported input leaves, copy/clausify edges and replayed conclusions.
 - **Sources:** `formal/superposition-checker/first_order_core.rs::variable_swap_is_self_inverse`, `formal/superposition-checker/first_order_core.rs::alpha_swap_and_literal_permutation_preserve_clause_validity`, `formal/superposition-checker/first_order_core.rs::same_clause_alpha_permutation_with_work`, `crates/mrs-proof-kernel/src/verus.rs::alpha_permutation_witness_with_fuel`
-- **Gate evidence:** `pinned-verus-f2-premise-binding-4core-2026-11-24` (formal), `pinned-verus-f2-premise-binding-4core-2026-11-24` (runtime)
+- **Gate evidence:** `pinned-verus-f2-indexed-input-4core-2026-11-24` (formal), `pinned-verus-f2-indexed-input-4core-2026-11-24` (runtime)
 - **Corpus evidence:** scope_only — `supported-dag-regressions-14`; Corpus replay checks the bridge and expanded node counts, not the general validity theorem.
 - **Support-manifest assertions:**
   - `rule[alpha-permutation-normalization].status = "verified_executable_step_and_dag_dispatch"`
@@ -97,7 +97,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** The bridge discovers the orientation and encodes the certificate; the decoded checker verifies symmetry, exact parent clauses and the superposition conclusion. This is not a theorem about TPTP parsing, rule labels or source provenance.
 - **Dispatch:** integrated — The bridge inserts a symmetry node if the discovered paramodulation certificate changes the source orientation; ordinary verified replay checks both edges.
 - **Sources:** `formal/superposition-checker/first_order_core.rs::check_dag_symmetry_step_with_work`, `formal/superposition-checker/first_order_core.rs::check_dag_superposition_step_with_work`
-- **Gate evidence:** `pinned-verus-f2-premise-binding-4core-2026-11-24` (formal), `pinned-verus-f2-premise-binding-4core-2026-11-24` (runtime)
+- **Gate evidence:** `pinned-verus-f2-indexed-input-4core-2026-11-24` (formal), `pinned-verus-f2-indexed-input-4core-2026-11-24` (runtime)
 - **Corpus evidence:** not_applicable — no corpus; A targeted compiled synthetic bridge test covers the reversed source in both parent orders; the semantic claim follows from the existing decoded rules.
 - **Support-manifest assertions:**
   - `/limits/tptp_reverse_paramod_source_orientation_uses_checked_symmetry = true`
@@ -131,7 +131,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** This is finite runtime evidence for the adapter and fixtures. It is not a universal proof, a representative competition archive, or end-to-end TPTP-input certification.
 - **Dispatch:** runtime_test_harness — The archived bridge gate runs the ignored corpus test against the compiled Verus runtime and ordinary strict checker.
 - **Sources:** `crates/mrs-proof-kernel/tests/verus_bridge.rs::supported_dag_fixture_corpus_certifies_with_both_checkers`, `crates/mrs-proof-kernel/src/verus.rs::check_tptp_dag`, `formal/superposition-checker/first_order_core.rs::certify_dag`
-- **Gate evidence:** `pinned-verus-f2-cnf-lexer-4core-2026-11-22` (scope_only), `pinned-verus-f2-premise-binding-4core-2026-11-24` (runtime)
+- **Gate evidence:** `pinned-verus-f2-cnf-lexer-4core-2026-11-22` (scope_only), `pinned-verus-f2-indexed-input-4core-2026-11-24` (runtime)
 - **Corpus evidence:** exact_identity — `supported-dag-regressions-14`; The checker verifies the corpus TSV and every problem/proof member digest; the passed bridge marker establishes that this regression target ran.
 - **Support-manifest assertions:**
   - `/limits/supported_dag_fixture_corpus_entries = 14`
@@ -165,7 +165,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** The proof starts from an already acquired byte vector and supplied offsets. The helper is called only by the standalone bounded lexer, not by the TPTP parser or proof bridge, and it does not establish a TPTP formula or clause meaning.
 - **Dispatch:** standalone_not_dispatched — The span classifier is used only by the standalone bounded lexer and is not dispatched by the TPTP parser, proof bridge, or production checker.
 - **Sources:** `formal/superposition-checker/first_order_core.rs::classify_cnf_identifier_span`, `formal/superposition-checker/first_order_core.rs::cnf_identifier_span_valid`
-- **Gate evidence:** `pinned-verus-f2-cnf-lexer-4core-2026-11-22` (scope_only), `pinned-verus-f3-alpha-permutation-4core-2026-11-23` (formal)
+- **Gate evidence:** `pinned-verus-f2-cnf-lexer-4core-2026-11-22` (scope_only), `pinned-verus-f2-indexed-input-4core-2026-11-24` (formal)
 - **Corpus evidence:** not_applicable — no corpus; The claim is a bounded byte-span contract checked by synthetic positive and negative examples, not by an archived TPTP corpus.
 - **Support-manifest assertions:**
   - `standalone[bounded-cnf-identifier-span-classification].status = "verified_standalone_not_dispatched"`
@@ -182,7 +182,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** The byte vector is supplied by the caller; acquisition, source identity, TPTP parsing, symbol/variable ID mapping, signature arity checks, token-to-clause conversion, and formula semantics remain outside this standalone lexical theorem.
 - **Dispatch:** standalone_not_dispatched — The Verus/runtime regression calls this scanner directly; the TPTP parser, formal proof bridge, and production certification path do not dispatch it.
 - **Sources:** `formal/superposition-checker/first_order_core.rs::tokenize_bounded_cnf`, `formal/superposition-checker/first_order_core.rs::cnf_token_sequence_span_correspondence`, `formal/superposition-checker/first_order_core.rs::cnf_token_span_matches`, `formal/superposition-checker/first_order_core.rs::cnf_trivia_after`
-- **Gate evidence:** `pinned-verus-f2-cnf-lexer-4core-2026-11-22` (scope_only), `pinned-verus-f3-alpha-permutation-4core-2026-11-23` (formal)
+- **Gate evidence:** `pinned-verus-f2-cnf-lexer-4core-2026-11-22` (scope_only), `pinned-verus-f2-indexed-input-4core-2026-11-24` (formal)
 - **Corpus evidence:** not_applicable — no corpus; The source/token correspondence is a bounded formal contract with synthetic positive/negative runtime controls, not an archived TPTP corpus claim.
 - **Support-manifest assertions:**
   - `standalone[bounded-cnf-lexical-tokenization].status = "verified_standalone_not_dispatched"`
@@ -203,7 +203,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** The parser begins from a caller-owned byte vector and is not dispatched by Winnow, production lowering, include loading, the proof bridge, or certification. The local pinned full formal/runtime/bridge/mutation gate passes with exact source identities; its source-built Verus binary is not claimed byte-identical to the published release binary.
 - **Dispatch:** standalone_not_dispatched — The verified byte grammar and IR mapping are exercised by the formal regression executable only; no production parser, bridge or certification path calls them.
 - **Sources:** `formal/superposition-checker/first_order_core.rs::parse_bounded_annotated_cnf`, `formal/superposition-checker/first_order_core.rs::tokenize_bounded_cnf`, `formal/superposition-checker/first_order_core.rs::cnf_annotated_syntax_matches`, `formal/superposition-checker/first_order_core.rs::cnf_parsed_clause_refines_input`, `formal/superposition-checker/first_order_core.rs::cnf_clause_syntax_maps_to_ir`, `formal/superposition-checker/first_order_core.rs::intern_cnf_symbol`, `formal/superposition-checker/first_order_core.rs::intern_cnf_variable`, `formal/superposition-checker/first_order_core.rs::cnf_token_names_equal`
-- **Gate evidence:** `pinned-verus-f3-alpha-permutation-4core-2026-11-23` (formal)
+- **Gate evidence:** `pinned-verus-f2-indexed-input-4core-2026-11-24` (formal)
 - **Corpus evidence:** not_applicable — no corpus; This is a bounded grammar/refinement contract with synthetic positive and malformed-input controls, not an archived TPTP proof-corpus claim.
 - **Support-manifest assertions:**
   - `standalone[bounded-annotated-cnf-clause-parser].status = "verified_standalone_not_dispatched"`
@@ -237,13 +237,28 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** The matching, problem formula order and lowering remain trusted Rust. The Verus input rule checks syntactic membership, not source names or roles.
 - **Dispatch:** trusted_host_bridge — The bridge uses the strict match index rather than searching all lowered clauses for an equivalent one.
 - **Sources:** `crates/mrs-proof-kernel/src/lib.rs::verify_leaf`, `crates/mrs-proof-kernel/src/verus.rs::dag_request`, `crates/mrs-proof-kernel/tests/verus_bridge.rs::named_leaf_uses_the_matched_premise_not_an_equivalent_neighbor`
-- **Gate evidence:** `pinned-verus-f2-premise-binding-4core-2026-11-24` (runtime)
+- **Gate evidence:** `pinned-verus-f2-indexed-input-4core-2026-11-24` (runtime)
 - **Corpus evidence:** not_applicable — no corpus; The targeted controlled test distinguishes two equivalent clauses by the normalized DAG shape.
 - **Support-manifest assertions:**
   - `/limits/tptp_bridge_uses_exact_strict_matched_premise_position = true`
   - `/limits/tptp_bridge_verified = false`
 - **Limitation:** Anonymous leaves retain the strict kernel's first compatible match policy. Unsupported normalization cannot certify.
 - **Not established by runtime evidence:** No verified link makes the matched position, role, source, or selected include closure a premise of the decoded-IR theorem.
+
+### decoded-indexed-input-membership — Exact indexed input membership in the decoded proof DAG
+
+- **Status:** proved + integrated
+- **Scope:** A kind-21 node has no parents and must match exactly the decoded clause at its declared position. A Certified DAG result ensures this relation for every indexed input node. Legacy kind 0 retains unindexed exact membership.
+- **Trust boundary:** The host chooses and encodes the input position. The decoded checker validates that position against the supplied clause vector, not against original TPTP provenance.
+- **Dispatch:** integrated — The bridge encodes the strict match position. Kind 21 checks exact equality at that index under the cumulative meter; no alternative input is searched.
+- **Sources:** `formal/superposition-checker/first_order_core.rs::input_leaf_is_validated`, `formal/superposition-checker/first_order_core.rs::check_indexed_input_with_work`, `formal/superposition-checker/first_order_core.rs::certify_dag`
+- **Gate evidence:** `pinned-verus-f2-indexed-input-4core-2026-11-24` (formal), `pinned-verus-f2-indexed-input-4core-2026-11-24` (runtime)
+- **Corpus evidence:** scope_only — `supported-dag-regressions-14`; Corpus replay covers the new host dispatch; the general positional guarantee follows from the verifier contract.
+- **Support-manifest assertions:**
+  - `/limits/wire_dag_indexed_input_kind_tag = 21`
+  - `/limits/dag_indexed_input_exact_position_checked = true`
+  - `/limits/dag_indexed_input_global_work_metered = true`
+- **Limitation:** The supplied input vector is not verified to correspond to original TPTP bytes, source names, premise roles or a selected include closure.
 
 ### end-to-end-tptp-refutation-status — End-to-end refutation soundness for emitted TPTP results
 
@@ -356,7 +371,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Source commit:** `cef44237029c7ffe436b640553627c882c000bca` (the exact checked files are separately identity-bound)
 - **Log:** [`docs/results/formal-f3-alpha-permutation-20261123/verus-verification-commit.log`](../../docs/results/formal-f3-alpha-permutation-20261123/verus-verification-commit.log) — SHA-256 `fa033cf64442e062afc0c8fd54d4b514f6299e92562107fdfb1dd7aa8802865b`
 - **Source identity file:** [`docs/results/formal-f3-alpha-permutation-20261123/source-identities-commit.sha256`](../../docs/results/formal-f3-alpha-permutation-20261123/source-identities-commit.sha256) — SHA-256 `5348d2c49e6530bf2ae079a76bb5241adb9ed6faa9cfb9fbcf07adcb1110a699`
-- **Checked source paths:** 14
+- **Checked source paths:** 10
 - **Gate configuration:** CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core); Verus threads, mutation workers and Cargo jobs: 4 each; First-order core SMT rlimit: 30; Runtime-mutation compile timeout: 900 seconds
 - **Qualification:** The complete pinned local gate passed against the dirty source tree at the declared parent commit. Its retained source manifest binds the checked implementation and corpus; this ledger cross-checks the still-identical source subset. Runtime reproducibility was checked on this host only; the guarantee is for decoded IR, not original TPTP bytes.
 
@@ -366,7 +381,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Source commit:** `722b4b32c3bc7e52d783187b1782e779fc01d5de` (the exact checked files are separately identity-bound)
 - **Log:** [`docs/results/formal-f3-paramod-orientation-20261123/verus-verification.log`](../../docs/results/formal-f3-paramod-orientation-20261123/verus-verification.log) — SHA-256 `a3eac4da7f2965049ab960dd907ad471db8d83e859df31c07e184b3d759645f7`
 - **Source identity file:** [`docs/results/formal-f3-paramod-orientation-20261123/source-identities.sha256`](../../docs/results/formal-f3-paramod-orientation-20261123/source-identities.sha256) — SHA-256 `2c964036c5201a7f5aced2ea285d7aad952039b46b733e2c25ae8f988a996e9e`
-- **Checked source paths:** 2
+- **Checked source paths:** 1
 - **Gate configuration:** CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core); Verus threads, mutation workers and Cargo jobs: 4 each
 - **Qualification:** The retained local gate source manifest binds the host orientation elaboration and bridge test at the time of the run. The ledger cross-checks the still-identical source subset. Runtime reproducibility is same-host only; original TPTP lowering and provenance remain trusted.
 
@@ -376,9 +391,19 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Source commit:** `a6c7ad1eac8d47a2177f94922980f86da7f31c13` (the exact checked files are separately identity-bound)
 - **Log:** [`docs/results/formal-f2-premise-binding-20261124/verus-verification.log`](../../docs/results/formal-f2-premise-binding-20261124/verus-verification.log) — SHA-256 `80fd72e9968d21b2eb4e673415ffd7b1eeb3ccf15bc9d15259bc5e1f3fc6c11a`
 - **Source identity file:** [`docs/results/formal-f2-premise-binding-20261124/source-identities.sha256`](../../docs/results/formal-f2-premise-binding-20261124/source-identities.sha256) — SHA-256 `a7ad03c6f23f6c02f19bbfbadc633f6271a9feda0df60172b95b4579891428b8`
-- **Checked source paths:** 6
+- **Checked source paths:** 3
 - **Gate configuration:** CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core); Verus threads, mutation workers and Cargo jobs: 4 each
-- **Qualification:** The complete local pinned gate binds the strict leaf index handoff and regression tests to the unchanged verified decoded-IR checker. Same-host reproduction is not an independent build attestation or formal verification of provenance.
+- **Qualification:** Its retained identity manifest binds the strict leaf index handoff and regression tests to that revision of the decoded-IR checker; the ledger cross-checks the still-identical source subset. Same-host reproduction is not an independent build attestation or formal verification of provenance.
+
+### pinned-verus-f2-indexed-input-4core-2026-11-24
+
+- **Result:** passed (pinned_verus_gate)
+- **Source commit:** `cfe5b7d8269fa6b03e52e425c5061b65453dde11` (the exact checked files are separately identity-bound)
+- **Log:** [`docs/results/formal-f2-indexed-input-20261124/verus-verification.log`](../../docs/results/formal-f2-indexed-input-20261124/verus-verification.log) — SHA-256 `c105be5cb99fd1dc8fc17b538c98e48f36560d972da352f3e30d8eb4de170718`
+- **Source identity file:** [`docs/results/formal-f2-indexed-input-20261124/source-identities.sha256`](../../docs/results/formal-f2-indexed-input-20261124/source-identities.sha256) — SHA-256 `e32b64c38a8171a9acecba096afc263b750983e89bc684224a8c4cb5fe1e655e`
+- **Checked source paths:** 9
+- **Gate configuration:** CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core); Verus threads, mutation workers and Cargo jobs: 4 each; Main checker SMT limit: 30; seven compiled mutants use the per-case limit of 60
+- **Qualification:** The full local pinned gate binds kind-21 decoding, exact positional replay, and bridge dispatch to the checked sources. Reproduction is same-host; this does not verify TPTP byte provenance.
 
 ## Exact corpus identities
 

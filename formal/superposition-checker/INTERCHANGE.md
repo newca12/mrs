@@ -157,9 +157,10 @@ of TPTP constants as variables. A producer may label a source
 `negated_conjecture` clause as an axiom/premise; an unnegated `conjecture` is
 never admitted as a premise. The trusted adapter uses the exact position
 returned by the strict provenance and formula check, not a second search for an
-equivalent clause elsewhere in the input. It inserts an exact input node
+equivalent clause elsewhere in the input. It inserts a kind-21 indexed input node
 followed, when needed, by explicit literal-permutation or alpha/permutation
-nodes. A `clausify` edge is supported
+nodes. Kind 21 checks exact clause equality at the supplied position, not TPTP
+source names or roles. A `clausify` edge is supported
 only when its restricted FOF clause and CNF conclusion are the same under those
 equivalences; the adapter emits the checked normalization rather than replacing
 the raw conclusion in host code, and the strict kernel independently checks the
@@ -288,12 +289,14 @@ kind          := 0 (input) | 1 (superposition) | 2 (nullary resolution)
                | 15 (symmetry) | 16 (excluded middle) | 17 (congruence)
                 | 18 (tautology) | 19 (literal permutation normalization)
                 | 20 (alpha-renaming plus literal permutation normalization)
+                | 21 (indexed input)
 rule_payload  := empty | certificate | resolution_certificate | eq_resolution_certificate
                | factoring_certificate | eq_factoring_certificate
                | subsumption_resolution_certificate | weakening_certificate
                | demodulation_certificate | instantiation_certificate | condensation_certificate
                 | left_pivot right_pivot | literal_permutation_witness
                 | variable_swap_sequence literal_permutation_witness
+                | input_index
 certificate   := source_clause target_clause conclusion_clause
                  source_freshening target_freshening unifier
                  source_equality_index target_literal_index argument_slot
@@ -327,6 +330,7 @@ bindings      := count (variable term)*
 path          := count child_index*
 order_index   := 0..63
 inverse_index := 0..63
+input_index   := 0..511
 ```
 
 Each `*` repeats its preceding count; all collections and fields are positional.
@@ -335,6 +339,11 @@ and variables are separate numeric namespaces. DAG references are zero-based
 vector indices, not producer IDs. Duplicate node IDs and forward/self parents
 are rejected by verified structural checks. A valid empty-input clause is not
 implicit; it must occur in the input problem and match an input node.
+Kind 21 has zero parents and compares only against the declared input position
+in the supplied clause vector under the shared work meter. Legacy kind 0
+continues to check exact membership without a declared position. A checker
+built before kind 21 fails closed on new host-generated DAG requests containing
+it; use a runtime with the indexed-input support declaration.
 
 Limits: 4 MiB request, 500,000 decoded numeric tokens (the producer uses at most
 400,000), 512 nodes/inputs, two parents, 64 literals per clause, term depth below
