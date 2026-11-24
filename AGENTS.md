@@ -439,6 +439,12 @@ The question is whether those division schedules are optimal for 8 cores.
 > strict UEQ `VerifiedGood`. The Sep 30 `c07cac9` result of 107/400 is an
 > earlier adaptive-mode historical result, not the current full-campaign
 > observation. See `docs/reports/benchmarks/cert-j13-2026-11-03.md`. A
+> November 23 full CASC-J13 campaign on `teenf9901` (`~/campaign-casc-j13-full-J1-99-20261123`)
+> produced 255 raw refutations (FEQ 75, FNE 36, UEQ 144) and 235 strictly verified
+> refutations (with all 144 UEQ `VerifiedGood`, 100%), with 18 arithmetic `Unknown`,
+> 2 `Proof Omitted` (>32 MB), and 0 `VerifiedBad` after symmetry condensation. It was
+> run on a 16-physical-core host with 108,816 MB effective memory. See
+> `docs/reports/benchmarks/cert-j13-full-2026-11-23.md`. A
 > November 5 CASC-J13 UEQ explicit portfolio `[1,2,5,7,8,12,14,15]` strictly
 > certified 119/400. Against the November 3 shipped-order observation, 116
 > solves are common, three are candidate-only, and 27 were not reproduced; this
