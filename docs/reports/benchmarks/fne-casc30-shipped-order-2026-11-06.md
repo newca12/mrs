@@ -5,7 +5,8 @@
 > producer tree on a 32-core host; it is not a paired estimate, an 8-physical-core
 > CASC-equivalent measurement, or an official score. The audit used the
 > checked-out CASC-30 corpus because the producer's recorded `/DATA/...` corpus
-> path is unavailable here.
+> path is unavailable here. A subsequent 8-core run on `mtsdev03` is documented in
+> [cert-30-fne-2026-11-23.md](cert-30-fne-2026-11-23.md).
 
 ## Results
 

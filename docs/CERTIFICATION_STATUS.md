@@ -1197,6 +1197,31 @@ same host and binary, then check selected portfolios on held-out problems or
 families. See the [full comparison report](reports/benchmarks/fne-casc30-portfolio-s8-vs-s11-2026-11-05.md)
 and [methodology §8.5](policies/methodology.md#85-experimental-design-and-evidence-strength).
 
+### CASC-30 FNE campaign on 8-core host and strict re-audit (2026-11-23; supplemental)
+
+The archive `~/campaign-casc-30-fne-J1-03-20261123` evaluated all 100 CASC-30 FNE
+problems under the official 240-second limit with `mrs-starexec`, eight workers,
+`MRS_HARDWARE=casc`, disabled sharing, and `jobs=1` on `mtsdev03` (8 physical cores,
+81,573 MB effective memory). It reported **41 `Theorem`**, **11 `GaveUp`**, **45 `Timeout`**,
+and **3 `Error`** (exit-137 / signal-9 `SIGKILL` on `NLP260+1`, `NLP261+1`, and `NLP262+1`
+during prepare stage at ~42 GB RSS). All 41 solves are an exact subset of the 46 solves
+from the November 6 `teenf9901` baseline; the 5 unrepeated problems (`CSR115+31`, `CSR115+6`,
+`CSR115+91`, `CSR116+39`, `CSR116+6`) were borderline on `teenf9901` (up to 225.5 s) and
+timed out on `mtsdev03`'s 2.20 GHz Xeon cores.
+
+The bundled strict audit verified 15 `VerifiedGood`, 0 `VerifiedBad`, and 26 `Unknown`.
+All 26 `Unknown` results were missing-`Axioms/` load errors caused by the campaign environment
+setting `tptp_root` to `problems/casc-30` (which lacks the `Axioms/` tree). A full-library
+strict replay with `TPTP=/home/hack/TPTP-v10.0.0` certified 25 of those 26 as `VerifiedGood`
+(with `MED007+1` verifying 106,103 proof nodes in 38.4 s), leaving only `CSR115+98` as
+`Unknown` on an arithmetic evaluation resource limit. The true verification count is
+**40 / 41 `VerifiedGood` (97.6%)**, **1 `Unknown`**, and **0 `VerifiedBad`**.
+
+The producer tree was dirty at commit `cef44237029c7ffe436b640553627c882c000bca`
+(binary SHA-256 `b9d895a2bd82b3ce95d79e16b910fe65d108ca26746d9c146ebb74c539986772`).
+This is a supplemental observation on 8-core hardware demonstrating host-clock wall-time
+truncation, not a schedule comparison. See the [full FNE report](reports/benchmarks/cert-30-fne-2026-11-23.md).
+
 ### CASC-30 EPU explicit-portfolio screen (2026-11-05, supplemental)
 
 The 100-row run
