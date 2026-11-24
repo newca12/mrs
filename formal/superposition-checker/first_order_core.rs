@@ -14957,11 +14957,6 @@ fn check_dag_structure_with_work(
     }
     if dag.nodes.len() == 0 || dag.root >= dag.nodes.len() { return DagVerdict::Rejected; }
     if node_limit == 0 { return DagVerdict::Rejected; }
-    if dag.nodes.len() == 0 || dag.root >= dag.nodes.len() { return DagVerdict::Rejected; }
-    if dag.nodes.len() == 0 || dag.root >= dag.nodes.len() { return DagVerdict::Rejected; }
-    if dag.nodes.len() == 0 || dag.root >= dag.nodes.len() {
-        return DagVerdict::Rejected;
-    }
     let mut total_literals: usize = 0;
     let mut total_parents: usize = 0;
     let mut i: usize = 0;
@@ -23209,6 +23204,119 @@ fn parse_bounded_cnf_document_syntax(bytes: &Vec<u8>) -> (result: Option<CnfDocu
     Some(result)
 }
 
+struct CnfLoweredStatement {
+    clause: ExecClause,
+    variables: Vec<CnfVariableBinding>,
+}
+
+struct CnfDocumentLowering {
+    clauses: Vec<CnfLoweredStatement>,
+    functions: Vec<CnfSymbolBinding>,
+    predicates: Vec<CnfSymbolBinding>,
+}
+
+spec fn cnf_lowered_statement_matches(
+    bytes: Seq<u8>, syntax: CnfAnnotatedSyntax, statement: CnfLoweredStatement,
+    functions: Seq<CnfSymbolBinding>, predicates: Seq<CnfSymbolBinding>,
+) -> bool {
+    cnf_variable_bindings_valid(bytes, statement.variables@)
+        && cnf_clause_syntax_maps_to_ir(
+            bytes, syntax.literals@, statement.clause,
+            functions, predicates, statement.variables@,
+        )
+}
+
+proof fn lemma_cnf_lowered_statement_survives_extension(
+    bytes: Seq<u8>, syntax: CnfAnnotatedSyntax, statement: CnfLoweredStatement,
+    old_functions: Seq<CnfSymbolBinding>, new_functions: Seq<CnfSymbolBinding>,
+    old_predicates: Seq<CnfSymbolBinding>, new_predicates: Seq<CnfSymbolBinding>,
+)
+    requires cnf_lowered_statement_matches(bytes, syntax, statement, old_functions, old_predicates),
+        cnf_symbol_bindings_extend(old_functions, new_functions),
+        cnf_symbol_bindings_extend(old_predicates, new_predicates),
+    ensures cnf_lowered_statement_matches(bytes, syntax, statement, new_functions, new_predicates),
+{
+    let variables = statement.variables@;
+    assert(cnf_variable_bindings_extend(variables, variables));
+    lemma_cnf_literal_prefix_mapping_survives_extension(
+        bytes, syntax.literals@, statement.clause.literals@,
+        old_functions, new_functions, old_predicates, new_predicates,
+        variables, variables,
+    );
+}
+
+spec fn cnf_document_lowering_matches(
+    bytes: Seq<u8>, document: CnfDocumentSyntax, lowered: CnfDocumentLowering,
+) -> bool {
+    &&& cnf_symbol_bindings_valid(bytes, lowered.functions@)
+    &&& cnf_symbol_bindings_valid(bytes, lowered.predicates@)
+    &&& lowered.clauses@.len() == document.statements@.len()
+    &&& forall|i: int| 0 <= i < lowered.clauses@.len() ==>
+        cnf_lowered_statement_matches(bytes, document.statements@[i].syntax,
+            #[trigger] lowered.clauses@[i], lowered.functions@, lowered.predicates@)
+}
+
+/// Each clause has its own variables; the function and predicate namespaces
+/// are shared across the document. An arity disagreement fails closed.
+fn lower_cnf_document_syntax(
+    bytes: &Vec<u8>, document: &CnfDocumentSyntax,
+) -> (result: Option<CnfDocumentLowering>)
+    requires cnf_document_syntax_matches(bytes@, *document),
+    ensures result.is_some() ==> cnf_document_lowering_matches(bytes@, *document, result.unwrap())
+{
+    let mut clauses: Vec<CnfLoweredStatement> = Vec::new();
+    let mut functions: Vec<CnfSymbolBinding> = Vec::new();
+    let mut predicates: Vec<CnfSymbolBinding> = Vec::new();
+    let mut index: usize = 0;
+    while index < document.statements.len()
+        invariant cnf_document_syntax_matches(bytes@, *document),
+            index <= document.statements.len(),
+            clauses@.len() == index,
+            cnf_symbol_bindings_valid(bytes@, functions@),
+            cnf_symbol_bindings_valid(bytes@, predicates@),
+            forall|i: int| 0 <= i < index ==> cnf_lowered_statement_matches(
+                bytes@, document.statements@[i].syntax, #[trigger] clauses@[i], functions@, predicates@,
+            ),
+        decreases document.statements.len() - index,
+    {
+        let statement = &document.statements[index];
+        let mut variables: Vec<CnfVariableBinding> = Vec::new();
+        let ghost prior_clauses = clauses@;
+        let ghost old_functions = functions@;
+        let ghost old_predicates = predicates@;
+        proof {
+            assert(cnf_statement_span_matches(bytes@, document.tokens@, *statement,
+                cnf_statement_start(document.statements@, index as int)));
+            assert(statement.syntax.literals.len() <= MAX_CNF_LITERALS);
+            assert(cnf_variable_bindings_valid(bytes@, variables@));
+        }
+        let Some(clause) = lower_cnf_clause_syntax(
+            bytes, &statement.syntax.literals, &mut functions, &mut predicates, &mut variables,
+        ) else { return None; };
+        let lowered = CnfLoweredStatement { clause, variables };
+        clauses.push(lowered);
+        proof {
+            assert forall|i: int| 0 <= i <= index implies cnf_lowered_statement_matches(
+                bytes@, document.statements@[i].syntax, #[trigger] clauses@[i], functions@, predicates@,
+            ) by {
+                if i < index {
+                    assert(clauses@[i] == prior_clauses[i]);
+                    lemma_cnf_lowered_statement_survives_extension(
+                        bytes@, document.statements@[i].syntax, prior_clauses[i],
+                        old_functions, functions@, old_predicates, predicates@,
+                    );
+                } else {
+                    assert(clauses@[i] == lowered);
+                }
+            }
+        }
+        index += 1;
+    }
+    let result = CnfDocumentLowering { clauses, functions, predicates };
+    assert(cnf_document_lowering_matches(bytes@, *document, result));
+    Some(result)
+}
+
 /// Parse and lower one deliberately restricted annotated CNF statement. The
 /// result retains source token spans and exact name/role text locations; no
 /// host TPTP parser, include resolver, or production bridge calls this pilot.
@@ -23333,6 +23441,166 @@ fn certify_single_cnf_axiom<D>(
         }
     }
     result
+}
+
+spec fn cnf_axiom_input_at(
+    bytes: Seq<u8>, document: CnfDocumentSyntax, lowered: CnfDocumentLowering,
+    inputs: Seq<ExecClause>, index: int,
+) -> bool {
+    cnf_axiom_role(bytes, document.statements@[index].syntax.role)
+        && clause_equal(view_clause(lowered.clauses@[index].clause), view_clause(inputs[index]))
+}
+
+fn bind_cnf_axiom_inputs_with_work(
+    bytes: &Vec<u8>, document: &CnfDocumentSyntax, lowered: &CnfDocumentLowering,
+    inputs: &Vec<ExecClause>, work: &mut usize, work_limit: usize,
+) -> (accepted: bool)
+    requires *old(work) <= work_limit,
+    ensures *final(work) <= work_limit,
+        accepted ==> inputs.len() == document.statements.len() == lowered.clauses.len(),
+        accepted ==> forall|i: int| 0 <= i < inputs.len() ==>
+            #[trigger] cnf_axiom_input_at(bytes@, *document, *lowered, inputs@, i),
+{
+    if inputs.len() != document.statements.len() || inputs.len() != lowered.clauses.len() {
+        return false;
+    }
+    let mut index: usize = 0;
+    while index < inputs.len()
+        invariant index <= inputs.len(),
+            inputs.len() == document.statements.len() == lowered.clauses.len(),
+            *work <= work_limit,
+            forall|i: int| 0 <= i < index ==>
+                #[trigger] cnf_axiom_input_at(bytes@, *document, *lowered, inputs@, i),
+        decreases inputs.len() - index,
+    {
+        if !consume_work(work, work_limit)
+            || !cnf_role_is_axiom(bytes, document.statements[index].syntax.role)
+            || !same_clause_exact_checked_with_work(
+                &lowered.clauses[index].clause, &inputs[index], work, work_limit,
+            )
+        {
+            return false;
+        }
+        assert(cnf_axiom_input_at(bytes@, *document, *lowered, inputs@, index as int));
+        index += 1;
+    }
+    true
+}
+
+spec fn cnf_document_clauses_unsatisfiable<D>(lowered: CnfDocumentLowering) -> bool {
+    !(exists|interp: Interpretation<D>| interpretation_well_formed(interp)
+        && (forall|i: int| 0 <= i < lowered.clauses@.len() ==>
+            clause_valid(view_clause(lowered.clauses@[i].clause), interp)))
+}
+
+/// Standalone byte-to-DAG composition for a single restricted CNF document.
+/// Source acquisition and proof decoding are out of scope. Parsing and lowering
+/// use their own bounds; input comparisons and replay share one work counter.
+fn certify_cnf_axiom_document<D>(
+    bytes: &Vec<u8>, dag: &ProofDag, work_limit: usize,
+) -> (verdict: DagVerdict)
+    ensures verdict == DagVerdict::Certified ==>
+        exists|document: CnfDocumentSyntax, lowered: CnfDocumentLowering|
+            cnf_document_syntax_matches(bytes@, document)
+            && #[trigger] cnf_document_lowering_matches(bytes@, document, lowered)
+            && (forall|i: int| 0 <= i < document.statements@.len() ==>
+                cnf_axiom_role(bytes@, #[trigger] document.statements@[i].syntax.role))
+            && cnf_document_clauses_unsatisfiable::<D>(lowered),
+{
+    let Some(document) = parse_bounded_cnf_document_syntax(bytes) else {
+        return DagVerdict::Unknown;
+    };
+    let Some(lowered) = lower_cnf_document_syntax(bytes, &document) else {
+        return DagVerdict::Unknown;
+    };
+    let mut work: usize = 0;
+    if !bind_cnf_axiom_inputs_with_work(
+        bytes, &document, &lowered, &dag.input_clauses, &mut work, work_limit,
+    ) {
+        return DagVerdict::Rejected;
+    }
+    let result = certify_dag_with_work::<D>(dag, MAX_CNF_DOCUMENT_STATEMENTS, &mut work, work_limit);
+    proof {
+        if result == DagVerdict::Certified {
+            assert forall|i: int| 0 <= i < document.statements@.len()
+                implies cnf_axiom_role(bytes@, #[trigger] document.statements@[i].syntax.role) by {
+                assert(cnf_axiom_input_at(bytes@, document, lowered, dag.input_clauses@, i));
+            }
+            assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
+                && (forall|i: int| 0 <= i < lowered.clauses@.len() ==>
+                    clause_valid(view_clause(lowered.clauses@[i].clause), interp))
+                implies false by {
+                assert forall|i: int| 0 <= i < dag.input_clauses@.len()
+                    implies clause_valid(view_clause(dag.input_clauses@[i]), interp) by {
+                    assert(cnf_axiom_input_at(bytes@, document, lowered, dag.input_clauses@, i));
+                    assert(view_clause(dag.input_clauses@[i]).literals =~=
+                        view_clause(lowered.clauses@[i].clause).literals);
+                }
+            }
+            assert(cnf_document_clauses_unsatisfiable::<D>(lowered));
+        }
+    }
+    result
+}
+
+fn cnf_document_refutation_examples<D>() -> bool {
+    let positive = ExecClause { literals: vec![permutation_test_literal(12, true)] };
+    let negative = ExecClause { literals: vec![permutation_test_literal(12, false)] };
+    let mut dag = ProofDag {
+        nodes: vec![
+            permutation_test_node(1, copy_clause_exec(&positive), ProofNodeKind::IndexedInput(0), Vec::new()),
+            permutation_test_node(2, copy_clause_exec(&negative), ProofNodeKind::IndexedInput(1), Vec::new()),
+            permutation_test_node(3, ExecClause { literals: Vec::new() },
+                ProofNodeKind::ExactResolution(0, 0), vec![0usize, 1usize]),
+        ],
+        input_clauses: vec![positive, negative],
+        root: 2,
+    };
+    let bytes = cnf_test_bytes(b"cnf(a,axiom,p). cnf(b,axiom,~p).");
+    if certify_cnf_axiom_document::<D>(&bytes, &dag, 10_000) != DagVerdict::Certified
+        || certify_cnf_axiom_document::<D>(&bytes, &dag, 0) == DagVerdict::Certified
+        || certify_cnf_axiom_document::<D>(
+            &cnf_test_bytes(b"cnf(a,axiom,p). cnf(b,conjecture,~p)."), &dag, 10_000,
+        ) == DagVerdict::Certified
+        || certify_cnf_axiom_document::<D>(
+            &cnf_test_bytes(b"cnf(a,axiom,p). cnf(b,axiom,~q)."), &dag, 10_000,
+        ) == DagVerdict::Certified
+        || certify_cnf_axiom_document::<D>(
+            &cnf_test_bytes(b"cnf(a,axiom,p). cnf(b,axiom,~p). cnf(c,axiom,q)."), &dag, 10_000,
+        ) == DagVerdict::Certified
+    {
+        return false;
+    }
+    dag.input_clauses.push(ExecClause { literals: Vec::new() });
+    certify_cnf_axiom_document::<D>(&bytes, &dag, 10_000) == DagVerdict::Rejected
+}
+
+fn cnf_document_lowering_examples() -> bool {
+    let bytes = cnf_test_bytes(b"cnf(a,axiom,p(f(a))|q(X)). cnf(b,axiom,~p(f(a))|r(X)).");
+    let Some(document) = parse_bounded_cnf_document_syntax(&bytes) else { return false; };
+    let Some(lowered) = lower_cnf_document_syntax(&bytes, &document) else { return false; };
+    if lowered.clauses.len() != 2 || lowered.functions.len() != 2 || lowered.predicates.len() != 3 {
+        return false;
+    }
+    let first = &lowered.clauses[0];
+    let second = &lowered.clauses[1];
+    if first.variables.len() != 1 || second.variables.len() != 1
+        || first.variables[0].id == second.variables[0].id
+        || first.clause.literals.len() != 2 || second.clause.literals.len() != 2
+        || !same_atom(&first.clause.literals[0].atom, &second.clause.literals[0].atom)
+    {
+        return false;
+    }
+    let wrong_predicate_arity = cnf_test_bytes(b"cnf(a,axiom,p). cnf(b,axiom,p(X)).");
+    let Some(predicates) = parse_bounded_cnf_document_syntax(&wrong_predicate_arity) else {
+        return false;
+    };
+    let wrong_function_arity = cnf_test_bytes(b"cnf(a,axiom,p(f)). cnf(b,axiom,p(f(X))).");
+    let Some(functions) = parse_bounded_cnf_document_syntax(&wrong_function_arity) else {
+        return false;
+    };
+    lower_cnf_document_syntax(&wrong_predicate_arity, &predicates).is_none()
+        && lower_cnf_document_syntax(&wrong_function_arity, &functions).is_none()
 }
 
 fn cnf_document_syntax_examples() -> bool {
@@ -24357,6 +24625,8 @@ fn regression_main<D>() {
     assert!(indexed_input_work_example::<D>(), "indexed input work regression failed");
     assert!(single_cnf_axiom_examples::<D>(), "single CNF axiom binding regression failed");
     assert!(cnf_document_syntax_examples(), "CNF document syntax regression failed");
+    assert!(cnf_document_lowering_examples(), "CNF shared-signature lowering regression failed");
+    assert!(cnf_document_refutation_examples::<D>(), "CNF document refutation regression failed");
     assert!(run_examples::<D>(), "DAG certification regression failed");
     assert!(arbitrary_carrier_runtime_regressions(), "arbitrary carrier regression failed");
 }

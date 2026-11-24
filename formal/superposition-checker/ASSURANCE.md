@@ -459,7 +459,7 @@ This does not constitute a full independent-runner verification.
 The first-order core and reproducible runtime builds use the explicit Verus SMT
 `--rlimit 30`; the default limit of 10 reproducibly exhausted resources in the
 structural-preflight loop. Compiled-runtime mutations use `--rlimit 30` by default.
-Thirteen targeted compiled-runtime mutations have per-case `--rlimit 60`
+Seventeen targeted compiled-runtime mutations have per-case `--rlimit 60`
 overrides. The mutation inventory and
 [indexed-input audit](../../docs/reports/audits/f2-indexed-input-2026-11-24.md)
 record them separately from the unmodified checker limit.

@@ -166,6 +166,11 @@ initial carrier repair.
     stream into restricted annotated-CNF statements without skipping or
     overlapping tokens. The [four-core gate](../reports/audits/f2-cnf-document-syntax-2026-11-24.md)
     passed. Shared function and predicate tables remain open.
+  - [x] Standalone document lowering and axiom-document binding: lower shared
+    function and predicate tables across all statements, require the `axiom`
+    role on every statement, and bind the lowered clauses positionally to the
+    decoded input vector before DAG replay. The four-core gate passed; see the
+    [F2 axiom-document audit](../reports/audits/f2-cnf-axiom-document-2026-11-24.md).
 - [ ] Extend a verified selected-include contract incrementally. Filesystem
   access/authenticity may remain an explicit TCB assumption, but omitted or
   unselected formulas must not enter the checked theory.

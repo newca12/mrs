@@ -375,5 +375,17 @@
     "        cursor = next;\n    }\n    let result = CnfDocumentSyntax",
     "        cursor = tokens.len();\n    }\n    let result = CnfDocumentSyntax",
     "parse_bounded_cnf_document_syntax"
+  ],
+  [
+    "CNF axiom document admits non-axiom statements",
+    "|| !cnf_role_is_axiom(bytes, document.statements[index].syntax.role)",
+    "|| false",
+    "bind_cnf_axiom_inputs_with_work"
+  ],
+  [
+    "CNF axiom document ignores exact input binding",
+    "|| !same_clause_exact_checked_with_work(\n                &lowered.clauses[index].clause, &inputs[index], work, work_limit,\n            )",
+    "|| false",
+    "bind_cnf_axiom_inputs_with_work"
   ]
 ]

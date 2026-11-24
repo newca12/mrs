@@ -229,7 +229,8 @@
     "wire": false,
     "no_cheating": true,
     "timeout_compile_s": 300,
-    "timeout_run_s": 30
+    "timeout_run_s": 30,
+    "compile_smt_rlimit": 60
   },
   {
     "name": "first_order_core_resets_work_at_dag_instantiation",
@@ -457,7 +458,8 @@
     "wire": false,
     "no_cheating": true,
     "timeout_compile_s": 300,
-    "timeout_run_s": 30
+    "timeout_run_s": 30,
+    "compile_smt_rlimit": 60
   },
   {
     "name": "first_order_core_without_clause_literal_charge",
@@ -569,11 +571,12 @@
         "replacement": "            if false { return false; }\n"
       }
     ],
-    "expected_failure": null,
+    "expected_failure": "input leaf comparison budget regression failed",
     "wire": false,
     "no_cheating": false,
     "timeout_compile_s": 300,
-    "timeout_run_s": 30
+    "timeout_run_s": 30,
+    "compile_smt_rlimit": 60
   },
   {
     "name": "first_order_core_without_dag_preflight_parent_compare_charge",
@@ -980,6 +983,7 @@
     "wire": false,
     "no_cheating": true,
     "timeout_compile_s": 300,
-    "timeout_run_s": 30
+    "timeout_run_s": 30,
+    "compile_smt_rlimit": 60
   }
 ]
