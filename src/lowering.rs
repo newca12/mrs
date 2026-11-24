@@ -415,6 +415,23 @@ fn lower_fof_atomic(ctx: &mut LowerCtx<'_>, a: &FOFAtomicFormula<'_>) -> Formula
             let terms: Vec<Term> = args.iter().map(|t| lower_fof_term(ctx, t)).collect();
             Formula::atom(Atom::pred(sym, terms))
         }
+        FOFAtomicFormula::Defined(word, args) if word.0 == "distinct" => {
+            if args.len() <= 1 {
+                Formula::True
+            } else {
+                let terms: Vec<Term> = args.iter().map(|t| lower_fof_term(ctx, t)).collect();
+                let mut ineqs = Vec::with_capacity(terms.len() * (terms.len() - 1) / 2);
+                for i in 0..terms.len() {
+                    for j in (i + 1)..terms.len() {
+                        ineqs.push(Formula::neg(Formula::atom(Atom::eq(
+                            terms[i].clone(),
+                            terms[j].clone(),
+                        ))));
+                    }
+                }
+                Formula::and(ineqs)
+            }
+        }
         FOFAtomicFormula::Defined(word, args) => {
             let name = format!("${}", word.0);
             let sym = ctx.intern(&name);
@@ -1151,5 +1168,14 @@ mod tests {
         assert_eq!(result.cnf_clauses.len(), 1);
         let display = format!("{}", result.cnf_clauses[0].display(&result.symbols));
         assert_eq!(display, "a = b");
+    }
+
+    #[test]
+    fn lower_fof_symbolic_distinct() {
+        let input = "fof(ax_dist, axiom, $distinct(a, b, c)).";
+        let result = parse_and_lower(input);
+        assert_eq!(result.axioms.len(), 1);
+        let display = format!("{}", result.axioms[0].formula.display(&result.symbols));
+        assert_eq!(display, "(~(a = b) & ~(a = c) & ~(b = c))");
     }
 }
