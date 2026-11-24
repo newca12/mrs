@@ -568,7 +568,7 @@ fn verify_strict_with_source_internal(
                 ));
             }
             match verify_leaf(node, problem, expected_source, &mut symbols, limits) {
-                Ok(()) => {
+                Ok(_) => {
                     collect_function_symbols(node.formula, &mut declared_function_symbols);
                     collect_all_symbols(node.formula, &mut known_symbols);
                     continue;
@@ -3944,13 +3944,15 @@ fn parent_formulas<'a>(
     Ok(out)
 }
 
+/// Return the position of the exact premise that passed the provenance,
+/// role and formula checks, in the unmodified problem formula sequence.
 fn verify_leaf<'a>(
     node: &Node<'a>,
     problem: &mrs_tptp::TPTPProblem<'_>,
     expected_source: Option<&str>,
     symbols: &mut SymbolTable,
     limits: VerificationLimits,
-) -> Result<(), KernelVerdict> {
+) -> Result<usize, KernelVerdict> {
     let annotation = node
         .formula
         .annotations()
@@ -3975,7 +3977,7 @@ fn verify_leaf<'a>(
         // subsumption. The expected source-path check above still applies.
         let mut role_match = false;
         let mut undecided = false;
-        for expected in &problem.formulas {
+        for (index, expected) in problem.formulas.iter().enumerate() {
             if !roles_compatible(node.role, expected.role()) {
                 continue;
             }
@@ -3988,7 +3990,7 @@ fn verify_leaf<'a>(
                 &expected_formula,
                 limits,
             ) {
-                MatchOutcome::Match => return Ok(()),
+                MatchOutcome::Match => return Ok(index),
                 MatchOutcome::Undecided => undecided = true,
                 MatchOutcome::Differ => {}
             }
@@ -4022,10 +4024,11 @@ fn verify_leaf<'a>(
         .formulas
         .iter()
         .any(|formula| formula.name() == annotation.1);
-    for expected in problem
+    for (index, expected) in problem
         .formulas
         .iter()
-        .filter(|formula| formula.name() == annotation.1)
+        .enumerate()
+        .filter(|(_, formula)| formula.name() == annotation.1)
     {
         if !roles_compatible(node.role, expected.role()) {
             continue;
@@ -4039,14 +4042,14 @@ fn verify_leaf<'a>(
             &expected_formula,
             limits,
         ) {
-            MatchOutcome::Match => return Ok(()),
+            MatchOutcome::Match => return Ok(index),
             MatchOutcome::Undecided => undecided = Some("named"),
             MatchOutcome::Differ => {}
         }
     }
     if !has_named_formula {
         let mut provenance_match = false;
-        for expected in problem.formulas.iter().filter(|formula| {
+        for (index, expected) in problem.formulas.iter().enumerate().filter(|(_, formula)| {
             formula
                 .annotations()
                 .and_then(|a| a.file_source())
@@ -4066,7 +4069,7 @@ fn verify_leaf<'a>(
                 &expected_formula,
                 limits,
             ) {
-                MatchOutcome::Match => return Ok(()),
+                MatchOutcome::Match => return Ok(index),
                 MatchOutcome::Undecided => undecided = Some("provenance"),
                 MatchOutcome::Differ => {}
             }

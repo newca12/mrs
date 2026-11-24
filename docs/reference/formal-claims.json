@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated": "2026-11-23",
+  "updated": "2026-11-24",
   "support_manifest": {
     "path": "formal/superposition-checker/supported-rules.json",
-    "sha256": "2afc949a04a7449707c65a07ae8a15fe164372d6e718614603de18e399e91505"
+    "sha256": "e89e11a3453410f7f0819acd1d99402932662b0c61384c7f1b850e96d3a00ced"
   },
   "gates": [
     {
@@ -401,7 +401,6 @@
           "crates/mrs-bench/src/tooling/formal.rs",
           "crates/mrs-bench/src/tooling/runtime_mutations.json",
           "crates/mrs-bench/src/tooling/verifier_mutations.json",
-          "crates/mrs-proof-kernel/src/lib.rs",
           "crates/mrs-proover/tests/verus_bridge.rs",
           "formal/superposition-checker/build-runtime.sh",
           "formal/superposition-checker/first_order_core.rs",
@@ -451,11 +450,8 @@
           "sha256": "2c964036c5201a7f5aced2ea285d7aad952039b46b733e2c25ae8f988a996e9e"
         },
         "checked_sources": [
-          "crates/mrs-proof-kernel/src/verus.rs",
-          "crates/mrs-proof-kernel/tests/verus_bridge.rs",
           "formal/superposition-checker/first_order_core.rs",
-          "formal/superposition-checker/fixtures/supported-dag-corpus.tsv",
-          "formal/superposition-checker/supported-rules.json"
+          "formal/superposition-checker/fixtures/supported-dag-corpus.tsv"
         ],
         "required_log_markers": [
           "verification_source_commit=722b4b32c3bc7e52d783187b1782e779fc01d5de",
@@ -475,7 +471,48 @@
           "CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core)",
           "Verus threads, mutation workers and Cargo jobs: 4 each"
         ],
-        "qualification": "The local pinned gate binds the host orientation elaboration and bridge test to the unchanged verified checker. Runtime reproducibility is same-host only; original TPTP lowering and provenance remain trusted."
+        "qualification": "The retained local gate source manifest binds the host orientation elaboration and bridge test at the time of the run. The ledger cross-checks the still-identical source subset. Runtime reproducibility is same-host only; original TPTP lowering and provenance remain trusted."
+      },
+      {
+        "id": "pinned-verus-f2-premise-binding-4core-2026-11-24",
+        "kind": "pinned_verus_gate",
+        "result": "passed",
+        "source_commit": "a6c7ad1eac8d47a2177f94922980f86da7f31c13",
+        "log": {
+          "path": "docs/results/formal-f2-premise-binding-20261124/verus-verification.log",
+          "sha256": "80fd72e9968d21b2eb4e673415ffd7b1eeb3ccf15bc9d15259bc5e1f3fc6c11a"
+        },
+        "source_identity_manifest": {
+          "path": "docs/results/formal-f2-premise-binding-20261124/source-identities.sha256",
+          "sha256": "a7ad03c6f23f6c02f19bbfbadc633f6271a9feda0df60172b95b4579891428b8"
+        },
+        "checked_sources": [
+          "crates/mrs-proof-kernel/src/lib.rs",
+          "crates/mrs-proof-kernel/src/verus.rs",
+          "crates/mrs-proof-kernel/tests/verus_bridge.rs",
+          "formal/superposition-checker/first_order_core.rs",
+          "formal/superposition-checker/fixtures/supported-dag-corpus.tsv",
+          "formal/superposition-checker/supported-rules.json"
+        ],
+        "required_log_markers": [
+          "verification_source_commit=a6c7ad1eac8d47a2177f94922980f86da7f31c13",
+          "verus_version=0.2026.11.22.1ce6a59",
+          "available_cpu_threads=4",
+          "verus_num_threads=4",
+          "verus_mutation_workers=4",
+          "verification results:: 687 verified, 0 errors",
+          "verified_runtime_sha256=3f296c98f4133b894d0face921ffd126432419e219e7d109a31542932610d979",
+          "mrs_proof_kernel_verus_bridge_tests=passed",
+          "mrs_proover_loaded_job_verus_bridge_tests=passed",
+          "mrs_proover_verus_cli_bridge_tests=passed",
+          "reproducible verified runtime and DAG regressions passed",
+          "mutation gate passed: verifier_negative=70 compiled_runtime=56"
+        ],
+        "resources": [
+          "CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core)",
+          "Verus threads, mutation workers and Cargo jobs: 4 each"
+        ],
+        "qualification": "The complete local pinned gate binds the strict leaf index handoff and regression tests to the unchanged verified decoded-IR checker. Same-host reproduction is not an independent build attestation or formal verification of provenance."
       }
     ],
     "corpora": [
@@ -926,11 +963,11 @@
           "role": "scope_only"
         },
         {
-          "gate_id": "pinned-verus-f3-paramod-orientation-4core-2026-11-23",
+          "gate_id": "pinned-verus-f2-premise-binding-4core-2026-11-24",
           "role": "formal"
         },
         {
-          "gate_id": "pinned-verus-f3-paramod-orientation-4core-2026-11-23",
+          "gate_id": "pinned-verus-f2-premise-binding-4core-2026-11-24",
           "role": "runtime"
         }
       ],
@@ -972,8 +1009,8 @@
         {"kind": "json_pointer", "pointer": "/limits/tptp_host_alpha_witness_discovery_verified", "equals": false}
       ],
       "gate_refs": [
-        {"gate_id": "pinned-verus-f3-paramod-orientation-4core-2026-11-23", "role": "formal"},
-        {"gate_id": "pinned-verus-f3-paramod-orientation-4core-2026-11-23", "role": "runtime"}
+        {"gate_id": "pinned-verus-f2-premise-binding-4core-2026-11-24", "role": "formal"},
+        {"gate_id": "pinned-verus-f2-premise-binding-4core-2026-11-24", "role": "runtime"}
       ],
       "corpus_evidence": {
         "status": "scope_only",
@@ -1006,8 +1043,8 @@
         {"kind": "rule_field", "id": "equality-symmetry", "field": "production_certification", "equals": false}
       ],
       "gate_refs": [
-        {"gate_id": "pinned-verus-f3-paramod-orientation-4core-2026-11-23", "role": "formal"},
-        {"gate_id": "pinned-verus-f3-paramod-orientation-4core-2026-11-23", "role": "runtime"}
+        {"gate_id": "pinned-verus-f2-premise-binding-4core-2026-11-24", "role": "formal"},
+        {"gate_id": "pinned-verus-f2-premise-binding-4core-2026-11-24", "role": "runtime"}
       ],
       "corpus_evidence": {
         "status": "not_applicable",
@@ -1174,7 +1211,7 @@
           "role": "scope_only"
         },
         {
-          "gate_id": "pinned-verus-f3-paramod-orientation-4core-2026-11-23",
+          "gate_id": "pinned-verus-f2-premise-binding-4core-2026-11-24",
           "role": "runtime"
         }
       ],
@@ -1631,6 +1668,35 @@
         "The restricted standalone annotated-CNF parser is not integrated into production TPTP parsing/lowering; exact host-AST, input-closure and byte-acquisition refinement remain open.",
         "Add explicit resource accounting for source/AST/bridge memory and a verified selected-include/byte grammar contract."
       ]
+    },
+    {
+      "id": "strict-matched-premise-binding",
+      "title": "Host bridge retains the strict-matched premise position",
+      "status": "runtime checked",
+      "scope": "The ordinary strict leaf check returns the index of the problem formula that passed source, role and formula matching. The Verus bridge obtains the decoded input for that exact position and uses explicit normalization, when needed, to reach the original decoded proof leaf.",
+      "trust_boundary": "The matching, problem formula order and lowering remain trusted Rust. The Verus input rule checks syntactic membership, not source names or roles.",
+      "source_symbols": [
+        {"path": "crates/mrs-proof-kernel/src/lib.rs", "symbol": "verify_leaf"},
+        {"path": "crates/mrs-proof-kernel/src/verus.rs", "symbol": "dag_request"},
+        {"path": "crates/mrs-proof-kernel/tests/verus_bridge.rs", "symbol": "named_leaf_uses_the_matched_premise_not_an_equivalent_neighbor"}
+      ],
+      "dispatch": {
+        "status": "trusted_host_bridge",
+        "symbols": [{"path": "crates/mrs-proof-kernel/src/verus.rs", "symbol": "dag_request"}],
+        "explanation": "The bridge uses the strict match index rather than searching all lowered clauses for an equivalent one."
+      },
+      "manifest_checks": [
+        {"kind": "json_pointer", "pointer": "/limits/tptp_bridge_uses_exact_strict_matched_premise_position", "equals": true},
+        {"kind": "json_pointer", "pointer": "/limits/tptp_bridge_verified", "equals": false}
+      ],
+      "gate_refs": [{"gate_id": "pinned-verus-f2-premise-binding-4core-2026-11-24", "role": "runtime"}],
+      "corpus_evidence": {
+        "status": "not_applicable",
+        "corpus_ids": [],
+        "rationale": "The targeted controlled test distinguishes two equivalent clauses by the normalized DAG shape."
+      },
+      "limitations": ["Anonymous leaves retain the strict kernel's first compatible match policy. Unsupported normalization cannot certify."],
+      "evidence_gaps": ["No verified link makes the matched position, role, source, or selected include closure a premise of the decoded-IR theorem."]
     },
     {
       "id": "end-to-end-tptp-refutation-status",

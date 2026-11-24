@@ -70,6 +70,38 @@ fn archived_prover9_syn052_proof_certifies_in_strict_kernel() {
 
 #[test]
 #[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
+fn named_leaf_uses_the_matched_premise_not_an_equivalent_neighbor() {
+    let cfg = config();
+    let limits = VerificationLimits::default();
+    let problem = mrs_tptp::parse_tptp(
+        "cnf(earlier,axiom,q(a)|p(a)). cnf(named,axiom,p(a)|q(a)).
+         cnf(notp,axiom,~p(a)). cnf(notq,axiom,~q(a)).",
+    )
+    .unwrap();
+    let text = "cnf(leaf,axiom,p(a)|q(a),file('input',named)).
+        cnf(notp,axiom,~p(a),file('input',notp)).
+        cnf(notq,axiom,~q(a),file('input',notq)).
+        cnf(s,plain,q(a),inference(resolution,[status(thm)],[leaf,notp])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[s,notq])).";
+    for (name, expected_nodes) in [("named", 5), ("earlier", 6), ("unknown", 6)] {
+        let candidate = text.replace("file('input',named)", &format!("file('input',{name})"));
+        let proof = mrs_tptp::parse_tptp(&candidate).unwrap();
+        let (strict, report) =
+            verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+        assert_eq!(strict, KernelVerdict::Certified, "{name}: {report:?}");
+        assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr);
+        assert_eq!(report.checked_nodes, expected_nodes, "{name}");
+    }
+
+    let wrong = text.replace("file('input',named)", "file('input',notp)");
+    let proof = mrs_tptp::parse_tptp(&wrong).unwrap();
+    let report = check_tptp_dag(&problem, &proof, Some("input"), limits, &cfg);
+    assert!(matches!(report.verdict, ShadowVerdict::Unknown(_)));
+    assert_eq!(report.request_sha256, None);
+}
+
+#[test]
+#[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
 fn reverse_paramodulation_replays_explicit_source_symmetry() {
     let cfg = config();
     let limits = VerificationLimits::default();

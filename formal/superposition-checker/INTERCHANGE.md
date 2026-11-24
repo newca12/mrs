@@ -155,9 +155,11 @@ leaf equivalence; the source path alone never identifies a premise. This accepts
 equivalent anonymous leaves, not one-way premise instances or a reinterpretation
 of TPTP constants as variables. A producer may label a source
 `negated_conjecture` clause as an axiom/premise; an unnegated `conjecture` is
-never admitted as a premise. The trusted adapter matches a leaf to a source
-premise, then inserts an exact input node followed, when needed, by explicit
-literal-permutation or alpha/permutation nodes. A `clausify` edge is supported
+never admitted as a premise. The trusted adapter uses the exact position
+returned by the strict provenance and formula check, not a second search for an
+equivalent clause elsewhere in the input. It inserts an exact input node
+followed, when needed, by explicit literal-permutation or alpha/permutation
+nodes. A `clausify` edge is supported
 only when its restricted FOF clause and CNF conclusion are the same under those
 equivalences; the adapter emits the checked normalization rather than replacing
 the raw conclusion in host code, and the strict kernel independently checks the
