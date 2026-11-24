@@ -429,7 +429,13 @@ The question is whether those division schedules are optimal for 8 cores.
 > producer was dirty, and its 16-physical-core host had 54,198 MB effective
 > memory against the 128 GiB allowance. See
 > `docs/reports/benchmarks/cert-j12-fne-2026-11-17.md`; the raw November 13 vs.
-> November 17 solve-time comparison is not a matched speedup measurement. The
+> November 17 solve-time comparison is not a matched speedup measurement.
+> A November 23 full CASC-J12 replicate on `mtsdev01` (`~/campaign-casc-j12-full-J1-01-20261123`)
+> produced 304 raw solves (FEQ 117, FNE 45, UEQ 142) and 292 `VerifiedGood` (all 142 UEQ,
+> 41/45 FNE, 109/117 FEQ), with 9 `Unknown` and 3 `VerifiedBad` in FEQ (`GEO112+1`, `PUZ078+1`,
+> `SWV459+1`). All three rejections failed on the commit-`4ee6d9e` AVATAR component equivalence
+> validator due to a checker-side equality symmetry condensation mismatch. See
+> `docs/reports/benchmarks/cert-j12-full-2026-11-23.md`. The
 > latest full CASC-J13 campaign observation (2026-11-03) is **143/400 UEQ**, all 143
 > kernel-certified `VerifiedGood`, within **253/800** strictly verified
 > refutations across FEQ/FNE/UEQ. This is a single run from a dirty producer
