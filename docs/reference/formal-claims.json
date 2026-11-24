@@ -3,7 +3,7 @@
   "updated": "2026-11-24",
   "support_manifest": {
     "path": "formal/superposition-checker/supported-rules.json",
-    "sha256": "354f6cfb39ae52488f1bab85a5dea2ef19fc0154da1a9bcbdbcf2928f01a0bad"
+    "sha256": "0dfdd9d1e65895885390a04d8a006f145438149312b7ff176d05810a4c32f069"
   },
   "gates": [
     {
@@ -556,15 +556,10 @@
         "log": {"path": "docs/results/formal-f2-single-axiom-20261124/verus-verification.log", "sha256": "65e3632e6501fb3e1479d10bed4ab64cb383357339fd2b99b513ef26fe7344b6"},
         "source_identity_manifest": {"path": "docs/results/formal-f2-single-axiom-20261124/source-identities.sha256", "sha256": "4bd2aa0e8729bc7a5d8e79403a467eb93fcb1d0acb36b4afd375f04d6981e24b"},
         "checked_sources": [
-          "crates/mrs-bench/src/tooling/formal.rs",
-          "crates/mrs-bench/src/tooling/runtime_mutations.json",
-          "crates/mrs-bench/src/tooling/verifier_mutations.json",
           "crates/mrs-proof-kernel/src/lib.rs",
           "crates/mrs-proof-kernel/src/verus.rs",
           "crates/mrs-proof-kernel/tests/verus_bridge.rs",
-          "formal/superposition-checker/first_order_core.rs",
-          "formal/superposition-checker/fixtures/supported-dag-corpus.tsv",
-          "formal/superposition-checker/supported-rules.json"
+          "formal/superposition-checker/fixtures/supported-dag-corpus.tsv"
         ],
         "required_log_markers": [
           "verification_source_commit=c7d2bd4a7189cd8676c481516846d22026702e9d",
@@ -582,7 +577,42 @@
           "mutation gate passed: verifier_negative=73 compiled_runtime=57"
         ],
         "resources": ["CPU affinity: taskset -c 0,2,4,6", "Verus threads, mutation workers and Cargo jobs: 4 each", "Checker SMT limit 30; nine legacy runtime mutants use the case-specific compile limit 60"],
-        "qualification": "The complete pinned local run binds the standalone singleton byte-to-DAG composition and its negative controls. Matching runtime builds establish same-host reproduction only. The singleton checker is not a wire or production path."
+        "qualification": "The retained pinned local run binds the standalone singleton byte-to-DAG composition and its negative controls. The ledger cross-checks the still-identical source subset. Matching runtime builds establish same-host reproduction only. The singleton checker is not a wire or production path."
+      },
+      {
+        "id": "pinned-verus-f2-cnf-document-4core-2026-11-24",
+        "kind": "pinned_verus_gate",
+        "result": "passed",
+        "source_commit": "16beb97dad2a7b98ef7f150fa9dc12904c0256a5",
+        "log": {"path": "docs/results/formal-f2-cnf-document-20261124/verus-verification.log", "sha256": "f555df6dfcd5ce22dd28b2df1a6978437b731ab470df0ace1935885faa4dc7c7"},
+        "source_identity_manifest": {"path": "docs/results/formal-f2-cnf-document-20261124/source-identities.sha256", "sha256": "f2bb2ac1e25d6f21a20bb09c6a58939c516abafbcce62a135e6c3a12ca80593c"},
+        "checked_sources": [
+          "crates/mrs-bench/src/tooling/formal.rs",
+          "crates/mrs-bench/src/tooling/runtime_mutations.json",
+          "crates/mrs-bench/src/tooling/verifier_mutations.json",
+          "crates/mrs-proof-kernel/src/lib.rs",
+          "crates/mrs-proof-kernel/src/verus.rs",
+          "crates/mrs-proof-kernel/tests/verus_bridge.rs",
+          "formal/superposition-checker/first_order_core.rs",
+          "formal/superposition-checker/fixtures/supported-dag-corpus.tsv",
+          "formal/superposition-checker/supported-rules.json"
+        ],
+        "required_log_markers": [
+          "verification_source_commit=16beb97dad2a7b98ef7f150fa9dc12904c0256a5",
+          "verification results:: 700 verified, 0 errors",
+          "available_cpu_threads=4",
+          "verus_num_threads=4",
+          "verus_mutation_workers=4",
+          "verified_runtime_sha256=722b1683801bf7ef77f77a1931c8023f5b4817cfdfe671fceabd482b21388f41",
+          "mrs_proof_kernel_verus_bridge_tests=passed",
+          "mrs_proover_loaded_job_verus_bridge_tests=passed",
+          "mrs_proover_verus_cli_bridge_tests=passed",
+          "reproducible verified runtime and DAG regressions passed",
+          "mutation rejected: CNF document parser may skip trailing statements",
+          "mutation gate passed: verifier_negative=74 compiled_runtime=57"
+        ],
+        "resources": ["CPU affinity: taskset -c 0,2,4,6", "Verus threads, mutation workers and Cargo jobs: 4 each", "Checker SMT limit 30; thirteen runtime mutants use the case-specific compile limit 60"],
+        "qualification": "The complete pinned local run binds the standalone document-syntax parser and its coverage mutation to the checked source. Runtime build reproduction is same-host only. No shared symbol lowering or production dispatch is established."
       }
     ],
     "corpora": [
@@ -820,11 +850,11 @@
           "role": "scope_only"
         },
         {
-          "gate_id": "pinned-verus-f2-single-axiom-4core-2026-11-24",
+          "gate_id": "pinned-verus-f2-cnf-document-4core-2026-11-24",
           "role": "formal"
         },
         {
-          "gate_id": "pinned-verus-f2-single-axiom-4core-2026-11-24",
+          "gate_id": "pinned-verus-f2-cnf-document-4core-2026-11-24",
           "role": "runtime"
         }
       ],
@@ -907,11 +937,11 @@
           "role": "scope_only"
         },
         {
-          "gate_id": "pinned-verus-f2-single-axiom-4core-2026-11-24",
+          "gate_id": "pinned-verus-f2-cnf-document-4core-2026-11-24",
           "role": "formal"
         },
         {
-          "gate_id": "pinned-verus-f2-single-axiom-4core-2026-11-24",
+          "gate_id": "pinned-verus-f2-cnf-document-4core-2026-11-24",
           "role": "runtime"
         }
       ],
@@ -1033,11 +1063,11 @@
           "role": "scope_only"
         },
         {
-          "gate_id": "pinned-verus-f2-single-axiom-4core-2026-11-24",
+          "gate_id": "pinned-verus-f2-cnf-document-4core-2026-11-24",
           "role": "formal"
         },
         {
-          "gate_id": "pinned-verus-f2-single-axiom-4core-2026-11-24",
+          "gate_id": "pinned-verus-f2-cnf-document-4core-2026-11-24",
           "role": "runtime"
         }
       ],
@@ -1079,8 +1109,8 @@
         {"kind": "json_pointer", "pointer": "/limits/tptp_host_alpha_witness_discovery_verified", "equals": false}
       ],
       "gate_refs": [
-        {"gate_id": "pinned-verus-f2-single-axiom-4core-2026-11-24", "role": "formal"},
-        {"gate_id": "pinned-verus-f2-single-axiom-4core-2026-11-24", "role": "runtime"}
+        {"gate_id": "pinned-verus-f2-cnf-document-4core-2026-11-24", "role": "formal"},
+        {"gate_id": "pinned-verus-f2-cnf-document-4core-2026-11-24", "role": "runtime"}
       ],
       "corpus_evidence": {
         "status": "scope_only",
@@ -1113,8 +1143,8 @@
         {"kind": "rule_field", "id": "equality-symmetry", "field": "production_certification", "equals": false}
       ],
       "gate_refs": [
-        {"gate_id": "pinned-verus-f2-single-axiom-4core-2026-11-24", "role": "formal"},
-        {"gate_id": "pinned-verus-f2-single-axiom-4core-2026-11-24", "role": "runtime"}
+        {"gate_id": "pinned-verus-f2-cnf-document-4core-2026-11-24", "role": "formal"},
+        {"gate_id": "pinned-verus-f2-cnf-document-4core-2026-11-24", "role": "runtime"}
       ],
       "corpus_evidence": {
         "status": "not_applicable",
@@ -1281,7 +1311,7 @@
           "role": "scope_only"
         },
         {
-          "gate_id": "pinned-verus-f2-single-axiom-4core-2026-11-24",
+          "gate_id": "pinned-verus-f2-cnf-document-4core-2026-11-24",
           "role": "runtime"
         }
       ],
@@ -1458,7 +1488,7 @@
           "role": "scope_only"
         },
         {
-          "gate_id": "pinned-verus-f2-single-axiom-4core-2026-11-24",
+          "gate_id": "pinned-verus-f2-cnf-document-4core-2026-11-24",
           "role": "formal"
         }
       ],
@@ -1556,7 +1586,7 @@
           "role": "scope_only"
         },
         {
-          "gate_id": "pinned-verus-f2-single-axiom-4core-2026-11-24",
+          "gate_id": "pinned-verus-f2-cnf-document-4core-2026-11-24",
           "role": "formal"
         }
       ],
@@ -1642,7 +1672,7 @@
       ],
       "gate_refs": [
         {
-          "gate_id": "pinned-verus-f2-single-axiom-4core-2026-11-24",
+          "gate_id": "pinned-verus-f2-cnf-document-4core-2026-11-24",
           "role": "formal"
         }
       ],
@@ -1794,8 +1824,8 @@
         {"kind": "json_pointer", "pointer": "/limits/dag_indexed_input_global_work_metered", "equals": true}
       ],
       "gate_refs": [
-        {"gate_id": "pinned-verus-f2-single-axiom-4core-2026-11-24", "role": "formal"},
-        {"gate_id": "pinned-verus-f2-single-axiom-4core-2026-11-24", "role": "runtime"}
+        {"gate_id": "pinned-verus-f2-cnf-document-4core-2026-11-24", "role": "formal"},
+        {"gate_id": "pinned-verus-f2-cnf-document-4core-2026-11-24", "role": "runtime"}
       ],
       "corpus_evidence": {
         "status": "scope_only",
@@ -1825,13 +1855,35 @@
         {"kind": "json_pointer", "pointer": "/limits/single_cnf_axiom_dag_binding_verified_standalone", "equals": true},
         {"kind": "json_pointer", "pointer": "/limits/single_cnf_axiom_dag_binding_wire_dispatched", "equals": false}
       ],
-      "gate_refs": [{"gate_id": "pinned-verus-f2-single-axiom-4core-2026-11-24", "role": "formal"}],
+      "gate_refs": [{"gate_id": "pinned-verus-f2-cnf-document-4core-2026-11-24", "role": "formal"}],
       "corpus_evidence": {
         "status": "not_applicable",
         "corpus_ids": [],
         "rationale": "The singleton byte path is tested with synthetic controls and is not dispatched for the TPTP fixture corpus."
       },
       "limitations": ["No multi-statement signature, include closure, role other than axiom, or production byte provenance is verified. Parser bounds are separate from the DAG work meter."],
+      "evidence_gaps": []
+    },
+    {
+      "id": "bounded-cnf-document-syntax",
+      "title": "Complete token coverage for restricted multi-statement CNF syntax",
+      "status": "proved standalone",
+      "scope": "Successful document parsing returns a nonempty sequence of at most 512 restricted annotated-CNF statements whose contiguous nonempty token intervals cover the entire lexed source. Each statement is checked against the existing single-statement grammar and retains its exact original name and role tokens.",
+      "trust_boundary": "The input is a caller-owned byte vector. The theorem covers lexing and syntax, not bytes acquired through filesystem paths, premise selection, shared symbol lowering or replay.",
+      "source_symbols": [
+        {"path": "formal/superposition-checker/first_order_core.rs", "symbol": "parse_bounded_cnf_document_syntax"},
+        {"path": "formal/superposition-checker/first_order_core.rs", "symbol": "cnf_document_syntax_matches"},
+        {"path": "formal/superposition-checker/first_order_core.rs", "symbol": "cnf_statement_span_matches"}
+      ],
+      "dispatch": {"status": "standalone_not_dispatched", "symbols": [], "explanation": "The batch syntax parser is exercised by the compiled regression, not by a wire command or host adapter."},
+      "manifest_checks": [
+        {"kind": "json_pointer", "pointer": "/limits/bounded_cnf_document_syntax_verified_standalone", "equals": true},
+        {"kind": "json_pointer", "pointer": "/limits/bounded_cnf_document_max_statements", "equals": 512},
+        {"kind": "json_pointer", "pointer": "/limits/bounded_cnf_document_shared_symbol_lowering_verified", "equals": false}
+      ],
+      "gate_refs": [{"gate_id": "pinned-verus-f2-cnf-document-4core-2026-11-24", "role": "formal"}],
+      "corpus_evidence": {"status": "not_applicable", "corpus_ids": [], "rationale": "This syntax path has synthetic controls and no production dispatch."},
+      "limitations": ["No shared symbol or arity checks, duplicate statement name policy, role policy, include closure, or multiple-clause IR replay is established here."],
       "evidence_gaps": []
     },
     {

@@ -162,6 +162,10 @@ initial carrier repair.
     exact `axiom` role check, whole-vector equality for one input, and DAG
     replay. The [four-core gate](../reports/audits/f2-single-cnf-axiom-2026-11-24.md)
     passed. Shared symbol identity across multiple statements remains open.
+  - [x] Standalone document syntax: partition the complete verified token
+    stream into restricted annotated-CNF statements without skipping or
+    overlapping tokens. The [four-core gate](../reports/audits/f2-cnf-document-syntax-2026-11-24.md)
+    passed. Shared function and predicate tables remain open.
 - [ ] Extend a verified selected-include contract incrementally. Filesystem
   access/authenticity may remain an explicit TCB assumption, but omitted or
   unselected formulas must not enter the checked theory.
