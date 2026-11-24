@@ -181,6 +181,9 @@ Fuzz/differential tests support this gate but do not replace its proof.
   [F3 alpha/permutation audit](../reports/audits/f3-alpha-permutation-2026-11-23.md).
 - [ ] Elaborate equality orientation, identity/copy and multi-step rule aliases
   to verified nodes instead of replacing an original conclusion in host code.
+  - Reverse-source `paramod` now inserts an explicit symmetry node before
+    superposition. The compiled bridge test and full four-core gate passed;
+    see the [source-orientation audit](../reports/audits/f3-paramod-orientation-2026-11-23.md).
 - [ ] Preserve exact original/canonical parent identities and certificate
   closure, including every used fresh symbol and intermediate rule step.
 

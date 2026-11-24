@@ -558,6 +558,7 @@
     "tptp_superposition_conclusion_alpha_permutation_uses_checked_nodes": true,
     "tptp_replayed_conclusion_alpha_permutation_uses_checked_nodes": true,
     "tptp_paramod_alias_dispatches_to_verified_superposition_replay": true,
+    "tptp_reverse_paramod_source_orientation_uses_checked_symmetry": true,
     "tptp_copy_alias_supported_normalizations": [
       "exact_id_literal_permutation_via_verified_kind_19",
       "alpha_renaming_with_literal_permutation_via_verified_kind_20",

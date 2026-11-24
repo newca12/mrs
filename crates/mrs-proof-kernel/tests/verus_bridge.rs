@@ -68,6 +68,43 @@ fn archived_prover9_syn052_proof_certifies_in_strict_kernel() {
     );
 }
 
+#[test]
+#[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
+fn reverse_paramodulation_replays_explicit_source_symmetry() {
+    let cfg = config();
+    let limits = VerificationLimits::default();
+    let problem =
+        mrs_tptp::parse_tptp("cnf(e,axiom,a=f(a)). cnf(t,axiom,p(f(a))). cnf(n,axiom,~p(a)).")
+            .unwrap();
+    let text = "cnf(e,axiom,a=f(a),file('input',e)).
+        cnf(t,axiom,p(f(a)),file('input',t)).
+        cnf(n,axiom,~p(a),file('input',n)).
+        cnf(s,plain,p(a),inference(paramod,[status(thm)],[e,t])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[s,n])).";
+
+    for candidate in [text.to_owned(), text.replace("[e,t]", "[t,e]")] {
+        let proof = mrs_tptp::parse_tptp(&candidate).unwrap();
+        let (strict, report) =
+            verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+        assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+        assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr);
+        assert_eq!(report.checked_nodes, 6, "one explicit symmetry node");
+    }
+
+    for candidate in [
+        text.replace("[e,t]", "[e,n]"),
+        text.replace(
+            "plain,p(a),inference(paramod",
+            "plain,q(a),inference(paramod",
+        ),
+        text.replace("inference(paramod,", "inference(superposition,"),
+    ] {
+        let proof = mrs_tptp::parse_tptp(&candidate).unwrap();
+        let report = check_tptp_dag(&problem, &proof, Some("input"), limits, &cfg);
+        assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{candidate}");
+    }
+}
+
 fn first_input_name(tptp: &str) -> Option<&str> {
     tptp.lines().find_map(|line| {
         let declaration = line
