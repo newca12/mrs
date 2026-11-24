@@ -1314,6 +1314,32 @@ and the audit corpus differs from the Nov 7 reference. See the
 [CASC-30 EPU campaign report](reports/benchmarks/cert-30-epu-2026-11-19.md) and
 the [EPU report](reports/benchmarks/epu-2026-09.md#2026-11-19-auto-routed-run-supplemental).
 
+### CASC-30 EPU replicate campaign (2026-11-23, supplemental)
+
+The replicate archive `~/campaign-casc-30-epu-J1-02-20261123` completed all 100
+CASC-30 EPU rows on `mtsdev02` with `mrs_schedule=auto`, eight workers,
+`MRS_HARDWARE=casc`, disabled sharing, `jobs=1`, and the official 120-second
+limit. It generated **17 `Unsatisfiable`**, 25 `GaveUp`, and 58 `Timeout` (all
+17 raw answers had `verdict=ok`). The solve set is **100% identical** to the
+Nov 19 campaign (`HWV078-1`, `HWV089-1`, `HWV090-1`, `HWV092-1`, `HWV094-1`,
+`HWV107-1`, `LAT260-2`, `LAT261-2`, `LAT264-2`, `LAT265-2`, `MSC024-1`,
+`PUZ008-2`, `PUZ036-1.005`, `PUZ037-2`, `PUZ037-3`, `SET856-2`, `SYN837-1`),
+with aggregate solve time matching within 0.1 s (421.394 s vs. 421.300 s). Three
+borderline problems flipped between `GaveUp` and `Timeout` (`HWV064-1` and
+`MSC015-1.030` flipped to GaveUp; `SYO589-1` flipped to Timeout).
+
+Because this run post-dates the verifier's uncapped source loader (`c6cb630`),
+its bundled strict audit verified **17 / 17 refutations as `VerifiedGood` (100.0%)**
+directly on the first pass, with **0 `Unknown`**, **0 `VerifiedBad`**, and 0 verifier
+timeouts. `HWV092-1` and `HWV094-1` verified cleanly in 6.95 s and 3.52 s.
+
+The producer was a dirty `main` tree at commit `f028182991b60e346d142606062833c94b5dd81c`
+(binary SHA-256 `7ab7987b14019a861f7be123af12fb6bed4fb7e090d570fb34f626e4386abfba`),
+and the host was `mtsdev02` (8 physical cores, 81,582 MB effective memory). The audit
+corpus SHA-256 matches the Nov 19 and Nov 6 candidate audits (`bb153a22…b6f16`).
+This confirms the reproducibility of the 17-problem EPU solve set on this host and
+establishes direct bundled verification. See the [November 23 EPU report](reports/benchmarks/cert-30-epu-2026-11-23.md).
+
 ### CASC-30 EPS rerun with portfolio launch failures (2026-11-06; supplemental)
 
 The archive `campaign-casc-30-eps-W8CASCHJ1-01-1_6_5_11_4_2_3_7_20261106`

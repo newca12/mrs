@@ -516,9 +516,12 @@ The question is whether those division schedules are optimal for 8 cores.
 > `casc_epu` or paired result. The 8-core host reported 81,582 MB effective
 > memory against 131,072 MB. This is supplemental, not a promotion or replacement
 > for the Nov 7 11/100 reference; its audit corpus differs from the Nov 7 audit.
-> See
+> A Nov 23 replicate on `mtsdev02` (`~/campaign-casc-30-epu-J1-02-20261123`) reproduced
+> all 17 solves (+0.094 s aggregate delta) and verified all 17/17 `VerifiedGood` directly
+> in its bundled strict audit. See
 > `docs/reports/benchmarks/epu-2026-09.md`,
-> `docs/reports/benchmarks/cert-30-epu-2026-11-19.md`, and the EPU row in
+> `docs/reports/benchmarks/cert-30-epu-2026-11-19.md`,
+> `docs/reports/benchmarks/cert-30-epu-2026-11-23.md`, and the EPU row in
 > `docs/results/intermittency.md`.
 > Never present the raw 257/400 or 222/300 figures as valid scores: they are
 > unsound/unverified legacy status counts and are superseded.
