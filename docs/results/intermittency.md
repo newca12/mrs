@@ -87,11 +87,14 @@ outcome does not qualify them as full CASC-30/ICU campaigns for this inventory.
 > Nov 3 it shares 10 certified names, adds `PUZ037-2` and `PUZ037-3`, and does
 > not reproduce `HWV107-1`. These are cross-run observations, not paired
 > portfolio effects; producer binaries and hosts differ, and Nov 19 used auto
-> routing rather than an explicit `casc_epu` order. Do not fold these campaigns
-> into the EPU signature table yet: reconcile corpus identity and recompute full
-> EPU signatures before adding campaign keys. See the [EPU report](../reports/benchmarks/epu-2026-09.md#2026-11-19-auto-routed-run-supplemental)
-> and the [CASC-30 EPU campaign report](../reports/benchmarks/cert-30-epu-2026-11-19.md)
-> for provenance and the re-audit identity.
+> routing rather than an explicit `casc_epu` order. The 17-problem solve set was
+> confirmed on Nov 23 by a full replicate (`~/campaign-casc-30-epu-J1-02-20261123`),
+> whose bundled strict audit verified all 17 refutations directly. Do not fold these
+> campaigns into the EPU signature table yet: reconcile corpus identity and recompute full
+> EPU signatures before adding campaign keys. See the [EPU report](../reports/benchmarks/epu-2026-09.md#2026-11-19-auto-routed-run-supplemental),
+> the [Nov 19 campaign report](../reports/benchmarks/cert-30-epu-2026-11-19.md),
+> and the [Nov 23 replicate report](../reports/benchmarks/cert-30-epu-2026-11-23.md)
+> for provenance and audit identities.
 
 > **CASC-30 full-campaign refresh pending (2026-11-11):** The Nov 7–10 archive
 > now has a complete 1,101-row strict audit: 319 certified refutations and 43
