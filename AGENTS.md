@@ -503,7 +503,13 @@ The question is whether those division schedules are optimal for 8 cores.
 > ceiling, so the 12-result difference is not a matched gain. The local audit
 > corpus digest is recorded, but the remote producer corpus identity is not
 > established. See
-> `docs/reports/benchmarks/cert-30-2026-11-07.md`.
+> `docs/reports/benchmarks/cert-30-2026-11-07.md`. A November 23 CASC-30 UEQ run
+> on `mtsdev02` (`~/campaign-casc-30-ueq-J1-02-20261123`) produced 145 raw refutations
+> (all 145 strictly `VerifiedGood` under full-library replay, 0 `Unknown`, 0 `VerifiedBad`,
+> 0 memory resource-outs). It shares 144 solves with the Nov 7 baseline (98.6% overlap),
+> differing on only three borderline solves near the 240 s limit (`LAT157-1` solved;
+> `LCL400-10`, `REL020-2` timed out). See
+> `docs/reports/benchmarks/cert-30-ueq-2026-11-23.md`.
 >
 > **Separate CASC-30 EPU observation (2026-11-19):** The complete 100-row
 > auto-routed run returned 17 raw `Unsatisfiable`. The bundled audit had 15
