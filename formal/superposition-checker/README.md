@@ -65,12 +65,12 @@ TPTP lowering remain
 unverified, so this is a trusted-adapter integration rather than an
 end-to-end formally verified TPTP certifier. Older prototype limitations below
 that say no adapter/caller exists are superseded by this section.
-Separately, a restricted single-statement annotated-CNF byte parser and exact
-name/role/signature-to-IR mapping are implemented as a standalone F2 slice; they
-do not replace or refine the production TPTP parser and are not dispatched by
-the bridge. Its local pinned full formal/runtime/bridge/mutation gate passed;
-see the [dated audit](../../docs/reports/audits/annotated-cnf-parser-2026-11-22.md)
-for the exact source identities and verifier-binary qualification.
+Separately, restricted annotated-CNF byte parsing, multi-statement document
+syntax, shared-symbol lowering, and standalone axiom-document-to-DAG binding
+are implemented as standalone F2 slices; they do not replace or refine the
+production TPTP parser and are not dispatched by the bridge. Their local pinned
+full gates and exact source identities are recorded in the dated audits under
+`docs/reports/audits/`.
 Reports from an invoked runtime are JSON and carry the full support manifest
 plus hashes for the manifest and matching build-evidence sidecar. Missing or
 mismatched sidecars fail closed; adapter preflight `Unknown` results may precede

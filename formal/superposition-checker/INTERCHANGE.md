@@ -129,6 +129,14 @@ closure authenticity and production status are unchanged. The bounds constrain
 accepted data, not a verified heap, instruction or wall-clock budget. See the
 [annotated-CNF parser audit](../../docs/reports/audits/annotated-cnf-parser-2026-11-22.md)
 for the source-built Verus binary qualification and exact gate identities.
+Further standalone F2 slices implement complete multi-statement document
+syntax partitioning (`parse_bounded_cnf_document_syntax`), document-level
+shared symbol lowering with clause-local variables (`lower_cnf_document_syntax`),
+and a standalone byte-to-DAG composition (`certify_cnf_axiom_document`) that
+requires all statements to be axioms and positionally matches the lowered
+clauses to the decoded DAG inputs before replay. These slices remain standalone
+verification regressions: they do not replace Winnow, resolve includes, or
+certify production TPTP proofs.
 The ProoVer proof-DAG loader retains a 32-MiB input cap for proof files, but
 imposes no per-file or aggregate byte cap on TPTP problem and included-source
 files. Include depth, occurrence count, and cycle checks remain. These trusted
