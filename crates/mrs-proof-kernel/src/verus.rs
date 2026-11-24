@@ -3889,12 +3889,41 @@ fn dag_request(
                         ));
                     };
                     let conclusion = c.conclusion.clone();
-                    let parents = if flipped {
-                        vec![parents[1], parents[0]]
+                    let (source_index, target_index) = if flipped {
+                        (parents[1], parents[0])
                     } else {
-                        parents
+                        (parents[0], parents[1])
                     };
-                    (Kind::Superposition(c), conclusion, parents)
+                    let source_index = if c.source == nodes[source_index].clause {
+                        source_index
+                    } else {
+                        // The superposition certificate cites its exact oriented
+                        // source. Justify the orientation from the actual source
+                        // node instead of substituting it at the wire boundary.
+                        if !allow_reverse_source
+                            || !clause_single_equality_symmetry(
+                                &nodes[source_index].clause,
+                                &c.source,
+                            )
+                        {
+                            return Err("unsupported superposition source orientation".into());
+                        }
+                        let oriented_index = nodes.len();
+                        if oriented_index >= MAX_NODES {
+                            return Err("expanded DAG node ceiling".into());
+                        }
+                        nodes.push(WireNode {
+                            clause: c.source.clone(),
+                            parents: vec![source_index],
+                            kind: Kind::Symmetry,
+                        });
+                        oriented_index
+                    };
+                    (
+                        Kind::Superposition(c),
+                        conclusion,
+                        vec![source_index, target_index],
+                    )
                 }
                 Some("resolution")
                 | Some("disjunctive_syllogism")

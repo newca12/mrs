@@ -163,9 +163,11 @@ equivalences; the adapter emits the checked normalization rather than replacing
 the raw conclusion in host code, and the strict kernel independently checks the
 original annotation. For `resolve` and superposition/`paramod`, bounded host
 search discovers the ordered inference result and any needed explicit
-alpha/permutation node; the strict kernel checks the unmodified TSTP step. The `paramod`
-alias searches both equality orientations and then uses verified superposition
-replay. A `copy` edge is limited to clause identity modulo alpha/literal
+alpha/permutation node; the strict kernel checks the unmodified TSTP step. The
+`paramod` aliases search both equality orientations. When a certificate uses
+the reverse source orientation, the bridge inserts a one-parent equality
+symmetry node citing the original source. Superposition cites that new node and
+the original target. A `copy` edge is limited to clause identity modulo alpha/literal
 permutation, checked clause condensation, or one equality-symmetry step with
 unchanged context. When a `copy` conclusion is an exact-ID literal permutation,
 the adapter now emits a one-parent kind-19 normalization node with explicit
@@ -198,9 +200,9 @@ bounded syntactic unifier. Superposition preserves both complete contexts and
 the wire certificate uses its exact ordered conclusion. The trusted adapter
 compares a raw conclusion modulo literal permutation and bijective variable
 renaming, then emits the reconstructed inference followed by an explicit
-normalization node when the raw representation differs. The `paramod` TPTP alias may orient
-the selected source equality in either direction; ordinary whole-DAG
-`superposition` still requires its original left-to-right orientation.
+normalization node when the raw representation differs. Ordinary whole-DAG
+`superposition` still requires the source equality's original orientation;
+the `paramod` aliases can reverse it only through the explicit symmetry edge.
 Exact-ID literal permutation and alpha-renaming plus literal permutation are
 explicit kind-19/kind-20 nodes, including when a replayed conclusion needs a
 different variable or literal order. The host still discovers witnesses, but

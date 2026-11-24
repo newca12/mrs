@@ -3,7 +3,7 @@
   "updated": "2026-11-23",
   "support_manifest": {
     "path": "formal/superposition-checker/supported-rules.json",
-    "sha256": "a9f7b3b9b57ff4586f1125385444aace88310fc86ff184691e7e56017f56ba08"
+    "sha256": "2afc949a04a7449707c65a07ae8a15fe164372d6e718614603de18e399e91505"
   },
   "gates": [
     {
@@ -402,13 +402,10 @@
           "crates/mrs-bench/src/tooling/runtime_mutations.json",
           "crates/mrs-bench/src/tooling/verifier_mutations.json",
           "crates/mrs-proof-kernel/src/lib.rs",
-          "crates/mrs-proof-kernel/src/verus.rs",
-          "crates/mrs-proof-kernel/tests/verus_bridge.rs",
           "crates/mrs-proover/tests/verus_bridge.rs",
           "formal/superposition-checker/build-runtime.sh",
           "formal/superposition-checker/first_order_core.rs",
           "formal/superposition-checker/fixtures/supported-dag-corpus.tsv",
-          "formal/superposition-checker/supported-rules.json",
           "formal/superposition-checker/superposition_checker.rs",
           "formal/superposition-checker/target_rigidity.rs",
           "formal/superposition-checker/variable_superposition.rs",
@@ -438,7 +435,47 @@
           "First-order core SMT rlimit: 30",
           "Runtime-mutation compile timeout: 900 seconds"
         ],
-        "qualification": "The complete pinned local gate passed against the dirty source tree at the declared parent commit. The source manifest binds the checked implementation and corpus. Runtime reproducibility was checked on this host only; the guarantee is for decoded IR, not original TPTP bytes."
+        "qualification": "The complete pinned local gate passed against the dirty source tree at the declared parent commit. Its retained source manifest binds the checked implementation and corpus; this ledger cross-checks the still-identical source subset. Runtime reproducibility was checked on this host only; the guarantee is for decoded IR, not original TPTP bytes."
+      },
+      {
+        "id": "pinned-verus-f3-paramod-orientation-4core-2026-11-23",
+        "kind": "pinned_verus_gate",
+        "result": "passed",
+        "source_commit": "722b4b32c3bc7e52d783187b1782e779fc01d5de",
+        "log": {
+          "path": "docs/results/formal-f3-paramod-orientation-20261123/verus-verification.log",
+          "sha256": "a3eac4da7f2965049ab960dd907ad471db8d83e859df31c07e184b3d759645f7"
+        },
+        "source_identity_manifest": {
+          "path": "docs/results/formal-f3-paramod-orientation-20261123/source-identities.sha256",
+          "sha256": "2c964036c5201a7f5aced2ea285d7aad952039b46b733e2c25ae8f988a996e9e"
+        },
+        "checked_sources": [
+          "crates/mrs-proof-kernel/src/verus.rs",
+          "crates/mrs-proof-kernel/tests/verus_bridge.rs",
+          "formal/superposition-checker/first_order_core.rs",
+          "formal/superposition-checker/fixtures/supported-dag-corpus.tsv",
+          "formal/superposition-checker/supported-rules.json"
+        ],
+        "required_log_markers": [
+          "verification_source_commit=722b4b32c3bc7e52d783187b1782e779fc01d5de",
+          "verus_version=0.2026.11.22.1ce6a59",
+          "available_cpu_threads=4",
+          "verus_num_threads=4",
+          "verus_mutation_workers=4",
+          "verification results:: 687 verified, 0 errors",
+          "verified_runtime_sha256=3f296c98f4133b894d0face921ffd126432419e219e7d109a31542932610d979",
+          "mrs_proof_kernel_verus_bridge_tests=passed",
+          "mrs_proover_loaded_job_verus_bridge_tests=passed",
+          "mrs_proover_verus_cli_bridge_tests=passed",
+          "reproducible verified runtime and DAG regressions passed",
+          "mutation gate passed: verifier_negative=70 compiled_runtime=56"
+        ],
+        "resources": [
+          "CPU affinity: taskset -c 0,2,4,6 (one logical CPU per physical core)",
+          "Verus threads, mutation workers and Cargo jobs: 4 each"
+        ],
+        "qualification": "The local pinned gate binds the host orientation elaboration and bridge test to the unchanged verified checker. Runtime reproducibility is same-host only; original TPTP lowering and provenance remain trusted."
       }
     ],
     "corpora": [
@@ -889,11 +926,11 @@
           "role": "scope_only"
         },
         {
-          "gate_id": "pinned-verus-f3-alpha-permutation-4core-2026-11-23",
+          "gate_id": "pinned-verus-f3-paramod-orientation-4core-2026-11-23",
           "role": "formal"
         },
         {
-          "gate_id": "pinned-verus-f3-alpha-permutation-4core-2026-11-23",
+          "gate_id": "pinned-verus-f3-paramod-orientation-4core-2026-11-23",
           "role": "runtime"
         }
       ],
@@ -935,8 +972,8 @@
         {"kind": "json_pointer", "pointer": "/limits/tptp_host_alpha_witness_discovery_verified", "equals": false}
       ],
       "gate_refs": [
-        {"gate_id": "pinned-verus-f3-alpha-permutation-4core-2026-11-23", "role": "formal"},
-        {"gate_id": "pinned-verus-f3-alpha-permutation-4core-2026-11-23", "role": "runtime"}
+        {"gate_id": "pinned-verus-f3-paramod-orientation-4core-2026-11-23", "role": "formal"},
+        {"gate_id": "pinned-verus-f3-paramod-orientation-4core-2026-11-23", "role": "runtime"}
       ],
       "corpus_evidence": {
         "status": "scope_only",
@@ -944,6 +981,40 @@
         "rationale": "Corpus replay checks the bridge and expanded node counts, not the general validity theorem."
       },
       "limitations": ["The rule checks alpha-renaming and literal order, not equality orientation, host witness search, TPTP lowering, or original problem provenance."],
+      "evidence_gaps": []
+    },
+    {
+      "id": "reverse-paramod-source-orientation",
+      "title": "Explicit source-equality symmetry before reverse paramodulation",
+      "status": "proved + integrated",
+      "scope": "The decoded DAG checks a one-parent equality-symmetry step from the original source, then checks superposition against that oriented source and the actual target. The paramodulation aliases can emit this explicit edge; ordinary superposition still requires the source equality as written.",
+      "trust_boundary": "The bridge discovers the orientation and encodes the certificate; the decoded checker verifies symmetry, exact parent clauses and the superposition conclusion. This is not a theorem about TPTP parsing, rule labels or source provenance.",
+      "source_symbols": [
+        {"path": "formal/superposition-checker/first_order_core.rs", "symbol": "check_dag_symmetry_step_with_work"},
+        {"path": "formal/superposition-checker/first_order_core.rs", "symbol": "check_dag_superposition_step_with_work"}
+      ],
+      "dispatch": {
+        "status": "integrated",
+        "symbols": [
+          {"path": "crates/mrs-proof-kernel/src/verus.rs", "symbol": "dag_request"},
+          {"path": "formal/superposition-checker/first_order_core.rs", "symbol": "validate_dag_node_with_work"}
+        ],
+        "explanation": "The bridge inserts a symmetry node if the discovered paramodulation certificate changes the source orientation; ordinary verified replay checks both edges."
+      },
+      "manifest_checks": [
+        {"kind": "json_pointer", "pointer": "/limits/tptp_reverse_paramod_source_orientation_uses_checked_symmetry", "equals": true},
+        {"kind": "rule_field", "id": "equality-symmetry", "field": "production_certification", "equals": false}
+      ],
+      "gate_refs": [
+        {"gate_id": "pinned-verus-f3-paramod-orientation-4core-2026-11-23", "role": "formal"},
+        {"gate_id": "pinned-verus-f3-paramod-orientation-4core-2026-11-23", "role": "runtime"}
+      ],
+      "corpus_evidence": {
+        "status": "not_applicable",
+        "corpus_ids": [],
+        "rationale": "A targeted compiled synthetic bridge test covers the reversed source in both parent orders; the semantic claim follows from the existing decoded rules."
+      },
+      "limitations": ["This does not add general equality-orientation transport for inferred conclusions or prove certificate discovery complete."],
       "evidence_gaps": []
     },
     {
@@ -1103,7 +1174,7 @@
           "role": "scope_only"
         },
         {
-          "gate_id": "pinned-verus-f3-alpha-permutation-4core-2026-11-23",
+          "gate_id": "pinned-verus-f3-paramod-orientation-4core-2026-11-23",
           "role": "runtime"
         }
       ],
