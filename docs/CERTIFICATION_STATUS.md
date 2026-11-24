@@ -1276,6 +1276,44 @@ held-out check. See the
 [EPU report](reports/benchmarks/epu-2026-09.md#2026-11-06-explicit-portfolio-screen-supplemental)
 for telemetry and the detailed set comparison.
 
+### CASC-30 EPU auto-routed campaign (2026-11-19, supplemental)
+
+The archive `~/campaign-casc-30-epu-J1-02-20261119` completed all 100 CASC-30
+EPU rows under the official 120-second CASC limit with `mrs_schedule=auto`, eight
+workers, `MRS_HARDWARE=casc`, disabled sharing, and `jobs=1`. It returned
+**17 `Unsatisfiable`**, 24 `GaveUp`, and 59 `Timeout` (all 17 raw answers had
+`verdict=ok`). The original bundled strict audit verified **15 `VerifiedGood`**
+and 2 input-size `Unknown` (no `VerifiedBad`, verifier timeouts, or omitted
+proofs). Both `Unknown` rows (`HWV092-1` [82.3 MiB] and `HWV094-1` [41.1 MiB])
+hit the audit tool's 32-MiB source file ceiling. Following removal of that ceiling,
+a targeted strict replay of all 17 archived proofs using the uncapped loader certified
+**17/17 `VerifiedGood`**, with 0 `VerifiedBad`, 0 `Unknown`, and 0 verifier timeouts.
+
+Content-based auto-routing partitioned the division into:
+- 6 problems routed to `casc_fne` (`LAT260-2`, `LAT261-2`, `LAT264-2`, `LAT265-2`,
+  `PUZ008-2`, `SET856-2`), all solved in < 0.1 s;
+- 94 problems routed to `casc_epr`, solving 11 problems: 6 through direct EPR
+  grounding/SAT refutation (`HWV078-1` via `derivation_loop`, `MSC024-1` via
+  `lrat_lift`, and `HWV089-1`, `HWV090-1`, `HWV092-1`, `HWV094-1` via `bfs_lift`)
+  and 5 through the superposition portfolio after grounding/InstGen fallback
+  (`HWV107-1`, `PUZ036-1.005`, `PUZ037-2`, `PUZ037-3`, `SYN837-1`).
+
+By problem name, this run reproduces all 13 certified names from the Nov 6
+`[1,6,5,11,4,2,3,7]` candidate (both share audit corpus SHA-256
+`bb153a22fd4e330e035386104d3cecfea03d998e224282795f83ef51233b6f16`) and adds
+`HWV089-1`, `HWV090-1`, `HWV092-1`, and `HWV094-1`. Compared with the Nov 7
+complete all-division reference (11/100 certified, corpus `9a9cabd1…77570a`), it
+shares 10 solves, omits no grounding solves, and adds 7 names.
+
+This remains a supplemental observation, not a canonical score or promotion evidence:
+the producer tree was dirty at commit `b005b3568ae12385247b105c0b3f9faf9e09ea43`
+(binary SHA-256 `b47951323a1d2f7c37a6679fd1cf4201547730ccf2cbd1af604522e6fa5071bc`),
+the host `mtsdev02` had 81,582 MB effective memory against the 128-GiB allowance,
+it used automatic schedule routing rather than an explicit `casc_epu` portfolio,
+and the audit corpus differs from the Nov 7 reference. See the
+[CASC-30 EPU campaign report](reports/benchmarks/cert-30-epu-2026-11-19.md) and
+the [EPU report](reports/benchmarks/epu-2026-09.md#2026-11-19-auto-routed-run-supplemental).
+
 ### CASC-30 EPS rerun with portfolio launch failures (2026-11-06; supplemental)
 
 The archive `campaign-casc-30-eps-W8CASCHJ1-01-1_6_5_11_4_2_3_7_20261106`
