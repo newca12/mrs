@@ -1327,6 +1327,30 @@ worker-count preflight checks to the campaign and invocation scripts, with a
 regression test for this mismatch; that guard does not change the archived
 results. See the [second-run details](reports/benchmarks/eps-2026-09.md#second-casc-30-eps-run-with-portfolio-validation-failures-2026-11-06-supplemental).
 
+### CASC-30 EPS StarExec run without dedicated certifier worker (2026-11-23; supplemental)
+
+The archive `~/campaign-casc-30-eps-J1-02-20261123` evaluated all 100 CASC-30 EPS
+problems under `mrs_schedule=auto`, eight workers, `MRS_HARDWARE=casc`, disabled
+sharing, `jobs=1`, and the official 120-second limit using the `mrs-starexec` adapter.
+It reported **2 `Satisfiable`**, **51 `GaveUp`**, and **47 `Timeout`**, with 0 `Error`
+(all 100 problems exited with code 0).
+
+Because `mrs-starexec` executes `starexec_run_default` (running `mrs --auto-schedule`)
+directly, it does not employ the benchmark harness wrapper's (`invoke.sh`) multi-process
+logic that reserves a dedicated worker for the certified finite-model track. Consequently,
+the unadorned superposition portfolio ran alone. Both solved problems (`PUZ028-3` in 0.124 s
+and `PUZ028-4` in 0.092 s) were solved by InstGen ground saturation, with stderr explicitly
+noting that no finite model certificate was emitted (`% No model certificate: this satisfiability
+result rests on the completeness argument alone and earns no model credit`). The bundled
+strict audit reported 0 applicable refutations and 2 uncertified model outcomes (`N/A: Model`).
+
+This result provides empirical confirmation of the EPS policy rule in `AGENTS.md` §11:
+without concurrent certifier tracking, the general portfolio alone achieves a 2/100 solve
+ceiling on CASC-30 EPS. The producer tree was dirty at commit `f028182991b60e346d142606062833c94b5dd81c`
+(binary SHA-256 `7ab7987b14019a861f7be123af12fb6bed4fb7e090d570fb34f626e4386abfba`) on `mtsdev02`
+(8 physical cores, 81,582 MB effective memory). See the
+[StarExec EPS report](reports/benchmarks/cert-30-eps-2026-11-23.md).
+
 ### CASC-J12 UEQ campaign (2026-11-17; exact strict re-audit 2026-11-19)
 
 The UEQ-only run returned **147/300 raw `Unsatisfiable` answers**. Its archived
