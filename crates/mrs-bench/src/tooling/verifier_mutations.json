@@ -357,5 +357,17 @@
     "    if !same_clause_exact_checked_with_work(&node.clause, &inputs[*index], work, work_limit) {\n        return false;\n    }",
     "    if false { return false; }",
     "check_indexed_input_with_work"
+  ],
+  [
+    "single CNF axiom role ignores a byte",
+    "bytes[start] != 97 || bytes[start + 1] != 120 || bytes[start + 2] != 105",
+    "bytes[start] != 97 || bytes[start + 2] != 105",
+    "cnf_role_is_axiom"
+  ],
+  [
+    "single CNF axiom certifies unrelated decoded input",
+    "    if !same_clause_exact_checked_with_work(\n        &parsed.clause, &dag.input_clauses[0], &mut work, work_limit,\n    ) {\n        return DagVerdict::Rejected;\n    }",
+    "    if false { return DagVerdict::Rejected; }",
+    "certify_single_cnf_axiom"
   ]
 ]

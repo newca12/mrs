@@ -158,6 +158,10 @@ initial carrier repair.
     [annotated-CNF parser audit](../reports/audits/annotated-cnf-parser-2026-11-22.md).
 - [ ] Prove AST/decoded-clause fidelity and symbol/variable identity mapping.
   Do not silently trust a serialized/reparsed round trip as a formal refinement.
+  - [x] Standalone singleton binding: compose the verified byte parser with an
+    exact `axiom` role check, whole-vector equality for one input, and DAG
+    replay. The [four-core gate](../reports/audits/f2-single-cnf-axiom-2026-11-24.md)
+    passed. Shared symbol identity across multiple statements remains open.
 - [ ] Extend a verified selected-include contract incrementally. Filesystem
   access/authenticity may remain an explicit TCB assumption, but omitted or
   unselected formulas must not enter the checked theory.
