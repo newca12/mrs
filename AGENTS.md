@@ -375,10 +375,13 @@ The question is whether those division schedules are optimal for 8 cores.
 > not established. EPS results come from the certified track. On the canonical
 > shape (8 workers, 8 physical cores, `jobs=1`, campaign at `c07cac9`), the
 > portfolio produced a definitive status on only 2 of 100 problems, both also
-> answered by the certified track, and added 0 unique solves. Thus
+> answered by the certified track, and added 0 unique solves. A Nov 23 StarExec
+> run (`~/campaign-casc-30-eps-J1-02-20261123`) re-confirmed this exact 2/100 ceiling
+> when running without concurrent certifier tracking. Thus
 > solo set-cover and the ordinary cooperative portfolio do not optimize EPS
 > coverage. Focus EPS work on the certified path and grounding tiers; see
-> `docs/reports/benchmarks/eps-2026-09.md`.
+> `docs/reports/benchmarks/eps-2026-09.md` and
+> `docs/reports/benchmarks/cert-30-eps-2026-11-23.md`.
 
 > **UEQ historical numbers — do not quote superseded/unsound runs as current scores.**
 > Historical unverified snapshots in `codex.db` (such as 257/400 for CASC-J13
