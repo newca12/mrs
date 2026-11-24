@@ -138,3 +138,37 @@ cnf(bq,plain,$false,inference(resolution,[status(thm)],[cq,pb])).
 cnf(bot,plain,$false,inference(avatar_sat_refutation,[status(thm)],[top,bp,bq])).";
     assert!(matches!(verdict(SAT, proof), KernelVerdict::Rejected(_)));
 }
+
+#[test]
+fn accepts_avatar_component_with_symmetric_equality_duplicates() {
+    // Regression test for GEO112+1 / PUZ078+1 / SWV459+1:
+    // When split clauses share an AVATAR SAT variable across components that contain
+    // duplicate equality literals modulo symmetry (e.g. `f(X) = a` and `a = f(X)`),
+    // condensation and equivalence must accept the component reuse.
+    let problem = "cnf(top1, axiom, p(X) | f(X) = a | f(X) = a | q).\n\
+                   cnf(top2, axiom, p(Y) | f(Y) = a | a = f(Y) | r).\n\
+                   cnf(np, axiom, ~p(X)).\n\
+                   cnf(nfa, axiom, f(X) != a).\n\
+                   cnf(nq, axiom, ~q).\n\
+                   cnf(nr, axiom, ~r).";
+    let proof = "cnf(top1, axiom, p(X) | f(X) = a | f(X) = a | q, file('problem.p', top1)).\n\
+                 cnf(top2, axiom, p(Y) | f(Y) = a | a = f(Y) | r, file('problem.p', top2)).\n\
+                 cnf(np, axiom, ~p(X), file('problem.p', np)).\n\
+                 cnf(nfa, axiom, f(X) != a, file('problem.p', nfa)).\n\
+                 cnf(nq, axiom, ~q, file('problem.p', nq)).\n\
+                 cnf(nr, axiom, ~r, file('problem.p', nr)).\n\
+                 cnf(s1, plain, spl0_1 | spl0_2, inference(avatar_split_clause, [status(esa), avatar_split([branch(0, spl0_1, [0, 1, 2]), branch(1, spl0_2, [3])], [])], [top1])).\n\
+                 cnf(s2, plain, spl0_1 | spl0_3, inference(avatar_split_clause, [status(esa), avatar_split([branch(0, spl0_1, [0, 1, 2]), branch(1, spl0_3, [3])], [])], [top2])).\n\
+                 cnf(c1, plain, p(X) | f(X) = a | ~spl0_1, inference(avatar_component_clause, [status(esa), avatar_component(s1, 0, spl0_1)], [s1])).\n\
+                 cnf(c2, plain, q | ~spl0_2, inference(avatar_component_clause, [status(esa), avatar_component(s1, 1, spl0_2)], [s1])).\n\
+                 cnf(c3, plain, r | ~spl0_3, inference(avatar_component_clause, [status(esa), avatar_component(s2, 1, spl0_3)], [s2])).\n\
+                 cnf(r1, plain, f(X) = a | ~spl0_1, inference(resolution, [status(thm)], [c1, np])).\n\
+                 cnf(r2, plain, ~spl0_1, inference(resolution, [status(thm)], [r1, nfa])).\n\
+                 cnf(r3, plain, ~spl0_2, inference(resolution, [status(thm)], [c2, nq])).\n\
+                 cnf(r4, plain, ~spl0_3, inference(resolution, [status(thm)], [c3, nr])).\n\
+                 cnf(b1, plain, $false, inference(avatar_branch_refutation, [status(esa), avatar_context([spl0_1])], [r2])).\n\
+                 cnf(b2, plain, $false, inference(avatar_branch_refutation, [status(esa), avatar_context([spl0_2])], [r3])).\n\
+                 cnf(b3, plain, $false, inference(avatar_branch_refutation, [status(esa), avatar_context([spl0_3])], [r4])).\n\
+                 cnf(bot, plain, $false, inference(avatar_sat_refutation, [status(thm), avatar_sat_refutation([s1, s2], [b1, b2, b3])], [s1, s2, b1, b2, b3])).";
+    assert_eq!(verdict(problem, proof), KernelVerdict::Certified);
+}
