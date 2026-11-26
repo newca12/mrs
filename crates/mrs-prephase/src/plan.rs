@@ -753,6 +753,20 @@ pub fn rules() -> &'static [Rule] {
             evidence: "prior: Profile::is_large_theory (150 axioms) plus ConjSymbolBoost",
         },
         Rule {
+            name: "condensed-detachment",
+            when: &[
+                Condition::Class(H, "HORN"),
+                Condition::Class(S, "TINY"),
+                Condition::Numeric(Feature::Clauses, Test::Le(16.0)),
+                Condition::Numeric(Feature::UnitRatio, Test::Ge(0.5)),
+            ],
+            algorithm: Superposition,
+            order: &[12, 11, 4, 6, 10, 1, 8],
+            pre_passes: &[CondensedDetachment],
+            calibrated: false,
+            evidence: "prior: compact sentential logic calculus with unary predicate",
+        },
+        Rule {
             name: "horn",
             when: &[(Condition::Class(H, "HORN"))],
             algorithm: Superposition,
