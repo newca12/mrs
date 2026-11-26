@@ -10,10 +10,10 @@
 pub mod named;
 
 /// Per-problem wall ceiling for the condensed-detachment pre-pass.
-const CONDENSED_DETACHMENT_BUDGET_MS: u64 = 1_000;
+const CONDENSED_DETACHMENT_BUDGET_MS: u64 = 3_000;
 /// Process-wide wall ceiling, so concurrent benchmark jobs cannot each pay the
 /// per-problem cap on every input problem.
-const CONDENSED_DETACHMENT_PROCESS_MS: u64 = 5_000;
+const CONDENSED_DETACHMENT_PROCESS_MS: u64 = 15_000;
 
 fn epr_ground_prepass_enabled(value: Option<&str>) -> bool {
     value != Some("0")
@@ -1171,7 +1171,14 @@ pub fn run_schedule_with_candidate_receiver(
         "MRS_CD_PROCESS_MS",
         CONDENSED_DETACHMENT_PROCESS_MS,
     ));
-    if std::env::var("MRS_CONDENSED_DETACHMENT").is_ok_and(|value| value != "0")
+    let cd_explicit_disabled = std::env::var("MRS_CONDENSED_DETACHMENT").is_ok_and(|v| v == "0");
+    let cd_explicit_enabled = std::env::var("MRS_CONDENSED_DETACHMENT").is_ok_and(|v| v != "0");
+    let is_compact_horn = clauses_owned.len() <= 20
+        && clauses_owned
+            .iter()
+            .all(|c| c.literals.iter().filter(|l| l.positive).count() <= 1);
+    let cd_eligible = !cd_explicit_disabled && (cd_explicit_enabled || is_compact_horn);
+    if cd_eligible
         && condensed_detachment_process_elapsed() < cd_process_ceiling
         && candidate_receiver.is_none()
     {
