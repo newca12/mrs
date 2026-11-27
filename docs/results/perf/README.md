@@ -23,12 +23,14 @@ per-machine value, because it is computed by the probe binary on the machine
 being measured and there is no stable machine ID to use instead.
 
 So two machines of the same model and core count **share a slug**, and the bank
-currently holds six machines under four names:
+currently holds eight machines under six names:
 
 | `host_slug` | Machines in the bank | Told apart by |
 |---|---|---|
 | `intel-r-xeon-r-cpu-e5-2407-0-x8-b99a4cf7` | 2 | `ram_total_mb` 96350 / 95969, `kernel` 3.10.0-1160 / 4.18.0-553, `binary_sha256` |
 | `intel-r-xeon-r-silver-4108-c-x16-90b96cec` | 2 | `ram_total_mb` 63763 / 128019, `kernel` 5.14.0-611 / 5.14.0-570, `binary_sha256` |
+| `intel-r-xeon-r-gold-6254-cpu-x8-ef7843a8` | 1 | — |
+| `intel-r-core-tm-i7-10610u-cp-x4-a1dba88a` | 1 | — |
 | `intel-r-core-tm-i7-5820k-cpu-x6-e812a5d5` | 1 | — |
 | `intel-r-core-tm-i3-5010u-cpu-x2-61bd0b0d` | 1 | — |
 
