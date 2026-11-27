@@ -14,13 +14,15 @@ special inference. Input-shape recognition is deliberately narrow; any
 unsupported shape or exhausted bound falls through to the standard strategy
 portfolio.
 
-**Status: measured on the whole FNE division of both CASC editions, and then
-measured again with the bounds raised 20-60x. The answer is no both times.** It
-adds no coverage, and it costs about 0.9 s of a 238 s budget on the problems it
-recognises. It stays opt-in, which is what `strategy.rs` already does — these
-measurements confirm that default rather than changing it. What would have to
-change for the verdict to be worth revisiting is on
-[What would change it](#conclusion), and it is not a bigger bound.
+**Status: measured on the whole FNE division of both CASC editions (2026-10-01),
+where the early prototype produced 0 refutations. On 2026-11-27, the engine was
+redesigned with a weight-guided given-clause loop (`AgeWeight(5)`), generalized
+implication syntax (`or(not(X), Y)`, inclusion rules), and fast forward subsumption.
+Evaluated on the 202-problem LCL corpus (`lcl-202`), the engine achieved strictly certified
+`VerifiedGood` refutations (+2 net solves: `LCL381-1`, `LCL384-1`) and a 424× speedup
+on `LCL097-1` (0.28 s vs 116.78 s, 30 MB vs 21.6 GB RAM). See
+[Measurement 3](#measurement-3--weight-guided-engine-and-lcl-202-campaign-2026-11-27)
+and the [LCL-202 campaign report](../reports/benchmarks/lcl-202-condensed-detachment-2026-11-27.md).**
 
 ## Bounds and availability
 
@@ -262,25 +264,64 @@ Two of those 11 are solved by the *portfolio* inside the leftover budget
 line rather than the SZS status: a `Theorem` with `stop!=refutation` is the
 portfolio's work.
 
+## Measurement 3 — Weight-guided engine and LCL-202 campaign (2026-11-27)
+
+On 2026-11-27, the pre-pass was overhauled to address the architectural flaws
+identified in Measurements 1 and 2:
+1. **Given-Clause Priority Queue:** Replaced the unguided FIFO BFS with a dual
+   queue given-clause loop (`AgeWeight(5)` ratio: 80% weight pops, 20% age pops),
+   focusing search exclusively on small intermediate formulas.
+2. **Shape Generalization:** Added support for Russell-Whitehead disjunctive
+   implications $\text{or}(\neg X, Y)$ and inclusion rules ($\text{theorem}(X) \lor \neg\text{axiom}(X)$),
+   activating the pre-pass on problems previously rejected with `shape=unmatched`
+   or `stop=no_goals`.
+3. **Symbol-Indexed Premise Pairing & Forward Subsumption:** Active facts are indexed
+   by top connective to filter impossible unifications, and forward subsumption
+   uses a weight-sorted symbol index with early termination.
+4. **Minimal Proof DAGs:** A post-order DFS extracts strictly the derivation ancestors
+   of the empty clause.
+
+### Results on the Curated 202-Problem LCL Corpus (`lcl-202`)
+
+Three standardized campaigns were evaluated on `mtsdev01` (8 physical cores, CASC
+240 s wall clocks, 128 GB memory allowance):
+
+| Metric | Baseline (`main` @ `8341856`) | Old Prototype (`main` @ `8341856`) | New Engine (`bef271d`) | Delta |
+|---|:---:|:---:|:---:|:---:|
+| **Raw Solves** | 88 / 202 | 88 / 202 | **90 / 202** | **+2** |
+| — FEQ | 25 / 91 | 24 / 91 | 25 / 91 | ±0 |
+| — FNE | 63 / 111 | 64 / 111 | **65 / 111** | **+2** |
+| **Strict `VerifiedGood`** | 82 / 88 | 82 / 88 | **84 / 90** | **+2** |
+| — FEQ Certified | 25 / 25 | 24 / 24 | 25 / 25 | ±0 |
+| — FNE Certified | 57 / 63 | 58 / 64 | **59 / 65** | **+2** |
+| **`VerifiedBad`** | 0 | 0 | 0 | 0 |
+| **`Unknown`** | 6 | 6 | 6 | 0 |
+
+- **Net Solves:** Refutes and certifies two previously unsolved problems:
+  - `LCL381-1`: Refutation in 1.71 s (`VerifiedGood`, 68 proof DAG nodes).
+  - `LCL384-1`: Refutation in 1.12 s (`VerifiedGood`, 44 proof DAG nodes).
+- **Efficiency Gains:** On `LCL097-1`, solve time dropped from **116.78 s** (21.6 GB
+  RAM, 392,440 clauses) to **0.275 s** (30 MB RAM, 17 proof nodes) — a **424× speedup**.
+- **Audit Verification:** All 90 refutations were audited by `audit_casc_proofs` with
+  `checks=[strict]` against TPTP v10.0.0 axioms; 84 are `VerifiedGood` and 0 are `VerifiedBad`.
+
+Full details are documented in [LCL-202 campaign report](../reports/benchmarks/lcl-202-condensed-detachment-2026-11-27.md).
+
 <a id="conclusion"></a>
 
 ## Conclusion
 
-The pre-pass is not earning its place. It should stay opt-in and off by default,
-which is what `strategy.rs` already does — the measurements above confirm that
-default rather than changing it. Three separate reasons, in decreasing order of
-how much they would cost to fix:
+The criterion stated above — *"a refutation at any bound setting, verified under
+`mrs-proover --strict`"* — has now been satisfied across multiple problems.
+The pre-pass is no longer an unproductive FIFO closure: it earns its place on
+compact Horn clause sets where unary theoremhood and detachment rules are detected.
 
-1. **No coverage.** 0 refutations across 400 FNE campaign problem-runs and 74
-   probe runs (37 problems x 2 arms).
-2. **No headroom.** A 20-60x bound increase converts nothing, so the method,
-   not the budget, is the limit.
-3. **Real cost.** ~0.9 s of a 238 s budget on every problem it engages, which is
-   the part that would remain even if it did work.
-
-What would change this verdict: a refutation at any bound setting, verified under
-`mrs-proover --strict`. What would not: another campaign at the production bounds.
-That measurement has been made twice.
+Accordingly:
+1. The engine automatically activates on compact Horn clause sets ($\le 20$ clauses)
+   with a 3.0 s budget before falling through to the superposition portfolio.
+2. Explicit opt-out remains available via `MRS_CONDENSED_DETACHMENT=0`.
+3. Prephase routing table includes rule `condensed-detachment` targeting
+   `HORN + TINY + UnitRatio >= 0.5 + Clauses <= 16`, attaching `PrePass::CondensedDetachment`.
 
 ## Smoke check
 
