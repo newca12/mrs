@@ -23,12 +23,14 @@ per-machine value, because it is computed by the probe binary on the machine
 being measured and there is no stable machine ID to use instead.
 
 So two machines of the same model and core count **share a slug**, and the bank
-currently holds six machines under four names:
+currently holds eight machines under six names:
 
 | `host_slug` | Machines in the bank | Told apart by |
 |---|---|---|
 | `intel-r-xeon-r-cpu-e5-2407-0-x8-b99a4cf7` | 2 | `ram_total_mb` 96350 / 95969, `kernel` 3.10.0-1160 / 4.18.0-553, `binary_sha256` |
 | `intel-r-xeon-r-silver-4108-c-x16-90b96cec` | 2 | `ram_total_mb` 63763 / 128019, `kernel` 5.14.0-611 / 5.14.0-570, `binary_sha256` |
+| `intel-r-xeon-r-gold-6254-cpu-x8-ef7843a8` | 1 | — |
+| `intel-r-core-tm-i7-10610u-cp-x4-a1dba88a` | 1 | — |
 | `intel-r-core-tm-i7-5820k-cpu-x6-e812a5d5` | 1 | — |
 | `intel-r-core-tm-i3-5010u-cpu-x2-61bd0b0d` | 1 | — |
 
@@ -110,13 +112,14 @@ the superposition closure unbounded. Without them a random equational set tends
 to saturate in a few thousand inferences, which measures nothing. They consume no
 seed entropy; they are part of the workload definition.
 
-The default single-worker run is 8.6 s to 21.1 s and 330–335 MB across the six
-machines currently banked, with run-to-run spread from 0.2% to 2.7% on those
+The default single-worker run is 8.6 s to 21.1 s and 330–651 MB across the eight
+machines currently banked, with run-to-run spread from 0.2% to 10.7% on those
 rows. The spread is a row's own noise floor, and a difference between two hosts
 smaller than the two rows' combined spread is not a result. The widest rows in
-the bank are the wide ones: ±9.7% on the E5-2407 at 8 workers and ±9.4% on the
-Silver at 16, so those cannot support a fine comparison either — which is what
-scaling a 5000-clause ceiling across 8 to 16 cores buys.
+the bank are the wide ones: ±11.7% on the Xeon Gold 6254 at 8 workers, ±9.7% on
+the E5-2407 at 8 workers, and ±9.4% on the Silver at 16. Those cannot support a
+fine comparison either — which is what scaling a 5000-clause ceiling across 8
+to 16 cores buys.
 
 ## What a row records
 
@@ -134,6 +137,10 @@ widened file. Full provenance per `docs/results/README.md`:
 | Result | `result`, `stop_reason`, `complete` |
 | Work | `iterations`, `processed`, `generated`, `fwd_subsumed`, `lrs_discarded`, `weight_discarded`, `work_sha` |
 | Timing | `schedule_ms`, `search_ms`, `iterations_per_s`, `processed_per_s`, `generated_per_s`, `generated_per_processed` |
+
+If the measurement runner cannot access Git metadata, both `commit` and `dirty`
+are recorded as `unknown`; do not infer a clean worktree from a missing revision.
+The binary SHA-256 still identifies the measured executable.
 
 `complete = 1` means the run stopped at the intended `max_processed` ceiling.
 Any other stop (`saturated`, `time_limit`, `memory`, `max_passive`, `refutation`)
@@ -158,12 +165,13 @@ The probe is bounded to **12 GiB (12288 MB) of RAM in total**, enforced twice:
 
 Phases run one at a time, so the per-process ceiling is also the total — but
 only after the workers are counted against it, because every worker draws on that
-same total. `perf_probe.sh` budgets roughly 320 MB of search working set per
-worker (the marginal RSS the bank measures is 288, 285 and 293 MB on the three
-hosts measured so far) plus, under an address-space cap, the 64 MiB stack each
-worker reserves, and **refuses** a worker count that will not fit rather than
-starting a run that cannot finish. Under the default `rlimit-as` that is 32
-workers at 12 GiB. Two things follow that are worth knowing:
+same total. `perf_probe.sh` budgets 448 MB of search working set per worker,
+rounded above the largest observed marginal RSS: about 401 MB on the Xeon Gold
+6254, versus 285–293 MB on the earlier i7/i3 probes. Under an address-space cap
+it also budgets the 64 MiB stack each worker reserves, and **refuses** a worker
+count that will not fit rather than starting a run that cannot finish. Under
+the default `rlimit-as` that is 24 workers at 12 GiB. Two things follow that are
+worth knowing:
 
 - A host with more cores than that cannot run the probe at its default width.
   Pass `--workers` to say how wide to go; the 12 GiB ceiling is the probe's

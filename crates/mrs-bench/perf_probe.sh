@@ -44,11 +44,15 @@
 #
 # Environment:
 #   MRS_PERF_BINARY     Use this prebuilt perf_probe binary and do not build
+#                       Without --variants, its row is labeled target-cpu=native;
+#                       pass --variants to label a differently compiled binary
 #   MRS_PERF_SKIP_BUILD=1  Do not build; use the existing binary
 #   MRS_PERF_CPUINFO   Read CPU flags from this file instead of /proc/cpuinfo.
 #                       Test hook: point it at a cpuinfo with the AVX2 flags
 #                       stripped to see the pre-Haswell path on a host that
 #                       supports them
+#   MRS_WORKSPACE_ROOT  Override automatic workspace-root detection
+#   MRS_BANK_DIR        Override the default docs/results/perf bank directory
 #
 # Examples:
 #   # Everything: two target-cpu builds, one worker and all physical cores.
@@ -69,7 +73,17 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-WORKSPACE_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+if [[ -n "${MRS_WORKSPACE_ROOT:-}" ]]; then
+    WORKSPACE_ROOT="${MRS_WORKSPACE_ROOT}"
+elif [[ -f "${SCRIPT_DIR}/../../Cargo.toml" ]]; then
+    WORKSPACE_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+elif [[ -f "${SCRIPT_DIR}/Cargo.toml" ]]; then
+    WORKSPACE_ROOT="${SCRIPT_DIR}"
+elif [[ -d "${SCRIPT_DIR}/docs/results/perf" ]]; then
+    WORKSPACE_ROOT="${SCRIPT_DIR}"
+else
+    WORKSPACE_ROOT="${SCRIPT_DIR}"
+fi
 
 # ---------------------------------------------------------------------------
 # Defaults
@@ -81,6 +95,7 @@ SHAPE=mixed
 CLAUSES=600
 SEED=""
 VARIANTS="native,haswell"
+VARIANTS_EXPLICIT=0
 MEMORY_BUDGET_MB=12288
 HARD_CAP=auto
 OUT_DIR=""
@@ -100,11 +115,10 @@ readonly TOTAL_BUDGET_MB=12288
 # produce a number shaped by swapping.
 readonly MIN_AVAILABLE_MB=2048
 
-# What one search worker costs out of the budget. The heap figure is the
-# marginal RSS the bank already measures for a worker: 288 MB on the i7-5820K
-# ((1772-332)/5), 285 MB on the i7-10610U ((1187-333)/3) and 293 MB on the
-# i3-5010U (625-332) — consistent to within 3%, and rounded up for margin.
-readonly WORKER_HEAP_MB=320
+# What one search worker costs out of the budget. Marginal RSS ranges from
+# 285-293 MB on the earlier i7/i3 probes to about 401 MB on the Xeon Gold 6254
+# ((3457-651)/7). Round the largest observed value up to leave room for margin.
+readonly WORKER_HEAP_MB=448
 # Each worker also reserves a 64 MiB stack (mrs-search/src/strategy.rs, kept
 # large on purpose: the search recurses and an overflow aborts with no output).
 # A lazily committed stack is free against an RSS budget, but an address-space
@@ -215,6 +229,11 @@ physical_cores() {
             (( quota_cores > 0 && quota_cores < count )) && count="${quota_cores}"
         fi
     fi
+    local nproc_count
+    nproc_count="$(nproc 2>/dev/null || printf '0')"
+    if (( nproc_count > 0 && count > nproc_count )); then
+        count="${nproc_count}"
+    fi
     (( count > 0 )) || count=1
     printf '%s' "${count}"
 }
@@ -275,7 +294,7 @@ while [[ $# -gt 0 ]]; do
         --shape)              SHAPE="${2:?}"; shift 2 ;;
         --clauses)            CLAUSES="${2:?}"; shift 2 ;;
         --seed)               SEED="${2:?}"; shift 2 ;;
-        --variants)           VARIANTS="${2:?}"; shift 2 ;;
+        --variants)           VARIANTS="${2:?}"; VARIANTS_EXPLICIT=1; shift 2 ;;
         --memory-budget-mb)   MEMORY_BUDGET_MB="${2:?}"; shift 2 ;;
         --hard-cap)           HARD_CAP="${2:?}"; shift 2 ;;
         --out-dir)            OUT_DIR="${2:?}"; shift 2 ;;
@@ -298,26 +317,37 @@ esac
 # `native` is the only comparable number available.
 IFS=',' read -r -a REQUESTED_VARIANTS <<< "${VARIANTS}"
 VARIANT_LIST=()
-for variant in "${REQUESTED_VARIANTS[@]}"; do
-    if [[ "${variant}" == "haswell" ]] && ! cpu_has_flags "${HASWELL_FLAGS}"; then
-        missing=""
-        for flag in ${HASWELL_FLAGS}; do
-            cpu_has_flags "${flag}" || missing="${missing} ${flag}"
-        done
-        log "skipping target-cpu=haswell: this CPU is missing${missing}"
-        continue
+if [[ -n "${MRS_PERF_BINARY:-}" ]]; then
+    if (( ! VARIANTS_EXPLICIT )); then
+        log "MRS_PERF_BINARY supplied without --variants; assuming target-cpu=native"
+        VARIANT_LIST=(native)
+    else
+        (( ${#REQUESTED_VARIANTS[@]} == 1 )) \
+            || die "MRS_PERF_BINARY supplies one build; set --variants to exactly one target-cpu name"
+        variant="${REQUESTED_VARIANTS[0]}"
+        if [[ "${variant}" == "haswell" ]] && ! cpu_has_flags "${HASWELL_FLAGS}"; then
+            die "MRS_PERF_BINARY is labeled target-cpu=haswell, but this CPU is missing required instruction flags"
+        fi
+        VARIANT_LIST=("${variant}")
     fi
-    VARIANT_LIST+=("${variant}")
-done
-if (( ${#VARIANT_LIST[@]} == 0 )); then
-    log "warning: none of the requested builds (${VARIANTS}) can run on this CPU; measuring target-cpu=native instead"
-    VARIANT_LIST=(native)
+else
+    for variant in "${REQUESTED_VARIANTS[@]}"; do
+        if [[ "${variant}" == "haswell" ]] && ! cpu_has_flags "${HASWELL_FLAGS}"; then
+            missing=""
+            for flag in ${HASWELL_FLAGS}; do
+                cpu_has_flags "${flag}" || missing="${missing} ${flag}"
+            done
+            log "skipping target-cpu=haswell: this CPU is missing${missing}"
+            continue
+        fi
+        VARIANT_LIST+=("${variant}")
+    done
+    if (( ${#VARIANT_LIST[@]} == 0 )); then
+        log "warning: none of the requested builds (${VARIANTS}) can run on this CPU; measuring target-cpu=native instead"
+        VARIANT_LIST=(native)
+    fi
 fi
 VARIANTS="$(IFS=','; printf '%s' "${VARIANT_LIST[*]}")"
-
-if [[ -n "${MRS_PERF_BINARY:-}" && "${VARIANTS}" == *,* ]]; then
-    die "MRS_PERF_BINARY supplies one build; set --variants to exactly one target-cpu name"
-fi
 
 [[ "${PROCESSED}" =~ ^[0-9]+$ ]] && (( PROCESSED > 0 )) || die "--processed must be a positive integer"
 [[ "${REPEAT}" =~ ^[0-9]+$ ]] && (( REPEAT > 0 )) || die "--repeat must be a positive integer"
@@ -433,12 +463,14 @@ record_command() {
 # Build provenance
 # ---------------------------------------------------------------------------
 COMMIT="$(git -C "${WORKSPACE_ROOT}" rev-parse --short HEAD 2>/dev/null || printf 'unknown')"
-if [[ -n "$(git -C "${WORKSPACE_ROOT}" status --porcelain 2>/dev/null)" ]]; then
+if [[ "${COMMIT}" == "unknown" ]]; then
+    DIRTY="unknown"
+elif [[ -n "$(git -C "${WORKSPACE_ROOT}" status --porcelain 2>/dev/null)" ]]; then
     DIRTY="dirty"
 else
     DIRTY="clean"
 fi
-RUSTC_VERSION="$(rustc --version 2>/dev/null | awk '{print $2}')"
+RUSTC_VERSION="$( (rustc --version 2>/dev/null || true) | awk '{print $2}')"
 [[ -n "${RUSTC_VERSION}" ]] || RUSTC_VERSION="unknown"
 # No `head` in this pipeline: under `set -o pipefail` an early-exiting `head`
 # gives `ldd` a SIGPIPE, the pipeline reports that failure, and a `||` fallback
@@ -475,8 +507,11 @@ build_variant() {
     log "building target-cpu=${variant} into ${target_dir#"${WORKSPACE_ROOT}"/}"
     # RUSTFLAGS replaces the [build] rustflags in .cargo/config.toml, so it must
     # name the target explicitly for both variants.
-    CARGO_TARGET_DIR="${target_dir}" RUSTFLAGS="-C target-cpu=${variant}" \
-        cargo build --release -p mrs-bench --bin perf_probe >&2
+    (
+        cd "${WORKSPACE_ROOT}"
+        CARGO_TARGET_DIR="${target_dir}" RUSTFLAGS="-C target-cpu=${variant}" \
+            cargo build --release -p mrs-bench --bin perf_probe
+    ) >&2
     PROBE_BINARY="${target_dir}/release/perf_probe"
     VARIANT_BINARIES["${variant}"]="${PROBE_BINARY}"
 }
@@ -702,7 +737,8 @@ fi
 # Bank
 # ---------------------------------------------------------------------------
 if (( DO_BANK )); then
-    BANK_DIR="${WORKSPACE_ROOT}/docs/results/perf"
+    BANK_DIR="${MRS_BANK_DIR:-${WORKSPACE_ROOT}/docs/results/perf}"
+    mkdir -p "${BANK_DIR}"
     BANK_TSV="${BANK_DIR}/bank.tsv"
     HOST_SLUG="$(json_field "${ROWS}" host_slug)"
     [[ -n "${HOST_SLUG}" ]] || die "could not read host_slug from ${ROWS}"
