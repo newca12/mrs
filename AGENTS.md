@@ -429,7 +429,16 @@ The question is whether those division schedules are optimal for 8 cores.
 > producer was dirty, and its 16-physical-core host had 54,198 MB effective
 > memory against the 128 GiB allowance. See
 > `docs/reports/benchmarks/cert-j12-fne-2026-11-17.md`; the raw November 13 vs.
-> November 17 solve-time comparison is not a matched speedup measurement. The
+> November 17 solve-time comparison is not a matched speedup measurement.
+> **Complete CASC-J12 campaign observation (2026-11-18–19):** the complete 800-row
+> campaign across FEQ (425), FNE (75), and UEQ (300) completed with 302 raw solves
+> (FEQ 116, FNE 45, UEQ 141) and 293 strictly verified refutations (FEQ 111,
+> FNE 41, UEQ 141), with 9 `Unknown` and 0 `VerifiedBad`. All 302 refutations emitted
+> proof bodies; zero rows ended in SIGKILL or search error. This provides the first
+> FEQ baseline on CASC-J12. The dirty producer ran on an 8-core host (`mtsdev01`,
+> 81,897 MB effective memory vs 128 GiB allowance). The strict audit used TPTP
+> v10.0.0, so this is not an exact J12 v9.0.0 re-audit. See
+> `docs/reports/benchmarks/cert-j12-full-2026-11-18.md`. The
 > latest full CASC-J13 campaign observation (2026-11-03) is **143/400 UEQ**, all 143
 > kernel-certified `VerifiedGood`, within **253/800** strictly verified
 > refutations across FEQ/FNE/UEQ. This is a single run from a dirty producer

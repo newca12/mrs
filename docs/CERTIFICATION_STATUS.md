@@ -1404,6 +1404,40 @@ effective memory against the 128 GiB allowance. See the [FNE
 report](reports/benchmarks/cert-j12-fne-2026-11-17.md) for the c162 root cause,
 fix details, final audit identity, and non-matched comparison caveat.
 
+### Complete CASC-J12 campaign across FEQ, FNE, and UEQ (2026-11-18–19)
+
+The archive `~/campaign-casc-j12-full-J1-01-20261118` completed all **800 scheduled
+problems** across all three entered CASC-J12 divisions (FEQ: 425, FNE: 75, UEQ: 300)
+under official 180-second budgets (`--casc-times`). The campaign ran sequentially
+(`jobs=1`) on `mtsdev01` (8 physical cores, 96,350 MB RAM, 81,897 MB effective memory
+under `casc` mode) over 94,202.8 seconds (~26.2 hours). It generated **302 raw decisive
+answers**:
+- **FEQ:** 116 `Theorem` (27.3%), 60 `GaveUp`, 249 `Timeout`, 0 `Error`
+- **FNE:** 45 `Theorem` (60.0%), 11 `GaveUp`, 19 `Timeout`, 0 `Error`
+- **UEQ:** 141 `Unsatisfiable` (47.0%), 11 `GaveUp`, 148 `Timeout`, 0 `Error`
+
+The bundled strict audit verified **293 / 302 refutations as `VerifiedGood` (97.0%)**,
+with **9 `Unknown`**, **0 `VerifiedBad`**, 0 verifier timeouts, and 0 omitted proofs.
+By division:
+- **FEQ:** 111 `VerifiedGood`, 5 `Unknown` (one arithmetic expression limit on `BIO005+1`,
+  three proof-matching search limits on large derivations in `GEO271+1`, `GEO275+1`,
+  `GEO343+1`, and one AC-normalization replay limit on `NUM842+2`), 0 `VerifiedBad`.
+- **FNE:** 41 `VerifiedGood`, 4 `Unknown` (all four are arithmetic evaluation limits on
+  `c0` in `CSR113+11`, `CSR113+5`, `CSR115+3`, and `CSR116+4`), 0 `VerifiedBad`.
+- **UEQ:** 141 / 141 `VerifiedGood` (100.0%), 0 `Unknown`, 0 `VerifiedBad`.
+
+Every process exited cleanly: 799 exited with code 0 and 1 exited with code 124 (prepare-stage
+timeout on `fne/NLP260+1`). Unlike the Nov 17 FNE run on `tlpnf9701`, no problem was terminated
+by SIGKILL.
+
+This is the first complete multi-division CASC-J12 campaign in the repository and provides
+the initial baseline for J12 FEQ. The host `mtsdev01` has the canonical 8 physical cores
+(Intel Xeon E5-2407 @ 2.20 GHz), but its effective memory was 81,897 MB against the 128 GiB
+allowance, and the producer tree was dirty at commit `d35fc0a521cc654023aff9085303831ce6c25a69`
+(binary SHA-256 `e3399d1ab04df2469b300ca97feb5af28a6868313aac95cae3d229d172c6bf0c`). The audit
+used TPTP v10.0.0; exact comparison against official CASC-J12 scores requires an exact v9.0.0
+re-audit. See the [full CASC-J12 campaign report](reports/benchmarks/cert-j12-full-2026-11-18.md).
+
 ### CASC-30 complete all-division campaign (2026-11-07–10)
 
 The archive `~/crates/mrs-bench/results/campaign-casc30-full-W8CASCHJ1-99-20261107`
