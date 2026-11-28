@@ -415,6 +415,23 @@ fn lower_fof_atomic(ctx: &mut LowerCtx<'_>, a: &FOFAtomicFormula<'_>) -> Formula
             let terms: Vec<Term> = args.iter().map(|t| lower_fof_term(ctx, t)).collect();
             Formula::atom(Atom::pred(sym, terms))
         }
+        FOFAtomicFormula::Defined(word, args) if word.0 == "distinct" => {
+            if args.len() <= 1 {
+                Formula::True
+            } else {
+                let terms: Vec<Term> = args.iter().map(|t| lower_fof_term(ctx, t)).collect();
+                let mut ineqs = Vec::with_capacity(terms.len() * (terms.len() - 1) / 2);
+                for i in 0..terms.len() {
+                    for j in (i + 1)..terms.len() {
+                        ineqs.push(Formula::neg(Formula::atom(Atom::eq(
+                            terms[i].clone(),
+                            terms[j].clone(),
+                        ))));
+                    }
+                }
+                Formula::and(ineqs)
+            }
+        }
         FOFAtomicFormula::Defined(word, args) => {
             let name = format!("${}", word.0);
             let sym = ctx.intern(&name);
@@ -472,7 +489,8 @@ fn lower_fof_term(ctx: &mut LowerCtx<'_>, t: &FOFTerm<'_>) -> Term {
 
 /// Lowers a CNF formula directly into `mrs-core` clause representation.
 /// This is useful when the input is already in CNF and doesn't need clausification.
-/// Returns `None` for interpreted content, including truth constants. The full
+/// Returns `None` for interpreted content, truth constants, or built-ins that
+/// cannot be represented faithfully as a single clause. The full
 /// problem-lowering path evaluates supported closed arithmetic before calling
 /// this untyped clause adapter.
 pub fn lower_cnf_to_clause(
@@ -526,7 +544,8 @@ fn lower_cnf_literal(ctx: &mut LowerCtx<'_>, lit: &CNFLiteral<'_>) -> Option<Lit
     }
 }
 
-/// Lowers a CNF atomic formula to an `Atom`, or `None` for a truth constant.
+/// Lowers a CNF atomic formula to an `Atom`, or `None` when it is not a single
+/// first-order predicate atom (for example, a truth constant or `$distinct`).
 fn lower_cnf_atomic(ctx: &mut LowerCtx<'_>, a: &CNFAtomicFormula<'_>) -> Option<Atom> {
     match a {
         CNFAtomicFormula::Plain(word, args) => {
@@ -535,6 +554,12 @@ fn lower_cnf_atomic(ctx: &mut LowerCtx<'_>, a: &CNFAtomicFormula<'_>) -> Option<
             Some(Atom::pred(sym, terms))
         }
         CNFAtomicFormula::Defined(word, args) => {
+            if word.0 == "distinct" {
+                // `$distinct` is a conjunction of pairwise inequalities. A
+                // single CNF clause cannot represent it faithfully in general.
+                // Do not turn the built-in into an unconstrained predicate.
+                return None;
+            }
             let name = format!("${}", word.0);
             let sym = ctx.intern(&name);
             let terms: Vec<Term> = args.iter().map(|t| lower_fof_term(ctx, t)).collect();
@@ -655,6 +680,25 @@ fn lower_tff_atomic(ctx: &mut LowerCtx<'_>, a: &TFFAtomicFormula<'_>) -> Option<
                 .map(|t| lower_tff_term(ctx, t))
                 .collect::<Option<Vec<_>>>()?;
             Some(Formula::atom(Atom::pred(sym, terms)))
+        }
+        TFFAtomicFormula::Defined(word, args) if word.0 == "distinct" => {
+            if args.len() <= 1 {
+                return Some(Formula::True);
+            }
+            let terms = args
+                .iter()
+                .map(|t| lower_tff_term(ctx, t))
+                .collect::<Option<Vec<_>>>()?;
+            let mut inequalities = Vec::with_capacity(terms.len() * (terms.len() - 1) / 2);
+            for i in 0..terms.len() {
+                for j in (i + 1)..terms.len() {
+                    inequalities.push(Formula::neg(Formula::atom(Atom::eq(
+                        terms[i].clone(),
+                        terms[j].clone(),
+                    ))));
+                }
+            }
+            Some(Formula::and(inequalities))
         }
         TFFAtomicFormula::Defined(word, args) => {
             let name = format!("${}", word.0);
@@ -823,6 +867,12 @@ fn lower_tcf_atomic(ctx: &mut LowerCtx<'_>, a: &TCFAtomicFormula<'_>) -> Option<
             Some(Atom::pred(sym, terms))
         }
         TCFAtomicFormula::Defined(word, args) => {
+            if word.0 == "distinct" {
+                // `$distinct` is a built-in, not a predicate atom; its
+                // translation depends on polarity and arity and may require
+                // clause expansion. Fail closed in this single-clause adapter.
+                return None;
+            }
             let name = format!("${}", word.0);
             let sym = ctx.intern(&name);
             let terms = args
@@ -1151,5 +1201,35 @@ mod tests {
         assert_eq!(result.cnf_clauses.len(), 1);
         let display = format!("{}", result.cnf_clauses[0].display(&result.symbols));
         assert_eq!(display, "a = b");
+    }
+
+    #[test]
+    fn lower_fof_symbolic_distinct() {
+        let input = "fof(ax_dist, axiom, $distinct(a, b, c)).";
+        let result = parse_and_lower(input);
+        assert_eq!(result.axioms.len(), 1);
+        let display = format!("{}", result.axioms[0].formula.display(&result.symbols));
+        assert_eq!(display, "(~(a = b) & ~(a = c) & ~(b = c))");
+    }
+
+    #[test]
+    fn lower_tff_symbolic_distinct() {
+        let input = "tff(ax_dist, axiom, $distinct(a, b, c)).";
+        let result = parse_and_lower(input);
+        assert_eq!(result.axioms.len(), 1);
+        let display = format!("{}", result.axioms[0].formula.display(&result.symbols));
+        assert_eq!(display, "(~(a = b) & ~(a = c) & ~(b = c))");
+    }
+
+    #[test]
+    fn symbolic_distinct_in_cnf_and_tcf_fails_closed() {
+        for input in [
+            "cnf(cnf_dist, axiom, $distinct(a, b, c)).",
+            "tcf(tcf_dist, axiom, $distinct(a, b, c)).",
+        ] {
+            let result = parse_and_lower(input);
+            assert!(result.cnf_clauses.is_empty(), "{input}");
+            assert_eq!(result.unsupported_axioms, 1, "{input}");
+        }
     }
 }
