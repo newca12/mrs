@@ -187,6 +187,11 @@ CREATE TABLE casc31_candidate_rankings (
 - **`v_casc31_candidates`**: Joins candidate rankings with structural domain and rating metadata from `problem_profiles`.
 - **`v_casc31_subset_entries`**: Produces exact `division/problem.p` rows for on-demand export to `casc.sh --subset`.
 
+`crates/mrs-bench/enrich_codex_casc31.pl` stages the schema and ranking rows as SQL,
+validates the historical source counts and candidate subsets, and provides a read-only
+`--check` mode. It does not write to the external database unless explicitly invoked
+with `--apply`; use `--db`, `--sources-dir`, and `--subsets-dir` to select the inputs.
+
 ---
 
 ## 5. Top Candidate Rankings
