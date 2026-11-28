@@ -1476,6 +1476,40 @@ allowance, and the producer tree was dirty at commit `d35fc0a521cc654023aff90853
 used TPTP v10.0.0; exact comparison against official CASC-J12 scores requires an exact v9.0.0
 re-audit. See the [full CASC-J12 campaign report](reports/benchmarks/cert-j12-full-2026-11-18.md).
 
+### Complete CASC-J12 replicate campaign across FEQ, FNE, and UEQ (2026-11-23–24)
+
+The replicate archive `~/campaign-casc-j12-full-J1-01-20261123` evaluated all
+**800 scheduled problems** across FEQ (425), FNE (75), and UEQ (300) on `mtsdev01`
+(8 physical cores, 81,897 MB effective memory) under official 180-second budgets
+(`--casc-times`). The campaign ran sequentially (`jobs=1`) over 94,212.4 seconds
+(~26.2 hours). It generated **304 raw decisive answers** (up +2 from 302 on Nov 18):
+- **FEQ:** 117 `Theorem` (27.5%), 57 `GaveUp`, 251 `Timeout`, 0 `Error`
+- **FNE:** 45 `Theorem` (60.0%), 11 `GaveUp`, 19 `Timeout`, 0 `Error`
+- **UEQ:** 142 `Unsatisfiable` (47.3%), 8 `GaveUp`, 150 `Timeout`, 0 `Error`
+
+The bundled strict audit verified **292 `VerifiedGood`**, **9 `Unknown`**, and
+**3 `VerifiedBad`** (all in FEQ: `GEO112+1`, `PUZ078+1`, `SWV459+1`). All three
+rejections occurred on the strict AVATAR validation check introduced in commit
+`4ee6d9e` (`avatar_split_clause reuses a SAT variable for non-equivalent components`).
+Tracing identified this as a checker-side equality symmetry limitation: the producer's
+component canonicalization normalizes equality orientation (`a = b` vs. `b = a`) before
+deduplication, while the kernel's `condense_clause` at that revision used syntactic deduplication
+only, resulting in unequal component literal counts for symmetric duplicate equalities.
+In UEQ, all 142 refutations verified as `VerifiedGood` directly in the bundled audit
+(100.0%). In FNE, 41/45 verified as `VerifiedGood`, with the same 4 arithmetic limits as Nov 18.
+
+After the checker-side equality-symmetry fix in commit `77abfb2`, targeted strict replays
+of the three archived FEQ proofs that the bundled audit had classified as `VerifiedBad`
+(`GEO112+1`, `PUZ078+1`, and `SWV459+1`) returned `VerifiedGood` for all three. This is a
+targeted replay, not a replacement full-campaign audit: the archived bundled audit remains
+292 `VerifiedGood`, 9 `Unknown`, and 3 `VerifiedBad`. Combining those targeted results with
+the unchanged classifications for the remaining proofs gives 295 `VerifiedGood`, 9
+`Unknown`, and 0 `VerifiedBad` across the 304 proofs.
+
+The producer tree was dirty at commit `f028182991b60e346d142606062833c94b5dd81c`
+(binary SHA-256 `03970150ff14117e12ade8465cf121473803af176e8337a90941b2ce10a955e0`).
+See the [CASC-J12 replicate report](reports/benchmarks/cert-j12-full-2026-11-23.md).
+
 ### CASC-30 complete all-division campaign (2026-11-07–10)
 
 The archive `~/crates/mrs-bench/results/campaign-casc30-full-W8CASCHJ1-99-20261107`
