@@ -438,8 +438,17 @@ The question is whether those division schedules are optimal for 8 cores.
 > FEQ baseline on CASC-J12. The dirty producer ran on an 8-core host (`mtsdev01`,
 > 81,897 MB effective memory vs 128 GiB allowance). The strict audit used TPTP
 > v10.0.0, so this is not an exact J12 v9.0.0 re-audit. See
-> `docs/reports/benchmarks/cert-j12-full-2026-11-18.md`. The
-> latest full CASC-J13 campaign observation (2026-11-03) is **143/400 UEQ**, all 143
+> `docs/reports/benchmarks/cert-j12-full-2026-11-18.md`.
+> **November 23 full CASC-J12 replicate observation:** the complete 800-row campaign
+> produced 304 raw solves (FEQ 117, FNE 45, UEQ 142). Its bundled strict audit reported
+> 292 `VerifiedGood`, 9 `Unknown`, and 3 `VerifiedBad` in FEQ (`GEO112+1`, `PUZ078+1`,
+> `SWV459+1`), all rejected by the AVATAR equality-symmetry check. Targeted strict
+> replays after the equality-symmetry fix in commit `77abfb2` accepted all three archived
+> proofs. Combining with unchanged classifications for the other proofs gives 295
+> `VerifiedGood`, 9 `Unknown`, and 0 `VerifiedBad`. Bundled-audit counts remain unchanged;
+> this is not a full-campaign re-audit. See
+> `docs/reports/benchmarks/cert-j12-full-2026-11-23.md`.
+> **The latest full CASC-J13 campaign observation (2026-11-03)** is **143/400 UEQ**, all 143
 > kernel-certified `VerifiedGood`, within **253/800** strictly verified
 > refutations across FEQ/FNE/UEQ. This is a single run from a dirty producer
 > tree on an 8-core host with 95,979 MB RAM (81,582 MB reported effective
