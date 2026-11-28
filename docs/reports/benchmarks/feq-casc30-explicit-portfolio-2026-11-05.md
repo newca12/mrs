@@ -7,7 +7,8 @@
 > archive's 96/400 result. The producer tree was dirty, the run log warns the
 > prover binary was stale, and three processes ended in cause-unconfirmed
 > `SIGKILL`s. This is a supplemental single-run observation, not a promotion
-> result.
+> result. A subsequent 400-problem FEQ run from 2026-11-23 on `tlpnf9701` is
+> documented in [cert-30-feq-2026-11-23.md](cert-30-feq-2026-11-23.md).
 
 ## Search results and bundled audit
 

@@ -784,6 +784,30 @@ not controlled estimates or grounds to promote the candidate. See the
 [campaign report](reports/benchmarks/feq-casc30-explicit-portfolio-2026-11-05.md)
 and [`results/README.md`](results/README.md).
 
+### Full CASC-30 FEQ campaign on 16-core host and strict re-audit (2026-11-23; supplemental)
+
+The complete 400-problem CASC-30 FEQ campaign `~/campaign-casc-30-feq-J1-97-20261123` evaluated
+all 400 rows on `tlpnf9701` (Intel Xeon Silver 4108 @ 1.80 GHz, 16 physical cores, 63,763 MB RAM,
+54,198 MB effective memory under `casc`) with eight workers, disabled sharing, `jobs=1`, and
+official 240-second limits (`--casc-times`). It returned **115 raw `Theorem` answers** (28.75% solve rate,
+setting a new CASC-30 FEQ high-water mark, +1 over Nov 7), **62 `GaveUp`**, **222 `Timeout`**, **1 `ResourceOut`**
+(`NUM925+3` hit the 54,198 MB effective memory ceiling at 211.8 s), and **0 `Error`** (all 400 processes
+exited cleanly with code 0).
+
+The bundled strict audit recorded 41 `VerifiedGood`, 3 `VerifiedBad`, 70 `Unknown`, and 1 `Proof Omitted`
+(`GEO559+1`). 69 of the 70 `Unknown` results were missing-`Axioms/` load errors caused by the campaign audit
+environment setting `tptp_root` to `problems/casc-30`. The 3 `VerifiedBad` rejections (`GEO340+1`, `NUM926+2`,
+`PUZ078+1`) failed on the strict syntactic SAT-variable equality check. A full-library strict re-audit with
+`TPTP=/home/hack/TPTP-v10.0.0` and the equality-symmetry fix in commit `77abfb2`
+certified **111 / 114 proofs as `VerifiedGood` (97.4%)**, with **0 `VerifiedBad`**, **3 `Unknown`**
+(`BIO005+1` and `ITP019+5` on non-ground arithmetic formulas, and `LCL894+1` on AC-equivalence search limit),
+and **1 `Proof Omitted`** (`GEO559+1`, proof withheld at 72.6 MB > 32 MiB emission limit).
+
+The producer tree was dirty at commit `cef44237029c7ffe436b640553627c882c000bca`
+(binary SHA-256 `6d1d3b071d14e7fddb75bb57a3c1005a8b55cc9881d154418e4252fd482c34d9`).
+This is a supplemental observation on an unpinned 16-physical-core host with 64 GB RAM. See the
+[full FEQ report](reports/benchmarks/cert-30-feq-2026-11-23.md).
+
 ### Fresh CASC-30 UEQ campaigns (2026-10-20 and 2026-10-21)
 
 Two consecutive full 300-problem runs were evaluated on canonical 8-core hardware (`mtsdev02`):

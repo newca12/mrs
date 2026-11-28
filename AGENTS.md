@@ -526,6 +526,12 @@ The question is whether those division schedules are optimal for 8 cores.
 > candidate are single-run observations, not schedule effects or promotion
 > evidence. See
 > `docs/reports/benchmarks/feq-casc30-explicit-portfolio-2026-11-05.md`.
+> A November 23 CASC-30 FEQ campaign on `tlpnf9701` (`~/campaign-casc-30-feq-J1-97-20261123`)
+> completed all 400 rows and returned 115 raw theorems (setting a new high-water mark, +1 over Nov 7),
+> Its bundled audit recorded 41 `VerifiedGood`, 3 `VerifiedBad`, 70 `Unknown`, and 1 `Proof Omitted`.
+> A full-library strict re-audit with fix `77abfb2` yielded 111 `VerifiedGood`, 3 `Unknown`,
+> 1 `Proof Omitted`, and 0 `VerifiedBad`; the run also had 1 `ResourceOut`. The host had 64 GB RAM
+> (54,198 MB effective memory). See `docs/reports/benchmarks/cert-30-feq-2026-11-23.md`.
 > A November 7–10 CASC-30 all-division campaign saved all 1,101 rows and
 > recorded 365 raw solves; its post-hoc strict audit reports 319 refutations +
 > 43 certified EPS models = 362 results, with 0 `VerifiedBad`. By division it
