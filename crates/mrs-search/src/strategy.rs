@@ -10,10 +10,10 @@
 pub mod named;
 
 /// Per-problem wall ceiling for the condensed-detachment pre-pass.
-const CONDENSED_DETACHMENT_BUDGET_MS: u64 = 1_000;
-/// Process-wide wall ceiling, so concurrent benchmark jobs cannot each pay the
-/// per-problem cap on every input problem.
-const CONDENSED_DETACHMENT_PROCESS_MS: u64 = 5_000;
+const CONDENSED_DETACHMENT_BUDGET_MS: u64 = 3_000;
+/// Process-wide wall ceiling for long-lived processes that handle multiple
+/// problems, so they cannot repeatedly pay a fresh per-problem cap.
+const CONDENSED_DETACHMENT_PROCESS_MS: u64 = 15_000;
 
 fn epr_ground_prepass_enabled(value: Option<&str>) -> bool {
     value != Some("0")
@@ -75,6 +75,10 @@ fn condensed_detachment_env_bound(name: &str, default: u64) -> u64 {
         .and_then(|value| value.trim().parse::<u64>().ok())
         .filter(|value| *value > 0)
         .unwrap_or(default)
+}
+
+fn condensed_detachment_enabled(value: Option<&str>) -> bool {
+    value.is_some_and(|value| value != "0")
 }
 
 use std::borrow::Cow;
@@ -1171,7 +1175,8 @@ pub fn run_schedule_with_candidate_receiver(
         "MRS_CD_PROCESS_MS",
         CONDENSED_DETACHMENT_PROCESS_MS,
     ));
-    if std::env::var("MRS_CONDENSED_DETACHMENT").is_ok_and(|value| value != "0")
+    let cd_enabled = std::env::var("MRS_CONDENSED_DETACHMENT").ok();
+    if condensed_detachment_enabled(cd_enabled.as_deref())
         && condensed_detachment_process_elapsed() < cd_process_ceiling
         && candidate_receiver.is_none()
     {
@@ -2080,6 +2085,13 @@ mod tests {
 
     use mrs_core::clause::{ClauseIdGen, ClauseSource};
     use mrs_core::{Atom, Literal, SymbolTable, Term};
+
+    #[test]
+    fn condensed_detachment_remains_opt_in() {
+        assert!(!condensed_detachment_enabled(None));
+        assert!(!condensed_detachment_enabled(Some("0")));
+        assert!(condensed_detachment_enabled(Some("1")));
+    }
 
     #[test]
     fn default_preprocessing_preserves_and_certifies_bce_paper_example_four() {

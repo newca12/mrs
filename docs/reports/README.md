@@ -24,6 +24,10 @@ the current commit and has been rerun under current controls.
   historical CASC recurrence (28 editions), TPTP v10.0.0 difficulty filtering,
   candidate ranking schema, and read-only Codex SQL queries to generate
   disposable UEQ, FEQ, and FNE campaign lists.
+- [LCL-202 condensed detachment campaign](benchmarks/lcl-202-condensed-detachment-2026-11-27.md):
+  weight-guided given-clause search, generalized shape recognition, and fast
+  subsumption on 202 logic-calculus problems; one dirty-tree run observed two
+  additional certified solves and a 424× wall-time difference on a retained solve.
 
 | Area | Contents |
 |---|---|

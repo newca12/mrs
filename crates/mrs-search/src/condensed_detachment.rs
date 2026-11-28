@@ -1,39 +1,35 @@
 //! Proof-producing search for TPTP's `is_a_theorem` condensed-detachment
 //! encoding.
 //!
-//! The relevant input clauses are theorem units `p(F)`, a detachment clause
-//! `~p(X) | p(Y) | ~p(implies(X,Y))`, and a goal unit `~p(T)`.  Detachment is
-//! not treated as a SAT query: it is replayed as two ordinary binary
-//! resolution inferences against that actual three-literal clause.  The
-//! resulting theorem units are retained and may be reused as either premise
+//! The relevant input clauses are theorem units `p(F)`, detachment rules
+//! (such as `~p(X) | p(Y) | ~p(implies(X,Y))` or `~p(or(not(X),Y)) | ~p(X) | p(Y)`),
+//! and goal units `~p(T)`. Detachment is replayed as two ordinary binary
+//! resolution inferences against the actual three-literal rule clause.
+//! The resulting theorem units are retained and may be reused as either premise
 //! of later detachments. Thus every successful result is an ordinary first-
 //! order resolution DAG rooted in the input clauses.
 //!
-//! This is a bounded, goal-directed closure intended for the compact
-//! `cn_1`/`cn_2`/`cn_3` LCL basis. Formula size, fact count, inference count,
-//! and wall time are capped; failure falls through to the regular schedule.
+//! This is a goal-directed, weight-guided given-clause search with forward
+//! subsumption. Formula size, fact count, inference count, and wall time are
+//! capped; failure falls through to the regular schedule.
 
+use std::cmp::Ordering;
+use std::collections::{BinaryHeap, VecDeque};
 use std::time::{Duration, Instant};
 
 use crate::{HashMap, HashSet, SearchResult};
 
 use mrs_calculus::resolution::{resolve, resolve_selected};
-use mrs_core::clause::{Clause, ClauseIdGen, Literal};
+use mrs_core::clause::{Clause, ClauseId, ClauseIdGen, Literal};
 use mrs_core::formula::Atom;
-use mrs_core::symbol::SymbolTable;
-use mrs_core::term::Term;
+use mrs_core::symbol::{SymbolId, SymbolTable};
+use mrs_core::term::{Term, VarId};
 use mrs_proof::tstp::format_tstp;
 
-pub const MAX_FACTS: usize = 5_000;
-pub const MAX_INFERENCES: u64 = 100_000;
+pub const MAX_FACTS: usize = 20_000;
+pub const MAX_INFERENCES: u64 = 500_000;
 
 /// Why a pre-pass attempt ended without a refutation.
-///
-/// A bounded no-result outcome is inconclusive, not a failure: the ordinary
-/// schedule still runs. The distinction matters for measurement. `Deadline` and
-/// `MaxInferences`/`MaxFacts` mean the closure was *cut off* while still making
-/// progress, so only those distinguish a bound that was too small from a
-/// fragment the closure simply cannot close.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum StopReason {
     #[default]
@@ -73,10 +69,6 @@ impl StopReason {
 }
 
 /// What the pre-pass actually did on one problem.
-///
-/// Without this, a benchmark row cannot distinguish "the pre-pass found
-/// nothing" from "the pre-pass was cut off mid-search", and a null result is
-/// indistinguishable from a pre-pass that never ran.
 #[derive(Debug, Clone, Default)]
 pub struct Telemetry {
     /// The detachment rule clause was found in the input.
@@ -94,12 +86,20 @@ impl Telemetry {
     }
 }
 
-/// The three closure bounds.
-///
-/// They default to the documented production values and are overridable only
-/// so that a measurement can ask whether a bound, rather than the method, is
-/// what stops the closure. Widening them is a diagnostic action: see
-/// `docs/research/condensed-detachment.md`.
+fn stop_attempt(
+    telemetry: &mut Telemetry,
+    started: &Instant,
+    reason: StopReason,
+    facts: usize,
+    inferences: u64,
+) {
+    telemetry.elapsed_ms = started.elapsed().as_millis() as u64;
+    telemetry.facts = facts;
+    telemetry.inferences = inferences;
+    telemetry.stop(reason);
+}
+
+/// The closure bounds.
 #[derive(Debug, Clone, Copy)]
 pub struct Limits {
     pub max_facts: usize,
@@ -115,29 +115,7 @@ impl Default for Limits {
     }
 }
 
-fn collect_subterms(term: &Term, output: &mut HashSet<Term>) {
-    if !output.insert(term.clone()) {
-        return;
-    }
-    if let Term::App(_, args) = term {
-        for arg in args {
-            collect_subterms(arg, output);
-        }
-    }
-}
-
-fn goal_relevant(term: &Term, target_subterms: &HashSet<Term>) -> bool {
-    let mut candidates = HashSet::default();
-    collect_subterms(term, &mut candidates);
-    candidates.iter().any(|candidate| {
-        !matches!(candidate, Term::Var(_))
-            && target_subterms
-                .iter()
-                .any(|target| mrs_unify::unify(candidate, target).is_ok())
-    })
-}
-
-fn theorem_literal(clause: &Clause) -> Option<(&Literal, mrs_core::symbol::SymbolId, &Term)> {
+fn theorem_literal(clause: &Clause) -> Option<(&Literal, SymbolId, &Term)> {
     if clause.literals.len() != 1 {
         return None;
     }
@@ -151,64 +129,38 @@ fn theorem_literal(clause: &Clause) -> Option<(&Literal, mrs_core::symbol::Symbo
     Some((lit, *predicate, formula))
 }
 
-fn formula_of(clause: &Clause, predicate: mrs_core::symbol::SymbolId) -> Option<&Term> {
-    let (literal, found_predicate, formula) = theorem_literal(clause)?;
-    (literal.positive && found_predicate == predicate).then_some(formula)
-}
-
-#[derive(Clone, Copy)]
-struct DetachmentShape {
-    predicate: mrs_core::symbol::SymbolId,
-    implication_literal: usize,
-}
-
-fn detachment_rule(clause: &Clause) -> Option<DetachmentShape> {
-    if clause.literals.len() != 3 {
-        return None;
-    }
-    for positive in clause.literals.iter().filter(|lit| lit.positive) {
-        let Atom::Pred(predicate, positive_args) = &positive.atom else {
-            continue;
-        };
-        let [consequent] = positive_args.as_slice() else {
-            continue;
-        };
-        let negatives: Vec<_> = clause
-            .literals
-            .iter()
-            .enumerate()
-            .filter(|(_, lit)| !lit.positive)
-            .filter_map(|(index, lit)| match &lit.atom {
-                Atom::Pred(p, args) if p == predicate && args.len() == 1 => Some((index, &args[0])),
-                _ => None,
-            })
-            .collect();
-        if negatives.len() != 2 {
-            continue;
-        }
-        for (index, (implication_index, implication_literal)) in negatives.iter().enumerate() {
-            let Term::App(_, args) = implication_literal else {
-                continue;
-            };
-            let [antecedent, implication_consequent] = args.as_slice() else {
-                continue;
-            };
-            let (_, antecedent_literal) = negatives[1 - index];
-            if antecedent_literal == antecedent && consequent == implication_consequent {
-                return Some(DetachmentShape {
-                    predicate: *predicate,
-                    implication_literal: *implication_index,
-                });
-            }
-        }
-    }
-    None
-}
-
 fn term_nodes(term: &Term) -> usize {
     match term {
         Term::Var(_) => 1,
         Term::App(_, args) => 1 + args.iter().map(term_nodes).sum::<usize>(),
+    }
+}
+
+fn max_var_term(term: &Term) -> Option<VarId> {
+    match term {
+        Term::Var(v) => v.checked_add(1),
+        Term::App(_, args) => {
+            let mut max_var = 0;
+            for arg in args {
+                max_var = max_var.max(max_var_term(arg)?);
+            }
+            Some(max_var)
+        }
+    }
+}
+
+fn rename_term(term: &Term, offset: VarId) -> Option<Term> {
+    if offset == 0 {
+        return Some(term.clone());
+    }
+    match term {
+        Term::Var(v) => Some(Term::Var(v.checked_add(offset)?)),
+        Term::App(f, args) => Some(Term::App(
+            *f,
+            args.iter()
+                .map(|arg| rename_term(arg, offset))
+                .collect::<Option<Vec<_>>>()?,
+        )),
     }
 }
 
@@ -242,41 +194,363 @@ fn fact_key(clause: &Clause) -> Option<String> {
     Some(key)
 }
 
-fn proof_ancestors(
-    roots: &[Clause],
-    provenance: &[Clause],
-    clauses: &[Clause],
-) -> Option<Vec<Clause>> {
-    let mut by_id: HashMap<_, _> = provenance
-        .iter()
-        .chain(clauses)
-        .map(|clause| (clause.id, clause))
-        .collect();
-    for root in roots {
-        by_id.insert(root.id, root);
-    }
-    let mut pending = roots.iter().map(|clause| clause.id).collect::<Vec<_>>();
-    let mut seen = HashSet::default();
-    let mut proof = Vec::new();
-    while let Some(id) = pending.pop() {
-        if !seen.insert(id) {
+#[derive(Clone, Copy, Debug)]
+#[allow(dead_code)]
+struct DetachmentShape {
+    rule_index: usize,
+    implication_literal: usize,
+    antecedent_literal: usize,
+    conclusion_literal: usize,
+    implication_predicate: SymbolId,
+    antecedent_predicate: SymbolId,
+    conclusion_predicate: SymbolId,
+    implication_functor: SymbolId,
+    /// When true, implication is encoded as `or(not(A), B)`.
+    is_negated_disjunction: bool,
+    /// When true, antecedent is the second operand of the binary connective.
+    flipped_operands: bool,
+}
+
+fn find_detachment_rule(clauses: &[Clause], deadline: Instant) -> Option<DetachmentShape> {
+    for (rule_index, clause) in clauses.iter().enumerate() {
+        if Instant::now() >= deadline {
+            return None;
+        }
+        if clause.literals.len() != 3 {
             continue;
         }
-        let clause = by_id.get(&id)?.to_owned();
-        if let mrs_core::clause::ClauseSource::Inference { parents, .. } = &clause.source {
-            pending.extend(parents.iter().copied());
+        let pos_lits: Vec<(usize, &Literal)> = clause
+            .literals
+            .iter()
+            .enumerate()
+            .filter(|(_, lit)| lit.positive)
+            .collect();
+        let neg_lits: Vec<(usize, &Literal)> = clause
+            .literals
+            .iter()
+            .enumerate()
+            .filter(|(_, lit)| !lit.positive)
+            .collect();
+        if pos_lits.len() != 1 || neg_lits.len() != 2 {
+            continue;
         }
-        proof.push(clause.clone());
+        let (pos_idx, pos_lit) = pos_lits[0];
+        let Atom::Pred(pos_pred, pos_args) = &pos_lit.atom else {
+            continue;
+        };
+        if pos_args.len() != 1 {
+            continue;
+        }
+        let conseq_term = &pos_args[0];
+
+        let (n0_idx, n0_lit) = neg_lits[0];
+        let (n1_idx, n1_lit) = neg_lits[1];
+        let (Atom::Pred(p0, a0), Atom::Pred(p1, a1)) = (&n0_lit.atom, &n1_lit.atom) else {
+            continue;
+        };
+        if a0.len() != 1 || a1.len() != 1 {
+            continue;
+        }
+
+        // Try candidate 1: n0 is implication, n1 is antecedent
+        if let Some(shape) = check_implication_match(
+            rule_index,
+            n0_idx,
+            n1_idx,
+            pos_idx,
+            *p0,
+            *p1,
+            *pos_pred,
+            &a0[0],
+            &a1[0],
+            conseq_term,
+        ) {
+            return Some(shape);
+        }
+
+        // Try candidate 2: n1 is implication, n0 is antecedent
+        if let Some(shape) = check_implication_match(
+            rule_index,
+            n1_idx,
+            n0_idx,
+            pos_idx,
+            *p1,
+            *p0,
+            *pos_pred,
+            &a1[0],
+            &a0[0],
+            conseq_term,
+        ) {
+            return Some(shape);
+        }
     }
-    Some(proof)
+    None
+}
+
+#[allow(clippy::too_many_arguments)]
+fn check_implication_match(
+    rule_index: usize,
+    imp_lit_idx: usize,
+    ant_lit_idx: usize,
+    conseq_lit_idx: usize,
+    imp_pred: SymbolId,
+    ant_pred: SymbolId,
+    conseq_pred: SymbolId,
+    imp_term: &Term,
+    ant_term: &Term,
+    conseq_term: &Term,
+) -> Option<DetachmentShape> {
+    let Term::App(functor, args) = imp_term else {
+        return None;
+    };
+    if args.len() != 2 {
+        return None;
+    }
+
+    // Direct: [ant, conseq]
+    if &args[0] == ant_term && &args[1] == conseq_term {
+        return Some(DetachmentShape {
+            rule_index,
+            implication_literal: imp_lit_idx,
+            antecedent_literal: ant_lit_idx,
+            conclusion_literal: conseq_lit_idx,
+            implication_predicate: imp_pred,
+            antecedent_predicate: ant_pred,
+            conclusion_predicate: conseq_pred,
+            implication_functor: *functor,
+            is_negated_disjunction: false,
+            flipped_operands: false,
+        });
+    }
+
+    // Direct flipped: [conseq, ant]
+    if &args[1] == ant_term && &args[0] == conseq_term {
+        return Some(DetachmentShape {
+            rule_index,
+            implication_literal: imp_lit_idx,
+            antecedent_literal: ant_lit_idx,
+            conclusion_literal: conseq_lit_idx,
+            implication_predicate: imp_pred,
+            antecedent_predicate: ant_pred,
+            conclusion_predicate: conseq_pred,
+            implication_functor: *functor,
+            is_negated_disjunction: false,
+            flipped_operands: true,
+        });
+    }
+
+    // Negated disjunction: [not(ant), conseq]
+    if let Term::App(_, not_args) = &args[0]
+        && not_args.len() == 1
+        && &not_args[0] == ant_term
+        && &args[1] == conseq_term
+    {
+        return Some(DetachmentShape {
+            rule_index,
+            implication_literal: imp_lit_idx,
+            antecedent_literal: ant_lit_idx,
+            conclusion_literal: conseq_lit_idx,
+            implication_predicate: imp_pred,
+            antecedent_predicate: ant_pred,
+            conclusion_predicate: conseq_pred,
+            implication_functor: *functor,
+            is_negated_disjunction: true,
+            flipped_operands: false,
+        });
+    }
+
+    // Negated disjunction flipped: [conseq, not(ant)]
+    if let Term::App(_, not_args) = &args[1]
+        && not_args.len() == 1
+        && &not_args[0] == ant_term
+        && &args[0] == conseq_term
+    {
+        return Some(DetachmentShape {
+            rule_index,
+            implication_literal: imp_lit_idx,
+            antecedent_literal: ant_lit_idx,
+            conclusion_literal: conseq_lit_idx,
+            implication_predicate: imp_pred,
+            antecedent_predicate: ant_pred,
+            conclusion_predicate: conseq_pred,
+            implication_functor: *functor,
+            is_negated_disjunction: true,
+            flipped_operands: true,
+        });
+    }
+
+    None
+}
+
+fn extract_implication<'a>(
+    term: &'a Term,
+    shape: &DetachmentShape,
+) -> Option<(&'a Term, &'a Term)> {
+    let Term::App(f, args) = term else {
+        return None;
+    };
+    if *f != shape.implication_functor || args.len() != 2 {
+        return None;
+    }
+    if shape.is_negated_disjunction {
+        if shape.flipped_operands {
+            let Term::App(_, not_args) = &args[1] else {
+                return None;
+            };
+            if not_args.len() != 1 {
+                return None;
+            }
+            Some((&not_args[0], &args[0]))
+        } else {
+            let Term::App(_, not_args) = &args[0] else {
+                return None;
+            };
+            if not_args.len() != 1 {
+                return None;
+            }
+            Some((&not_args[0], &args[1]))
+        }
+    } else if shape.flipped_operands {
+        Some((&args[1], &args[0]))
+    } else {
+        Some((&args[0], &args[1]))
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+struct ActiveSubsumeEntry {
+    index: usize,
+    weight: usize,
+}
+
+#[derive(Clone, Copy, Debug)]
+#[allow(dead_code)]
+struct InclusionShape {
+    rule_index: usize,
+    sub_predicate: SymbolId,
+    super_predicate: SymbolId,
+    sub_literal: usize,
+}
+
+fn find_inclusion_rules(
+    clauses: &[Clause],
+    target_super: SymbolId,
+    deadline: Instant,
+) -> Option<Vec<InclusionShape>> {
+    let mut inclusions = Vec::new();
+    for (idx, clause) in clauses.iter().enumerate() {
+        if Instant::now() >= deadline {
+            return None;
+        }
+        if clause.literals.len() != 2 {
+            continue;
+        }
+        let pos_lits: Vec<(usize, &Literal)> = clause
+            .literals
+            .iter()
+            .enumerate()
+            .filter(|(_, lit)| lit.positive)
+            .collect();
+        let neg_lits: Vec<(usize, &Literal)> = clause
+            .literals
+            .iter()
+            .enumerate()
+            .filter(|(_, lit)| !lit.positive)
+            .collect();
+        if pos_lits.len() != 1 || neg_lits.len() != 1 {
+            continue;
+        }
+        let (_pos_idx, pos_lit) = pos_lits[0];
+        let (neg_idx, neg_lit) = neg_lits[0];
+        let (Atom::Pred(pos_pred, pos_args), Atom::Pred(neg_pred, neg_args)) =
+            (&pos_lit.atom, &neg_lit.atom)
+        else {
+            continue;
+        };
+        if *pos_pred == target_super
+            && pos_args.len() == 1
+            && neg_args.len() == 1
+            && pos_args[0] == neg_args[0]
+            && matches!(&pos_args[0], Term::Var(_))
+        {
+            inclusions.push(InclusionShape {
+                rule_index: idx,
+                sub_predicate: *neg_pred,
+                super_predicate: *pos_pred,
+                sub_literal: neg_idx,
+            });
+        }
+    }
+    Some(inclusions)
+}
+
+fn collect_proof_dag(root: &Clause, by_id: &HashMap<ClauseId, Clause>) -> Option<Vec<Clause>> {
+    let mut result = Vec::new();
+    let mut visited = HashSet::default();
+    let mut visiting = HashSet::default();
+    let mut pending = vec![(root.id, false)];
+    while let Some((id, exiting)) = pending.pop() {
+        if exiting {
+            if !visiting.remove(&id) {
+                return None;
+            }
+            if visited.insert(id) {
+                result.push(by_id.get(&id)?.clone());
+            }
+            continue;
+        }
+        if visited.contains(&id) {
+            continue;
+        }
+        if !visiting.insert(id) {
+            return None;
+        }
+        let clause = by_id.get(&id)?;
+        pending.push((id, true));
+        match &clause.source {
+            mrs_core::clause::ClauseSource::Inference { parents, .. }
+            | mrs_core::clause::ClauseSource::Introduced { parents, .. } => {
+                for &parent in parents.iter().rev() {
+                    pending.push((parent, false));
+                }
+            }
+            mrs_core::clause::ClauseSource::Input { .. } => {}
+        }
+    }
+    Some(result)
+}
+
+struct QueuedFact {
+    clause: Clause,
+    formula: Term,
+    weight: usize,
+    age: usize,
+    predicate: SymbolId,
+}
+
+#[derive(Eq, PartialEq)]
+struct WeightOrder {
+    weight: usize,
+    age: usize,
+    index: usize,
+}
+
+impl Ord for WeightOrder {
+    fn cmp(&self, other: &Self) -> Ordering {
+        other
+            .weight
+            .cmp(&self.weight)
+            .then_with(|| other.age.cmp(&self.age))
+    }
+}
+
+impl PartialOrd for WeightOrder {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
 }
 
 /// Attempts a bounded, proof-producing condensed-detachment closure.
-///
-/// The function only accepts the exact clause shape above, which is the
-/// clausification of the `<=` rule used by the target TPTP problems. All
-/// derivations use the ordinary `resolution` inference implemented by the
-/// calculus; no result from a propositional decision procedure is trusted.
 pub fn try_refutation(
     clauses: &[Clause],
     provenance: &[Clause],
@@ -297,245 +571,788 @@ pub fn try_refutation(
         return None;
     }
     let deadline = Instant::now().checked_add(budget)?;
-    let Some((rule_index, shape)) = clauses
-        .iter()
-        .enumerate()
-        .find_map(|(index, clause)| detachment_rule(clause).map(|shape| (index, shape)))
-    else {
-        finish(telemetry);
-        telemetry.stop(StopReason::NoFragment);
+
+    let Some(shape) = find_detachment_rule(clauses, deadline) else {
+        let reason = if Instant::now() >= deadline {
+            StopReason::Deadline
+        } else {
+            StopReason::NoFragment
+        };
+        stop_attempt(telemetry, &started, reason, 0, 0);
         return None;
     };
     telemetry.shape_matched = true;
-    let predicate = shape.predicate;
-    let rule = &clauses[rule_index];
+    let rule = &clauses[shape.rule_index];
 
-    let mut theorem_facts = Vec::new();
-    let mut goal_units = Vec::new();
-    let mut target_subterms = HashSet::default();
-    let mut seen = HashSet::default();
-    let mut max_goal_nodes = 0;
-    for (clause_index, clause) in clauses.iter().enumerate() {
-        if Instant::now() >= deadline {
-            finish(telemetry);
-            telemetry.stop(StopReason::Deadline);
-            return None;
-        }
-        if clause_index == rule_index {
-            continue;
-        }
-        if let Some((literal, p, formula)) = theorem_literal(clause)
-            && p == predicate
-        {
-            if literal.positive {
-                if seen.insert(fact_key(clause)?) {
-                    if theorem_facts.len() >= limits.max_facts {
-                        finish(telemetry);
-                        telemetry.stop(StopReason::MaxFacts);
-                        return None;
-                    }
-                    theorem_facts.push(clause.clone());
-                }
-            } else {
-                if goal_units.len() >= limits.max_facts {
-                    finish(telemetry);
-                    telemetry.stop(StopReason::MaxFacts);
-                    return None;
-                }
-                max_goal_nodes = max_goal_nodes.max(term_nodes(formula));
-                collect_subterms(formula, &mut target_subterms);
-                goal_units.push(clause.clone());
-            }
-        }
+    if limits.max_facts == 0 {
+        stop_attempt(telemetry, &started, StopReason::MaxFacts, 0, 0);
+        return None;
     }
-    if theorem_facts.is_empty() || goal_units.is_empty() {
-        finish(telemetry);
-        telemetry.stop(StopReason::NoGoals);
+    if limits.max_inferences == 0 {
+        stop_attempt(telemetry, &started, StopReason::MaxInferences, 0, 0);
         return None;
     }
 
-    // A lemma may be larger than the target, but unbounded closure is
-    // infinite. The small margin permits common detachment intermediates
-    // without turning the pre-pass into unrestricted term generation.
-    let max_formula_nodes = max_goal_nodes.saturating_mul(2).saturating_add(16);
-    let mut proof_roots = Vec::with_capacity(theorem_facts.len() + goal_units.len() + 1);
-    proof_roots.push(rule.clone());
-    proof_roots.extend(theorem_facts.iter().cloned());
-    proof_roots.extend(goal_units.iter().cloned());
-    let mut proof = proof_ancestors(&proof_roots, provenance, clauses)?;
-    let mut fact_head = 0;
+    let mut by_id: HashMap<ClauseId, Clause> = HashMap::default();
+    for clause in provenance.iter().chain(clauses) {
+        if Instant::now() >= deadline {
+            stop_attempt(telemetry, &started, StopReason::Deadline, 0, 0);
+            return None;
+        }
+        by_id.insert(clause.id, clause.clone());
+    }
+
+    let Some(inclusion_rules) = find_inclusion_rules(clauses, shape.conclusion_predicate, deadline)
+    else {
+        stop_attempt(telemetry, &started, StopReason::Deadline, 0, 0);
+        return None;
+    };
+
+    let mut goal_units = Vec::new();
+    let mut max_goal_nodes = 0;
+    for (idx, clause) in clauses.iter().enumerate() {
+        if Instant::now() >= deadline {
+            stop_attempt(telemetry, &started, StopReason::Deadline, 0, 0);
+            return None;
+        }
+        if idx == shape.rule_index {
+            continue;
+        }
+        if let Some((lit, p, formula)) = theorem_literal(clause)
+            && !lit.positive
+            && p == shape.conclusion_predicate
+        {
+            if goal_units.len() >= limits.max_facts {
+                stop_attempt(
+                    telemetry,
+                    &started,
+                    StopReason::MaxFacts,
+                    goal_units.len(),
+                    0,
+                );
+                return None;
+            }
+            max_goal_nodes = max_goal_nodes.max(term_nodes(formula));
+            goal_units.push(clause.clone());
+        }
+    }
+
+    let mut initial_facts = Vec::new();
+    let mut initial_fact_keys = HashSet::default();
     let mut inferences = 0;
-    // Set when the closure is abandoned with derivable detachments still
-    // outstanding, so the final report distinguishes a cut-off closure from one
-    // that genuinely ran out of detachments to make.
+    for (idx, clause) in clauses.iter().enumerate() {
+        if Instant::now() >= deadline {
+            stop_attempt(
+                telemetry,
+                &started,
+                StopReason::Deadline,
+                initial_facts.len(),
+                inferences,
+            );
+            return None;
+        }
+        if idx == shape.rule_index {
+            continue;
+        }
+        if let Some((lit, p, _)) = theorem_literal(clause) {
+            if lit.positive
+                && (p == shape.conclusion_predicate
+                    || p == shape.antecedent_predicate
+                    || p == shape.implication_predicate)
+                && let Some(key) = fact_key(clause)
+                && initial_fact_keys.insert(key)
+            {
+                if initial_facts.len() >= limits.max_facts {
+                    stop_attempt(
+                        telemetry,
+                        &started,
+                        StopReason::MaxFacts,
+                        initial_facts.len(),
+                        inferences,
+                    );
+                    return None;
+                }
+                initial_facts.push(clause.clone());
+            }
+            if lit.positive {
+                // Check if an inclusion rule applies
+                for inc in &inclusion_rules {
+                    if Instant::now() >= deadline {
+                        stop_attempt(
+                            telemetry,
+                            &started,
+                            StopReason::Deadline,
+                            initial_facts.len(),
+                            inferences,
+                        );
+                        return None;
+                    }
+                    if p == inc.sub_predicate {
+                        let lifted_list = resolve_selected(
+                            &clauses[inc.rule_index],
+                            clause,
+                            id_gen,
+                            Some(&[inc.sub_literal]),
+                            Some(&[0]),
+                            &HashSet::default(),
+                        );
+                        for lifted in lifted_list {
+                            if Instant::now() >= deadline {
+                                stop_attempt(
+                                    telemetry,
+                                    &started,
+                                    StopReason::Deadline,
+                                    initial_facts.len(),
+                                    inferences,
+                                );
+                                return None;
+                            }
+                            inferences += 1;
+                            if inferences > limits.max_inferences {
+                                stop_attempt(
+                                    telemetry,
+                                    &started,
+                                    StopReason::MaxInferences,
+                                    initial_facts.len(),
+                                    inferences,
+                                );
+                                return None;
+                            }
+                            if let Some(key) = fact_key(&lifted)
+                                && initial_fact_keys.insert(key)
+                            {
+                                if initial_facts.len() >= limits.max_facts {
+                                    stop_attempt(
+                                        telemetry,
+                                        &started,
+                                        StopReason::MaxFacts,
+                                        initial_facts.len(),
+                                        inferences,
+                                    );
+                                    return None;
+                                }
+                                by_id.insert(lifted.id, lifted.clone());
+                                initial_facts.push(lifted);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if initial_facts.is_empty() || goal_units.is_empty() {
+        stop_attempt(
+            telemetry,
+            &started,
+            StopReason::NoGoals,
+            initial_facts.len(),
+            inferences,
+        );
+        return None;
+    }
+
+    let mut max_axiom_nodes = 0;
+    for fact in &initial_facts {
+        if Instant::now() >= deadline {
+            stop_attempt(
+                telemetry,
+                &started,
+                StopReason::Deadline,
+                initial_facts.len(),
+                inferences,
+            );
+            return None;
+        }
+        if let Some((_, _, formula)) = theorem_literal(fact) {
+            max_axiom_nodes = max_axiom_nodes.max(term_nodes(formula));
+        }
+    }
+    let max_formula_nodes = std::env::var("MRS_CD_MAX_WEIGHT")
+        .ok()
+        .and_then(|v| v.trim().parse::<usize>().ok())
+        .filter(|weight| *weight > 0)
+        .unwrap_or_else(|| {
+            max_axiom_nodes
+                .max(max_goal_nodes)
+                .saturating_add(18)
+                .max(36)
+        });
+
+    let mut all_facts: Vec<QueuedFact> = Vec::new();
+    let mut passive_weight: BinaryHeap<WeightOrder> = BinaryHeap::new();
+    let mut passive_age: VecDeque<usize> = VecDeque::new();
+    let mut seen: HashSet<String> = HashSet::default();
+    let mut fact_counter = 0;
+
+    for fact in initial_facts {
+        if Instant::now() >= deadline {
+            stop_attempt(
+                telemetry,
+                &started,
+                StopReason::Deadline,
+                all_facts.len(),
+                inferences,
+            );
+            return None;
+        }
+        let Some((lit, p, formula)) = theorem_literal(&fact) else {
+            continue;
+        };
+        if !lit.positive {
+            continue;
+        }
+        let Some(key) = fact_key(&fact) else {
+            continue;
+        };
+        if !seen.insert(key) {
+            continue;
+        }
+        let weight = term_nodes(formula);
+        let formula_cloned = formula.clone();
+        let idx = all_facts.len();
+        let queued = QueuedFact {
+            clause: fact,
+            formula: formula_cloned,
+            weight,
+            age: fact_counter,
+            predicate: p,
+        };
+        fact_counter += 1;
+        passive_weight.push(WeightOrder {
+            weight,
+            age: queued.age,
+            index: idx,
+        });
+        passive_age.push_back(idx);
+        all_facts.push(queued);
+    }
+
+    // Check refutations against initial facts directly
+    for fact in &all_facts {
+        for goal in &goal_units {
+            if Instant::now() >= deadline {
+                stop_attempt(
+                    telemetry,
+                    &started,
+                    StopReason::Deadline,
+                    all_facts.len(),
+                    inferences,
+                );
+                return None;
+            }
+            for empty in resolve(&fact.clause, goal, id_gen) {
+                inferences += 1;
+                if inferences > limits.max_inferences {
+                    stop_attempt(
+                        telemetry,
+                        &started,
+                        StopReason::MaxInferences,
+                        all_facts.len(),
+                        inferences,
+                    );
+                    return None;
+                }
+                if empty.is_empty() {
+                    by_id.insert(empty.id, empty.clone());
+                    let proof = collect_proof_dag(&empty, &by_id)?;
+                    let tstp = format_tstp(&proof, symbols);
+                    if Instant::now() >= deadline {
+                        stop_attempt(
+                            telemetry,
+                            &started,
+                            StopReason::Deadline,
+                            all_facts.len(),
+                            inferences,
+                        );
+                        return None;
+                    }
+                    if !tstp.is_empty() {
+                        stop_attempt(
+                            telemetry,
+                            &started,
+                            StopReason::Refutation,
+                            all_facts.len(),
+                            inferences,
+                        );
+                        return Some(SearchResult::Refutation(empty.id, tstp));
+                    }
+                    stop_attempt(
+                        telemetry,
+                        &started,
+                        StopReason::EmptyTstp,
+                        all_facts.len(),
+                        inferences,
+                    );
+                    return None;
+                }
+            }
+        }
+    }
+
+    let mut active_indices: Vec<usize> = Vec::new();
+    let mut active_major: Vec<usize> = Vec::new();
+    let mut active_subsume_by_sym: HashMap<SymbolId, Vec<ActiveSubsumeEntry>> = HashMap::default();
+    let mut active_subsume_vars: Vec<ActiveSubsumeEntry> = Vec::new();
+    let mut active_minors_by_sym: HashMap<SymbolId, Vec<usize>> = HashMap::default();
+    let mut active_minors_var: Vec<usize> = Vec::new();
+    let mut active_majors_by_ant_sym: HashMap<SymbolId, Vec<usize>> = HashMap::default();
+    let mut active_majors_ant_var: Vec<usize> = Vec::new();
+    let mut is_active: Vec<bool> = vec![false; all_facts.len()];
     let mut cut_off = false;
-    while fact_head < theorem_facts.len() {
+    let mut iteration = 0;
+
+    while active_indices.len() < limits.max_facts {
         if Instant::now() >= deadline {
             cut_off = true;
             break;
         }
-        let current = theorem_facts[fact_head].clone();
-        fact_head += 1;
 
-        // Check the current derived unit against every negated goal. This also
-        // handles universally quantified conjectures through resolution's MGU.
-        for goal in &goal_units {
-            for empty in resolve(&current, goal, id_gen) {
-                if Instant::now() >= deadline {
-                    finish(telemetry);
-                    telemetry.facts = theorem_facts.len();
-                    telemetry.inferences = inferences;
-                    telemetry.stop(StopReason::Deadline);
-                    return None;
-                }
-                if empty.is_empty() {
-                    proof.push(empty.clone());
-                    let tstp = format_tstp(&proof, symbols);
-                    telemetry.facts = theorem_facts.len();
-                    telemetry.inferences = inferences;
-                    if !tstp.is_empty() {
-                        telemetry.stop(StopReason::Refutation);
-                        finish(telemetry);
-                        return Some(SearchResult::Refutation(empty.id, tstp));
-                    }
-                    finish(telemetry);
-                    telemetry.stop(StopReason::EmptyTstp);
-                    return None;
+        let pick_by_age = (iteration % 5) == 0;
+        iteration += 1;
+
+        let given_idx = if pick_by_age {
+            let mut chosen = None;
+            while let Some(idx) = passive_age.pop_front() {
+                if !is_active[idx] {
+                    chosen = Some(idx);
+                    break;
                 }
             }
-        }
+            if chosen.is_none() {
+                while let Some(order) = passive_weight.pop() {
+                    if !is_active[order.index] {
+                        chosen = Some(order.index);
+                        break;
+                    }
+                }
+            }
+            chosen
+        } else {
+            let mut chosen = None;
+            while let Some(order) = passive_weight.pop() {
+                if !is_active[order.index] {
+                    chosen = Some(order.index);
+                    break;
+                }
+            }
+            if chosen.is_none() {
+                while let Some(idx) = passive_age.pop_front() {
+                    if !is_active[idx] {
+                        chosen = Some(idx);
+                        break;
+                    }
+                }
+            }
+            chosen
+        };
 
-        // Use the new theorem once as the antecedent and once as the
-        // implication. The second resolution is the actual detach step.
-        let snapshot = theorem_facts.len();
-        for other_index in 0..snapshot {
+        let Some(given_idx) = given_idx else {
+            // Passive queues exhausted
+            break;
+        };
+
+        is_active[given_idx] = true;
+        let given = &all_facts[given_idx];
+
+        // Check if given clause refutes any goal
+        for goal in &goal_units {
             if Instant::now() >= deadline {
                 cut_off = true;
                 break;
             }
-            let other = theorem_facts[other_index].clone();
-            for (antecedent_fact, implication_fact) in [(&current, &other), (&other, &current)] {
-                let Some(implication_formula) = formula_of(implication_fact, predicate) else {
+            for empty in resolve(&given.clause, goal, id_gen) {
+                inferences += 1;
+                if inferences > limits.max_inferences {
+                    stop_attempt(
+                        telemetry,
+                        &started,
+                        StopReason::MaxInferences,
+                        all_facts.len(),
+                        inferences,
+                    );
+                    return None;
+                }
+                if empty.is_empty() {
+                    by_id.insert(empty.id, empty.clone());
+                    let proof = collect_proof_dag(&empty, &by_id)?;
+                    let tstp = format_tstp(&proof, symbols);
+                    if Instant::now() >= deadline {
+                        stop_attempt(
+                            telemetry,
+                            &started,
+                            StopReason::Deadline,
+                            all_facts.len(),
+                            inferences,
+                        );
+                        return None;
+                    }
+                    if !tstp.is_empty() {
+                        stop_attempt(
+                            telemetry,
+                            &started,
+                            StopReason::Refutation,
+                            all_facts.len(),
+                            inferences,
+                        );
+                        return Some(SearchResult::Refutation(empty.id, tstp));
+                    }
+                    stop_attempt(
+                        telemetry,
+                        &started,
+                        StopReason::EmptyTstp,
+                        all_facts.len(),
+                        inferences,
+                    );
+                    return None;
+                }
+            }
+        }
+        if cut_off {
+            break;
+        }
+
+        let given_is_implication = given.predicate == shape.implication_predicate
+            && extract_implication(&given.formula, &shape).is_some();
+        let given_is_antecedent = given.predicate == shape.antecedent_predicate;
+        let top_sym = match &given.formula {
+            Term::App(s, _) => Some(*s),
+            Term::Var(_) => None,
+        };
+
+        let mut pairs = Vec::new();
+        if given_is_implication && let Some(imp) = extract_implication(&given.formula, &shape) {
+            if let Term::App(ant_s, _) = imp.0 {
+                if let Some(minors) = active_minors_by_sym.get(ant_s) {
+                    for &min_idx in minors {
+                        pairs.push((given_idx, min_idx));
+                    }
+                }
+                for &min_idx in &active_minors_var {
+                    pairs.push((given_idx, min_idx));
+                }
+            } else {
+                for &min_idx in &active_indices {
+                    if all_facts[min_idx].predicate == shape.antecedent_predicate {
+                        pairs.push((given_idx, min_idx));
+                    }
+                }
+            }
+            if given_is_antecedent {
+                pairs.push((given_idx, given_idx));
+            }
+        }
+        if given_is_antecedent {
+            if let Some(s) = top_sym {
+                if let Some(majors) = active_majors_by_ant_sym.get(&s) {
+                    for &maj_idx in majors {
+                        if maj_idx != given_idx {
+                            pairs.push((maj_idx, given_idx));
+                        }
+                    }
+                }
+            } else {
+                for &maj_idx in &active_major {
+                    if maj_idx != given_idx {
+                        pairs.push((maj_idx, given_idx));
+                    }
+                }
+            }
+            for &maj_idx in &active_majors_ant_var {
+                if maj_idx != given_idx {
+                    pairs.push((maj_idx, given_idx));
+                }
+            }
+        }
+
+        active_indices.push(given_idx);
+        if given_is_implication {
+            active_major.push(given_idx);
+            if let Some(imp) = extract_implication(&given.formula, &shape) {
+                if let Term::App(ant_s, _) = imp.0 {
+                    active_majors_by_ant_sym
+                        .entry(*ant_s)
+                        .or_default()
+                        .push(given_idx);
+                } else {
+                    active_majors_ant_var.push(given_idx);
+                }
+            }
+        }
+        if given_is_antecedent {
+            if let Some(s) = top_sym {
+                active_minors_by_sym.entry(s).or_default().push(given_idx);
+            } else {
+                active_minors_var.push(given_idx);
+            }
+        }
+        if let Some(s) = top_sym {
+            let list = active_subsume_by_sym.entry(s).or_default();
+            let pos = list.partition_point(|entry| entry.weight <= given.weight);
+            list.insert(
+                pos,
+                ActiveSubsumeEntry {
+                    index: given_idx,
+                    weight: given.weight,
+                },
+            );
+        } else {
+            let pos = active_subsume_vars.partition_point(|entry| entry.weight <= given.weight);
+            active_subsume_vars.insert(
+                pos,
+                ActiveSubsumeEntry {
+                    index: given_idx,
+                    weight: given.weight,
+                },
+            );
+        }
+
+        for (maj_idx, min_idx) in pairs {
+            if Instant::now() >= deadline {
+                cut_off = true;
+                break;
+            }
+            let major_clause = all_facts[maj_idx].clause.clone();
+            let minor_clause = all_facts[min_idx].clause.clone();
+            let imp_antecedent = {
+                let Some(imp) = extract_implication(&all_facts[maj_idx].formula, &shape) else {
                     continue;
                 };
-                let Term::App(_, implication_args) = implication_formula else {
+                imp.0.clone()
+            };
+
+            // Fast Robinson unification filter:
+            let incompatible = max_var_term(&all_facts[maj_idx].formula)
+                .and_then(|offset| rename_term(&all_facts[min_idx].formula, offset))
+                .is_some_and(|minor| mrs_unify::unify(&imp_antecedent, &minor).is_err());
+            if incompatible {
+                continue;
+            }
+
+            for open in resolve_selected(
+                rule,
+                &major_clause,
+                id_gen,
+                Some(&[shape.implication_literal]),
+                Some(&[0]),
+                &HashSet::default(),
+            ) {
+                if Instant::now() >= deadline {
+                    stop_attempt(
+                        telemetry,
+                        &started,
+                        StopReason::Deadline,
+                        all_facts.len(),
+                        inferences,
+                    );
+                    return None;
+                }
+                inferences += 1;
+                if inferences > limits.max_inferences {
+                    stop_attempt(
+                        telemetry,
+                        &started,
+                        StopReason::MaxInferences,
+                        all_facts.len(),
+                        inferences,
+                    );
+                    return None;
+                }
+                let Some(open_ant) = open.literals.iter().position(|l| !l.positive) else {
                     continue;
                 };
-                let [_antecedent, _consequent] = implication_args.as_slice() else {
-                    continue;
-                };
-                // First resolve the implication fact against the negative
-                // implication literal of the encoded rule, leaving
-                // `~p(X) | p(Y)`. Resolve that clause against p(X).
-                for open in resolve_selected(
-                    rule,
-                    implication_fact,
+                for derived in resolve_selected(
+                    &open,
+                    &minor_clause,
                     id_gen,
-                    Some(&[shape.implication_literal]),
+                    Some(&[open_ant]),
                     Some(&[0]),
                     &HashSet::default(),
                 ) {
                     if Instant::now() >= deadline {
-                        finish(telemetry);
-                        telemetry.facts = theorem_facts.len();
-                        telemetry.inferences = inferences;
-                        telemetry.stop(StopReason::Deadline);
+                        stop_attempt(
+                            telemetry,
+                            &started,
+                            StopReason::Deadline,
+                            all_facts.len(),
+                            inferences,
+                        );
                         return None;
                     }
-                    if open.literals.len() != 2
-                        || open.literals.iter().filter(|lit| !lit.positive).count() != 1
-                        || open.literals.iter().filter(|lit| lit.positive).count() != 1
-                    {
-                        continue;
+                    inferences += 1;
+                    if inferences > limits.max_inferences {
+                        stop_attempt(
+                            telemetry,
+                            &started,
+                            StopReason::MaxInferences,
+                            all_facts.len(),
+                            inferences,
+                        );
+                        return None;
                     }
-                    let Some(open_antecedent) = open.literals.iter().position(|lit| !lit.positive)
-                    else {
+                    let Some((lit, p, formula)) = theorem_literal(&derived) else {
                         continue;
                     };
-                    for derived in resolve_selected(
-                        &open,
-                        antecedent_fact,
-                        id_gen,
-                        Some(&[open_antecedent]),
-                        Some(&[0]),
-                        &HashSet::default(),
-                    ) {
-                        if Instant::now() >= deadline {
-                            finish(telemetry);
-                            telemetry.facts = theorem_facts.len();
-                            telemetry.inferences = inferences;
-                            telemetry.stop(StopReason::Deadline);
-                            return None;
-                        }
-                        inferences += 2;
-                        if inferences > limits.max_inferences {
-                            finish(telemetry);
-                            telemetry.facts = theorem_facts.len();
-                            telemetry.inferences = inferences;
-                            telemetry.stop(StopReason::MaxInferences);
-                            return None;
-                        }
-                        let Some((literal, p, formula)) = theorem_literal(&derived) else {
-                            continue;
-                        };
-                        if !literal.positive
-                            || p != predicate
-                            || term_nodes(formula) > max_formula_nodes
-                        {
-                            continue;
-                        }
-                        let Some(key) = fact_key(&derived) else {
-                            continue;
-                        };
-                        if seen.insert(key) {
-                            if theorem_facts.len() >= limits.max_facts {
-                                finish(telemetry);
-                                telemetry.facts = theorem_facts.len();
-                                telemetry.inferences = inferences;
-                                telemetry.stop(StopReason::MaxFacts);
-                                return None;
+                    if !lit.positive || p != shape.conclusion_predicate {
+                        continue;
+                    }
+                    let weight = term_nodes(formula);
+                    if weight > max_formula_nodes {
+                        continue;
+                    }
+
+                    // Duplicate check
+                    let Some(key) = fact_key(&derived) else {
+                        continue;
+                    };
+                    if !seen.insert(key) {
+                        continue;
+                    }
+
+                    let formula_cloned = formula.clone();
+
+                    // Fast forward subsumption against active facts
+                    let is_subsumed = {
+                        let mut sub = false;
+                        for act in &active_subsume_vars {
+                            if act.weight > weight {
+                                break;
                             }
-                            proof.push(open.clone());
-                            let closes_goal = goal_relevant(formula, &target_subterms);
-                            theorem_facts.push(derived.clone());
-                            proof.push(derived.clone());
-                            if closes_goal {
-                                for goal in &goal_units {
-                                    for empty in resolve(&derived, goal, id_gen) {
-                                        if Instant::now() >= deadline {
-                                            finish(telemetry);
-                                            telemetry.facts = theorem_facts.len();
-                                            telemetry.inferences = inferences;
-                                            telemetry.stop(StopReason::Deadline);
-                                            return None;
-                                        }
-                                        if empty.is_empty() {
-                                            proof.push(empty.clone());
-                                            let tstp = format_tstp(&proof, symbols);
-                                            telemetry.facts = theorem_facts.len();
-                                            telemetry.inferences = inferences;
-                                            if !tstp.is_empty() {
-                                                telemetry.stop(StopReason::Refutation);
-                                                finish(telemetry);
-                                                return Some(SearchResult::Refutation(
-                                                    empty.id, tstp,
-                                                ));
-                                            }
-                                            finish(telemetry);
-                                            telemetry.stop(StopReason::EmptyTstp);
-                                            return None;
-                                        }
-                                    }
+                            if all_facts[act.index].predicate == p
+                                && mrs_unify::match_term(
+                                    &all_facts[act.index].formula,
+                                    &formula_cloned,
+                                )
+                                .is_ok()
+                            {
+                                sub = true;
+                                break;
+                            }
+                        }
+                        if !sub
+                            && let Term::App(s, _) = &formula_cloned
+                            && let Some(list) = active_subsume_by_sym.get(s)
+                        {
+                            for act in list {
+                                if act.weight > weight {
+                                    break;
+                                }
+                                if all_facts[act.index].predicate == p
+                                    && mrs_unify::match_term(
+                                        &all_facts[act.index].formula,
+                                        &formula_cloned,
+                                    )
+                                    .is_ok()
+                                {
+                                    sub = true;
+                                    break;
                                 }
                             }
                         }
+                        sub
+                    };
+                    if is_subsumed {
+                        continue;
                     }
+
+                    by_id.insert(open.id, open.clone());
+                    by_id.insert(derived.id, derived.clone());
+
+                    // Check refutation immediately!
+                    for goal in &goal_units {
+                        if Instant::now() >= deadline {
+                            stop_attempt(
+                                telemetry,
+                                &started,
+                                StopReason::Deadline,
+                                all_facts.len(),
+                                inferences,
+                            );
+                            return None;
+                        }
+                        for empty in resolve(&derived, goal, id_gen) {
+                            inferences += 1;
+                            if inferences > limits.max_inferences {
+                                stop_attempt(
+                                    telemetry,
+                                    &started,
+                                    StopReason::MaxInferences,
+                                    all_facts.len(),
+                                    inferences,
+                                );
+                                return None;
+                            }
+                            if empty.is_empty() {
+                                by_id.insert(empty.id, empty.clone());
+                                let proof = collect_proof_dag(&empty, &by_id)?;
+                                let tstp = format_tstp(&proof, symbols);
+                                if Instant::now() >= deadline {
+                                    stop_attempt(
+                                        telemetry,
+                                        &started,
+                                        StopReason::Deadline,
+                                        all_facts.len() + 1,
+                                        inferences,
+                                    );
+                                    return None;
+                                }
+                                if !tstp.is_empty() {
+                                    stop_attempt(
+                                        telemetry,
+                                        &started,
+                                        StopReason::Refutation,
+                                        all_facts.len() + 1,
+                                        inferences,
+                                    );
+                                    return Some(SearchResult::Refutation(empty.id, tstp));
+                                }
+                                stop_attempt(
+                                    telemetry,
+                                    &started,
+                                    StopReason::EmptyTstp,
+                                    all_facts.len() + 1,
+                                    inferences,
+                                );
+                                return None;
+                            }
+                        }
+                    }
+
+                    if all_facts.len() >= limits.max_facts {
+                        stop_attempt(
+                            telemetry,
+                            &started,
+                            StopReason::MaxFacts,
+                            all_facts.len(),
+                            inferences,
+                        );
+                        return None;
+                    }
+
+                    let new_idx = all_facts.len();
+                    let fact_item = QueuedFact {
+                        clause: derived,
+                        formula: formula_cloned,
+                        weight,
+                        age: fact_counter,
+                        predicate: p,
+                    };
+                    fact_counter += 1;
+                    passive_weight.push(WeightOrder {
+                        weight,
+                        age: fact_item.age,
+                        index: new_idx,
+                    });
+                    passive_age.push_back(new_idx);
+                    all_facts.push(fact_item);
+                    is_active.push(false);
                 }
             }
         }
     }
+
     finish(telemetry);
-    telemetry.facts = theorem_facts.len();
+    telemetry.facts = all_facts.len();
     telemetry.inferences = inferences;
     telemetry.stop(if cut_off {
         StopReason::Deadline
@@ -562,6 +1379,42 @@ mod tests {
                 role: "axiom".into(),
             },
         )
+    }
+
+    #[test]
+    fn proof_dag_collection_handles_deep_chains_iteratively() {
+        let mut id_gen = ClauseIdGen::new();
+        let mut by_id = HashMap::default();
+        let mut parent: Option<ClauseId> = None;
+        for _ in 0..30_000 {
+            let source = match parent {
+                Some(parent) => ClauseSource::Inference {
+                    rule: "resolution",
+                    parents: smallvec::smallvec![parent],
+                },
+                None => ClauseSource::Input {
+                    name: "root".into(),
+                    role: "axiom".into(),
+                },
+            };
+            let clause = Clause::new(id_gen.next(), Vec::new(), source);
+            parent = Some(clause.id);
+            by_id.insert(clause.id, clause);
+        }
+        let root = by_id.get(&parent.expect("the chain has a root")).unwrap();
+        let dag = collect_proof_dag(root, &by_id).unwrap();
+        assert_eq!(dag.len(), 30_000);
+        assert!(matches!(&dag[0].source, ClauseSource::Input { .. }));
+    }
+
+    #[test]
+    fn variable_renaming_overflow_disables_only_the_fast_filter() {
+        assert_eq!(max_var_term(&Term::Var(u32::MAX)), None);
+        assert_eq!(
+            rename_term(&Term::Var(0), u32::MAX),
+            Some(Term::Var(u32::MAX))
+        );
+        assert_eq!(rename_term(&Term::Var(1), u32::MAX), None);
     }
 
     #[test]
@@ -707,10 +1560,6 @@ mod tests {
 
     #[test]
     fn reports_why_it_stopped_so_a_null_result_is_readable() {
-        // A benchmark row can only tell "the closure cannot close this fragment"
-        // apart from "the bound stopped it first" if the pre-pass says which.
-        // These four cases are the whole reading vocabulary of
-        // docs/research/condensed-detachment.md, so pin them.
         let mut symbols = SymbolTable::new();
         let theorem = symbols.intern("is_a_theorem");
         let implies = symbols.intern("implies");
@@ -728,8 +1577,6 @@ mod tests {
             ],
             "condensed_detachment",
         );
-        // `p(a)` alone: no detachment is derivable from a single fact, so the
-        // closure exhausts immediately rather than running out of budget.
         let fact = input(
             &mut id_gen,
             vec![Literal::pos(Atom::pred(
@@ -781,8 +1628,6 @@ mod tests {
         assert!(!telemetry.shape_matched, "no detachment rule in this input");
         assert_eq!(telemetry.stop_reason, StopReason::NoFragment);
 
-        // A closure that cannot derive the goal runs out of detachments: this is
-        // the verdict that a wider bound cannot change.
         let mut telemetry = Telemetry::default();
         assert!(
             try_refutation(
@@ -799,10 +1644,6 @@ mod tests {
         assert_eq!(telemetry.stop_reason, StopReason::FactsExhausted);
         assert_eq!(telemetry.facts, 1);
 
-        // The same fragment with a zero-width fact bound cannot even admit the
-        // input fact, so the fact bound is what stops it -- a different reading
-        // of the same fragment, and the one a widened measurement must not
-        // confuse with exhaustion.
         let mut telemetry = Telemetry::default();
         assert!(
             try_refutation(
@@ -820,6 +1661,148 @@ mod tests {
             .is_none()
         );
         assert_eq!(telemetry.stop_reason, StopReason::MaxFacts);
+    }
+
+    #[test]
+    fn initial_fact_and_goal_work_respects_limits() {
+        let mut symbols = SymbolTable::new();
+        let theorem = symbols.intern("is_a_theorem");
+        let implies = symbols.intern("implies");
+        let mut id_gen = ClauseIdGen::new();
+        let rule = input(
+            &mut id_gen,
+            vec![
+                Literal::neg(Atom::pred(theorem, vec![Term::var(0)])),
+                Literal::pos(Atom::pred(theorem, vec![Term::var(1)])),
+                Literal::neg(Atom::pred(
+                    theorem,
+                    vec![Term::app(implies, vec![Term::var(0), Term::var(1)])],
+                )),
+            ],
+            "condensed_detachment",
+        );
+        let fact_a = input(
+            &mut id_gen,
+            vec![Literal::pos(Atom::pred(
+                theorem,
+                vec![Term::constant(symbols.intern("a"))],
+            ))],
+            "fact_a",
+        );
+        let fact_b = input(
+            &mut id_gen,
+            vec![Literal::pos(Atom::pred(
+                theorem,
+                vec![Term::constant(symbols.intern("b"))],
+            ))],
+            "fact_b",
+        );
+        let goal = input(
+            &mut id_gen,
+            vec![Literal::neg(Atom::pred(
+                theorem,
+                vec![Term::constant(symbols.intern("z"))],
+            ))],
+            "goal",
+        );
+
+        let mut telemetry = Telemetry::default();
+        assert!(
+            try_refutation(
+                &[rule.clone(), fact_a.clone(), fact_b, goal.clone()],
+                &[],
+                &mut id_gen,
+                &symbols,
+                Duration::from_secs(1),
+                Limits {
+                    max_facts: 1,
+                    max_inferences: 10,
+                },
+                &mut telemetry,
+            )
+            .is_none()
+        );
+        assert_eq!(telemetry.stop_reason, StopReason::MaxFacts);
+        assert_eq!(telemetry.facts, 1);
+
+        let mut telemetry = Telemetry::default();
+        assert!(
+            try_refutation(
+                &[rule, fact_a, goal],
+                &[],
+                &mut id_gen,
+                &symbols,
+                Duration::from_secs(1),
+                Limits {
+                    max_facts: 10,
+                    max_inferences: 0,
+                },
+                &mut telemetry,
+            )
+            .is_none()
+        );
+        assert_eq!(telemetry.stop_reason, StopReason::MaxInferences);
+    }
+
+    #[test]
+    fn total_fact_limit_includes_derived_facts() {
+        let mut symbols = SymbolTable::new();
+        let theorem = symbols.intern("is_a_theorem");
+        let implies = symbols.intern("implies");
+        let a = Term::constant(symbols.intern("a"));
+        let b = Term::constant(symbols.intern("b"));
+        let mut id_gen = ClauseIdGen::new();
+        let fact_a = input(
+            &mut id_gen,
+            vec![Literal::pos(Atom::pred(theorem, vec![a.clone()]))],
+            "fact_a",
+        );
+        let fact_ab = input(
+            &mut id_gen,
+            vec![Literal::pos(Atom::pred(
+                theorem,
+                vec![Term::app(implies, vec![a, b])],
+            ))],
+            "fact_ab",
+        );
+        let rule = input(
+            &mut id_gen,
+            vec![
+                Literal::neg(Atom::pred(theorem, vec![Term::var(0)])),
+                Literal::pos(Atom::pred(theorem, vec![Term::var(1)])),
+                Literal::neg(Atom::pred(
+                    theorem,
+                    vec![Term::app(implies, vec![Term::var(0), Term::var(1)])],
+                )),
+            ],
+            "condensed_detachment",
+        );
+        let goal = input(
+            &mut id_gen,
+            vec![Literal::neg(Atom::pred(
+                theorem,
+                vec![Term::constant(symbols.intern("z"))],
+            ))],
+            "goal",
+        );
+        let mut telemetry = Telemetry::default();
+        assert!(
+            try_refutation(
+                &[fact_a, fact_ab, rule, goal],
+                &[],
+                &mut id_gen,
+                &symbols,
+                Duration::from_secs(1),
+                Limits {
+                    max_facts: 2,
+                    max_inferences: 10,
+                },
+                &mut telemetry,
+            )
+            .is_none()
+        );
+        assert_eq!(telemetry.stop_reason, StopReason::MaxFacts);
+        assert_eq!(telemetry.facts, 2);
     }
 
     #[test]
@@ -879,6 +1862,161 @@ mod tests {
         );
         let Some(SearchResult::Refutation(_, tstp)) = result else {
             panic!("expected detached theorem refutation");
+        };
+        let parsed_problem = parse_tptp(problem).expect("problem parses");
+        let parsed_proof = parse_tptp(&tstp).expect("generated proof parses");
+        let verdict = verify_strict(
+            &parsed_problem,
+            &parsed_proof,
+            VerificationLimits::default(),
+        );
+        assert_eq!(verdict, KernelVerdict::Certified, "{verdict:#?}\n{tstp}");
+    }
+
+    #[test]
+    fn inclusion_facts_are_lifted_and_certified_by_resolution() {
+        let mut symbols = SymbolTable::new();
+        let theorem = symbols.intern("is_a_theorem");
+        let axiom = symbols.intern("is_an_axiom");
+        let implies = symbols.intern("implies");
+        let a = Term::constant(symbols.intern("a"));
+        let b = Term::constant(symbols.intern("b"));
+        let mut id_gen = ClauseIdGen::new();
+        let input_a = input(
+            &mut id_gen,
+            vec![Literal::pos(Atom::pred(axiom, vec![a.clone()]))],
+            "input_a",
+        );
+        let implication = input(
+            &mut id_gen,
+            vec![Literal::pos(Atom::pred(
+                theorem,
+                vec![Term::app(implies, vec![a, b.clone()])],
+            ))],
+            "implication",
+        );
+        let inclusion = input(
+            &mut id_gen,
+            vec![
+                Literal::neg(Atom::pred(axiom, vec![Term::var(0)])),
+                Literal::pos(Atom::pred(theorem, vec![Term::var(0)])),
+            ],
+            "axiom_is_theorem",
+        );
+        let rule = input(
+            &mut id_gen,
+            vec![
+                Literal::neg(Atom::pred(theorem, vec![Term::var(0)])),
+                Literal::pos(Atom::pred(theorem, vec![Term::var(1)])),
+                Literal::neg(Atom::pred(
+                    theorem,
+                    vec![Term::app(implies, vec![Term::var(0), Term::var(1)])],
+                )),
+            ],
+            "condensed_detachment",
+        );
+        let goal = Clause::new(
+            id_gen.next(),
+            vec![Literal::neg(Atom::pred(theorem, vec![b]))],
+            ClauseSource::Input {
+                name: "goal".into(),
+                role: "negated_conjecture".into(),
+            },
+        );
+        let clauses = [input_a, implication, inclusion, rule, goal];
+        let result = try_refutation(
+            &clauses,
+            &[],
+            &mut id_gen,
+            &symbols,
+            Duration::from_secs(1),
+            Limits::default(),
+            &mut Telemetry::default(),
+        );
+        let Some(SearchResult::Refutation(_, tstp)) = result else {
+            panic!("expected a refutation using the lifted theorem unit");
+        };
+        let problem = "cnf(input_a,axiom,is_an_axiom(a)).\n\
+            cnf(implication,axiom,is_a_theorem(implies(a,b))).\n\
+            cnf(axiom_is_theorem,axiom,~is_an_axiom(X)|is_a_theorem(X)).\n\
+            cnf(condensed_detachment,axiom,~is_a_theorem(X)|is_a_theorem(Y)|~is_a_theorem(implies(X,Y))).\n\
+            cnf(goal,negated_conjecture,~is_a_theorem(b)).\n";
+        let parsed_problem = parse_tptp(problem).expect("problem parses");
+        let parsed_proof = parse_tptp(&tstp).expect("generated proof parses");
+        let verdict = verify_strict(
+            &parsed_problem,
+            &parsed_proof,
+            VerificationLimits::default(),
+        );
+        assert_eq!(verdict, KernelVerdict::Certified, "{verdict:#?}\n{tstp}");
+    }
+
+    #[test]
+    fn derives_and_certifies_disjunction_not_condensed_detachment() {
+        let mut symbols = SymbolTable::new();
+        let theorem = symbols.intern("is_a_theorem");
+        let or_sym = symbols.intern("or");
+        let not_sym = symbols.intern("not");
+        let a = Term::constant(symbols.intern("a"));
+        let b = Term::constant(symbols.intern("b"));
+        let mut id_gen = ClauseIdGen::new();
+        let fact_a = input(
+            &mut id_gen,
+            vec![Literal::pos(Atom::pred(theorem, vec![a.clone()]))],
+            "fact_a",
+        );
+        // or(not(a), b)
+        let fact_or_not_ab = input(
+            &mut id_gen,
+            vec![Literal::pos(Atom::pred(
+                theorem,
+                vec![Term::app(
+                    or_sym,
+                    vec![Term::app(not_sym, vec![a]), b.clone()],
+                )],
+            ))],
+            "fact_or_not_ab",
+        );
+        // ~is_a_theorem(or(not(X), Y)) | ~is_a_theorem(X) | is_a_theorem(Y)
+        let rule = input(
+            &mut id_gen,
+            vec![
+                Literal::neg(Atom::pred(
+                    theorem,
+                    vec![Term::app(
+                        or_sym,
+                        vec![Term::app(not_sym, vec![Term::var(0)]), Term::var(1)],
+                    )],
+                )),
+                Literal::neg(Atom::pred(theorem, vec![Term::var(0)])),
+                Literal::pos(Atom::pred(theorem, vec![Term::var(1)])),
+            ],
+            "condensed_detachment",
+        );
+        let goal = Clause::new(
+            id_gen.next(),
+            vec![Literal::neg(Atom::pred(theorem, vec![b]))],
+            ClauseSource::Input {
+                name: "goal".into(),
+                role: "negated_conjecture".into(),
+            },
+        );
+        let clauses = [fact_a, fact_or_not_ab, rule, goal];
+        let problem = "cnf(fact_a,axiom,is_a_theorem(a)).\n\
+            cnf(fact_or_not_ab,axiom,is_a_theorem(or(not(a),b))).\n\
+            cnf(condensed_detachment,axiom,~is_a_theorem(or(not(X),Y)) | ~is_a_theorem(X) | is_a_theorem(Y)).\n\
+            cnf(goal,negated_conjecture,~is_a_theorem(b)).\n";
+        let result = try_refutation(
+            &clauses,
+            &[],
+            &mut id_gen,
+            &symbols,
+            Duration::from_secs(1),
+            Limits::default(),
+            &mut Telemetry::default(),
+        );
+        let Some(SearchResult::Refutation(_, tstp)) = result else {
+            panic!("expected detached theorem refutation for or(not(X), Y)");
         };
         let parsed_problem = parse_tptp(problem).expect("problem parses");
         let parsed_proof = parse_tptp(&tstp).expect("generated proof parses");

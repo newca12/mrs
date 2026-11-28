@@ -1604,6 +1604,36 @@ allowance. The planned fifth pair is incomplete. See the [paired FEQ/FNE
 report](reports/benchmarks/paired-feq-fne-2026-10-28.md) for per-pair results,
 strict-audit accounting, and provenance.
 
+### LCL-202 condensed-detachment campaign (2026-11-27)
+
+Evaluation of the weight-guided condensed detachment engine with generalized
+implication syntax on the curated 202-problem LCL corpus (`lcl-202`, 111 FNE, 91 FEQ)
+under CASC wall clocks (240 s) on `mtsdev01` (8 cores, Xeon E5-2407 @ 2.20 GHz,
+96,350 MB RAM).
+
+Archive: `campaign-lcl-202-condensed-detachment-searc-J1-01-20261127` (commit `bef271d`
+on branch `feat/condensed-detachment-search`).
+
+Strict post-hoc audit (`audit_casc_proofs`, `checks=[strict]`, `strict_time=240`,
+TPTP v10.0.0 axioms) results:
+
+| Division | Rows | Raw refutations | Strict result |
+|:---|---:|:---|:---|
+| FEQ | 91 / 91 | 25 (1 `Theorem`, 24 `Unsatisfiable`) | **25 `VerifiedGood`** (100.0%) |
+| FNE | 111 / 111 | 65 (13 `Theorem`, 52 `Unsatisfiable`) | **59 `VerifiedGood`** (90.8%), 6 `Unknown` |
+| **Total** | **202 / 202** | **90** | **84 `VerifiedGood`, 0 `VerifiedBad`, 6 `Unknown`** (93.3%) |
+
+Against baseline `main` (`campaign-lcl-202-J1-01-20261126`), this run observed:
+- **Two additional certified solves**: `LCL381-1` (`VerifiedGood`, 68 nodes, 1.71 s) and `LCL384-1` (`VerifiedGood`, 44 nodes, 1.12 s).
+- A **424× wall-time difference** on retained solve `LCL097-1` (116.78 s and 21.6 GB RAM in the baseline; 0.275 s and 30 MB RAM in the candidate run).
+- Zero `VerifiedBad` across all 202 problems. The 6 `Unknown` FNE rows are modal logic relational encodings (`LCL636`–`LCL686`).
+See the [full campaign report](reports/benchmarks/lcl-202-condensed-detachment-2026-11-27.md).
+
+This is a single exploratory comparison, not a controlled source effect: all three run
+manifests record `git_dirty=true`, the old-prototype run used another host, and the new
+engine host reported 81,897 MB effective memory against the 128-GiB allowance. The
+pre-pass remains opt-in pending clean, paired measurements on its intended target corpus.
+
 ---
 
 ## 3. Robustness beyond the corpus

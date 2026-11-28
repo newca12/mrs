@@ -1,24 +1,25 @@
 #!/usr/bin/env bash
 # cd_bound_probe.sh
 #
-# Asks the one question the FNE condensed-detachment campaigns could not:
-# **is the pre-pass's 1 s bound what stops it, or the method itself?**
+# Probes whether a condensed-detachment closure is limited by its configured
+# bounds or by the method itself. Current production bounds are 3 s, 20,000
+# facts, and 500,000 resolution steps.
 #
 # The 2026-10-01 FNE campaigns (docs/research/condensed-detachment.md) ran the
 # pre-pass at its production bounds over both CASC editions and produced zero
 # refutations. That is not yet a verdict on the method: `cd_budget` is capped at
 # one second against a 238 s problem, and 29 of the 48 rows with a measurable
-# budget shift hit that full 1 s cap rather than CD's own fact/step bound. So
-# those rows record a closure that was *cut off*, not a closure that *failed*.
+# budget shift hit that full 1 s cap rather than CD's own fact/step bound. Those
+# rows record a closure that was *cut off*, not a closure that *failed*.
 #
 # This script separates the two by running the pre-pass alone, at two bound
 # settings, over the LCL cluster it targets:
 #
-#   prod   MRS_CD_BUDGET_MS unset  -> the production 1 s / 5 000 facts /
-#           100 000 inferences, i.e. exactly what the campaign ran
+#   prod   MRS_CD_BUDGET_MS unset  -> the production 3 s / 20 000 facts /
+#           500 000 inferences
 #   wide   the bounds raised (default 60 s / 100 000 facts / 2 000 000
-#           inferences), which is 60x the wall budget and 20x each structural
-#           bound
+#           inferences), which is 20x the wall budget, 5x the fact bound, and
+#           4x the inference bound
 #
 # Two deliberate constraints keep the result about the pre-pass:
 #
@@ -77,10 +78,10 @@ CD_MAX_FACTS=100000
 CD_MAX_INFERENCES=2000000
 # The production arm is the reference, so its bounds are fixed rather than
 # configurable: an A arm that drifts is not the campaign any more.
-PROD_BUDGET_MS=1000
-PROD_PROCESS_MS=5000
-PROD_MAX_FACTS=5000
-PROD_MAX_INFERENCES=100000
+PROD_BUDGET_MS=3000
+PROD_PROCESS_MS=15000
+PROD_MAX_FACTS=20000
+PROD_MAX_INFERENCES=500000
 
 usage() {
     # The header comment is the documentation; print it rather than keeping a
@@ -160,7 +161,7 @@ run_arm() {
     # `--time` only has to exceed the pre-pass budget: MRS_CD_BUDGET_MS caps the
     # pre-pass independently, so the extra seconds are parse headroom and the
     # portfolio's leftover. Keeping --time tied to each arm's own budget is what
-    # stops a 1 s arm from spending a minute of portfolio time per problem --
+    # stops a 3 s arm from spending a minute of portfolio time per problem --
     # which is both wasted and a chance to hit the host's memory ceiling on the
     # problems that want 40 GB.
     local wall=$(( budget_ms / 1000 + 2 ))

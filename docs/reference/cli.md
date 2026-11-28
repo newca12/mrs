@@ -82,14 +82,14 @@ for the profile that motivated it and the measured rates.
 
 | Environment variable | Effect |
 |---|---|
-| `MRS_CONDENSED_DETACHMENT=1` | Enable the bounded, proof-producing pre-pass for the compact LCL `is_a_theorem` condensed-detachment encoding. It has a one-second per-problem budget and five-second process-wide budget; declined cases continue to the normal schedule. |
+| `MRS_CONDENSED_DETACHMENT=1` | Enable the bounded, proof-producing pre-pass for the compact LCL `is_a_theorem` condensed-detachment encoding. It is off by default, has a three-second per-problem budget and 15-second process-wide budget, and falls through to the normal schedule when it does not refute. |
 
 When the pre-pass runs it prints one line to stderr, whether or not it finds
 anything:
 
 ```
 % SZS detail condensed_detachment=ran shape=matched stop=deadline facts=4358 \
-  inferences=35724 elapsed_ms=1001 budget_ms=1000 max_facts=5000 max_inferences=100000
+  inferences=35724 elapsed_ms=3000 budget_ms=3000 max_facts=20000 max_inferences=500000
 ```
 
 `shape` says whether the input carried the detachment rule at all. `stop` is the
@@ -105,10 +105,11 @@ what made the 2026-10-01 FNE campaigns unreadable; see
 
 | Environment variable | Default | Effect |
 |---|---|---|
-| `MRS_CD_BUDGET_MS` | `1000` | Per-problem wall budget for the pre-pass. |
-| `MRS_CD_PROCESS_MS` | `5000` | Process-wide wall budget, so concurrent jobs cannot each pay the per-problem cap on every problem. |
-| `MRS_CD_MAX_FACTS` | `5000` | Theorem-fact bound. |
-| `MRS_CD_MAX_INFERENCES` | `100000` | Resolution-step bound. |
+| `MRS_CD_BUDGET_MS` | `3000` | Per-problem wall budget for the pre-pass. |
+| `MRS_CD_PROCESS_MS` | `15000` | Process-wide wall budget shared across repeated calls in a long-lived process. |
+| `MRS_CD_MAX_FACTS` | `20000` | Total theorem-fact bound, including derived facts. |
+| `MRS_CD_MAX_INFERENCES` | `500000` | Resolution-step bound. |
+| `MRS_CD_MAX_WEIGHT` | `auto` (largest input/goal formula plus 18 term nodes, minimum 36) | Maximum term-node weight of a derived formula. |
 | `MRS_CD_ONLY=1` | — | Diagnostic harness mode: stop after the condensed-detachment attempt and return `GaveUp` if it did not refute, so a later portfolio result cannot be misattributed to the pre-pass. |
 
 These exist so a measurement can tell "the closure cannot close this fragment"
