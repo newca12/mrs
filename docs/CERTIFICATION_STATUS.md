@@ -1057,6 +1057,34 @@ including provenance, per-division timing/memory, and the status flips among
 unsolved problems, is at
 [`reports/benchmarks/cert-j13-2026-11-03.md`](reports/benchmarks/cert-j13-2026-11-03.md).
 
+### Full CASC-J13 campaign on 16-core host and AVATAR strict audit (2026-11-23; supplemental)
+
+The complete 800-problem campaign `~/campaign-casc-j13-full-J1-99-20261123` evaluated
+all three divisions on `teenf9901` (16 physical cores, 128,019 MB RAM, 108,816 MB
+effective memory under `casc` mode) with eight workers, disabled sharing, `jobs=1`, and
+official 180-second limits (`--casc-times`). It generated **255 raw decisive answers**
+(up +2 from 253 on Nov 3): **75/300 FEQ**, **36/100 FNE**, and **144/400 UEQ**, with
+**0 `Error`** (all 800 rows exited cleanly with code 0).
+
+The bundled strict audit verified **229 `VerifiedGood`**, **18 `Unknown`** (14 FEQ proofs
+with unsupported interpreted formulas and 4 FNE proofs hitting arithmetic-evaluation resource
+limits), **2 `Proof Omitted`**
+(`SWV406+1` at 95.1 MB and `KRS261+1` at 67.2 MB, both exceeding the 32-MiB proof emission cap),
+and **6 `VerifiedBad`** in FEQ. All 6 `VerifiedBad` rejections occurred on the strict AVATAR
+validation check introduced in commit `4ee6d9e` (`avatar_split_clause reuses a SAT variable for
+non-equivalent components`). After the equality-symmetry fix in commit `77abfb2`, targeted strict
+replays of these 6 proofs returned **6/6 `VerifiedGood`**. The bundled audit remains unchanged;
+combining its other classifications with the targeted replays yields **235 `VerifiedGood`**,
+**18 `Unknown`**, **2 `Proof Omitted`**, and **0 `VerifiedBad`**. This is not a full-campaign
+re-audit. In FEQ, the combined tally is **60 / 75 `VerifiedGood`** (with 0 `VerifiedBad`).
+In UEQ, all **144 / 144 refutations verified strictly as `VerifiedGood` (100.0%)**, with 0
+`Unknown` and 0 `VerifiedBad`.
+
+The producer tree was dirty at commit `f028182991b60e346d142606062833c94b5dd81c`
+(binary SHA-256 `fefeee2010972bafb8e939b56c58878c01990516a937d805d8a5323f97f909e7`).
+This is a supplemental observation on a 16-physical-core host setting a new raw solve
+high-water mark on CASC-J13. See the [full CASC-J13 report](reports/benchmarks/cert-j13-full-2026-11-23.md).
+
 ### CASC-J13 UEQ explicit-portfolio experiment (2026-11-04)
 
 The complete 400-problem UEQ campaign
