@@ -1249,6 +1249,32 @@ same host and binary, then check selected portfolios on held-out problems or
 families. See the [full comparison report](reports/benchmarks/fne-casc30-portfolio-s8-vs-s11-2026-11-05.md)
 and [methodology §8.5](policies/methodology.md#85-experimental-design-and-evidence-strength).
 
+### CASC-30 FNE campaign on 8-core host and strict re-audit (2026-11-23; supplemental)
+
+The archive `~/campaign-casc-30-fne-J1-03-20261123` evaluated all 100 CASC-30 FNE
+problems under the official 240-second limit with `mrs-starexec`, eight workers,
+`MRS_HARDWARE=casc`, disabled sharing, and `jobs=1` on `mtsdev03` (8 physical cores,
+81,573 MB effective memory). It reported **41 `Theorem`**, **11 `GaveUp`**, **45 `Timeout`**,
+and **3 `Error`** (cause-unconfirmed exit-137 / signal-9 `SIGKILL` on `NLP260+1`, `NLP261+1`, and `NLP262+1`
+during prepare stage at ~42 GB RSS). All 41 solves are an exact subset of the 46 solves
+from the November 6 `teenf9901` baseline. The 5 November 6-only problems were `CSR115+31`,
+`CSR115+6`, `CSR115+91`, `CSR116+39`, and `CSR116+6`; their baseline wall times ranged from
+1.110 s to 225.516 s, so not all were near the deadline. They were not reproduced on `mtsdev03`.
+This is an unpaired comparison across hosts and dirty builds and does not isolate the cause.
+
+The bundled strict audit verified 15 `VerifiedGood`, 0 `VerifiedBad`, and 26 `Unknown`.
+All 26 `Unknown` results were missing-`Axioms/` load errors caused by the campaign environment
+setting `tptp_root` to `problems/casc-30` (which lacks the `Axioms/` tree). A full-library
+strict replay with `TPTP=/home/hack/TPTP-v10.0.0` certified 25 of those 26 as `VerifiedGood`
+(with `MED007+1` verifying 106,103 proof nodes in 38.4 s), leaving only `CSR115+98` as
+`Unknown` on an arithmetic evaluation resource limit. The true verification count is
+**40 / 41 `VerifiedGood` (97.6%)**, **1 `Unknown`**, and **0 `VerifiedBad`**.
+
+The producer tree was dirty at commit `cef44237029c7ffe436b640553627c882c000bca`
+(binary SHA-256 `b9d895a2bd82b3ce95d79e16b910fe65d108ca26746d9c146ebb74c539986772`).
+This is a supplemental observation on 8-core hardware. The cross-host solve-set difference is
+unpaired and does not isolate its cause or establish a schedule effect. See the [full FNE report](reports/benchmarks/cert-30-fne-2026-11-23.md).
+
 ### CASC-30 EPU explicit-portfolio screen (2026-11-05, supplemental)
 
 The 100-row run
