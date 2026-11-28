@@ -90,6 +90,7 @@ outcome does not qualify them as full CASC-30/ICU campaigns for this inventory.
 > routing rather than an explicit `casc_epu` order. Do not fold these campaigns
 > into the EPU signature table yet: reconcile corpus identity and recompute full
 > EPU signatures before adding campaign keys. See the [EPU report](../reports/benchmarks/epu-2026-09.md#2026-11-19-auto-routed-run-supplemental)
+> and the [CASC-30 EPU campaign report](../reports/benchmarks/cert-30-epu-2026-11-19.md)
 > for provenance and the re-audit identity.
 
 > **CASC-30 full-campaign refresh pending (2026-11-11):** The Nov 7–10 archive

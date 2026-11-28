@@ -526,7 +526,8 @@ The question is whether those division schedules are optimal for 8 cores.
 > memory against 131,072 MB. This is supplemental, not a promotion or replacement
 > for the Nov 7 11/100 reference; its audit corpus differs from the Nov 7 audit.
 > See
-> `docs/reports/benchmarks/epu-2026-09.md` and the EPU row in
+> `docs/reports/benchmarks/epu-2026-09.md`,
+> `docs/reports/benchmarks/cert-30-epu-2026-11-19.md`, and the EPU row in
 > `docs/results/intermittency.md`.
 > Never present the raw 257/400 or 222/300 figures as valid scores: they are
 > unsound/unverified legacy status counts and are superseded.
