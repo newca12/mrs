@@ -543,7 +543,15 @@ The question is whether those division schedules are optimal for 8 cores.
 > ceiling, so the 12-result difference is not a matched gain. The local audit
 > corpus digest is recorded, but the remote producer corpus identity is not
 > established. See
-> `docs/reports/benchmarks/cert-30-2026-11-07.md`.
+> `docs/reports/benchmarks/cert-30-2026-11-07.md`. A November 23 CASC-30 FNE run
+> on `mtsdev03` (`~/campaign-casc-30-fne-J1-03-20261123`) produced 41 raw theorems
+> (40 strictly `VerifiedGood` under full-library replay, 1 arithmetic `Unknown`,
+> 0 `VerifiedBad`). All 41 solves are an exact subset of the 46 solves on `teenf9901`;
+> the 5 Nov 6-only solves were not reproduced here. Their Nov 6 wall times ranged from 1.110
+> to 225.516 s, so the difference is not explained solely by near-deadline truncation. This
+> cross-host, different-build observation does not isolate the cause of the solve-set difference.
+> See
+> `docs/reports/benchmarks/cert-30-fne-2026-11-23.md`.
 >
 > **Separate CASC-30 EPU observation (2026-11-19):** The complete 100-row
 > auto-routed run returned 17 raw `Unsatisfiable`. The bundled audit had 15
