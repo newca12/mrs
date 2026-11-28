@@ -448,19 +448,30 @@ The question is whether those division schedules are optimal for 8 cores.
 > `VerifiedGood`, 9 `Unknown`, and 0 `VerifiedBad`. Bundled-audit counts remain unchanged;
 > this is not a full-campaign re-audit. See
 > `docs/reports/benchmarks/cert-j12-full-2026-11-23.md`.
-> **The latest full CASC-J13 campaign observation (2026-11-03)** is **143/400 UEQ**, all 143
+> **The November 3 CASC-J13 full-campaign observation** is **143/400 UEQ**, all 143
 > kernel-certified `VerifiedGood`, within **253/800** strictly verified
-> refutations across FEQ/FNE/UEQ. This is a single run from a dirty producer
+> refutations across FEQ/FNE/UEQ. This was a single run from a dirty producer
 > tree on an 8-core host with 95,979 MB RAM (81,582 MB reported effective
 > memory, below the 128 GiB allowance); it is not an official score or a
 > standardized baseline. The 2026-10-30 full campaign re-audited to 141/400
 > strict UEQ `VerifiedGood`. The Sep 30 `c07cac9` result of 107/400 is an
-> earlier adaptive-mode historical result, not the current full-campaign
-> observation. See `docs/reports/benchmarks/cert-j13-2026-11-03.md`. A
+> earlier adaptive-mode historical result. See
+> `docs/reports/benchmarks/cert-j13-2026-11-03.md`.
+> **November 23 full CASC-J13 campaign** on `teenf9901` (`~/campaign-casc-j13-full-J1-99-20261123`)
+> produced 255 raw refutations (FEQ 75, FNE 36, UEQ 144). Its bundled audit reported
+> 229 `VerifiedGood`, 18 `Unknown` (14 unsupported interpreted formulas and 4 arithmetic
+> evaluation limits), 2 `Proof Omitted` (>32 MB), and 6 `VerifiedBad`. Targeted strict
+> replays after the equality-symmetry fix in commit `77abfb2` accepted all six rejected
+> proofs; the combined tally is 235 `VerifiedGood`, 18 `Unknown`, 2 `Proof Omitted`, and
+> 0 `VerifiedBad`. The bundled audit remains unchanged, and this is not a full-campaign
+> re-audit. The run used a 16-physical-core host with 108,816 MB effective memory; it is
+> supplemental, not a standardized CASC score. See
+> `docs/reports/benchmarks/cert-j13-full-2026-11-23.md`. A
 > November 5 CASC-J13 UEQ explicit portfolio `[1,2,5,7,8,12,14,15]` strictly
 > certified 119/400. Against the November 3 shipped-order observation, 116
 > solves are common, three are candidate-only, and 27 were not reproduced; this
-> is supplemental and does not replace the 143/400 full-campaign observation.
+> is supplemental and does not replace the November 3 baseline or provide a
+> matched comparison with the November 23 campaign.
 > The producer tree was dirty and `run.log` warns that its release binary was
 > older than the sources. The 8-core `mtsdev01` host reported 96,350 MB RAM and
 > 81,897 MB effective memory, below the 128-GiB allowance. Do not treat this as
