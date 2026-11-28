@@ -1419,6 +1419,31 @@ worker-count preflight checks to the campaign and invocation scripts, with a
 regression test for this mismatch; that guard does not change the archived
 results. See the [second-run details](reports/benchmarks/eps-2026-09.md#second-casc-30-eps-run-with-portfolio-validation-failures-2026-11-06-supplemental).
 
+### CASC-30 EPS StarExec run without dedicated certifier worker (2026-11-23; supplemental)
+
+The archive `~/campaign-casc-30-eps-J1-02-20261123` evaluated all 100 CASC-30 EPS
+problems under `mrs_schedule=auto`, eight workers, `MRS_HARDWARE=casc`, disabled
+sharing, `jobs=1`, and the official 120-second limit using the `mrs-starexec` adapter.
+It reported **2 raw `Satisfiable` statuses**, **51 `GaveUp`**, and **47 `Timeout`**, with 0 `Error`
+(all 100 problems exited with code 0).
+
+Because `mrs-starexec` executes `starexec_run_default` (running `mrs --auto-schedule`)
+directly, it does not employ the benchmark harness wrapper's (`invoke.sh`) multi-process
+logic that reserves a dedicated worker for the certified finite-model track. The two raw
+`Satisfiable` statuses (`PUZ028-3` in 0.124 s and `PUZ028-4` in 0.092 s) came from InstGen
+ground saturation before the full given-clause loop. Neither emitted an SZS finite-model
+certificate; stderr explicitly noted that each result earns no model credit. The bundled
+strict audit reported 0 applicable refutations and 2 uncertified model outcomes (`N/A: Model`).
+
+This run documents the StarExec entrypoint's behavior without concurrent certifier tracking:
+2 raw `Satisfiable` statuses and 0 certified models. It adds no certified/model-credited EPS
+answer and is not a portfolio-coverage experiment; it does not change the EPS policy in
+`AGENTS.md` §11 to focus on the certified path and grounding tiers. The producer tree was dirty
+at commit `f028182991b60e346d142606062833c94b5dd81c`
+(binary SHA-256 `7ab7987b14019a861f7be123af12fb6bed4fb7e090d570fb34f626e4386abfba`) on `mtsdev02`
+(8 physical cores, 81,582 MB effective memory). See the
+[StarExec EPS report](reports/benchmarks/cert-30-eps-2026-11-23.md).
+
 ### CASC-J12 UEQ campaign (2026-11-17; exact strict re-audit 2026-11-19)
 
 The UEQ-only run returned **147/300 raw `Unsatisfiable` answers**. Its archived
