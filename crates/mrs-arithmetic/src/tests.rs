@@ -275,6 +275,39 @@ fn interpretation_scan_is_conservative_but_does_not_inspect_annotations() {
 }
 
 #[test]
+fn interpretation_scan_handles_deep_first_order_structures() {
+    // A long chain of binary conjunctions exceeding depth 256 must not trigger false positive.
+    let mut deep_conj = String::from("fof(deep, axiom, (p(c0) & p(c1)");
+    for i in 2..300 {
+        deep_conj.push_str(&format!(" & p(c{i})"));
+    }
+    deep_conj.push_str(")).");
+    let parsed = parse_tptp(&deep_conj).unwrap();
+    assert!(!requires_interpretation(&parsed.formulas[0]));
+
+    // A long chain of quantifiers exceeding depth 256.
+    let mut deep_quant = String::from("fof(deep_q, axiom, ");
+    for i in 0..300 {
+        deep_quant.push_str(&format!("![X{i}]: ("));
+    }
+    deep_quant.push_str("p(X0)");
+    for _ in 0..300 {
+        deep_quant.push(')');
+    }
+    deep_quant.push_str(").");
+    let parsed_q = parse_tptp(&deep_quant).unwrap();
+    assert!(!requires_interpretation(&parsed_q.formulas[0]));
+
+    // Symbolic $distinct does not require arithmetic evaluation.
+    let sym_distinct = parse_tptp("fof(d, axiom, $distinct(a, b, c)).").unwrap();
+    assert!(!requires_interpretation(&sym_distinct.formulas[0]));
+
+    // Numeric $distinct does require interpretation.
+    let num_distinct = parse_tptp("fof(d, axiom, $distinct(1, 2, 3)).").unwrap();
+    assert!(requires_interpretation(&num_distinct.formulas[0]));
+}
+
+#[test]
 fn all_resource_budgets_fail_closed() {
     let problem = parse_tptp("tff(a,axiom,$product(31,31) = 961).").unwrap();
     for limits in [
