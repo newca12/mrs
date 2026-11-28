@@ -198,7 +198,7 @@ for both a `native` and a `haswell` build, and appends the result to
 comparable: a "run it for 30 s and count clauses" number is not, because the
 search is wall-clock sensitive. The whole probe is capped at 12 GiB. A CPU that
 cannot run the `haswell` build (pre-Haswell) measures `native` only, and the
-probe **refuses** a worker count the 12 GiB ceiling cannot hold — 32 workers
+probe **refuses** a worker count the 12 GiB ceiling cannot hold — 24 workers
 under the default `rlimit-as` — so a wide host needs an explicit `--workers`.
 
 ```bash
