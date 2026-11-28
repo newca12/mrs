@@ -934,6 +934,34 @@ evidence. The November 5 run is not a promotion result. See the [full
 campaign report](reports/benchmarks/ueq-casc30-explicit-portfolio-2026-11-05.md)
 for per-problem differences, hashes, and complete provenance.
 
+### CASC-30 UEQ shipped-order run on 8-core host and strict re-audit (2026-11-23; supplemental)
+
+The complete 300-problem campaign `~/campaign-casc-30-ueq-J1-02-20261123` evaluated
+the shipped `casc_ueq` order (`[4,8,12,11,2,14,15,1]`) on `mtsdev02` (8 physical cores,
+81,582 MB effective memory under `casc` mode) with eight workers, disabled sharing,
+`jobs=1`, and the official 240-second limit. It returned **145 `Unsatisfiable`**,
+10 `GaveUp`, and 145 `Timeout`, with **0 `ResourceOut`** and **0 `Error`** (all 300
+rows exited cleanly with code 0).
+
+The bundled strict audit verified 90 `VerifiedGood`, 0 `VerifiedBad`, and 55 `Unknown`.
+All 55 `Unknown` outcomes were missing-`Axioms/` load errors caused by the campaign
+environment setting `tptp_root` to `problems/casc-30` (which lacks the `Axioms/` tree).
+A full-library strict replay with `TPTP=/home/hack/TPTP-v10.0.0` certified all 55 proofs
+as `VerifiedGood` (55/55, 100.0%). The true verification count is **145 / 145 `VerifiedGood`
+(100.0%)**, with **0 `Unknown`** and **0 `VerifiedBad`**.
+
+Against the November 7 reference baseline (146 solves on `teenf9901`), 144 solves are
+common (98.6% overlap). The three by-name flips were `LAT157-1` (Nov 7 timeout at 239.491 s,
+solved here at 235.512 s), `LCL400-10` (Nov 7 solve at 109.782 s, timeout here at 235.757 s),
+and `REL020-2` (Nov 7 solve at 181.195 s, timeout here at 237.414 s). Only `LAT157-1` was
+near the Nov 7 deadline. The producer tree was
+dirty at commit `f028182991b60e346d142606062833c94b5dd81c` (binary SHA-256
+`7ab7987b14019a861f7be123af12fb6bed4fb7e090d570fb34f626e4386abfba`). This is an unpaired
+name-level comparison between a 16-core baseline and this 8-core run; it does not
+establish solve-set stability or isolate a hardware, source, or schedule effect. This run had
+no memory aborts. See the
+[November 23 UEQ report](reports/benchmarks/cert-30-ueq-2026-11-23.md).
+
 ### Fresh CASC-J13 FEQ standalone campaigns (2026-10-20 and 2026-10-21)
 
 Two consecutive full 300-problem runs were evaluated on canonical 8-core hardware (`mtsdev03`):

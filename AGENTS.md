@@ -552,6 +552,15 @@ The question is whether those division schedules are optimal for 8 cores.
 > cross-host, different-build observation does not isolate the cause of the solve-set difference.
 > See
 > `docs/reports/benchmarks/cert-30-fne-2026-11-23.md`.
+> **November 23 CASC-30 UEQ run** on `mtsdev02` (`~/campaign-casc-30-ueq-J1-02-20261123`)
+> returned 145 raw refutations; full-library replay certified all 145 `VerifiedGood`, with
+> 0 `Unknown`, 0 `VerifiedBad`, and 0 memory resource-outs. It shares 144 solves by name with
+> the November 7 reference. The three flips were `LAT157-1` (Nov 7 timeout at 239.491 s,
+> solved Nov 23 at 235.512 s), `LCL400-10` (Nov 7 solve at 109.782 s, Nov 23 timeout at
+> 235.757 s), and `REL020-2` (Nov 7 solve at 181.195 s, Nov 23 timeout at 237.414 s).
+> This is an unpaired comparison across a 16-core baseline and an 8-core run from different
+> dirty builds; it does not establish a stability estimate or causal hardware/source effect.
+> See `docs/reports/benchmarks/cert-30-ueq-2026-11-23.md`.
 >
 > **Separate CASC-30 EPU observation (2026-11-19):** The complete 100-row
 > auto-routed run returned 17 raw `Unsatisfiable`. The bundled audit had 15
