@@ -21,7 +21,13 @@ its child modules (for example, `src/tooling.rs` with
 ## 1. NixOS WSL Development Environment (SOTA)
 The host environment is **NixOS running inside Windows Subsystem for Linux (WSL)**.
 - Traditional FHS assumptions do NOT apply. Files and libraries are versioned under `/nix/store/` instead of `/lib` or `/usr/include`.
-- This project uses **Nix Flakes** (`flake.nix`) and **direnv** (`.envrc`) to declare its development dependencies (including Rust compiler stable 1.100.0, cargo, clippy, rustfmt, rust-analyzer, pkg-config, git, and cargo-nextest).
+- This project uses **Nix Flakes** (`flake.nix`) and **direnv** (`.envrc`) to declare its development dependencies (including Rust compiler stable 1.100.0, cargo, clippy, rustfmt, rust-analyzer, pkg-config, git, cargo-nextest, `ripgrep`, `fd`, and `jaq`).
+
+### Tooling Preferences
+- Prefer the harness's dedicated file tools (`glob`, `grep`, `read`, and `patch`) for repository search, inspection, and edits when they fit the task.
+- For shell-based file discovery and content search, use `fd` and `rg` (`ripgrep`). Use `jaq` for ad hoc structured-data queries over JSON, YAML, TOML, CBOR, or XML.
+- Keep `jq` for existing commands that explicitly invoke it; check compatibility before replacing `jq` in scripts with `jaq`.
+- Avoid defaulting to `sed` or `perl` for source edits when a patch or purpose-built tool is clearer. Use shell transformations when they are the simplest fit for a one-off task.
 
 ### Execution Rule (Critical)
 Because your native agent `bash` or terminal execution tool starts in a raw shell that does not automatically load `direnv`, prefer wrapping compilation, testing, and development commands in the Nix environment when `nix` or `direnv` is available.

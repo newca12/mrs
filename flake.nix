@@ -71,6 +71,9 @@
             git
             cargo-nextest
             curl
+            fd
+            jaq
+            ripgrep
             unzip
           ];
 
