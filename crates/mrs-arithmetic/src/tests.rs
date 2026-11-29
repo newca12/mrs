@@ -285,16 +285,13 @@ fn interpretation_scan_handles_deep_first_order_structures() {
     let parsed = parse_tptp(&deep_conj).unwrap();
     assert!(!requires_interpretation(&parsed.formulas[0]));
 
-    // A long chain of quantifiers exceeding depth 256.
+    // A long chain of quantifiers exceeding depth 256. Avoid redundant
+    // parentheses, which add parser recursion without changing the formula.
     let mut deep_quant = String::from("fof(deep_q, axiom, ");
     for i in 0..300 {
-        deep_quant.push_str(&format!("![X{i}]: ("));
+        deep_quant.push_str(&format!("![X{i}]: "));
     }
-    deep_quant.push_str("p(X0)");
-    for _ in 0..300 {
-        deep_quant.push(')');
-    }
-    deep_quant.push_str(").");
+    deep_quant.push_str("p(X0)).");
     let parsed_q = parse_tptp(&deep_quant).unwrap();
     assert!(!requires_interpretation(&parsed_q.formulas[0]));
 
