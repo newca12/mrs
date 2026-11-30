@@ -571,3 +571,8 @@ MRS matches the majority of ATPs on rating-0 problems.
    `jobs=1`, and report both raw and strict counts. Do not extrapolate this
    curated LCL family to the global 5,744-problem cohort or CASC-31 candidate
    pool.
+
+A separate 100-row CASC-J13 FNE count-0 campaign and its packaged-root strict
+re-audit are documented in the [CASC-J13 FNE report](../reports/benchmarks/cert-j13-fne-cd-count0-2026-11-30.md).
+That J13 roster and its 180-second limit are distinct from the LCL-202 subset
+above; do not merge their counts.
