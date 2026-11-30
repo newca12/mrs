@@ -125,6 +125,13 @@ impl Default for Limits {
 pub struct LemmaHandoff {
     pub clauses: Vec<Clause>,
     pub provenance: Vec<Clause>,
+    /// Per selected clause: normalized structural fit (parts per million),
+    /// followed by the number of rigid nodes matched against a goal subterm.
+    pub goal_subterm_scores: Vec<(usize, usize)>,
+    /// Best-matching goal subterm for each selected clause, for opt-in tracing.
+    pub goal_subterm_matches: Vec<Option<Term>>,
+    /// Goal role per selected clause: 3 direct, 2 major, 1 minor, 0 other.
+    pub goal_roles: Vec<u8>,
 }
 
 /// Limits for transferring a small, proof-backed lemma set to the portfolio.
@@ -137,7 +144,8 @@ pub struct LemmaHandoffConfig {
 }
 
 impl LemmaHandoffConfig {
-    pub const DEFAULT_MAX_LEMMAS: usize = 25;
+    /// Keep transfer disabled until a selection policy demonstrates a benefit.
+    pub const DEFAULT_MAX_LEMMAS: usize = 0;
     pub const DEFAULT_MAX_PROOF_NODES: usize = 5_000;
     pub const DEFAULT_POSTPROCESS_BUDGET: Duration = Duration::from_millis(50);
 }
@@ -610,16 +618,158 @@ fn goal_symbol_overlap(term: &Term, goal_symbols: &HashSet<SymbolId>) -> usize {
         .count()
 }
 
+/// Counts rigid symbol/arity matches between a candidate and any goal subterm.
+/// Variables do not contribute, so a generic candidate cannot score merely by
+/// unifying with everything. Recursing only when the root shapes agree rewards
+/// specific goal structure rather than the tiny shared LCL connective alphabet.
+fn aligned_term_symbol_overlap(candidate: &Term, target: &Term) -> usize {
+    match (candidate, target) {
+        (Term::App(candidate_symbol, candidate_args), Term::App(target_symbol, target_args))
+            if candidate_symbol == target_symbol && candidate_args.len() == target_args.len() =>
+        {
+            1 + candidate_args
+                .iter()
+                .zip(target_args)
+                .map(|(candidate, target)| aligned_term_symbol_overlap(candidate, target))
+                .sum::<usize>()
+        }
+        _ => 0,
+    }
+}
+
+fn collect_goal_subterms(goals: &[Term]) -> Vec<(&Term, usize)> {
+    let mut subterms = Vec::new();
+    for goal in goals {
+        let mut pending = vec![goal];
+        while let Some(term) = pending.pop() {
+            subterms.push((term, term_nodes(term)));
+            if let Term::App(_, args) = term {
+                pending.extend(args);
+            }
+        }
+    }
+    subterms
+}
+
+fn root_symbol_arity(term: &Term) -> Option<(SymbolId, usize)> {
+    match term {
+        Term::Var(_) => None,
+        Term::App(symbol, args) => Some((*symbol, args.len())),
+    }
+}
+
+fn terms_unify_apart(left: &Term, right: &Term) -> bool {
+    let Some(offset) = max_var_term(left) else {
+        return false;
+    };
+    let Some(right) = rename_term(right, offset) else {
+        return false;
+    };
+    mrs_unify::unify(left, &right).is_ok()
+}
+
+fn goal_subterm_score(
+    candidate: &Term,
+    goal_subterms: &[(&Term, usize)],
+    deadline: Instant,
+) -> (usize, usize, Option<Term>) {
+    let candidate_nodes = term_nodes(candidate);
+    let Some(candidate_root) = root_symbol_arity(candidate) else {
+        return (0, 0, None);
+    };
+    let mut best = (0, 0, None);
+    for (target, target_nodes) in goal_subterms {
+        if Instant::now() >= deadline {
+            break;
+        }
+        // A rigid root/arity clash cannot be repaired by substitution. This
+        // avoids invoking the unifier on most candidate/goal-subterm pairs.
+        if root_symbol_arity(target) != Some(candidate_root) || candidate_nodes > *target_nodes {
+            continue;
+        }
+        if !terms_unify_apart(candidate, target) {
+            continue;
+        }
+        let matched_nodes = aligned_term_symbol_overlap(candidate, target);
+        let union_nodes = candidate_nodes
+            .saturating_add(*target_nodes)
+            .saturating_sub(matched_nodes);
+        let fit_ppm = matched_nodes.saturating_mul(1_000_000) / union_nodes.max(1);
+        if (fit_ppm, matched_nodes) > (best.0, best.1) {
+            best = (fit_ppm, matched_nodes, Some((*target).clone()));
+        }
+    }
+    best
+}
+
+fn backward_goal_support_roles(
+    facts: &[QueuedFact],
+    shape: &DetachmentShape,
+    goal_subterms: &[(&Term, usize)],
+    deadline: Instant,
+) -> (HashMap<ClauseId, Term>, HashMap<ClauseId, Term>) {
+    let mut major_matches = HashMap::default();
+    let mut antecedents_by_root: HashMap<(SymbolId, usize), Vec<Term>> = HashMap::default();
+    for fact in facts {
+        if Instant::now() >= deadline {
+            break;
+        }
+        if fact.predicate != shape.conclusion_predicate {
+            continue;
+        }
+        let Some((antecedent, consequent)) = extract_implication(&fact.formula, shape) else {
+            continue;
+        };
+        let Some(goal_match) = goal_subterm_score(consequent, goal_subterms, deadline).2 else {
+            continue;
+        };
+        major_matches.entry(fact.clause.id).or_insert(goal_match);
+        if let Some(root) = root_symbol_arity(antecedent) {
+            antecedents_by_root
+                .entry(root)
+                .or_default()
+                .push(antecedent.clone());
+        }
+    }
+
+    let mut minor_matches = HashMap::default();
+    for fact in facts {
+        if Instant::now() >= deadline {
+            break;
+        }
+        if fact.predicate != shape.conclusion_predicate {
+            continue;
+        }
+        let Some(root) = root_symbol_arity(&fact.formula) else {
+            continue;
+        };
+        if let Some(antecedents) = antecedents_by_root.get(&root)
+            && let Some(antecedent) = antecedents
+                .iter()
+                .find(|antecedent| terms_unify_apart(&fact.formula, antecedent))
+        {
+            minor_matches
+                .entry(fact.clause.id)
+                .or_insert_with(|| antecedent.clone());
+        }
+    }
+    (major_matches, minor_matches)
+}
+
 fn collect_lemma_handoff(
     handoff: &mut LemmaHandoff,
     config: LemmaHandoffConfig,
-    conclusion_predicate: SymbolId,
+    shape: DetachmentShape,
+    goal_terms: &[Term],
     facts: &[QueuedFact],
     by_id: &HashMap<ClauseId, Clause>,
     base_ids: &HashSet<ClauseId>,
 ) -> usize {
     handoff.clauses.clear();
     handoff.provenance.clear();
+    handoff.goal_subterm_scores.clear();
+    handoff.goal_subterm_matches.clear();
+    handoff.goal_roles.clear();
     if config.max_lemmas == 0 || config.max_proof_nodes == 0 {
         return 0;
     }
@@ -631,31 +781,56 @@ fn collect_lemma_handoff(
     if Instant::now() >= deadline {
         return 0;
     }
-    let mut candidates: Vec<_> = facts
-        .iter()
-        .filter(|fact| {
-            fact.predicate == conclusion_predicate
-                && !base_ids.contains(&fact.clause.id)
-                && matches!(
-                    &fact.clause.source,
-                    mrs_core::clause::ClauseSource::Inference { .. }
-                )
-                && !matches!(&fact.formula, Term::Var(_))
-        })
-        .collect();
-    candidates.sort_by(|left, right| {
-        right
-            .goal_overlap
-            .cmp(&left.goal_overlap)
-            .then_with(|| right.use_count.cmp(&left.use_count))
-            .then_with(|| left.weight.cmp(&right.weight))
-            .then_with(|| left.age.cmp(&right.age))
-            .then_with(|| left.clause.id.cmp(&right.clause.id))
-    });
+    let goal_subterms = collect_goal_subterms(goal_terms);
+    let (major_matches, minor_matches) =
+        backward_goal_support_roles(facts, &shape, &goal_subterms, deadline);
+    let mut candidates = Vec::new();
+    for fact in facts.iter().filter(|fact| {
+        fact.predicate == shape.conclusion_predicate
+            && !base_ids.contains(&fact.clause.id)
+            && matches!(
+                &fact.clause.source,
+                mrs_core::clause::ClauseSource::Inference { .. }
+            )
+            && !matches!(&fact.formula, Term::Var(_))
+    }) {
+        if Instant::now() >= deadline {
+            break;
+        }
+        let (fit_ppm, matched_nodes, mut goal_match) =
+            goal_subterm_score(&fact.formula, &goal_subterms, deadline);
+        let goal_role = if fit_ppm > 0 {
+            3
+        } else {
+            if let Some(major_match) = major_matches.get(&fact.clause.id) {
+                goal_match = Some(major_match.clone());
+                2
+            } else if let Some(minor_match) = minor_matches.get(&fact.clause.id) {
+                goal_match = Some(minor_match.clone());
+                1
+            } else {
+                0
+            }
+        };
+        candidates.push((fact, (fit_ppm, matched_nodes, goal_match), goal_role));
+    }
+    candidates.sort_by(
+        |(left, left_score, left_role), (right, right_score, right_role)| {
+            right_role
+                .cmp(left_role)
+                .then_with(|| right_score.0.cmp(&left_score.0))
+                .then_with(|| right_score.1.cmp(&left_score.1))
+                .then_with(|| right.goal_overlap.cmp(&left.goal_overlap))
+                .then_with(|| right.use_count.cmp(&left.use_count))
+                .then_with(|| left.weight.cmp(&right.weight))
+                .then_with(|| left.age.cmp(&right.age))
+                .then_with(|| left.clause.id.cmp(&right.clause.id))
+        },
+    );
 
     let mut selected_ids = HashSet::default();
     let mut provenance_by_id: HashMap<ClauseId, Clause> = HashMap::default();
-    for candidate in candidates {
+    for (candidate, (fit_ppm, matched_nodes, goal_subterm_match), goal_role) in candidates {
         if handoff.clauses.len() >= config.max_lemmas || Instant::now() >= deadline {
             break;
         }
@@ -689,6 +864,9 @@ fn collect_lemma_handoff(
             }
         }
         handoff.clauses.push(candidate.clause.clone());
+        handoff.goal_subterm_scores.push((fit_ppm, matched_nodes));
+        handoff.goal_subterm_matches.push(goal_subterm_match);
+        handoff.goal_roles.push(goal_role);
     }
 
     let mut provenance: Vec<_> = provenance_by_id
@@ -777,6 +955,8 @@ pub fn try_refutation_with_lemma_handoff(
 ) -> Option<SearchResult> {
     handoff.clauses.clear();
     handoff.provenance.clear();
+    handoff.goal_subterm_scores.clear();
+    handoff.goal_subterm_matches.clear();
     let started = Instant::now();
     let capture_lemmas = handoff_config.max_lemmas > 0
         && handoff_config.max_proof_nodes > 0
@@ -832,6 +1012,7 @@ pub fn try_refutation_with_lemma_handoff(
 
     let mut goal_units = Vec::new();
     let mut goal_symbols = HashSet::default();
+    let mut goal_terms = Vec::new();
     let mut max_goal_nodes = 0;
     for (idx, clause) in clauses.iter().enumerate() {
         if Instant::now() >= deadline {
@@ -858,6 +1039,7 @@ pub fn try_refutation_with_lemma_handoff(
             max_goal_nodes = max_goal_nodes.max(term_nodes(formula));
             if capture_lemmas {
                 collect_term_symbols(formula, &mut goal_symbols);
+                goal_terms.push(formula.clone());
             }
             goal_units.push(clause.clone());
         }
@@ -1615,7 +1797,8 @@ pub fn try_refutation_with_lemma_handoff(
         collect_lemma_handoff(
             handoff,
             handoff_config,
-            shape.conclusion_predicate,
+            shape,
+            &goal_terms,
             &all_facts,
             &by_id,
             &base_ids,
@@ -2300,6 +2483,10 @@ mod tests {
         let unrelated = symbols.intern("unrelated");
         let a = Term::constant(symbols.intern("a"));
         let b = Term::constant(symbols.intern("b"));
+        let goal_terms = vec![Term::app(
+            relevant,
+            vec![Term::app(nested, vec![a.clone()])],
+        )];
         let mut id_gen = ClauseIdGen::new();
         let base = input(
             &mut id_gen,
@@ -2310,11 +2497,23 @@ mod tests {
         by_id.insert(base.id, base.clone());
         let base_ids = HashSet::from_iter([base.id]);
         let goal_symbols = HashSet::from_iter([relevant]);
+        let shape = DetachmentShape {
+            rule_index: 0,
+            implication_literal: 0,
+            antecedent_literal: 0,
+            conclusion_literal: 0,
+            implication_predicate: theorem,
+            antecedent_predicate: theorem,
+            conclusion_predicate: theorem,
+            implication_functor: symbols.intern("implies"),
+            is_negated_disjunction: false,
+            flipped_operands: false,
+        };
 
-        // In insertion order: a relevant/rare small fact, a relevant/reused
-        // small fact, a relevant/reused larger fact, and an unrelated but
-        // heavily reused fact. Relevance must dominate reuse, then reuse must
-        // dominate formula size, with size breaking the remaining tie.
+        // In insertion order: a shallow/rare fact, a shallow/reused fact, an
+        // exact goal-subterm match that is larger, and an unrelated but heavily
+        // reused fact. Structural relevance must dominate reuse, then reuse
+        // must dominate size.
         let specifications = [
             (Term::app(relevant, vec![a.clone()]), 1),
             (Term::app(relevant, vec![b]), 4),
@@ -2356,10 +2555,26 @@ mod tests {
         };
         let mut first = LemmaHandoff::default();
         let mut second = LemmaHandoff::default();
-        collect_lemma_handoff(&mut first, config, theorem, &facts, &by_id, &base_ids);
-        collect_lemma_handoff(&mut second, config, theorem, &facts, &by_id, &base_ids);
+        collect_lemma_handoff(
+            &mut first,
+            config,
+            shape,
+            &goal_terms,
+            &facts,
+            &by_id,
+            &base_ids,
+        );
+        collect_lemma_handoff(
+            &mut second,
+            config,
+            shape,
+            &goal_terms,
+            &facts,
+            &by_id,
+            &base_ids,
+        );
 
-        let expected = vec![ids[1], ids[2], ids[0]];
+        let expected = vec![ids[2], ids[1], ids[0]];
         let clause_ids = |handoff: &LemmaHandoff| {
             handoff
                 .clauses
@@ -2369,6 +2584,15 @@ mod tests {
         };
         assert_eq!(clause_ids(&first), expected);
         assert_eq!(clause_ids(&second), expected);
+        assert_eq!(first.goal_roles, vec![3, 0, 0]);
+        let expected_goal_scores = vec![(1_000_000, 3), (0, 0), (0, 0)];
+        assert_eq!(first.goal_subterm_scores, expected_goal_scores);
+        assert_eq!(second.goal_subterm_scores, expected_goal_scores);
+        assert_eq!(
+            first.goal_subterm_matches,
+            vec![Some(goal_terms[0].clone()), None, None]
+        );
+        assert_eq!(first.goal_roles, vec![3, 0, 0]);
         assert!(first.provenance.is_empty());
 
         // A three-lemma request is still bounded by the union of retained proof
@@ -2380,12 +2604,13 @@ mod tests {
                 max_proof_nodes: 2,
                 ..config
             },
-            theorem,
+            shape,
+            &goal_terms,
             &facts,
             &by_id,
             &base_ids,
         );
-        assert_eq!(clause_ids(&node_bounded), vec![ids[1], ids[2]]);
+        assert_eq!(clause_ids(&node_bounded), vec![ids[2], ids[1]]);
 
         let mut expired = LemmaHandoff::default();
         collect_lemma_handoff(
@@ -2394,13 +2619,138 @@ mod tests {
                 schedule_deadline: Instant::now() - Duration::from_secs(1),
                 ..config
             },
-            theorem,
+            shape,
+            &goal_terms,
             &facts,
             &by_id,
             &base_ids,
         );
         assert!(expired.clauses.is_empty());
         assert!(expired.provenance.is_empty());
+    }
+
+    #[test]
+    fn goal_subterm_score_rewards_specific_structure_not_generic_variables() {
+        let mut symbols = SymbolTable::new();
+        let or = symbols.intern("or");
+        let not = symbols.intern("not");
+        let and = symbols.intern("and");
+        let a = Term::constant(symbols.intern("a"));
+        let b = Term::constant(symbols.intern("b"));
+        let goal = Term::app(or, vec![Term::app(not, vec![a.clone()]), b.clone()]);
+        let exact = goal.clone();
+        let generic = Term::app(or, vec![Term::app(not, vec![Term::var(0)]), Term::var(1)]);
+        let unrelated = Term::app(and, vec![a, b]);
+
+        let goal_subterms = collect_goal_subterms(std::slice::from_ref(&goal));
+        let deadline = Instant::now() + Duration::from_secs(1);
+        assert_eq!(
+            goal_subterm_score(&exact, &goal_subterms, deadline),
+            (1_000_000, 4, Some(goal.clone()))
+        );
+        assert_eq!(
+            goal_subterm_score(&generic, &goal_subterms, deadline),
+            (333_333, 2, Some(goal.clone()))
+        );
+        assert_eq!(
+            goal_subterm_score(&unrelated, &goal_subterms, deadline),
+            (0, 0, None)
+        );
+        assert_eq!(
+            goal_subterm_score(&Term::var(0), &goal_subterms, deadline),
+            (0, 0, None)
+        );
+    }
+
+    #[test]
+    fn goal_subterm_unification_renames_variables_apart() {
+        let mut symbols = SymbolTable::new();
+        let f = symbols.intern("f");
+        let a = Term::constant(symbols.intern("a"));
+        let b = Term::constant(symbols.intern("b"));
+        let left = Term::app(f, vec![Term::var(0), a]);
+        let right = Term::app(f, vec![b, Term::var(0)]);
+
+        assert!(mrs_unify::unify(&left, &right).is_err());
+        assert!(terms_unify_apart(&left, &right));
+    }
+
+    #[test]
+    fn backward_goal_support_marks_major_and_minor_facts() {
+        let mut symbols = SymbolTable::new();
+        let theorem = symbols.intern("is_a_theorem");
+        let implies = symbols.intern("implies");
+        let p = symbols.intern("p");
+        let q = symbols.intern("q");
+        let a = Term::constant(symbols.intern("a"));
+        let b = Term::constant(symbols.intern("b"));
+        let mut ids = ClauseIdGen::new();
+        let goal = Term::app(p, vec![a.clone()]);
+        let major_formula = Term::app(implies, vec![b.clone(), goal.clone()]);
+        let irrelevant_formula = Term::app(q, vec![b.clone()]);
+        let major = input(
+            &mut ids,
+            vec![Literal::pos(Atom::pred(
+                theorem,
+                vec![major_formula.clone()],
+            ))],
+            "major",
+        );
+        let minor = input(
+            &mut ids,
+            vec![Literal::pos(Atom::pred(theorem, vec![b.clone()]))],
+            "minor",
+        );
+        let irrelevant = input(
+            &mut ids,
+            vec![Literal::pos(Atom::pred(
+                theorem,
+                vec![irrelevant_formula.clone()],
+            ))],
+            "irrelevant",
+        );
+        let facts = [
+            (major, major_formula),
+            (minor, b.clone()),
+            (irrelevant, irrelevant_formula),
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(age, (clause, formula))| QueuedFact {
+            weight: term_nodes(&formula),
+            goal_overlap: 0,
+            age,
+            use_count: 0,
+            predicate: theorem,
+            formula,
+            clause,
+        })
+        .collect::<Vec<_>>();
+        let shape = DetachmentShape {
+            rule_index: 0,
+            implication_literal: 0,
+            antecedent_literal: 0,
+            conclusion_literal: 0,
+            implication_predicate: theorem,
+            antecedent_predicate: theorem,
+            conclusion_predicate: theorem,
+            implication_functor: implies,
+            is_negated_disjunction: false,
+            flipped_operands: false,
+        };
+        let goal_terms = [goal.clone()];
+        let goal_subterms = collect_goal_subterms(&goal_terms);
+        let (major_matches, minor_matches) = backward_goal_support_roles(
+            &facts,
+            &shape,
+            &goal_subterms,
+            Instant::now() + Duration::from_secs(1),
+        );
+
+        assert_eq!(major_matches.get(&facts[0].clause.id), Some(&goal));
+        assert_eq!(minor_matches.get(&facts[1].clause.id), Some(&b));
+        assert!(!major_matches.contains_key(&facts[2].clause.id));
+        assert!(!minor_matches.contains_key(&facts[2].clause.id));
     }
 
     #[test]

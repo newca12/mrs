@@ -319,6 +319,12 @@ development loop, with these safeguards:
 
 ## 11. Follow-up: the curated LCL-202 rating-0 subset
 
+> **Current status (2026-11-30):** The earlier 90/202 result remains an
+> exploratory single-run observation, not a current score. A later
+> `LCL002-1` test with 25-lemma handoff timed out without a proof; handoff is now
+> disabled by default, and no new full-cohort score was produced. See the
+> follow-up below.
+
 ### Inventory and prephase profile
 
 The follow-up started from the supplied
@@ -437,21 +443,131 @@ artifacts. See the campaign report for the remaining run identities and result
 details:
 [LCL-202 condensed-detachment campaign](../reports/benchmarks/lcl-202-condensed-detachment-2026-11-27.md).
 
+### Follow-up: the handoff screen and `LCL002-1` (2026-11-30)
+
+The 2026-11-27 result is not evidence that MRS is competitive with the systems
+whose historical successes drive a TPTP rating of 0.00. It is **90/202 raw
+refutations (44.6%) and 84/202 strictly verified proofs (41.6%)**: 112 rows had
+no refutation, and another six emitted proofs remain `Unknown`. Most of this
+curated cohort is still unsolved or not strictly certified by MRS.
+
+A same-binary, one-run six-problem screen on the current branch compared CD off,
+CD on with no handoff, and CD on with 25 handoff lemmas. The set was
+`LCL025-1`, `LCL026-1`, `LCL040-1`, `LCL059-1`, `LCL381-1`, and `LCL384-1`;
+all emitted proofs were `VerifiedGood`. The raw solve counts were respectively
+**4/6, 6/6, and 3/6**. The two direct CD refutations (`LCL381-1` and
+`LCL384-1`) explain the count-0 arm's two additional solves. With 25 lemmas,
+`LCL026-1`, `LCL040-1`, and `LCL059-1` timed out where the count-0 arm refuted.
+This fixed-order, single-run screen is race-sensitive and is not a causal
+estimate, but it gave no reason to retain a 25-lemma default. The earlier
+two-physical-core screen is documented in
+[`lcl-lemma-handoff-screen-2026-11-30.md`](../reports/benchmarks/lcl-lemma-handoff-screen-2026-11-30.md).
+
+The highest-value follow-up was a full-limit `LCL002-1` test. The count-0 and
+symbol-only runs used the same `feat/cd-lemma-handoff` release binary at
+`14a3e3f` (SHA-256
+`a4ce1c9e3d694a0a3962afe369f9fe4df1b468313ba56699208f5e938439a09c`). Subsequent
+binaries tested raw aligned-node overlap
+(`af3f160a72bfe937a684cceea3d96ea0827fde8a2eaada2278f459eadf4ef667`),
+size-normalized fit
+(`9a1e5587f5f25fa181455178d81a1b517e7f67c33da1f72707c94678bb99801a`), and
+one-step backward-support roles
+(`e02f6b19b9d98521d6309f733a5f5d57d72526534ac561175fc01c165ff32194`). All
+used the same materialized TPTP v10.0.0 problem and included-axiom bytes, the
+FNE CASC-30 240-second limit, eight workers, one job, sharing disabled, and
+`MRS_CONDENSED_DETACHMENT=1`:
+
+| Handoff policy | Result | CD telemetry | Strict audit |
+|---|---|---|---|
+| Disabled (`count=0`) | Timeout at 235.545 s | 9,392 facts; 67,471 inferences; 0 lemmas | No proof emitted |
+| Symbol-only rank (`count=25`) | Timeout at 235.458 s | 9,237 facts; 66,534 inferences; 25 lemmas / 105 provenance clauses | No proof emitted; audit `non_refutation` |
+| Raw structural overlap (`count=25`) | Timeout at 235.415 s | 9,362 facts; 67,088 inferences; 25 lemmas / 99 provenance clauses | No proof emitted; audit `non_refutation` |
+| Normalized structural fit (`count=25`) | Timeout at 235.444 s | 9,378 facts; 67,132 inferences; 25 lemmas / 81 provenance clauses | No proof emitted; audit `non_refutation` |
+| One-step backward support (`count=25`, 1 s handoff cap) | Timeout at 235.417 s | 9,411 facts; 67,786 inferences; 25 lemmas / 113 provenance clauses | No proof emitted; audit `non_refutation` |
+
+The pre-pass hit its 3-second deadline in all five arms; none produced a proof.
+The structural scores did not help. A direct unification filter found no
+candidate theorem unit unifiable with a goal subterm. With a one-second
+post-pass cap, the backward-support trace classified **4 major** facts (their
+consequent unified with a goal subterm) and **21 minor** facts (their formula
+unified with one of those majors' antecedents). The full-limit portfolio still
+timed out. At the normal 50 ms handoff cap, the unification/backward scan
+selected zero lemmas; the targeted full run therefore used
+`MRS_CD_LEMMA_HANDOFF_MS=1000`. This is diagnostic evidence for a possible
+deeper backward search, not a verified coverage gain. The wall-clock-capped CD
+closure supplied different fact pools across arms, so the one-run timing and
+provenance differences do not isolate a causal selector effect. Raw runs and
+audits are under
+`/tmp/opencode/lcl-202-rating0-cd0-campaign-20261130/lcl002-handoff-25/`,
+`/tmp/opencode/lcl-202-rating0-cd0-campaign-20261130/lcl002-handoff-structural-25/`,
+`/tmp/opencode/lcl-202-rating0-cd0-campaign-20261130/lcl002-handoff-normalized-25/`,
+and `/tmp/opencode/lcl-202-rating0-cd0-campaign-20261130/lcl002-handoff-backward-25/`.
+The formula traces are under the `diagnostics-*` subdirectories of
+`/tmp/opencode/lcl-202-rating0-cd0-campaign-20261130/`.
+
+The one-step backward-support policy was also tried on `LCL003-1`, another
+count-0 timeout. It timed out at 235.469 s with 25 lemmas / 109 provenance
+clauses; strict audit returned `non_refutation`. In a CD-only role screen with
+`MRS_CD_LEMMA_HANDOFF_MS=1000`:
+`LCL003-1` had 1 major / 24 minor candidates, `LCL012-1` had 25 major / 0
+minor, `LCL005-1` and `LCL015-1` had no selected major/minor roles, and the
+direct controls `LCL381-1`/`LCL384-1` refuted inside the CD pass. These are
+bounded diagnostic outcomes, not portfolio coverage. The major and minor roles
+are checked with separate unifiers; the trace does not compose the major's
+consequent-to-goal substitution through its antecedent and into the minor fact.
+Thus a role count is not evidence that a valid CD chain exists. `LCL003-1` artifacts are
+under `/tmp/opencode/lcl-202-rating0-cd0-campaign-20261130/lcl003-handoff-backward-25/`;
+the six CD-only traces are under
+`/tmp/opencode/lcl-202-rating0-cd0-campaign-20261130/diagnostics-backward-sample/`.
+
+A separate count-0 CASC-limit run was stopped at 7/202 after its first rows
+reproduced known misses and were no longer useful for deciding whether to keep
+handoff. Those seven raw rows contain two `Unsatisfiable` statuses
+(`LCL006-1`, `LCL014-1`) and five `Timeout` statuses, including `LCL002-1`.
+The partial run was not strictly audited and is **not a cohort score**; its raw
+CSV, logs, and outputs were preserved at
+`/tmp/opencode/lcl-202-rating0-cd0-campaign-20261130/run-full/`. The experiment
+host had eight physical cores but only 81,573 MB effective memory against the
+131,072 MB CASC allowance, so none of these new results is a canonical CASC
+measurement.
+
 ### Interpretation
 
-The evidence supports a narrow conclusion: a specialized, weight-guided
-condensed-detachment engine can both recover two previously missed refutations
-on this curated LCL set and dramatically reduce search cost on at least one
-retained solve. It does **not** show that all rating-0 problems are easy for MRS,
-that all 187 compact Horn cases are solved by the pre-pass, or that the change
-generalizes to unrelated compact Horn problems. The fact that 178 of 182
-recognized cases hit the pre-pass deadline also makes its budget an explicit
-trade-off: a follow-up should compare matched overall budgets, not simply add
-the pre-pass time on top of the portfolio.
+The established 2026-11-27 full-run observation remains narrow: the redesigned
+CD engine accompanied two additional strictly verified refutations and a large
+timing change on one retained solve, in unpaired single runs. The follow-up
+does not validate the lemma handoff; `LCL002-1` remains a miss with and without
+it. CD itself still looks useful on the two direct-refutation cases, but neither
+the partial count-0 slice nor the six-case screen establishes a cohort-wide
+effect. Do not present any of these observations as a new score or as proof that
+MRS matches the majority of ATPs on rating-0 problems.
 
-Next: clean-build the candidate, run randomized paired baseline/candidate
-campaigns on the same host and exact TPTP v10 corpus, report per-problem flips
-and pre-pass stop reasons, and hold out a related LCL family. Keep the 14 modal
-outliers separate; their non-Horn relational encodings are not condensed-
-detachment cases. Do not mix this selected LCL-202 subset into the global
-rating-0 aggregate or the CASC-31 candidate pool.
+### Next research plan
+
+1. **Keep the safe configuration:** CD remains opt-in, its production budget
+   remains 3 seconds, and lemma handoff defaults to disabled. Do not spend a
+   full 202-problem campaign on 25-lemma handoff without a verified targeted win.
+   Do not raise the global CD budget: the earlier 60-second/100,000-fact wide
+   probe found no refutations among 26 recognized LCL cases, and the local
+   10-second CD-only `LCL002-1` probe also did not close its goal.
+2. **Stop tuning flat seed rankings.** Raw/normalized overlap and direct
+   goal-subterm unification did not solve `LCL002-1`; one-step backward support
+   found major/minor candidates on `LCL002-1`, `LCL003-1`, and `LCL012-1`, but
+   the full `LCL002-1` and `LCL003-1` portfolios still timed out. The next
+   distinct algorithmic hypothesis is a bounded, goal-directed CD proof search
+   that composes the major-to-goal and minor-to-antecedent substitutions, then
+   recursively expands obligations against known theorem facts rather than
+   handing a flat lemma batch to superposition. The one-step role counts are not
+   proof witnesses because their substitutions are currently independent.
+3. **Gate another search experiment on proof chains.** First test recursive
+   obligation expansion under the existing 3-second CD budget with proof replay
+   in unit tests. Run a full-limit target only if the bounded trace shows a
+   plausible closing chain; require `VerifiedGood` on `LCL002-1` or a held-out
+   miss before adding more target runs.
+4. **Gate the expensive campaign.** Only after that screen produces a clear
+   strictly verified gain without repeated retained-solve losses should a clean,
+   paired 202-problem comparison be considered. Keep the 14 modal non-Horn
+   outliers separate, materialize and hash the TPTP v10 inputs/includes, use
+   `jobs=1`, and report both raw and strict counts. Do not extrapolate this
+   curated LCL family to the global 5,744-problem cohort or CASC-31 candidate
+   pool.
