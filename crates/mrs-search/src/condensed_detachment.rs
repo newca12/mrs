@@ -637,11 +637,17 @@ fn aligned_term_symbol_overlap(candidate: &Term, target: &Term) -> usize {
     }
 }
 
-fn collect_goal_subterms(goals: &[Term]) -> Vec<(&Term, usize)> {
+fn collect_goal_subterms(goals: &[Term], deadline: Instant) -> Vec<(&Term, usize)> {
     let mut subterms = Vec::new();
     for goal in goals {
+        if Instant::now() >= deadline {
+            break;
+        }
         let mut pending = vec![goal];
         while let Some(term) = pending.pop() {
+            if Instant::now() >= deadline {
+                return subterms;
+            }
             subterms.push((term, term_nodes(term)));
             if let Term::App(_, args) = term {
                 pending.extend(args);
@@ -743,14 +749,18 @@ fn backward_goal_support_roles(
         let Some(root) = root_symbol_arity(&fact.formula) else {
             continue;
         };
-        if let Some(antecedents) = antecedents_by_root.get(&root)
-            && let Some(antecedent) = antecedents
-                .iter()
-                .find(|antecedent| terms_unify_apart(&fact.formula, antecedent))
-        {
-            minor_matches
-                .entry(fact.clause.id)
-                .or_insert_with(|| antecedent.clone());
+        if let Some(antecedents) = antecedents_by_root.get(&root) {
+            for antecedent in antecedents {
+                if Instant::now() >= deadline {
+                    break;
+                }
+                if terms_unify_apart(&fact.formula, antecedent) {
+                    minor_matches
+                        .entry(fact.clause.id)
+                        .or_insert_with(|| antecedent.clone());
+                    break;
+                }
+            }
         }
     }
     (major_matches, minor_matches)
@@ -781,9 +791,15 @@ fn collect_lemma_handoff(
     if Instant::now() >= deadline {
         return 0;
     }
-    let goal_subterms = collect_goal_subterms(goal_terms);
+    let goal_subterms = collect_goal_subterms(goal_terms, deadline);
+    if Instant::now() >= deadline {
+        return 0;
+    }
     let (major_matches, minor_matches) =
         backward_goal_support_roles(facts, &shape, &goal_subterms, deadline);
+    if Instant::now() >= deadline {
+        return 0;
+    }
     let mut candidates = Vec::new();
     for fact in facts.iter().filter(|fact| {
         fact.predicate == shape.conclusion_predicate
@@ -814,6 +830,9 @@ fn collect_lemma_handoff(
         };
         candidates.push((fact, (fit_ppm, matched_nodes, goal_match), goal_role));
     }
+    if Instant::now() >= deadline {
+        return 0;
+    }
     candidates.sort_by(
         |(left, left_score, left_role), (right, right_score, right_role)| {
             right_role
@@ -827,6 +846,9 @@ fn collect_lemma_handoff(
                 .then_with(|| left.clause.id.cmp(&right.clause.id))
         },
     );
+    if Instant::now() >= deadline {
+        return 0;
+    }
 
     let mut selected_ids = HashSet::default();
     let mut provenance_by_id: HashMap<ClauseId, Clause> = HashMap::default();
@@ -957,6 +979,7 @@ pub fn try_refutation_with_lemma_handoff(
     handoff.provenance.clear();
     handoff.goal_subterm_scores.clear();
     handoff.goal_subterm_matches.clear();
+    handoff.goal_roles.clear();
     let started = Instant::now();
     let capture_lemmas = handoff_config.max_lemmas > 0
         && handoff_config.max_proof_nodes > 0
@@ -2642,8 +2665,8 @@ mod tests {
         let generic = Term::app(or, vec![Term::app(not, vec![Term::var(0)]), Term::var(1)]);
         let unrelated = Term::app(and, vec![a, b]);
 
-        let goal_subterms = collect_goal_subterms(std::slice::from_ref(&goal));
         let deadline = Instant::now() + Duration::from_secs(1);
+        let goal_subterms = collect_goal_subterms(std::slice::from_ref(&goal), deadline);
         assert_eq!(
             goal_subterm_score(&exact, &goal_subterms, deadline),
             (1_000_000, 4, Some(goal.clone()))
@@ -2739,13 +2762,10 @@ mod tests {
             flipped_operands: false,
         };
         let goal_terms = [goal.clone()];
-        let goal_subterms = collect_goal_subterms(&goal_terms);
-        let (major_matches, minor_matches) = backward_goal_support_roles(
-            &facts,
-            &shape,
-            &goal_subterms,
-            Instant::now() + Duration::from_secs(1),
-        );
+        let deadline = Instant::now() + Duration::from_secs(1);
+        let goal_subterms = collect_goal_subterms(&goal_terms, deadline);
+        let (major_matches, minor_matches) =
+            backward_goal_support_roles(&facts, &shape, &goal_subterms, deadline);
 
         assert_eq!(major_matches.get(&facts[0].clause.id), Some(&goal));
         assert_eq!(minor_matches.get(&facts[1].clause.id), Some(&b));
