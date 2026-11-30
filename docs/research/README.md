@@ -6,6 +6,7 @@ runtime contracts unless a current reference page explicitly adopts a result.
 | Document | Scope |
 |---|---|
 | [Machine learning](ml.md) | Current ML implementation and evaluation policy. |
+| [TPTP rating-0 misses](rating-zero-misses.md) | Global Codex miss snapshot, LCL-202 prephase profile and strict campaign follow-up; diagnostic evidence, not a promotion baseline. |
 | [Condensed detachment](condensed-detachment.md) | Experimental bounded proof-producing LCL pre-pass and validation workflow. |
 | [Parent guidance experiment](parent-guidance.md) | Opt-in parent-pair prediction, trace collection, training, and pruning contract. |
 | [SAT-based subsumption and resolution](sat-subsumption-resolution.md) | Opt-in bounded CaDiCaL backend reusing match sets for subsumption and SR. |

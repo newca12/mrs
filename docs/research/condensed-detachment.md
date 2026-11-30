@@ -307,8 +307,11 @@ run was on a different host. These were separate, single runs, not randomized pa
 - **Observed timing difference:** `LCL097-1` took **116.78 s** in the baseline run
   (21.6 GB RAM, 392,440 clauses) and **0.275 s** in the candidate run (30 MB RAM,
   17 proof nodes). This is not a controlled source-level speedup measurement.
-- **Audit Verification:** All 90 refutations were audited by `audit_casc_proofs` with
-  `checks=[strict]` against TPTP v10.0.0 axioms; 84 are `VerifiedGood` and 0 are `VerifiedBad`.
+- **Audit Verification:** All 90 refutations were re-audited by `audit_casc_proofs` with
+   `checks=[strict]` against a materialized TPTP v10.0.0 source set; 84 are `VerifiedGood`,
+   0 are `VerifiedBad`, and 6 are `Unknown` on CNF definition-body matching. The producer's
+   copied problem tree is unavailable and has no recorded digest; see the full report for
+   the audit identity and corpus caveats.
 All three run manifests mark the producer tree dirty. The new-engine run used a binary with
 SHA-256 `68d23d3a521524f4987a30b48ba46e704054b195f5c8e51ed78c8be2c4f8c8b1` and reported
 81,897 MB effective memory against the 128-GiB allowance. See the full report for its
@@ -324,9 +327,13 @@ The LCL-202 run satisfies the earlier criterion for algorithmic viability: it pr
 strictly verified refutations. It does not answer whether a global default is beneficial;
 the dataset is curated for this fragment, the runs were single observations from dirty
 trees, and no paired full-division control was run. Therefore the pre-pass remains opt-in
-via `MRS_CONDENSED_DETACHMENT=1` and disabled when the variable is unset or `0`. Consider
-broader activation only after clean, paired measurements on the intended target corpus and
-canonical hardware.
+via `MRS_CONDENSED_DETACHMENT=1` and disabled when the variable is unset or `0`. The
+proof-backed lemma handoff is also disabled by default (`MRS_CD_LEMMA_COUNT=0`); the
+2026-11-30 targeted `LCL002-1` run with 25 lemmas timed out without a proof. Use a positive
+count only for an explicitly measured experiment. See the follow-up in
+[rating-zero-misses](rating-zero-misses.md#follow-up-the-handoff-screen-and-lcl002-1).
+Consider broader activation only after clean, paired measurements on the intended target
+corpus and canonical hardware.
 
 ## Smoke check
 

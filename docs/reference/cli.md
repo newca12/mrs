@@ -89,7 +89,8 @@ anything:
 
 ```
 % SZS detail condensed_detachment=ran shape=matched stop=deadline facts=4358 \
-  inferences=35724 elapsed_ms=3000 budget_ms=3000 max_facts=20000 max_inferences=500000
+  inferences=35724 elapsed_ms=3000 budget_ms=3000 max_facts=20000 \
+  max_inferences=500000 lemmas=25 lemma_provenance=115
 ```
 
 `shape` says whether the input carried the detachment rule at all. `stop` is the
@@ -100,6 +101,31 @@ detachments to make — the one verdict a wider bound cannot change. Without thi
 line a null result is indistinguishable from a pre-pass that never ran, which is
 what made the 2026-10-01 FNE campaigns unreadable; see
 [Condensed detachment](../research/condensed-detachment.md).
+
+When the pre-pass does not refute, it can hand a small set of proved theorem
+units to the ordinary portfolio. The experimental ranker prioritizes direct
+goal-subterm matches, then one-step major facts whose consequent unifies with a
+goal subterm, then minor facts that unify with a corresponding antecedent.
+Within each role it uses a unification-filtered rigid symbol/arity fit normalized
+by candidate and goal-subterm size, then matched-node count, goal-symbol overlap,
+reuse count, formula size, and age. This target heuristic does not establish
+that a lemma will help search; the major/minor role tests use independent
+substitutions and are not a proof witness. Each seed is passed with its ordinary
+resolution ancestors in provenance; this adds no trusted inference rule. Handoff is
+disabled by default: symbol-only and structural overlap rankers did not solve
+their targeted `LCL002-1` case, and the one-step backward-support ranker also
+timed out there. Set a positive count explicitly for policy experiments. When
+enabled, it is bounded to 5,000 proof nodes and 50 ms within
+the shared schedule deadline. This remains an experimental deterministic
+utility proxy, not the learned utility model from the CD lemma-generation
+literature.
+
+| Environment variable | Default | Effect |
+|---|---:|---|
+| `MRS_CD_LEMMA_COUNT` | `0` | Maximum proved theorem units to seed into the remaining portfolio. Set a positive value to enable handoff while leaving the CD attempt enabled. Values above 500 are capped. |
+| `MRS_CD_LEMMA_PROOF_NODES` | `5000` | Maximum union size of proof nodes retained for the selected lemma batch; values above 50,000 are capped. |
+| `MRS_CD_LEMMA_HANDOFF_MS` | `50` | Post-pass selection and proof-ancestor collection budget, capped at 1,000 ms and clamped to the overall schedule deadline. |
+| `MRS_CD_LEMMA_TRACE` | unset | Set `1` to log each selected lemma, role, matched goal/antecedent term, and fit score. Diagnostic only; trace output can affect timing. |
 
 ### Widening the pre-pass bounds (diagnostic only)
 

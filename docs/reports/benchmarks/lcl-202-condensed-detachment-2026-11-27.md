@@ -35,14 +35,29 @@ paired campaign arms:
    - `run_meta.json`: `git_dirty=true`
 
 All three campaigns were post-hoc audited using `audit_casc_proofs` with `--checks strict`,
-`--strict-time 240`, against the materialized `lcl-202` problem corpus using TPTP v10.0.0
-axioms.
+`--strict-time 240`, and four audit jobs. The first local replay accidentally used TPTP v9.3.1
+problem-file copies; it has been superseded. The counts below are from reruns against a
+materialized set of the exact 202 problem files from TPTP v10.0.0, with
+`TPTP=/home/hack/TPTP-v10.0.0`.
 
 All three `run_meta.json` files mark their producer trees dirty. The baseline and new-engine
 runs used the same host, but were separate single runs; the old-prototype run used another
 host. The candidate run also reported 81,897 MB effective memory against the 128-GiB CASC
-allowance. Treat the coverage and timing differences as exploratory observations, not a
-controlled source effect or a CASC score.
+allowance. Its v10 strict-audit identity binds the run CSV
+(`9b6b38dfcf1db42c05ac51f6243c294f28d9f0d88d704b8f386ce18ed6a3961`) and the materialized
+202-problem corpus (`0d41519cea6b2e9b0901b27b166b989d05433f8265271b2571c248c939287be5`). The
+producer metadata points to `/mnt/sdf1/mrs/lcl-202/corpus`, which is unavailable here, and
+does not record a digest for that copied problem tree. Thus the strict results below are
+identity-bound to the archived outputs and the upstream TPTP v10 sources used for replay,
+but byte identity with the producer's copied corpus is not established. Treat coverage and
+timing differences as exploratory observations, not a controlled source effect or a CASC
+score.
+
+The exact-v10 rerun audit identities and CSVs from this analysis session are under
+`/tmp/opencode/lcl-202/audit-{baseline,prototype,candidate}-v10/`; the `certification/`
+directories originally stored inside the campaign directories are the superseded v9.3.1
+replay. The audit identity records the TPTP path, but not a digest of the complete
+`Axioms/` library tree.
 
 ---
 
@@ -76,7 +91,10 @@ The 25 refutations in FEQ verify completely under strict kernel checking:
 The 65 refutations in FNE show 59 strictly certified and 6 inconclusive:
 - **Generation:** 13 `Theorem`, 52 `Unsatisfiable`, 0 `GaveUp`, 46 `Timeout`.
 - **Strict Verification:** 59/65 **`VerifiedGood`** (90.8%), 0 `VerifiedBad`, 6 `Unknown`.
-- **Unknown Breakdown:** All 6 `Unknown` rows (`LCL636+1.005`, `LCL644+1.020`, `LCL646+1.005`, `LCL664+1.005`, `LCL674+1.015`, `LCL686+1.015`) are modal logic relational encodings whose CNF definition bodies exceed definition-matching limits.
+- **Unknown Breakdown:** The 6 `Unknown` rows are `LCL668+1.001`, `LCL674+1.010`,
+  `LCL674+1.015`, `LCL686+1.010`, `LCL686+1.015`, and `LCL686+1.020`. The kernel reports
+  that a cited CNF node's definition body could not be matched against the source. These
+  are inconclusive proof replays, not `VerifiedBad` results.
 
 ---
 
@@ -99,8 +117,19 @@ The two candidate-only names come from the intuitionistic and modal propositiona
 
 - **`LCL097-1` (FNE, Rating 0.00, Equivalential Calculus LG-4 from LG-2/LG-3)**:
   - *Baseline:* Took **116.784 s**, consumed **21,661 MB memory**, generated 392,440 clauses, and retained 72,149,352 terms before concluding.
-   - *Candidate run:* Closed in **0.275 s**, consumed **30 MB memory**, deriving a minimal 17-node certified refutation DAG in 7,089 inferences.
-   - *Observed difference:* **424× lower wall time** and 99.8% lower RSS in these two runs; this is not a controlled source-level speedup.
+    - *Candidate run:* Closed in **0.275 s**, consumed **30 MB memory**, deriving a minimal 17-node certified refutation DAG in 7,089 inferences.
+    - *Observed difference:* **424× lower wall time** and 99.8% lower RSS in these two runs; this is not a controlled source-level speedup.
+
+### Condensed-Detachment Pass Telemetry
+
+The campaign recorded a condensed-detachment line on 187 compact-Horn rows: 182 matched a
+recognized rule shape and 5 returned `no_fragment`. Of the 182 matches, **178 stopped at the
+3-second deadline** and four returned a refutation: `LCL097-1`, `LCL381-1`, `LCL384-1`, and
+`LCL416-1`. Only `LCL381-1` and `LCL384-1` were candidate-only solves; `LCL097-1` and
+`LCL416-1` were already solved by the baseline portfolio. This is why the four pre-pass
+refutations must not be reported as four new solves. The high deadline count also shows a
+real cost: most recognized problems consume the full pre-pass allowance without a
+pre-pass refutation.
 
 ---
 
