@@ -307,8 +307,11 @@ run was on a different host. These were separate, single runs, not randomized pa
 - **Observed timing difference:** `LCL097-1` took **116.78 s** in the baseline run
   (21.6 GB RAM, 392,440 clauses) and **0.275 s** in the candidate run (30 MB RAM,
   17 proof nodes). This is not a controlled source-level speedup measurement.
-- **Audit Verification:** All 90 refutations were audited by `audit_casc_proofs` with
-  `checks=[strict]` against TPTP v10.0.0 axioms; 84 are `VerifiedGood` and 0 are `VerifiedBad`.
+- **Audit Verification:** All 90 refutations were re-audited by `audit_casc_proofs` with
+   `checks=[strict]` against a materialized TPTP v10.0.0 source set; 84 are `VerifiedGood`,
+   0 are `VerifiedBad`, and 6 are `Unknown` on CNF definition-body matching. The producer's
+   copied problem tree is unavailable and has no recorded digest; see the full report for
+   the audit identity and corpus caveats.
 All three run manifests mark the producer tree dirty. The new-engine run used a binary with
 SHA-256 `68d23d3a521524f4987a30b48ba46e704054b195f5c8e51ed78c8be2c4f8c8b1` and reported
 81,897 MB effective memory against the 128-GiB allowance. See the full report for its
