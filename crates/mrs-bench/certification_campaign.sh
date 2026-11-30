@@ -330,6 +330,43 @@ fi
 if [[ -z "${PROBLEMS_DIR}" || ! -d "${PROBLEMS_DIR}" ]]; then
     PROBLEMS_DIR="${CASC_PROBLEMS_ROOT:-${SCRIPT_DIR}/problems/${EDITION}}"
 fi
+if [[ "${PROBLEMS_DIR}" != /* ]]; then
+    PROBLEMS_DIR="${PWD}/${PROBLEMS_DIR}"
+fi
+
+# `casc.sh` sets TPTP in its own process when the caller leaves it unset, so
+# that default is not present in this parent process during the post-hoc audit.
+# Carry forward the resolved root from run_meta, allow an explicit override for
+# relocated audit runs, and finally fall back to the materialized problem tree.
+AUDIT_TPTP_ROOT="${TPTP:-}"
+AUDIT_TPTP_SOURCE="caller"
+if [[ -z "${AUDIT_TPTP_ROOT}" && -f "${RUN_DIR}/run_meta.txt" ]]; then
+    AUDIT_TPTP_ROOT="$(sed -n 's/^tptp_root=//p' "${RUN_DIR}/run_meta.txt" | head -1)"
+    AUDIT_TPTP_SOURCE="run metadata"
+fi
+if [[ -z "${AUDIT_TPTP_ROOT}" ]]; then
+    AUDIT_TPTP_ROOT="${PROBLEMS_DIR}"
+    AUDIT_TPTP_SOURCE="problem corpus fallback"
+fi
+if [[ "${AUDIT_TPTP_ROOT}" != /* ]]; then
+    AUDIT_TPTP_ROOT="${PWD}/${AUDIT_TPTP_ROOT}"
+fi
+if [[ ! -d "${AUDIT_TPTP_ROOT}" ]]; then
+    if [[ "${AUDIT_TPTP_SOURCE}" == "caller" ]]; then
+        echo "campaign: TPTP root '${AUDIT_TPTP_ROOT}' from the caller does not exist." >&2
+        exit 2
+    fi
+    echo "campaign: ${AUDIT_TPTP_SOURCE} TPTP root '${AUDIT_TPTP_ROOT}' is unavailable; falling back to ${PROBLEMS_DIR}" >&2
+    AUDIT_TPTP_ROOT="${PROBLEMS_DIR}"
+    AUDIT_TPTP_SOURCE="problem corpus fallback"
+fi
+if [[ ! -d "${AUDIT_TPTP_ROOT}" ]]; then
+    echo "campaign: no usable TPTP include root; set TPTP or provide an accessible run tptp_root" >&2
+    exit 2
+fi
+export TPTP="${AUDIT_TPTP_ROOT}"
+echo "audit TPTP root: ${AUDIT_TPTP_ROOT} (${AUDIT_TPTP_SOURCE})"
+
 if [[ -n "${SUBSET_FILE}" && -f "${RUN_DIR}/subset_resolved.txt" ]]; then
     SUBSET_FILE="${RUN_DIR}/subset_resolved.txt"
 fi
@@ -375,6 +412,11 @@ fi
 
 REPORT="${CERT_OUT}/audit.csv"
 [[ -f "${REPORT}" ]] || { echo "campaign: no audit report at ${REPORT}" >&2; exit 2; }
+if grep -Fq 'load error: cannot read problem file' "${REPORT}"; then
+    echo "campaign: strict audit could not load one or more problem/include files using TPTP='${AUDIT_TPTP_ROOT}'." >&2
+    echo "campaign: audit details are in ${REPORT}; set TPTP to the matching complete source root and rerun --audit-only." >&2
+    exit 2
+fi
 
 echo "== outcome =="
 mrs_tools summarize-certification "${REPORT}" "${RUN_DIR}/run_meta.txt"
