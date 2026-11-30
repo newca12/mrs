@@ -80,7 +80,10 @@ coverage or speed benefit.
 
 The implementation remains opt-in behind `MRS_CONDENSED_DETACHMENT=1`. This
 screen supports keeping the handoff experimental; it does not justify changing
-the shipped portfolio or generalizing from one LCL problem. The paired campaign
+the shipped portfolio or generalizing from one LCL problem. After the later
+`LCL002-1` follow-up documented in
+`docs/research/rating-zero-misses.md`, `MRS_CD_LEMMA_COUNT` defaults to `0`;
+the 25-lemma arms in this report explicitly enabled handoff. The paired campaign
 manifest and raw, audited outputs were written under
 `/tmp/opencode/cd-lemma-handoff-screen-20261130/paired-lcl025/`; the six-case
 arms are under the sibling `no-handoff/` and `with-handoff/` directories.

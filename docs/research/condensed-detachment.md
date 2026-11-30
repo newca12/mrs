@@ -327,9 +327,13 @@ The LCL-202 run satisfies the earlier criterion for algorithmic viability: it pr
 strictly verified refutations. It does not answer whether a global default is beneficial;
 the dataset is curated for this fragment, the runs were single observations from dirty
 trees, and no paired full-division control was run. Therefore the pre-pass remains opt-in
-via `MRS_CONDENSED_DETACHMENT=1` and disabled when the variable is unset or `0`. Consider
-broader activation only after clean, paired measurements on the intended target corpus and
-canonical hardware.
+via `MRS_CONDENSED_DETACHMENT=1` and disabled when the variable is unset or `0`. The
+proof-backed lemma handoff is also disabled by default (`MRS_CD_LEMMA_COUNT=0`); the
+2026-11-30 targeted `LCL002-1` run with 25 lemmas timed out without a proof. Use a positive
+count only for an explicitly measured experiment. See the follow-up in
+[rating-zero-misses](rating-zero-misses.md#follow-up-the-handoff-screen-and-lcl002-1).
+Consider broader activation only after clean, paired measurements on the intended target
+corpus and canonical hardware.
 
 ## Smoke check
 

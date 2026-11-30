@@ -80,13 +80,11 @@ fn condensed_detachment_env_bound(name: &str, default: u64) -> u64 {
 fn condensed_detachment_lemma_handoff_config(
     schedule_deadline: Instant,
 ) -> crate::condensed_detachment::LemmaHandoffConfig {
-    // Lemma count zero is a supported ablation. Bound overrides are capped so
-    // an environment typo cannot turn the handoff into an unbounded post-pass.
-    let max_lemmas = std::env::var("MRS_CD_LEMMA_COUNT")
-        .ok()
-        .and_then(|value| value.trim().parse::<usize>().ok())
-        .unwrap_or(crate::condensed_detachment::LemmaHandoffConfig::DEFAULT_MAX_LEMMAS)
-        .min(500);
+    // Lemma count zero is the default until a selection policy demonstrates a
+    // benefit. Bound overrides are capped so an environment typo cannot turn
+    // the handoff into an unbounded post-pass.
+    let max_lemmas =
+        condensed_detachment_lemma_count(std::env::var("MRS_CD_LEMMA_COUNT").ok().as_deref());
     let max_proof_nodes = condensed_detachment_env_bound(
         "MRS_CD_LEMMA_PROOF_NODES",
         crate::condensed_detachment::LemmaHandoffConfig::DEFAULT_MAX_PROOF_NODES as u64,
@@ -108,6 +106,13 @@ fn condensed_detachment_lemma_handoff_config(
     }
 }
 
+fn condensed_detachment_lemma_count(value: Option<&str>) -> usize {
+    value
+        .and_then(|value| value.trim().parse::<usize>().ok())
+        .unwrap_or(crate::condensed_detachment::LemmaHandoffConfig::DEFAULT_MAX_LEMMAS)
+        .min(500)
+}
+
 fn condensed_detachment_enabled(value: Option<&str>) -> bool {
     value.is_some_and(|value| value != "0")
 }
@@ -119,6 +124,7 @@ use std::time::{Duration, Instant};
 
 use mrs_core::SymbolTable;
 use mrs_core::clause::{Clause, ClauseIdGen};
+use mrs_core::display::DisplayWithSymbols;
 use mrs_proof::tstp::format_tstp;
 
 use crate::condensed_detachment::{
@@ -1266,6 +1272,37 @@ pub fn run_schedule_with_candidate_receiver(
             cd_lemma_handoff.clauses.len(),
             cd_lemma_handoff.provenance.len(),
         );
+        if std::env::var("MRS_CD_LEMMA_TRACE").is_ok_and(|value| value != "0") {
+            for (index, (((clause, score), goal_match), goal_role)) in cd_lemma_handoff
+                .clauses
+                .iter()
+                .zip(&cd_lemma_handoff.goal_subterm_scores)
+                .zip(&cd_lemma_handoff.goal_subterm_matches)
+                .zip(&cd_lemma_handoff.goal_roles)
+                .enumerate()
+            {
+                let formula = clause
+                    .literals
+                    .iter()
+                    .map(|literal| literal.display(symbols).to_string())
+                    .collect::<Vec<_>>()
+                    .join(" | ");
+                let goal_match = goal_match
+                    .as_ref()
+                    .map(|term| term.display(symbols).to_string())
+                    .unwrap_or_else(|| "none".into());
+                let goal_role = match goal_role {
+                    3 => "direct",
+                    2 => "major",
+                    1 => "minor",
+                    _ => "other",
+                };
+                eprintln!(
+                    "% CD lemma trace index={} id=c{} goal_role={} goal_subterm_fit_ppm={} matched_nodes={} goal_match={} formula={}",
+                    index, clause.id.0, goal_role, score.0, score.1, goal_match, formula,
+                );
+            }
+        }
         if let Some(result) = cd_result
             && matches!(result, SearchResult::Refutation(..))
         {
@@ -2139,6 +2176,15 @@ mod tests {
         assert!(!condensed_detachment_enabled(None));
         assert!(!condensed_detachment_enabled(Some("0")));
         assert!(condensed_detachment_enabled(Some("1")));
+    }
+
+    #[test]
+    fn condensed_detachment_lemma_handoff_defaults_off_and_can_be_enabled_explicitly() {
+        assert_eq!(condensed_detachment_lemma_count(None), 0);
+        assert_eq!(condensed_detachment_lemma_count(Some("0")), 0);
+        assert_eq!(condensed_detachment_lemma_count(Some("25")), 25);
+        assert_eq!(condensed_detachment_lemma_count(Some("501")), 500);
+        assert_eq!(condensed_detachment_lemma_count(Some("invalid")), 0);
     }
 
     #[test]
