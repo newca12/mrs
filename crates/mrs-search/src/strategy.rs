@@ -77,6 +77,37 @@ fn condensed_detachment_env_bound(name: &str, default: u64) -> u64 {
         .unwrap_or(default)
 }
 
+fn condensed_detachment_lemma_handoff_config(
+    schedule_deadline: Instant,
+) -> crate::condensed_detachment::LemmaHandoffConfig {
+    // Lemma count zero is a supported ablation. Bound overrides are capped so
+    // an environment typo cannot turn the handoff into an unbounded post-pass.
+    let max_lemmas = std::env::var("MRS_CD_LEMMA_COUNT")
+        .ok()
+        .and_then(|value| value.trim().parse::<usize>().ok())
+        .unwrap_or(crate::condensed_detachment::LemmaHandoffConfig::DEFAULT_MAX_LEMMAS)
+        .min(500);
+    let max_proof_nodes = condensed_detachment_env_bound(
+        "MRS_CD_LEMMA_PROOF_NODES",
+        crate::condensed_detachment::LemmaHandoffConfig::DEFAULT_MAX_PROOF_NODES as u64,
+    )
+    .min(50_000) as usize;
+    let postprocess_budget = Duration::from_millis(
+        condensed_detachment_env_bound(
+            "MRS_CD_LEMMA_HANDOFF_MS",
+            crate::condensed_detachment::LemmaHandoffConfig::DEFAULT_POSTPROCESS_BUDGET.as_millis()
+                as u64,
+        )
+        .min(1_000),
+    );
+    crate::condensed_detachment::LemmaHandoffConfig {
+        max_lemmas,
+        max_proof_nodes,
+        postprocess_budget,
+        schedule_deadline,
+    }
+}
+
 fn condensed_detachment_enabled(value: Option<&str>) -> bool {
     value.is_some_and(|value| value != "0")
 }
@@ -90,7 +121,9 @@ use mrs_core::SymbolTable;
 use mrs_core::clause::{Clause, ClauseIdGen};
 use mrs_proof::tstp::format_tstp;
 
-use crate::condensed_detachment::try_refutation as try_condensed_detachment_refutation;
+use crate::condensed_detachment::{
+    LemmaHandoff, try_refutation_with_lemma_handoff as try_condensed_detachment_refutation,
+};
 use crate::fvo::try_fvo_refutation;
 use crate::given_clause::search;
 use crate::instgen::{InstGenTelemetry, is_epr};
@@ -1175,6 +1208,7 @@ pub fn run_schedule_with_candidate_receiver(
         "MRS_CD_PROCESS_MS",
         CONDENSED_DETACHMENT_PROCESS_MS,
     ));
+    let mut cd_lemma_handoff = LemmaHandoff::default();
     let cd_enabled = std::env::var("MRS_CONDENSED_DETACHMENT").ok();
     if condensed_detachment_enabled(cd_enabled.as_deref())
         && condensed_detachment_process_elapsed() < cd_process_ceiling
@@ -1201,6 +1235,7 @@ pub fn run_schedule_with_candidate_receiver(
                 crate::condensed_detachment::MAX_INFERENCES,
             ),
         };
+        let cd_lemma_config = condensed_detachment_lemma_handoff_config(schedule_deadline);
         let mut cd_telemetry = crate::condensed_detachment::Telemetry::default();
         let cd_result = try_condensed_detachment_refutation(
             &clauses_owned,
@@ -1209,11 +1244,13 @@ pub fn run_schedule_with_candidate_receiver(
             symbols,
             cd_budget,
             cd_limits,
+            cd_lemma_config,
+            &mut cd_lemma_handoff,
             &mut cd_telemetry,
         );
         eprintln!(
             "% SZS detail condensed_detachment=ran shape={} stop={} facts={} inferences={} \
-             elapsed_ms={} budget_ms={} max_facts={} max_inferences={}",
+             elapsed_ms={} budget_ms={} max_facts={} max_inferences={} lemmas={} lemma_provenance={}",
             if cd_telemetry.shape_matched {
                 "matched"
             } else {
@@ -1226,6 +1263,8 @@ pub fn run_schedule_with_candidate_receiver(
             cd_budget.as_millis(),
             cd_limits.max_facts,
             cd_limits.max_inferences,
+            cd_lemma_handoff.clauses.len(),
+            cd_lemma_handoff.provenance.len(),
         );
         if let Some(result) = cd_result
             && matches!(result, SearchResult::Refutation(..))
@@ -1440,7 +1479,16 @@ pub fn run_schedule_with_candidate_receiver(
     // indexes, but the immutable legacy inputs are shared. Cloning the full
     // input and provenance vectors per worker multiplied peak memory on large
     // theories before any inference was generated.
-    let provenance_owned: Arc<[Clause]> = Arc::from(provenance.to_vec());
+    let clauses_owned: Arc<[Clause]> = if cd_lemma_handoff.clauses.is_empty() {
+        clauses_owned
+    } else {
+        let mut portfolio_clauses = clauses_owned.to_vec();
+        portfolio_clauses.extend(cd_lemma_handoff.clauses.iter().cloned());
+        Arc::from(portfolio_clauses)
+    };
+    let mut portfolio_provenance = provenance.to_vec();
+    portfolio_provenance.extend(cd_lemma_handoff.provenance.iter().cloned());
+    let provenance_owned: Arc<[Clause]> = Arc::from(portfolio_provenance);
 
     // Run strategies in parallel.  Each non-zero strategy runs for the full
     // remaining budget instead of only its proportional slice — with N threads

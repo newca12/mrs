@@ -89,7 +89,8 @@ anything:
 
 ```
 % SZS detail condensed_detachment=ran shape=matched stop=deadline facts=4358 \
-  inferences=35724 elapsed_ms=3000 budget_ms=3000 max_facts=20000 max_inferences=500000
+  inferences=35724 elapsed_ms=3000 budget_ms=3000 max_facts=20000 \
+  max_inferences=500000 lemmas=25 lemma_provenance=115
 ```
 
 `shape` says whether the input carried the detachment rule at all. `stop` is the
@@ -100,6 +101,21 @@ detachments to make — the one verdict a wider bound cannot change. Without thi
 line a null result is indistinguishable from a pre-pass that never ran, which is
 what made the 2026-10-01 FNE campaigns unreadable; see
 [Condensed detachment](../research/condensed-detachment.md).
+
+When the pre-pass does not refute, it can hand a small set of proved theorem
+units to the ordinary portfolio. These are ranked by overlap with goal symbols,
+how often they were used to derive another new theorem, then formula size and
+age. Each seed is passed with its ordinary resolution ancestors in provenance;
+this adds no trusted inference rule. The default is 25 seeds, and the handoff is
+bounded to 5,000 proof nodes and 50 ms within the shared schedule deadline. This
+is an experimental deterministic utility proxy, not the learned utility model
+from the CD lemma-generation literature.
+
+| Environment variable | Default | Effect |
+|---|---:|---|
+| `MRS_CD_LEMMA_COUNT` | `25` | Maximum proved theorem units to seed into the remaining portfolio. Set `0` to disable handoff while leaving the CD attempt enabled. Values above 500 are capped. |
+| `MRS_CD_LEMMA_PROOF_NODES` | `5000` | Maximum union size of proof nodes retained for the selected lemma batch; values above 50,000 are capped. |
+| `MRS_CD_LEMMA_HANDOFF_MS` | `50` | Post-pass selection and proof-ancestor collection budget, capped at 1,000 ms and clamped to the overall schedule deadline. |
 
 ### Widening the pre-pass bounds (diagnostic only)
 
