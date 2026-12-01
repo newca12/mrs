@@ -43,7 +43,9 @@ The bundled `Unknown` rows were all missing-include errors. The local replay
 uses `crates/mrs-bench/problems/casc-30` for both problem lookup and `TPTP`,
 with a 240-second verifier cap, two audit jobs, and outputs under
 `/tmp/opencode/c30-cd-audit.9Kwlqb/`. The remote archives are unchanged.
-Count 0 replayed **46/46 `VerifiedGood`**, with zero `Unknown` or
-`VerifiedBad`. The local problem-corpus digest matches the bundled count-0
-audit but differs from the bundled count-25 audit, so any count-25 replay
-against this tree is a supplemental check on the local packaged corpus.
+Count 0 replayed **46/46 `VerifiedGood`**. Count 25 replayed **43/44
+`VerifiedGood`**; `KRS261+1` remained proof-omitted. Both replays had zero
+`Unknown`, `VerifiedBad`, or verifier timeouts. The local problem-corpus digest
+matches the bundled count-0 audit but differs from the bundled count-25 audit,
+so the count-25 replay certifies the available proofs against the local
+packaged corpus without establishing byte identity with the remote sources.
