@@ -576,3 +576,28 @@ A separate 100-row CASC-J13 FNE count-0 campaign and its packaged-root strict
 re-audit are documented in the [CASC-J13 FNE report](../reports/benchmarks/cert-j13-fne-cd-count0-2026-11-30.md).
 That J13 roster and its 180-second limit are distinct from the LCL-202 subset
 above; do not merge their counts.
+
+## 12. Rating-0 follow-up: diagnose misses before tuning search
+
+The [CASC-30 FNE handoff runs](../reports/benchmarks/cert-30-fne-cd-handoff-2026-11-30.md)
+found no handoff-only solve in the CD fragment. Keep flat handoff disabled and
+retain the 3-second CD cap. Treat the historical rating as a triage signal;
+measure progress against a fresh, strictly audited MRS baseline.
+
+1. Freeze a clean MRS build and a materialized TPTP v10 diagnostic cohort.
+   Start with known misses, retained-solve controls and held-out families.
+   Separate supported refutation tasks, expected-model tasks and unsupported
+   constructs. Record both raw outcomes and proof/model verification.
+2. Obtain reference proofs for a small slice. Start with `LCL002-1` and
+   `LCL003-1`: replay the proofs against the same inputs, then identify the
+   earliest useful detachment step MRS fails to derive or select. For non-LCL
+   cases, distinguish lowering, search and certification failures before
+   proposing a change. Use fixed-work traces for local diagnosis.
+3. If the reference traces support backward search, prototype bounded
+   recursive CD obligations with shared, composed substitutions and replayable
+   resolution ancestry. Test on a tiny fixture and then the known misses;
+   require a strict solve on a held-out miss before expanding the screen.
+4. Run two same-host randomized pairs at fixed total budgets on eight physical
+   cores, with retained-solve controls and strict audits. Report gains and
+   losses by family. Expand only policies that recover verified misses without
+   repeated losses. Use packaged inputs and axioms for CASC-30/J13 comparisons.
