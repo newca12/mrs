@@ -1240,6 +1240,8 @@ pub fn run_schedule_with_candidate_receiver(
                 "MRS_CD_MAX_INFERENCES",
                 crate::condensed_detachment::MAX_INFERENCES,
             ),
+            max_stored_opens: condensed_detachment_env_bound("MRS_CD_STORE_OPENS", 0).min(5_000)
+                as usize,
         };
         let cd_lemma_config = condensed_detachment_lemma_handoff_config(schedule_deadline);
         let mut cd_telemetry = crate::condensed_detachment::Telemetry::default();
@@ -1256,7 +1258,8 @@ pub fn run_schedule_with_candidate_receiver(
         );
         eprintln!(
             "% SZS detail condensed_detachment=ran shape={} stop={} facts={} inferences={} \
-             elapsed_ms={} budget_ms={} max_facts={} max_inferences={} lemmas={} lemma_provenance={}",
+             elapsed_ms={} budget_ms={} max_facts={} max_inferences={} lemmas={} lemma_provenance={} \
+             stored_opens={} open_fact_pairings={} open_open_resolvents={}",
             if cd_telemetry.shape_matched {
                 "matched"
             } else {
@@ -1271,6 +1274,9 @@ pub fn run_schedule_with_candidate_receiver(
             cd_limits.max_inferences,
             cd_lemma_handoff.clauses.len(),
             cd_lemma_handoff.provenance.len(),
+            cd_telemetry.stored_opens,
+            cd_telemetry.open_fact_pairings,
+            cd_telemetry.open_open_resolvents,
         );
         if std::env::var("MRS_CD_LEMMA_TRACE").is_ok_and(|value| value != "0") {
             for (index, (((clause, score), goal_match), goal_role)) in cd_lemma_handoff

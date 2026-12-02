@@ -78,6 +78,12 @@ pub struct Telemetry {
     pub inferences: u64,
     pub elapsed_ms: u64,
     pub budget_ms: u64,
+    /// Open detachment steps retained for later composition.
+    pub stored_opens: usize,
+    /// Pairings between a retained open step and a theorem fact.
+    pub open_fact_pairings: u64,
+    /// Resolvents of two retained open steps that were stored again.
+    pub open_open_resolvents: u64,
 }
 
 impl Telemetry {
@@ -104,6 +110,9 @@ fn stop_attempt(
 pub struct Limits {
     pub max_facts: usize,
     pub max_inferences: u64,
+    /// Maximum retained open detachment steps (`T(Q) | ~T(P)`). Zero keeps the
+    /// original transient behaviour. See `OpenEntry`.
+    pub max_stored_opens: usize,
 }
 
 impl Default for Limits {
@@ -111,6 +120,7 @@ impl Default for Limits {
         Self {
             max_facts: MAX_FACTS,
             max_inferences: MAX_INFERENCES,
+            max_stored_opens: 0,
         }
     }
 }
@@ -227,6 +237,124 @@ fn fact_key(clause: &Clause) -> Option<String> {
     let mut key = format!("{}:{}:", predicate.index(), literal.positive);
     canonical_term(formula, &mut HashMap::default(), &mut key);
     Some(key)
+}
+
+/// A retained open detachment step `T(positive) | ~T(antecedent)`.
+///
+/// The transient search builds these from a rule and a major implication and
+/// discards them once paired with a minor. Retaining them lets a later theorem
+/// fact, or a second open step, supply the missing antecedent.
+#[derive(Clone)]
+struct OpenEntry {
+    clause: Clause,
+    positive: Term,
+    antecedent: Term,
+}
+
+fn open_entry(clause: &Clause, shape: &DetachmentShape) -> Option<OpenEntry> {
+    if clause.literals.len() != 2 {
+        return None;
+    }
+    let mut positive = None;
+    let mut antecedent = None;
+    for literal in &clause.literals {
+        let Atom::Pred(predicate, args) = &literal.atom else {
+            return None;
+        };
+        let [argument] = args.as_slice() else {
+            return None;
+        };
+        if literal.positive {
+            if *predicate != shape.conclusion_predicate || positive.is_some() {
+                return None;
+            }
+            positive = Some(argument.clone());
+        } else {
+            if *predicate != shape.antecedent_predicate || antecedent.is_some() {
+                return None;
+            }
+            antecedent = Some(argument.clone());
+        }
+    }
+    Some(OpenEntry {
+        clause: clause.clone(),
+        positive: positive?,
+        antecedent: antecedent?,
+    })
+}
+
+/// Whether some fact already derived or passive can serve as this open step's
+/// minor. Composed open steps are kept only when they have such a partner, so
+/// the bounded store is not filled with steps that can never be paired.
+fn antecedent_matches_any(
+    entry: &OpenEntry,
+    facts: &[QueuedFact],
+    shape: &DetachmentShape,
+) -> bool {
+    facts.iter().any(|fact| {
+        fact.predicate == shape.antecedent_predicate
+            && terms_unify_apart(&entry.antecedent, &fact.formula)
+    })
+}
+
+/// Promotes passive facts that match a newly retained open step's antecedent
+/// to the front of the queue. A weight of zero outranks every ordinary fact,
+/// and the activation check discards any duplicate entry later.
+fn promote_for_open(
+    entry: &OpenEntry,
+    facts: &[QueuedFact],
+    is_active: &[bool],
+    passive: &mut BinaryHeap<WeightOrder>,
+    shape: &DetachmentShape,
+) {
+    for (index, fact) in facts.iter().enumerate() {
+        if is_active[index]
+            || fact.predicate != shape.antecedent_predicate
+            || !terms_unify_apart(&entry.antecedent, &fact.formula)
+        {
+            continue;
+        }
+        passive.push(WeightOrder {
+            weight: 0,
+            age: fact.age,
+            index,
+        });
+    }
+}
+
+fn store_open(
+    open_store: &mut Vec<OpenEntry>,
+    keys: &mut HashSet<String>,
+    by_id: &mut HashMap<ClauseId, Clause>,
+    entry: OpenEntry,
+    limit: usize,
+    telemetry: &mut Telemetry,
+) -> Option<usize> {
+    if open_store.len() >= limit || !keys.insert(open_clause_key(&entry.clause)) {
+        return None;
+    }
+    by_id.insert(entry.clause.id, entry.clause.clone());
+    telemetry.stored_opens += 1;
+    open_store.push(entry);
+    Some(open_store.len() - 1)
+}
+
+fn open_clause_key(clause: &Clause) -> String {
+    let mut vars = HashMap::default();
+    let mut out = String::new();
+    for literal in &clause.literals {
+        out.push(if literal.positive { '+' } else { '-' });
+        if let Atom::Pred(predicate, args) = &literal.atom {
+            out.push_str(&predicate.index().to_string());
+            out.push('(');
+            for argument in args {
+                canonical_term(argument, &mut vars, &mut out);
+            }
+            out.push(')');
+        }
+        out.push('|');
+    }
+    out
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -1341,6 +1469,8 @@ pub fn try_refutation_with_lemma_handoff(
         let mut is_active: Vec<bool> = vec![false; all_facts.len()];
         let mut cut_off = false;
         let mut iteration = 0;
+        let mut open_store: Vec<OpenEntry> = Vec::new();
+        let mut open_keys: HashSet<String> = HashSet::default();
 
         while active_indices.len() < limits.max_facts {
             if Instant::now() >= deadline {
@@ -1461,6 +1591,7 @@ pub fn try_refutation_with_lemma_handoff(
             };
 
             let mut pairs = Vec::new();
+            let mut stored_pairs: Vec<(usize, usize)> = Vec::new();
             if given_is_implication && let Some(imp) = extract_implication(&given.formula, &shape) {
                 if let Term::App(ant_s, _) = imp.0 {
                     if let Some(minors) = active_minors_by_sym.get(ant_s) {
@@ -1501,6 +1632,134 @@ pub fn try_refutation_with_lemma_handoff(
                 for &maj_idx in &active_majors_ant_var {
                     if maj_idx != given_idx {
                         pairs.push((maj_idx, given_idx));
+                    }
+                }
+            }
+
+            let mut new_opens: Vec<usize> = Vec::new();
+            if limits.max_stored_opens > 0 && given_is_implication {
+                for open in resolve_selected(
+                    rule,
+                    &given.clause,
+                    id_gen,
+                    Some(&[shape.implication_literal]),
+                    Some(&[0]),
+                    &HashSet::default(),
+                ) {
+                    if Instant::now() >= deadline {
+                        break;
+                    }
+                    let Some(entry) = open_entry(&open, &shape) else {
+                        continue;
+                    };
+                    if term_nodes(&entry.antecedent) > max_formula_nodes
+                        || term_nodes(&entry.positive) > max_formula_nodes
+                    {
+                        continue;
+                    }
+                    if let Some(k) = store_open(
+                        &mut open_store,
+                        &mut open_keys,
+                        &mut by_id,
+                        entry,
+                        limits.max_stored_opens,
+                        telemetry,
+                    ) {
+                        new_opens.push(k);
+                    }
+                }
+
+                // Compose each new open step with the retained ones (both
+                // directions). Each result is again an open step, not a unit.
+                let mut next = 0;
+                while next < new_opens.len() {
+                    let k = new_opens[next];
+                    next += 1;
+                    for e in 0..open_store.len() {
+                        if Instant::now() >= deadline {
+                            break;
+                        }
+                        let mut pairs_to_resolve: Vec<(Clause, Clause)> = Vec::new();
+                        if terms_unify_apart(&open_store[k].antecedent, &open_store[e].positive) {
+                            pairs_to_resolve
+                                .push((open_store[k].clause.clone(), open_store[e].clause.clone()));
+                        }
+                        if terms_unify_apart(&open_store[e].antecedent, &open_store[k].positive) {
+                            pairs_to_resolve
+                                .push((open_store[e].clause.clone(), open_store[k].clause.clone()));
+                        }
+                        for (left, right) in pairs_to_resolve {
+                            let (Some(neg), Some(pos)) = (
+                                left.literals.iter().position(|l| !l.positive),
+                                right.literals.iter().position(|l| l.positive),
+                            ) else {
+                                continue;
+                            };
+                            for composed in resolve_selected(
+                                &left,
+                                &right,
+                                id_gen,
+                                Some(&[neg]),
+                                Some(&[pos]),
+                                &HashSet::default(),
+                            ) {
+                                inferences += 1;
+                                if inferences > limits.max_inferences {
+                                    break;
+                                }
+                                let Some(entry) = open_entry(&composed, &shape) else {
+                                    continue;
+                                };
+                                if term_nodes(&entry.antecedent) > max_formula_nodes
+                                    || term_nodes(&entry.positive) > max_formula_nodes
+                                {
+                                    continue;
+                                }
+                                if !antecedent_matches_any(&entry, &all_facts, &shape) {
+                                    continue;
+                                }
+                                if let Some(stored) = store_open(
+                                    &mut open_store,
+                                    &mut open_keys,
+                                    &mut by_id,
+                                    entry,
+                                    limits.max_stored_opens,
+                                    telemetry,
+                                ) {
+                                    telemetry.open_open_resolvents += 1;
+                                    new_opens.push(stored);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Each new open step also pairs with active facts that unify
+                // with its antecedent.
+                for &k in &new_opens {
+                    for &a in &active_indices {
+                        if all_facts[a].predicate == shape.antecedent_predicate
+                            && terms_unify_apart(&open_store[k].antecedent, &all_facts[a].formula)
+                        {
+                            stored_pairs.push((k, a));
+                        }
+                    }
+                }
+                for &k in &new_opens {
+                    promote_for_open(
+                        &open_store[k],
+                        &all_facts,
+                        &is_active,
+                        &mut passive_weight,
+                        &shape,
+                    );
+                }
+            }
+            if !open_store.is_empty() && given_is_antecedent {
+                for (k, entry) in open_store.iter().enumerate() {
+                    if terms_unify_apart(&entry.antecedent, &given.formula) {
+                        stored_pairs.push((k, given_idx));
+                        telemetry.open_fact_pairings += 1;
                     }
                 }
             }
@@ -1547,36 +1806,51 @@ pub fn try_refutation_with_lemma_handoff(
                 );
             }
 
-            for (maj_idx, min_idx) in pairs {
+            let pair_sources: Vec<(usize, usize, Option<usize>)> = pairs
+                .into_iter()
+                .map(|(maj_idx, min_idx)| (maj_idx, min_idx, None))
+                .chain(
+                    stored_pairs
+                        .into_iter()
+                        .map(|(store_idx, min_idx)| (min_idx, min_idx, Some(store_idx))),
+                )
+                .collect();
+            for (maj_idx, min_idx, stored) in pair_sources {
                 if Instant::now() >= deadline {
                     cut_off = true;
                     break;
                 }
-                let major_clause = all_facts[maj_idx].clause.clone();
                 let minor_clause = all_facts[min_idx].clause.clone();
-                let imp_antecedent = {
-                    let Some(imp) = extract_implication(&all_facts[maj_idx].formula, &shape) else {
-                        continue;
+                let opens: Vec<Clause> = if let Some(store_idx) = stored {
+                    vec![open_store[store_idx].clause.clone()]
+                } else {
+                    let major_clause = all_facts[maj_idx].clause.clone();
+                    let imp_antecedent = {
+                        let Some(imp) = extract_implication(&all_facts[maj_idx].formula, &shape)
+                        else {
+                            continue;
+                        };
+                        imp.0.clone()
                     };
-                    imp.0.clone()
+
+                    // Fast Robinson unification filter:
+                    let incompatible = max_var_term(&all_facts[maj_idx].formula)
+                        .and_then(|offset| rename_term(&all_facts[min_idx].formula, offset))
+                        .is_some_and(|minor| mrs_unify::unify(&imp_antecedent, &minor).is_err());
+                    if incompatible {
+                        continue;
+                    }
+                    resolve_selected(
+                        rule,
+                        &major_clause,
+                        id_gen,
+                        Some(&[shape.implication_literal]),
+                        Some(&[0]),
+                        &HashSet::default(),
+                    )
                 };
 
-                // Fast Robinson unification filter:
-                let incompatible = max_var_term(&all_facts[maj_idx].formula)
-                    .and_then(|offset| rename_term(&all_facts[min_idx].formula, offset))
-                    .is_some_and(|minor| mrs_unify::unify(&imp_antecedent, &minor).is_err());
-                if incompatible {
-                    continue;
-                }
-
-                for open in resolve_selected(
-                    rule,
-                    &major_clause,
-                    id_gen,
-                    Some(&[shape.implication_literal]),
-                    Some(&[0]),
-                    &HashSet::default(),
-                ) {
+                for open in opens {
                     if Instant::now() >= deadline {
                         stop_attempt(
                             telemetry,
@@ -1800,6 +2074,20 @@ pub fn try_refutation_with_lemma_handoff(
                         passive_age.push_back(new_idx);
                         all_facts.push(fact_item);
                         is_active.push(false);
+                        if !open_store.is_empty() {
+                            let last = all_facts.len() - 1;
+                            if all_facts[last].predicate == shape.antecedent_predicate
+                                && open_store.iter().any(|entry| {
+                                    terms_unify_apart(&entry.antecedent, &all_facts[last].formula)
+                                })
+                            {
+                                passive_weight.push(WeightOrder {
+                                    weight: 0,
+                                    age: all_facts[last].age,
+                                    index: last,
+                                });
+                            }
+                        }
                     }
                 }
             }
@@ -2124,6 +2412,7 @@ mod tests {
                 Limits {
                     max_facts: 0,
                     max_inferences: u64::MAX,
+                    max_stored_opens: 0,
                 },
                 &mut telemetry,
             )
@@ -2186,6 +2475,7 @@ mod tests {
                 Limits {
                     max_facts: 1,
                     max_inferences: 10,
+                    max_stored_opens: 0,
                 },
                 &mut telemetry,
             )
@@ -2205,6 +2495,7 @@ mod tests {
                 Limits {
                     max_facts: 10,
                     max_inferences: 0,
+                    max_stored_opens: 0,
                 },
                 &mut telemetry,
             )
@@ -2265,6 +2556,7 @@ mod tests {
                 Limits {
                     max_facts: 2,
                     max_inferences: 10,
+                    max_stored_opens: 0,
                 },
                 &mut telemetry,
             )
@@ -2838,6 +3130,7 @@ mod tests {
                 Limits {
                     max_facts: 100,
                     max_inferences: 1_000,
+                    max_stored_opens: 0,
                 },
                 LemmaHandoffConfig {
                     max_lemmas: 5,
@@ -2903,6 +3196,119 @@ mod tests {
             cnf(goal_b,negated_conjecture,~is_a_theorem(b)).\n";
         let parsed_problem = parse_tptp(problem).expect("problem parses");
         let parsed_proof = parse_tptp(&tstp).expect("handed-off proof parses");
+        let verdict = verify_strict(
+            &parsed_problem,
+            &parsed_proof,
+            VerificationLimits::default(),
+        );
+        assert_eq!(verdict, KernelVerdict::Certified, "{verdict:#?}\n{tstp}");
+    }
+}
+
+#[cfg(test)]
+mod stored_open_tests {
+    use super::*;
+    use mrs_core::clause::ClauseSource;
+    use mrs_proof_kernel::{KernelVerdict, VerificationLimits, verify_strict};
+    use mrs_tptp::parse_tptp;
+
+    fn input(id_gen: &mut ClauseIdGen, literals: Vec<Literal>, name: &str) -> Clause {
+        Clause::new(
+            id_gen.next(),
+            literals,
+            ClauseSource::Input {
+                name: name.into(),
+                role: "axiom".into(),
+            },
+        )
+    }
+
+    #[test]
+    fn stored_open_step_yields_strictly_replayable_refutation() {
+        let mut symbols = SymbolTable::new();
+        let theorem = symbols.intern("is_a_theorem");
+        let or = symbols.intern("or");
+        let not = symbols.intern("not");
+        let p = Term::constant(symbols.intern("p"));
+        let q = Term::constant(symbols.intern("q"));
+        let mut id_gen = ClauseIdGen::new();
+
+        let rule = input(
+            &mut id_gen,
+            vec![
+                Literal::pos(Atom::pred(theorem, vec![Term::var(2)])),
+                Literal::neg(Atom::pred(
+                    theorem,
+                    vec![Term::app(
+                        or,
+                        vec![Term::app(not, vec![Term::var(1)]), Term::var(2)],
+                    )],
+                )),
+                Literal::neg(Atom::pred(theorem, vec![Term::var(1)])),
+            ],
+            "condensed_detachment",
+        );
+        let major = input(
+            &mut id_gen,
+            vec![Literal::pos(Atom::pred(
+                theorem,
+                vec![Term::app(
+                    or,
+                    vec![Term::app(not, vec![p.clone()]), q.clone()],
+                )],
+            ))],
+            "major",
+        );
+        let minor = input(
+            &mut id_gen,
+            vec![Literal::pos(Atom::pred(theorem, vec![p.clone()]))],
+            "minor",
+        );
+        let goal = Clause::new(
+            id_gen.next(),
+            vec![Literal::neg(Atom::pred(theorem, vec![q.clone()]))],
+            ClauseSource::Input {
+                name: "goal".into(),
+                role: "negated_conjecture".into(),
+            },
+        );
+        let clauses = [rule, major, minor, goal];
+
+        let mut telemetry = Telemetry::default();
+        let result = try_refutation_with_lemma_handoff(
+            &clauses,
+            &[],
+            &mut id_gen,
+            &symbols,
+            Duration::from_secs(2),
+            Limits {
+                max_facts: 100,
+                max_inferences: 10_000,
+                max_stored_opens: 8,
+            },
+            LemmaHandoffConfig {
+                max_lemmas: 0,
+                max_proof_nodes: 0,
+                postprocess_budget: Duration::ZERO,
+                schedule_deadline: Instant::now(),
+            },
+            &mut LemmaHandoff::default(),
+            &mut telemetry,
+        );
+        let Some(SearchResult::Refutation(_, tstp)) = result else {
+            panic!("expected a refutation with retained open steps");
+        };
+        assert!(
+            telemetry.stored_opens >= 1,
+            "the open step must be retained"
+        );
+
+        let problem = "cnf(condensed_detachment,axiom,(is_a_theorem(X2)|~is_a_theorem(or(not(X1),X2))|~is_a_theorem(X1))).\n\
+            cnf(major,axiom,is_a_theorem(or(not(p),q))).\n\
+            cnf(minor,axiom,is_a_theorem(p)).\n\
+            cnf(goal,negated_conjecture,~is_a_theorem(q)).\n";
+        let parsed_problem = parse_tptp(problem).expect("problem parses");
+        let parsed_proof = parse_tptp(&tstp).expect("generated proof parses");
         let verdict = verify_strict(
             &parsed_problem,
             &parsed_proof,
