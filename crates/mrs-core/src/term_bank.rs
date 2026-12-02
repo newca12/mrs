@@ -351,7 +351,15 @@ pub struct TermBank {
     /// sides of every test, and a callgrind profile of a single-strategy UEQ run
     /// put that walk at about 8 % of search instructions.
     max_var_memo: Vec<MaxVarMemo>,
+    /// Renamed copies of clauses used by the subsumption matcher, keyed by clause
+    /// id and renaming offset. Caching the copy turns one interning pass per
+    /// candidate pair into one pass per clause and offset.
+    pub pattern_renames: HashMap<(ClauseId, VarId), PatternRename>,
 }
+
+/// A cached renaming together with the source literals it was built from, so a
+/// stale entry is never reused after its clause id is rewritten.
+pub type PatternRename = (SmallVec<[IdLiteral; 4]>, std::sync::Arc<IdClause>);
 
 /// Memoised answer of [`TermBank::max_var`]: the largest `VarId` in a term, or
 /// `NoVar` for a ground one, or `Unknown` before it has been asked for.

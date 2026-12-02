@@ -47,18 +47,16 @@ pub fn subsumes_id_until(
         return false;
     }
 
-    let offset = max_var_id(c2, bank);
     // A ground `c1` is unchanged by the rename, so the renamed copy is a pure
-    // clone of a clause the caller already holds. `rename_clause_id` interns
-    // every renamed subterm, so skipping it when there is nothing to rename is
-    // the difference between one hash lookup per subterm and none. Unit
-    // equalities are ground, and on an equational problem they are most of the
-    // subsumption candidate set.
+    // clone of a clause the caller already holds. Renamed pattern copies are
+    // cached per bank (see `pattern_clause`), so the renaming cost is paid once
+    // per clause rather than once per candidate pair.
+    let offset = max_var_id(c2, bank);
     let renamed;
     let c1_literals: &[IdLiteral] = if is_ground_id(c1, bank) {
         &c1.literals
     } else {
-        renamed = rename_clause_id(c1, offset, bank);
+        renamed = pattern_clause(c1, offset, bank);
         &renamed.literals
     };
 
@@ -74,6 +72,24 @@ pub fn subsumes_id_until(
         &mut steps,
         deadline,
     )
+}
+
+/// The active clause renamed by `offset`, memoised per bank and offset. The
+/// stored source literals are compared on every lookup, so an in-place rewrite
+/// that keeps the clause id cannot reuse a stale copy. Offsets are the largest
+/// variable of a target clause, so few distinct values occur per clause.
+fn pattern_clause(clause: &IdClause, offset: u32, bank: &mut TermBank) -> std::sync::Arc<IdClause> {
+    if let Some((source, renamed)) = bank.pattern_renames.get(&(clause.id, offset))
+        && source.as_slice() == clause.literals.as_slice()
+    {
+        return renamed.clone();
+    }
+    let renamed = std::sync::Arc::new(rename_clause_id(clause, offset, bank));
+    bank.pattern_renames.insert(
+        (clause.id, offset),
+        (clause.literals.clone(), renamed.clone()),
+    );
+    renamed
 }
 
 /// Backtracking step limit for subsumption matching.
@@ -296,9 +312,6 @@ fn match_single_term_id(
     bank: &mut TermBank,
     deadline: Option<std::time::Instant>,
 ) -> bool {
-    if deadline.is_some_and(|limit| std::time::Instant::now() >= limit) {
-        return false;
-    }
     match bank.get(pattern).clone() {
         TermNode::Var(v) => {
             if let Some(bound) = subst.get(v) {
@@ -307,15 +320,12 @@ fn match_single_term_id(
                 pattern == target
             } else {
                 let resolved = apply_subst_chain_id(subst, target, bank, deadline);
-                if deadline.is_some_and(|limit| std::time::Instant::now() >= limit) {
-                    return false;
-                }
                 if let TermNode::Var(tv) = bank.get(resolved)
                     && *tv == v
                 {
                     return true;
                 }
-                if contains_var_id(resolved, v, bank, deadline) {
+                if contains_var_id(resolved, v, bank) {
                     return false;
                 }
                 subst.bind(v, resolved);
@@ -328,9 +338,6 @@ fn match_single_term_id(
                     return false;
                 }
                 for (&a1, &a2) in args1.iter().zip(args2.iter()) {
-                    if deadline.is_some_and(|limit| std::time::Instant::now() >= limit) {
-                        return false;
-                    }
                     let a1_applied = apply_subst_flat_id(subst, a1, bank, deadline);
                     if !match_single_term_id(a1_applied, a2, subst, min_bindable, bank, deadline) {
                         return false;
@@ -343,20 +350,10 @@ fn match_single_term_id(
     }
 }
 
-fn contains_var_id(
-    term: TermId,
-    var: mrs_core::term::VarId,
-    bank: &TermBank,
-    deadline: Option<std::time::Instant>,
-) -> bool {
-    if deadline.is_some_and(|limit| std::time::Instant::now() >= limit) {
-        return false;
-    }
+fn contains_var_id(term: TermId, var: mrs_core::term::VarId, bank: &TermBank) -> bool {
     match bank.get(term) {
         TermNode::Var(v) => *v == var,
-        TermNode::App(_, args) => args
-            .iter()
-            .any(|&a| contains_var_id(a, var, bank, deadline)),
+        TermNode::App(_, args) => args.iter().any(|&a| contains_var_id(a, var, bank)),
     }
 }
 
@@ -366,14 +363,14 @@ fn apply_subst_flat_id(
     bank: &mut TermBank,
     deadline: Option<std::time::Instant>,
 ) -> TermId {
-    if deadline.is_some_and(|limit| std::time::Instant::now() >= limit) {
-        return term;
-    }
     // Applying an empty substitution is the identity, and this is called once per
     // (candidate literal, target literal) pair — the matcher rejects most pairs
     // on their first term comparison, and an empty substitution is the state
     // every one of those rejections is in.
     if subst.is_empty() {
+        return term;
+    }
+    if deadline.is_some_and(|limit| std::time::Instant::now() >= limit) {
         return term;
     }
     match bank.get(term) {
@@ -396,11 +393,11 @@ fn apply_subst_chain_id(
     if subst.is_empty() {
         return term;
     }
+    if deadline.is_some_and(|limit| std::time::Instant::now() >= limit) {
+        return term;
+    }
     let mut steps = 0;
     loop {
-        if deadline.is_some_and(|limit| std::time::Instant::now() >= limit) {
-            return term;
-        }
         if let TermNode::Var(v) = bank.get(term)
             && let Some(next) = subst.get(*v)
         {
@@ -879,13 +876,13 @@ pub fn subsumption_resolution_id_until(
 
     let offset = max_var_id(target, bank);
     // See `subsumes_id`: renaming a ground active clause is the identity, and
-    // `rename_clause_id` interns every subterm it walks.
+    // pattern copies are cached per bank.
     let ground_active = is_ground_id(active_clause, bank);
     let renamed;
     let active_literals: &[IdLiteral] = if ground_active {
         &active_clause.literals
     } else {
-        renamed = rename_clause_id(active_clause, offset, bank);
+        renamed = pattern_clause(active_clause, offset, bank);
         &renamed.literals
     };
 
