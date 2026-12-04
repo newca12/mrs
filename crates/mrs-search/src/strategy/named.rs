@@ -163,9 +163,23 @@ pub fn single_strategy(name: &str, total_time: Duration, id: usize) -> Option<St
     let full = with_portfolio(name, total_time, order.len(), order)?;
     let (mut config, _) = full.strategies.get(slot)?.clone();
     config.time_limit = total_time;
+    apply_experiment_overrides(&mut config);
     Some(StrategySchedule {
         strategies: vec![(config, total_time)],
     })
+}
+
+/// Diagnostic-only override for `--strategy N` runs. `MRS_EXP_SELECTION` takes
+/// any selection accepted by `parse_selection_strategy`, for example `fifo`,
+/// `smallest`, `age:3`, or `goal:10`. An unparseable value is ignored with a
+/// warning, so the configuration is unchanged.
+fn apply_experiment_overrides(config: &mut SearchConfig) {
+    if let Ok(value) = std::env::var("MRS_EXP_SELECTION") {
+        match crate::select::parse_selection_strategy(&value) {
+            Ok(selection) => config.selection = selection,
+            Err(error) => eprintln!("warning: MRS_EXP_SELECTION={value}: {error}; ignored"),
+        }
+    }
 }
 
 /// Return the canonical base-strategy order used by a CASC division.
