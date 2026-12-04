@@ -1861,6 +1861,16 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
         };
 
         let given = state.clause_store.get(&given_id).unwrap().clone();
+        if let Some(path) = std::env::var_os("MRS_DUMP_GIVEN")
+            && let Ok(mut file) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path)
+        {
+            use std::io::Write;
+            let line = crate::state::dump_clause(&given, &state.term_bank, &state.symbols);
+            let _ = writeln!(file, "{line}");
+        }
         if let Some(digest) = &mut trajectory {
             record_trajectory(digest, &given, &state.term_bank, &state.symbols);
             state.stats.trajectory_sha256 = Some(

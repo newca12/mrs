@@ -3,6 +3,68 @@
 use crate::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+
+/// TEMP-DUMP: one line per clause pushed to the queue (measurement only).
+pub(crate) fn dump_clause(
+    clause: &IdClause,
+    bank: &mrs_core::term_bank::TermBank,
+    symbols: &mrs_core::SymbolTable,
+) -> String {
+    use mrs_core::term_bank::{IdAtom, TermNode};
+    fn term(
+        t: mrs_core::term_bank::TermId,
+        bank: &mrs_core::term_bank::TermBank,
+        symbols: &mrs_core::SymbolTable,
+        out: &mut String,
+    ) {
+        match bank.get(t) {
+            TermNode::Var(v) => out.push_str(&format!("X{v}")),
+            TermNode::App(f, args) => {
+                out.push_str(symbols.resolve(*f));
+                if !args.is_empty() {
+                    out.push('(');
+                    for (i, a) in args.iter().enumerate() {
+                        if i > 0 {
+                            out.push(',');
+                        }
+                        term(*a, bank, symbols, out);
+                    }
+                    out.push(')');
+                }
+            }
+        }
+    }
+    let mut out = String::new();
+    for (i, lit) in clause.literals.iter().enumerate() {
+        if i > 0 {
+            out.push_str(" | ");
+        }
+        if !lit.positive {
+            out.push('~');
+        }
+        match &lit.atom {
+            IdAtom::Pred(p, args) => {
+                out.push_str(symbols.resolve(*p));
+                if !args.is_empty() {
+                    out.push('(');
+                    for (j, a) in args.iter().enumerate() {
+                        if j > 0 {
+                            out.push(',');
+                        }
+                        term(*a, bank, symbols, &mut out);
+                    }
+                    out.push(')');
+                }
+            }
+            IdAtom::Eq(l, r) => {
+                term(*l, bank, symbols, &mut out);
+                out.push('=');
+                term(*r, bank, symbols, &mut out);
+            }
+        }
+    }
+    format!("{}\t{}", clause.id.0, out)
+}
 use std::time::Instant;
 
 use mrs_calculus::demodulation::DemodMemo;
@@ -456,6 +518,16 @@ impl SearchState {
             .expect("formula provenance cannot be enqueued for search");
         self.store_clause(clause);
         let goal_dist = self.goal_map.clause_goal_distance(clause, &self.term_bank);
+        if let Some(path) = std::env::var_os("MRS_DUMP_GENERATED")
+            && let Ok(mut file) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path)
+        {
+            use std::io::Write;
+            let line = dump_clause(clause, &self.term_bank, &self.symbols);
+            let _ = writeln!(file, "{weight}\t{goal_dist}\t{line}");
+        }
         self.unprocessed
             .push_search_clause(search_clause, weight, Some(goal_dist), score);
     }
