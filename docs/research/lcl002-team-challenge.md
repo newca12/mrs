@@ -79,6 +79,10 @@ they were not deleted or rewritten. This branch is the single source of truth
 for team work. The original remediation-branch experiment log is retained as a
 historical snapshot in `docs/research/archive/`.
 
+At preparation time the challenge branch is local and unpushed. To make it
+available to other machines, the repository maintainer must publish
+`challenge/lcl002-1` and distribute the companion non-Git resource archive.
+
 This is an experimental challenge baseline, not a production/default schedule.
 It includes the remediation branch's LRS age-reserve defaults (20% for
 `AgeWeight`, 25% for `MultiQueue` with an age queue). Set
