@@ -30,6 +30,19 @@ pub fn subsumes_id_until(
     bank: &mut TermBank,
     deadline: Option<std::time::Instant>,
 ) -> bool {
+    if std::env::var_os("MRS_EXP_NO_SUBSUMPTION").is_some() {
+        return subsumes_id_until_inner(c1, c2, bank, deadline)
+            && subsumes_id_until_inner(c2, c1, bank, deadline);
+    }
+    subsumes_id_until_inner(c1, c2, bank, deadline)
+}
+
+fn subsumes_id_until_inner(
+    c1: &IdClause,
+    c2: &IdClause,
+    bank: &mut TermBank,
+    deadline: Option<std::time::Instant>,
+) -> bool {
     if c1.literals.len() > c2.literals.len() {
         return false;
     }
@@ -866,6 +879,9 @@ pub fn subsumption_resolution_id_until(
     bank: &mut TermBank,
     deadline: Option<std::time::Instant>,
 ) -> Option<usize> {
+    if std::env::var_os("MRS_EXP_NO_SUBSUMPTION").is_some() {
+        return None;
+    }
     if active_clause.literals.len() > target.literals.len() {
         return None;
     }

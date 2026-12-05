@@ -13,3 +13,4 @@ runtime contracts unless a current reference page explicitly adopts a result.
 | [Clause-selection autosearch](autosearch.md) | Family-split, resource-bounded search over given-clause queue policies. |
 | [Competition selection](competition-selection.md) | TPTP/CASC corpus selection and permutation studies. |
 | [Hardware](hardware.md) | Historical hardware, ISA, and scaling measurements. |
+| [LCL002-1 and s8](lcl002-s8-experiments.md) | Diagnostic log of s8 configuration, throughput, and memory experiments against Vampire on `LCL002-1`; no solve. |

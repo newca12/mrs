@@ -35,6 +35,11 @@ pub enum PrecedenceScheme {
     ArityMin,
     /// Goal-boosted: symbols appearing in the negated conjecture get highest precedence.
     GoalBoost,
+    /// Unary symbols greatest, then frequency (most frequent greatest). Experimental
+    /// reading of Vampire's `unary_frequency`.
+    UnaryFreq,
+    /// As `UnaryFreq`, with unary symbols least. The other reading of "unary first".
+    UnaryFreqLow,
 }
 
 /// Heuristic scheme for assigning symbol weights in KBO reduction orderings.
@@ -153,6 +158,21 @@ pub fn compute_symbol_config(
                     .cmp(&a.1.in_goal)
                     .then_with(|| a.1.freq.cmp(&b.1.freq))
                     .then_with(|| b.1.max_arity.cmp(&a.1.max_arity))
+                    .then_with(|| a.0.cmp(&b.0))
+            });
+        }
+        PrecedenceScheme::UnaryFreq | PrecedenceScheme::UnaryFreqLow => {
+            let unary_greatest = precedence_scheme == PrecedenceScheme::UnaryFreq;
+            syms.sort_unstable_by(|a, b| {
+                let a_unary = a.1.max_arity == 1;
+                let b_unary = b.1.max_arity == 1;
+                let group = if unary_greatest {
+                    b_unary.cmp(&a_unary)
+                } else {
+                    a_unary.cmp(&b_unary)
+                };
+                group
+                    .then_with(|| b.1.freq.cmp(&a.1.freq))
                     .then_with(|| a.0.cmp(&b.0))
             });
         }
