@@ -1,7 +1,10 @@
 # Implementation Plan: Literal Selection (`MaxLComplex`) & Retention Unblock for `LCL002-1`
 
-> Status: Plan document, December 2026.
-> Branch: `research/lcl002-maxlcomplex`
+> Status: MaxLComplex selection/tests, the opt-in resolution-asymmetry diagnostic,
+> and the bounded default-regression screen are implemented on
+> `feat/lcl002-maxlcomplex`; `LCL002-1` remains unproved. The full Phase 2
+> configuration grid and Phase 3 retention work remain open.
+> Branch: `feat/lcl002-maxlcomplex`
 > Objective: Implement an E-equivalent literal selection strategy in MRS, address memory retention constraints, and validate whether `LCL002-1` can be solved or pushed past the multi-day stall.
 
 ---
@@ -73,6 +76,9 @@ Controlled E 3.2.5 ablations on the authentic 3-clause problem (`/tmp/opencode/L
    - Test clause with 2 maximal negatives of different weights -> selects the heavier maximal negative.
    - Test clause with 2 maximal positives and 1 non-maximal negative -> selects the non-maximal negative (fallback `SelectLComplex`).
 
+   Implemented as four tests in `literal_selection.rs`; the maximal-positive
+   partner path also has a focused resolution regression in `mrs-search`.
+
 ---
 
 ### Phase 2: Experimental Evaluation on KBO Strategies (`s1` & `s11`)
@@ -122,6 +128,22 @@ If Phase 2 runs show dramatic queue filtering but still hit the 5,192 MB memory 
 2. **Subsumption & Generalization Check:**
    - If the chain breaks at `c_0_27` or `c_0_41`, inspect whether a more general subsuming clause was generated and whether it was selected.
 
+3. **Opt-in diagnostic implemented:**
+   - `MRS_EXP_RESOLUTION_ASYMMETRY=1` is honored only when the strategy also
+     uses `MRS_EXP_LITERAL_SELECTION=max_lcomplex`.
+   - The given-side selection stays unchanged. For an active partner, selected
+     negative literals remain eligible and maximal positive predicate literals
+     are added as "from" literals. Equality-containing clauses retain the
+     existing conservative behavior. The default is off.
+   - Unit coverage confirms that the mixed-clause positive is blocked without
+     the extension and produces a resolution inference with it.
+   - On `LCL002-1`, the mixed-queue s1 run with LRS disabled timed out after
+     240 s with 2,064 processed / 176,950 generated; the matching no-asymmetry
+     240 s observation recorded 4,265 / 135,990. A separate 180 s run with
+     AVATAR disabled timed out at 1,638 / 130,545. These are single-run
+     diagnostics, not a paired promotion result; the asymmetry did not refute
+     `LCL002-1` and reduced processed throughput in the observed run.
+
 ---
 
 ### Phase 5: Regression Validation & Portfolio Promotion Policy
@@ -135,6 +157,14 @@ If Phase 2 runs show dramatic queue filtering but still hit the 5,192 MB memory 
    - Run standard benchmark subset (16–30 problems) to verify no performance or completeness regressions when `MaxLComplex` is not explicitly enabled.
 3. **Update Research Documentation:**
    - Record all empirical results, processed counts, and memory numbers in `docs/research/lcl002-s8-experiments.md`.
+
+The four workspace gates pass. A sequential 18-problem CASC-30 smoke
+(`6` each from FNE, FEQ, and UEQ; one worker; 3 s internal limit; 3,000 MB
+memory cap) had identical SZS statuses between the pre-change binary and the
+current binary: 2 raw `Theorem`, 16 `Timeout`. Total processed clauses were
+74,054 vs. 74,562, and mean processed rate was 1,788.4 vs. 1,787.9 clauses/s.
+The local corpus has no reference-answer table, so these rows are status and
+throughput regression observations, not certified score evidence.
 
 ---
 

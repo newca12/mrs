@@ -18,9 +18,9 @@ use std::time::{Duration, Instant};
 use mrs_calculus::demodulation;
 use mrs_calculus::equality;
 use mrs_calculus::factoring;
-use mrs_calculus::literal_selection::LiteralSelection;
 use mrs_calculus::literal_selection::{
-    restrict_to_maximal_id, selected_literals_for_search, selected_literals_id,
+    LiteralSelection, restrict_to_maximal_id, selected_literals_for_search, selected_literals_id,
+    selected_literals_max_lcomplex_for_resolution_partner_id,
 };
 use mrs_calculus::resolution;
 use mrs_calculus::subsumption;
@@ -1369,6 +1369,11 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
     // Setup consumes the same allowance as inference. Previously AC setup ran
     // before the clock origin and could silently extend the schedule budget.
     let start = Instant::now();
+    // This experimental rule is deliberately opt-in and specific to
+    // MaxLComplex. Ordinary schedules and the given-side selection are unchanged.
+    let max_lcomplex_resolution_asymmetry =
+        matches!(&config.literal_selection, LiteralSelection::MaxLComplex)
+            && std::env::var("MRS_EXP_RESOLUTION_ASYMMETRY").as_deref() == Ok("1");
     let mut trajectory = std::env::var("MRS_TRAJECTORY_DIGEST")
         .is_ok_and(|value| value == "1")
         .then(Sha256::new);
@@ -2349,21 +2354,29 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
                         #[cfg(feature = "parent-guidance")]
                         let parent_sample = sample;
                         let active_sel = {
-                            let base = selected_literals_for_search(
-                                &partner,
-                                &config.literal_selection,
-                                &ordering,
-                                &mut state.term_bank,
-                            );
-                            if ordered_inferences {
-                                restrict_to_maximal_id(
+                            if max_lcomplex_resolution_asymmetry {
+                                selected_literals_max_lcomplex_for_resolution_partner_id(
                                     &partner,
-                                    &base,
                                     &ordering,
                                     &mut state.term_bank,
                                 )
                             } else {
-                                base
+                                let base = selected_literals_for_search(
+                                    &partner,
+                                    &config.literal_selection,
+                                    &ordering,
+                                    &mut state.term_bank,
+                                );
+                                if ordered_inferences {
+                                    restrict_to_maximal_id(
+                                        &partner,
+                                        &base,
+                                        &ordering,
+                                        &mut state.term_bank,
+                                    )
+                                } else {
+                                    base
+                                }
                             }
                         };
                         if crate::lpo_budget_expired() {
@@ -5752,6 +5765,81 @@ mod tests {
             assert_eq!(got, want, "case {case}");
             assert_eq!(got, expected, "unexpected verdict for case {case}");
         }
+    }
+
+    #[test]
+    fn max_lcomplex_resolution_adds_only_active_maximal_positive_from_literals() {
+        use mrs_core::term_bank::TermBank;
+
+        let mut symbols = SymbolTable::new();
+        let p = symbols.intern("p");
+        let a = symbols.intern("a");
+        let mut id_gen = ClauseIdGen::new();
+        let given = input_clause(
+            &mut id_gen,
+            vec![Literal::neg(Atom::pred(p, vec![Term::constant(a)]))],
+            "given",
+            "axiom",
+        );
+        // The two p-atoms are incomparable maximal literals. MaxLComplex
+        // selects the negative at index 0, but its positive maximal literal at
+        // index 1 must still be available as an active "from" literal.
+        let partner = input_clause(
+            &mut id_gen,
+            vec![
+                Literal::neg(Atom::pred(p, vec![Term::var(0)])),
+                Literal::pos(Atom::pred(p, vec![Term::var(1)])),
+            ],
+            "partner",
+            "axiom",
+        );
+        let mut bank = TermBank::new();
+        let given = bank.clause_from_legacy(&given);
+        let partner = bank.clause_from_legacy(&partner);
+        let strategy = LiteralSelection::MaxLComplex;
+        let ordering = TermOrdering::KBO;
+
+        let given_sel = selected_literals_for_search(&given, &strategy, &ordering, &mut bank);
+        let partner_base = selected_literals_for_search(&partner, &strategy, &ordering, &mut bank);
+        assert_eq!(given_sel, vec![0]);
+        assert_eq!(partner_base, vec![0]);
+
+        let blocked = resolution::resolve_selected_id_until(
+            &given,
+            &partner,
+            &mut bank,
+            &mut id_gen,
+            Some(&given_sel),
+            Some(&partner_base),
+            &Default::default(),
+            &Default::default(),
+            None,
+        );
+        assert!(blocked.is_empty());
+
+        let with_asymmetry = selected_literals_max_lcomplex_for_resolution_partner_id(
+            &partner, &ordering, &mut bank,
+        );
+        assert_eq!(with_asymmetry, vec![0, 1]);
+        let resolvents = resolution::resolve_selected_id_until(
+            &given,
+            &partner,
+            &mut bank,
+            &mut id_gen,
+            Some(&given_sel),
+            Some(&with_asymmetry),
+            &Default::default(),
+            &Default::default(),
+            None,
+        );
+        assert_eq!(resolvents.len(), 1);
+        assert!(matches!(
+            &resolvents[0].witness,
+            Some(mrs_core::witness::ProofWitness::Resolution {
+                lit_idx_right: 1,
+                ..
+            })
+        ));
     }
 
     /// The pre-fix definition: every ordered pair, `true` only if some

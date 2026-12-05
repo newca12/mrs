@@ -500,13 +500,12 @@ more memory, or with a different search order. The no-AVATAR run still ended
 on the memory limit, with about 45k passive clauses, and the solver's memory
 use is the constraint on every long run.
 
-**Records.** Branch `diag/lcl002-chain-dump` holds the dump hooks
-(`d89dab0`), the selection override (`d96d83b`), and the AVATAR override
-(`af1d2ec`). `perf/subsumption-pattern-cache` holds the committed throughput
-work (`2f6127c`) and the default-off stored-open-steps work (`888cce8`). The
-experiment hooks and this note are uncommitted in the main worktree. The
-analysis tools are in `docs/research/lcl002-tools/`, with the E reference proof
-and the engine-check problems.
+**Records.** The diagnostic branch `diag/lcl002-chain-dump` carries the dump
+hooks (`d89dab0`), selection override (`d96d83b`), and AVATAR override
+(`af1d2ec`). The analysis tools, E reference proof, and engine-check problems
+are in `docs/research/lcl002-tools/` (added in `c46128c`). The MaxLComplex work
+is on `feat/lcl002-maxlcomplex`, based at `8462d44`; the current Phase 4 and
+regression follow-up is not yet committed. This workspace does not push.
 
 ## MaxLComplex selection (feat/lcl002-maxlcomplex, December 2026)
 
@@ -533,12 +532,56 @@ with `MRS_EXP_LITERAL_SELECTION=max_lcomplex`. Default schedules are unchanged.
 - The selection cuts generation sharply: about 35–40 generated clauses per
   processed clause, against about 120 with the default s8 selection.
 - With LRS off the processed count reaches E's 3,883 at refutation, but MRS
-  still does not refute the problem. The remaining difference is in the
-  resolution step, not in the selection rule. The plan's Phase 4 names the
-  suspect: MRS requires the selected literals of both parents, while E
-  restricts only the negative "into" side.
-- Not done yet: the four unit tests planned in Phase 1, the Phase 4 resolution
-  change, and the Phase 5 regression runs.
+  still does not refute the problem. This prompted the Phase 4 hypothesis that
+  MRS's symmetric selected-literal restriction may block maximal positive
+  "from" literals; the bounded test below evaluates that hypothesis but does
+  not establish it as the sole remaining difference.
+
+## MaxLComplex resolution asymmetry and regression (December 2026)
+
+The focused Phase 4 check confirmed that a mixed clause with selected negative
+literal `~p(X)` and maximal positive `p(Y)` cannot resolve through `p(Y)` when
+the active partner is restricted to the same selected set as the given clause.
+MRS now has the diagnostic switch `MRS_EXP_RESOLUTION_ASYMMETRY=1`, effective
+only with `MRS_EXP_LITERAL_SELECTION=max_lcomplex`. It leaves the given-side
+selection unchanged and adds the active partner's maximal positive predicate
+literals as eligible "from" literals. Equality-containing clauses keep the
+conservative existing behavior. The default is off. Four MaxLComplex selection
+unit tests and one search-level test for the blocked/allowed resolution step
+cover the implementation.
+
+The LCL002 trials used s1, one worker, `MRS_NO_LRS=1`,
+`MRS_EXP_SELECTION=queue:weight=2,age=1`, and the MaxLComplex selection. The
+60-second control and asymmetric arm used a 6,000 MB MRS ceiling and 12 GiB
+address-space limit; the longer asymmetric arm used an 8,000 MB ceiling and the
+same address-space limit. No run hit its resource limit.
+
+| Asymmetry | AVATAR | Budget | Processed | Generated | Outcome |
+|---|---|---:|---:|---:|---|
+| off (control, pre-change binary) | on | 60 s | 2,144 | 63,383 | Timeout |
+| on | on | 60 s | 1,209 | 68,102 | Timeout |
+| on | on | 180 s | 1,829 | 143,182 | Timeout |
+| on | off | 180 s | 1,638 | 130,545 | Timeout |
+| on | on | 240 s | 2,064 | 176,950 | Timeout |
+| off (previous mixed-queue run) | on | 240 s | 4,265 | 135,990 | Timeout |
+
+The one-run observations do not establish a causal or stable rate difference,
+but the asymmetric runs did not refute `LCL002-1`; the 60 s and 240 s runs
+processed fewer clauses than the available no-asymmetry controls while
+generating more. Keep the switch diagnostic-only; do not promote it to a default
+or claim it closes the proof gap.
+
+For default-path regression, the checked-in CASC-30 lists supplied a sequential
+18-problem screen: six problems each from FNE, FEQ, and UEQ, one worker, 3 s
+internal time, and a 3,000 MB MRS ceiling. The pre-change binary
+(`f57a7c5a…`) and current binary (`f077e1a3…`) emitted identical SZS statuses:
+2 raw `Theorem` answers and 16 `Timeout`s. Aggregate processed counts were
+74,054 vs. 74,562; mean processed rates were 1,788.4 vs. 1,787.9 clauses/s.
+The harness had no local answer table, so its verdicts are `unknown`; this is a
+status/throughput smoke test, not strict certification or a CASC score.
+
+The broader Phase 2 s1/s11 configuration grid and Phase 3 retention mitigation
+remain open. The full workspace verification results are recorded in the plan.
 
 ## Open questions
 
@@ -557,24 +600,17 @@ with `MRS_EXP_LITERAL_SELECTION=max_lcomplex`. Default schedules are unchanged.
 
 ## Code state and branches
 
-- **`perf/subsumption-pattern-cache`** (checked out in the main worktree):
-  `2f6127c` (pattern cache), `888cce8` (opt-in stored open steps, default off).
-  Uncommitted experiment hooks in the working tree, not committed here:
-  `symbol_config.rs` (`UnaryFreq`, `UnaryFreqLow`), `strategy/named.rs`
-  (`apply_experiment_overrides` with `MRS_EXP_PRECEDENCE`, `MRS_EXP_AVATAR`,
-  `MRS_EXP_LITERAL_SELECTION`, `MRS_EXP_SELECTION`), `subsumption.rs`
-  (`MRS_EXP_NO_SUBSUMPTION`, temporary), `state.rs` and `given_clause.rs` (dump
-  hooks, same as the diagnostic branch).
-- **`diag/lcl002-chain-dump`** (for the remote host): `d89dab0` adds the two
-  dump hooks, `MRS_DUMP_GENERATED` and `MRS_DUMP_GIVEN`, both off unless set.
-  A second commit adds the `MRS_EXP_SELECTION` override (only that override,
-  no others), so the remote build matches the local FIFO test. The commit was
-  verified in a clean worktree with fmt, clippy `-D warnings`, and the workspace
-  tests. Commit `d96d83b`.
-- **Pushing.** This workspace does not push. The remote host fetches
-  `diag/lcl002-chain-dump` from GitHub. CaDiCaL is a git submodule
-  (`crates/mrs-cadical-sys/vendor/cadical`, `rel-3.0.1`, commit `c607304`), and
-  it must be initialised before building.
+- **`feat/lcl002-maxlcomplex`** is the active branch, based at `8462d44` on the
+  committed pattern-cache, stored-open-steps, and diagnostic-hook work. Its
+  current worktree changes add the four MaxLComplex tests, opt-in asymmetric
+  resolution eligibility, a search-level resolution test, and the results in
+  this note and the plan. These changes are not yet committed.
+- **`perf/subsumption-pattern-cache`** contains the throughput cache (`2f6127c`),
+  default-off stored open steps (`888cce8`), and committed experiment hooks and
+  research log (`975865a`). The tools/reference commit is `c46128c`.
+- **`diag/lcl002-chain-dump`** holds the dump hooks and selection/AVATAR
+  overrides used by the remote experiment builds. No branch is pushed by this
+  workspace; the user handles pushes.
 
 ## Caveats
 

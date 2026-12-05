@@ -236,36 +236,46 @@ pub fn selected_literals_max_lcomplex_id(
     bank: &mut TermBank,
 ) -> Vec<usize> {
     let n = clause.literals.len();
-    if n <= 1 {
+    let Some(maximal) = maximal_predicate_literals_id(clause, ordering, bank) else {
         return (0..n).collect();
-    }
-    if clause
-        .literals
-        .iter()
-        .any(|l| !matches!(l.atom, IdAtom::Pred(_, _)))
-    {
+    };
+    max_lcomplex_selection_from_maximal(clause, &maximal, bank)
+}
+
+/// MaxLComplex eligibility when a clause is already active as a resolution
+/// partner. Selected negative literals remain eligible, and its maximal
+/// positive literals are also eligible as "from" literals.
+///
+/// Computing both sets from one maximality pass avoids repeating every
+/// ordering comparison for the active partner.
+pub fn selected_literals_max_lcomplex_for_resolution_partner_id(
+    clause: &IdClause,
+    ordering: &crate::ordering::TermOrdering,
+    bank: &mut TermBank,
+) -> Vec<usize> {
+    let n = clause.literals.len();
+    let Some(maximal) = maximal_predicate_literals_id(clause, ordering, bank) else {
         return (0..n).collect();
+    };
+    let mut selected = max_lcomplex_selection_from_maximal(clause, &maximal, bank);
+    if selected.iter().any(|&i| !clause.literals[i].positive) {
+        selected.extend(maximal.into_iter().filter(|&i| clause.literals[i].positive));
+        selected.sort_unstable();
+        selected.dedup();
     }
-    let atom_terms: Vec<TermId> = clause
-        .literals
-        .iter()
-        .map(|l| match &l.atom {
-            IdAtom::Pred(sym, args) => bank.intern_app(*sym, args.clone()),
-            IdAtom::Eq(_, _) => unreachable!("guarded above"),
-        })
-        .collect();
-    let maximal: Vec<usize> = (0..n)
-        .filter(|&i| {
-            !(0..n).any(|j| {
-                j != i
-                    && ordering.compare_id(atom_terms[j], atom_terms[i], bank)
-                        == crate::ordering::TermComparison::Greater
-            })
-        })
-        .collect();
+    selected
+}
+
+fn max_lcomplex_selection_from_maximal(
+    clause: &IdClause,
+    maximal: &[usize],
+    bank: &TermBank,
+) -> Vec<usize> {
+    let n = clause.literals.len();
     if maximal.len() <= 1 {
-        return maximal;
+        return maximal.to_vec();
     }
+
     let heaviest_negative = |indices: &mut dyn Iterator<Item = usize>| {
         indices
             .filter(|&i| !clause.literals[i].positive)
@@ -277,7 +287,69 @@ pub fn selected_literals_max_lcomplex_id(
     if let Some(i) = heaviest_negative(&mut (0..n)) {
         return vec![i];
     }
+    maximal.to_vec()
+}
+
+/// Returns the positive literals maximal in the ordering, or an empty vector
+/// for clauses containing equality (whose mixed atom ordering is not handled
+/// by this predicate-only resolution path).
+///
+/// Ordered resolution can use a maximal positive literal as its "from" side
+/// even when negative-literal selection chooses a different literal in the
+/// same clause. The search loop adds these only to active-partner eligibility,
+/// and only for the opt-in MaxLComplex resolution experiment.
+pub fn maximal_positive_literals_id(
+    clause: &IdClause,
+    ordering: &crate::ordering::TermOrdering,
+    bank: &mut TermBank,
+) -> Vec<usize> {
+    let Some(maximal) = maximal_predicate_literals_id(clause, ordering, bank) else {
+        return Vec::new();
+    };
     maximal
+        .into_iter()
+        .filter(|&i| clause.literals[i].positive)
+        .collect()
+}
+
+/// Computes the full maximal-literal set for predicate-only clauses. `None`
+/// marks clauses with equality, where this helper deliberately declines to
+/// mix equality and predicate atoms in one ordering comparison.
+fn maximal_predicate_literals_id(
+    clause: &IdClause,
+    ordering: &crate::ordering::TermOrdering,
+    bank: &mut TermBank,
+) -> Option<Vec<usize>> {
+    let n = clause.literals.len();
+    if clause
+        .literals
+        .iter()
+        .any(|l| !matches!(l.atom, IdAtom::Pred(_, _)))
+    {
+        return None;
+    }
+    if n <= 1 {
+        return Some((0..n).collect());
+    }
+    let atom_terms: Vec<TermId> = clause
+        .literals
+        .iter()
+        .map(|l| match &l.atom {
+            IdAtom::Pred(sym, args) => bank.intern_app(*sym, args.clone()),
+            IdAtom::Eq(_, _) => unreachable!("guarded above"),
+        })
+        .collect();
+    Some(
+        (0..n)
+            .filter(|&i| {
+                !(0..n).any(|j| {
+                    j != i
+                        && ordering.compare_id(atom_terms[j], atom_terms[i], bank)
+                            == crate::ordering::TermComparison::Greater
+                })
+            })
+            .collect(),
+    )
 }
 
 /// Ordered-inference restriction: for a clause that has **no negative literal**
@@ -446,6 +518,132 @@ mod tests {
 
         let selected = selected_literals(&clause, &LiteralSelection::AllNegative);
         assert_eq!(selected, vec![0, 2]);
+    }
+
+    #[test]
+    fn max_lcomplex_keeps_a_unique_maximal_positive_literal() {
+        use mrs_core::term_bank::TermBank;
+
+        let mut syms = SymbolTable::new();
+        let p = syms.intern("p");
+        let f = syms.intern("f");
+        let a = syms.intern("a");
+        let mut id_gen = ClauseIdGen::new();
+        let clause = make_clause(
+            &mut id_gen,
+            vec![
+                Literal::pos(Atom::pred(p, vec![Term::app(f, vec![Term::constant(a)])])),
+                Literal::neg(Atom::pred(p, vec![Term::constant(a)])),
+            ],
+        );
+        let mut bank = TermBank::new();
+        let id_clause = bank.clause_from_legacy(&clause);
+
+        assert_eq!(
+            selected_literals_max_lcomplex_id(
+                &id_clause,
+                &crate::ordering::TermOrdering::KBO,
+                &mut bank,
+            ),
+            vec![0]
+        );
+    }
+
+    #[test]
+    fn max_lcomplex_prefers_a_maximal_negative_over_a_maximal_positive() {
+        use mrs_core::term_bank::TermBank;
+
+        let mut syms = SymbolTable::new();
+        let p = syms.intern("p");
+        let a = syms.intern("a");
+        let mut id_gen = ClauseIdGen::new();
+        let clause = make_clause(
+            &mut id_gen,
+            vec![
+                Literal::pos(Atom::pred(p, vec![Term::constant(a)])),
+                Literal::neg(Atom::pred(p, vec![Term::constant(a)])),
+            ],
+        );
+        let mut bank = TermBank::new();
+        let id_clause = bank.clause_from_legacy(&clause);
+
+        assert_eq!(
+            selected_literals_max_lcomplex_id(
+                &id_clause,
+                &crate::ordering::TermOrdering::KBO,
+                &mut bank,
+            ),
+            vec![1]
+        );
+    }
+
+    #[test]
+    fn max_lcomplex_selects_the_heaviest_of_incomparable_maximal_negatives() {
+        use mrs_core::term_bank::TermBank;
+
+        let mut syms = SymbolTable::new();
+        let p = syms.intern("p");
+        let q = syms.intern("q");
+        let f = syms.intern("f");
+        let mut id_gen = ClauseIdGen::new();
+        let clause = make_clause(
+            &mut id_gen,
+            vec![
+                Literal::neg(Atom::pred(p, vec![Term::var(0)])),
+                Literal::neg(Atom::pred(q, vec![Term::app(f, vec![Term::var(1)])])),
+            ],
+        );
+        let mut bank = TermBank::new();
+        let id_clause = bank.clause_from_legacy(&clause);
+
+        assert_eq!(
+            selected_literals_max_lcomplex_id(
+                &id_clause,
+                &crate::ordering::TermOrdering::KBO,
+                &mut bank,
+            ),
+            vec![1]
+        );
+    }
+
+    #[test]
+    fn max_lcomplex_falls_back_to_a_nonmaximal_negative_literal() {
+        use mrs_core::term_bank::TermBank;
+
+        let mut syms = SymbolTable::new();
+        let p = syms.intern("p");
+        let q = syms.intern("q");
+        let f = syms.intern("f");
+        let g = syms.intern("g");
+        let a = syms.intern("a");
+        let mut id_gen = ClauseIdGen::new();
+        let clause = make_clause(
+            &mut id_gen,
+            vec![
+                Literal::pos(Atom::pred(p, vec![Term::app(f, vec![Term::var(0)])])),
+                Literal::pos(Atom::pred(q, vec![Term::app(g, vec![Term::var(1)])])),
+                Literal::neg(Atom::pred(p, vec![Term::constant(a)])),
+            ],
+        );
+        let mut bank = TermBank::new();
+        let id_clause = bank.clause_from_legacy(&clause);
+
+        assert_eq!(
+            maximal_positive_literals_id(
+                &id_clause,
+                &crate::ordering::TermOrdering::KBO,
+                &mut bank,
+            ),
+            vec![0, 1]
+        );
+        assert_eq!(
+            selected_literals_max_lcomplex_id(
+                &id_clause,
+                &crate::ordering::TermOrdering::KBO,
+                &mut bank,
+            ),
+            vec![2]
+        );
     }
 
     // --- restrict_to_maximal_id (ordered-inference) regression tests ---
