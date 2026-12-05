@@ -180,6 +180,9 @@ fn apply_experiment_overrides(config: &mut SearchConfig) {
             Err(error) => eprintln!("warning: MRS_EXP_SELECTION={value}: {error}; ignored"),
         }
     }
+    if let Ok(value) = std::env::var("MRS_EXP_AVATAR") {
+        config.use_avatar = value != "0";
+    }
 }
 
 /// Return the canonical base-strategy order used by a CASC division.
