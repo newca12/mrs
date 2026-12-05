@@ -1765,9 +1765,18 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
                     let age_reserve = std::env::var("MRS_LRS_AGE_RESERVE")
                         .ok()
                         .and_then(|value| value.parse::<usize>().ok())
-                        .unwrap_or(0);
+                        .unwrap_or_else(|| match config.selection {
+                            crate::SelectionStrategy::AgeWeight(_) => 20,
+                            crate::SelectionStrategy::MultiQueue(ref qs)
+                                if qs.iter().any(|(q, _)| *q == crate::select::QueueType::Age) =>
+                            {
+                                25
+                            }
+                            _ => 0,
+                        });
                     let discarded = state.unprocessed.prune(target_size, age_reserve);
                     state.stats.lrs_discarded += discarded as u64;
+                    state.term_bank.clear_pattern_renames();
                     if std::env::var("TRACE_LRS").is_ok() {
                         eprintln!(
                             "[LRS] pruned passive queue to target={} (discarded {})",
@@ -3580,17 +3589,20 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
                 let mut clause_fv = FeatureVector::from_id_clause(&clause, &state.term_bank);
                 let mut clause = clause;
                 let sat_width_threshold = config.max_subsumption_resolution_literals.unwrap_or(20);
+                let skip_gen_sr = config.max_subsumption_resolution_literals == Some(0)
+                    || std::env::var("MRS_EXP_NO_GEN_SR").is_ok_and(|v| v != "0");
                 // See the given-clause forward-SR loop for why the candidate
                 // list is built once and the feature-vector test re-applied per
                 // removal instead of the list being rebuilt.
-                let mut sr_candidates = if sr_width_ok(clause.literals.len()) {
+                let mut sr_candidates = if !skip_gen_sr && sr_width_ok(clause.literals.len()) {
                     state
                         .processed
                         .subsumption_resolution_candidates_for(&clause, &clause_fv)
                 } else {
                     Vec::new()
                 };
-                let initial_sat_pair = sat_simplification_enabled
+                let initial_sat_pair = !skip_gen_sr
+                    && sat_simplification_enabled
                     && clause.literals.len() > sat_width_threshold
                     && clause.literals.len() <= crate::sat_subsumption::MAX_SAT_SR_WIDTH;
                 if initial_sat_pair {

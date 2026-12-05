@@ -74,6 +74,11 @@ pub fn subsumes_id_until(
     )
 }
 
+/// Maximum cached renamed clause patterns before the cache is cleared.
+/// This prevents unbounded growth and avoids multi-gigabyte reallocations
+/// during long searches.
+const MAX_PATTERN_RENAMES: usize = 32_768;
+
 /// The active clause renamed by `offset`, memoised per bank and offset. The
 /// stored source literals are compared on every lookup, so an in-place rewrite
 /// that keeps the clause id cannot reuse a stale copy. Offsets are the largest
@@ -83,6 +88,9 @@ fn pattern_clause(clause: &IdClause, offset: u32, bank: &mut TermBank) -> std::s
         && source.as_slice() == clause.literals.as_slice()
     {
         return renamed.clone();
+    }
+    if bank.pattern_renames.len() >= MAX_PATTERN_RENAMES {
+        bank.clear_pattern_renames();
     }
     let renamed = std::sync::Arc::new(rename_clause_id(clause, offset, bank));
     bank.pattern_renames.insert(

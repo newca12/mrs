@@ -741,6 +741,11 @@ impl TermBank {
         }
     }
 
+    /// Clears the cached renamed clause patterns used by subsumption matching.
+    pub fn clear_pattern_renames(&mut self) {
+        self.pattern_renames.clear();
+    }
+
     /// Collects all non-variable subterms rooted at `term`.
     pub fn non_variable_subterms(&self, term: TermId) -> Vec<TermId> {
         let mut subterms = Vec::new();
@@ -970,6 +975,25 @@ impl IdSubstitution {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn clear_pattern_renames_empties_the_cache() {
+        use super::*;
+        let mut bank = TermBank::new();
+        let clause = std::sync::Arc::new(IdClause::new(
+            ClauseId(1),
+            vec![],
+            ClauseSource::Input {
+                name: "c1".into(),
+                role: "axiom".into(),
+            },
+        ));
+        bank.pattern_renames
+            .insert((ClauseId(1), 5), (smallvec::SmallVec::new(), clause));
+        assert_eq!(bank.pattern_renames.len(), 1);
+        bank.clear_pattern_renames();
+        assert!(bank.pattern_renames.is_empty());
+    }
+
     #[test]
     fn formula_provenance_is_not_an_empty_search_clause() {
         use super::*;

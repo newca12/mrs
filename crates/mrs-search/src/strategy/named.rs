@@ -183,6 +183,11 @@ fn apply_experiment_overrides(config: &mut SearchConfig) {
     if let Ok(value) = std::env::var("MRS_EXP_AVATAR") {
         config.use_avatar = value != "0";
     }
+    if let Ok(value) = std::env::var("MRS_EXP_NO_GEN_SR")
+        && value != "0"
+    {
+        config.max_subsumption_resolution_literals = Some(0);
+    }
 }
 
 /// Return the canonical base-strategy order used by a CASC division.
