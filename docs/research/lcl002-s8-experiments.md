@@ -270,7 +270,8 @@ not reach the proof with them.
 - **Normaliser:** renames variables and sorts literals, so clauses compare up to
   renaming. Tools: `chainmatch` (coverage and first break), `prio` (offline
   priority ranks), `ancestry` (ancestors of `c_0_134` and their status). These
-  live in `/tmp/opencode/` and are not in the repository.
+  live in `docs/research/lcl002-tools/` (see its README). The earlier copies in
+  `/tmp/opencode/` are superseded.
 
 ### Engine check
 
@@ -504,7 +505,8 @@ use is the constraint on every long run.
 (`af1d2ec`). `perf/subsumption-pattern-cache` holds the committed throughput
 work (`2f6127c`) and the default-off stored-open-steps work (`888cce8`). The
 experiment hooks and this note are uncommitted in the main worktree. The
-analysis tools live in `/tmp/opencode`, outside the repository.
+analysis tools are in `docs/research/lcl002-tools/`, with the E reference proof
+and the engine-check problems.
 
 ## Open questions
 
