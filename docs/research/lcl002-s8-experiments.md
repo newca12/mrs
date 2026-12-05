@@ -500,14 +500,15 @@ more memory, or with a different search order. The no-AVATAR run still ended
 on the memory limit, with about 45k passive clauses, and the solver's memory
 use is the constraint on every long run.
 
-**Records.** The diagnostic branch `diag/lcl002-chain-dump` carries the dump
-hooks (`d89dab0`), selection override (`d96d83b`), and AVATAR override
-(`af1d2ec`). The analysis tools, E reference proof, and engine-check problems
-are in `docs/research/lcl002-tools/` (added in `c46128c`). The MaxLComplex work
-is on `feat/lcl002-maxlcomplex`, based at `8462d44`; the current Phase 4 and
-regression follow-up is not yet committed. This workspace does not push.
+**Records.** The team-challenge branch `challenge/lcl002-1` consolidates the
+search experiments, diagnostic hooks, reference proof/tools, MaxLComplex work,
+and the remediation branch. The analysis tools, E proof, and engine-check
+problems are in `docs/research/lcl002-tools/`. The companion
+`lcl002-team-challenge-2026-12-05.tar.gz` contains only non-Git logs, dumps, and
+the raw-data directories from the prior handoff; source and proofs stay in Git.
+This workspace does not push.
 
-## MaxLComplex selection (feat/lcl002-maxlcomplex, December 2026)
+## MaxLComplex selection (challenge/lcl002-1, December 2026)
 
 E 3.2.5 on `LCL002-1`, default options except the literal selection, 60 s:
 `SelectMaxLComplex` and `SelectMaxLComplexAvoidPosPred` refute it after 3,883
@@ -583,6 +584,44 @@ status/throughput smoke test, not strict certification or a CASC score.
 The broader Phase 2 s1/s11 configuration grid and Phase 3 retention mitigation
 remain open. The full workspace verification results are recorded in the plan.
 
+## Remediation-branch experiment screen (December 2026)
+
+The code from `origin/fix/lcl002-s8-remediation` was exercised in an isolated
+worktree with one worker, a 4,000 MB MRS ceiling, and a 10 GiB address-space
+limit. All runs timed out; none proved `LCL002-1`.
+
+**Pattern-renaming cache.** At the branch's 32,768-entry cap, a temporary trace
+counted **559 clears in 120 s** on s8 (generated-SR gate off): 992 processed and
+126,516 generated, with no resource stop. An uncapped comparison on the current
+binary processed 1,224 / generated 164,464 in 120 s; this is a single, unpaired
+screen. A temporary 1,048,576-entry cap had no clears in 120 s and reached
+1,250 / 168,040, close to the uncapped run. This did not exercise the larger
+cap, so it does not validate long-run memory safety. The exact 2.5 GB allocator
+failure is still not proven to originate in this cache. Keep a bound as a
+candidate, but retune or replace the 32K clear-all policy before promotion.
+
+**Generated-clause subsumption resolution.** Two same-binary 60 s s8 pairs,
+gate off vs. `MRS_EXP_NO_GEN_SR=1`, averaged 756 vs. 804 processed and 76,304
+vs. 84,224 generated (+6.3% / +10.4%). Retained terms were about 16% higher
+with the gate. A separate s1 mixed-queue pair (AVATAR off) moved 1,763 / 63,041
+to 2,005 / 72,186, but the inspected E chain clauses were selected at the same
+positions. The current override sets
+`max_subsumption_resolution_literals=Some(0)`, affecting other width-gated SR
+paths as well; it is not a generated-clause-only switch. Keep it diagnostic,
+then split its scope and rerun paired tests before keeping it as a search option.
+
+**LRS age reserve.** On s1 with a 2:1 weight/age queue and AVATAR off, two 60 s
+pairs recorded means of 1,427 processed / 47.5k generated with the branch's
+default 25% age reserve versus 1,538 / 57.7k with `MRS_LRS_AGE_RESERVE=0`.
+The dump-based comparison in the 1M-cap variant selected `c_0_18`, `c_0_22`,
+`c_0_23`, and `c_0_26` at the same given-dump positions for both settings. The
+reserve did not show a chain advance in this screen and reduced throughput;
+keep it configurable, not as a new default on this evidence.
+
+Full commands, raw logs, and the two given-clause dumps are in
+`lcl002-challenge-resources.tar.gz`. The exact experimental conditions and
+limitations are described in `lcl002-team-challenge.md`.
+
 ## Open questions
 
 1. **Why does the weight ordering never reach `c_0_23`?** It has weight 22, and
@@ -600,17 +639,18 @@ remain open. The full workspace verification results are recorded in the plan.
 
 ## Code state and branches
 
-- **`feat/lcl002-maxlcomplex`** is the active branch, based at `8462d44` on the
-  committed pattern-cache, stored-open-steps, and diagnostic-hook work. Its
-  current worktree changes add the four MaxLComplex tests, opt-in asymmetric
-  resolution eligibility, a search-level resolution test, and the results in
-  this note and the plan. These changes are not yet committed.
-- **`perf/subsumption-pattern-cache`** contains the throughput cache (`2f6127c`),
-  default-off stored open steps (`888cce8`), and committed experiment hooks and
-  research log (`975865a`). The tools/reference commit is `c46128c`.
-- **`diag/lcl002-chain-dump`** holds the dump hooks and selection/AVATAR
-  overrides used by the remote experiment builds. No branch is pushed by this
-  workspace; the user handles pushes.
+- **`challenge/lcl002-1`** is the consolidated team baseline, branched from the
+  local `main` at `bfb28a3`. It includes the pattern cache (`2f6127c`), opt-in
+  stored open steps (`888cce8`), diagnostic hooks/research log (`975865a`),
+  tools/reference (`c46128c`), MaxLComplex and its asymmetry experiment
+  (`8462d44`, `8a005ea`), and the remediation changes from `7080427`.
+- **Historical source branches remain preserved** (`diag/lcl002-chain-dump`,
+  `perf/subsumption-pattern-cache`, `fix/lcl002-s8-remediation`, and
+  `research/lcl002-maxlcomplex`). Their relevant code and findings are in the
+  challenge branch; the remediation log snapshot is under
+  `docs/research/archive/`.
+- The challenge branch is local and unpushed. This consolidation does not delete
+  or rewrite the original branches.
 
 ## Caveats
 
@@ -627,23 +667,26 @@ remain open. The full workspace verification results are recorded in the plan.
 ## Reproduction
 
 ```bash
+export TPTP="${TPTP:-$PWD/docs/research/lcl002-tools/input}"
+P="$TPTP/Problems/LCL/LCL002-1.p"
+
 # Vampire reference (CASC, 7 cores)
 vampire --input_syntax tptp --output_axiom_names on --mode casc -m 16384 \
-  --cores 7 -t 300 /home/hack/TPTP-v10.0.0/Problems/LCL/LCL002-1.p
+  --cores 7 -t 300 "$P"
 
 # E reference
-eprover --auto-schedule --cpu-limit=300 --tstp-format /home/hack/TPTP-v10.0.0/Problems/LCL/LCL002-1.p
+eprover --auto-schedule --cpu-limit=300 --tstp-format "$P"
 
-# MRS s8, one worker, with dumps (diagnostic branch)
-MRS_DUMP_GENERATED=/tmp/gen.tsv MRS_DUMP_GIVEN=/tmp/given.tsv \
-  target/release/mrs --strategy 8 --time 600 --workers 1 \
-  /home/hack/TPTP-v10.0.0/Problems/LCL/LCL002-1.p < /dev/null
+# MRS s8 safe screen, one worker, with dumps
+(ulimit -v 10485760; MRS_MAX_MEMORY_MB=4000 \
+  MRS_DUMP_GENERATED=/tmp/gen.tsv MRS_DUMP_GIVEN=/tmp/given.tsv \
+  target/release/mrs --strategy 8 --time 60 --workers 1 "$P" < /dev/null)
 
 # FIFO selection (needs the MRS_EXP_SELECTION hook)
-MRS_EXP_SELECTION=fifo target/release/mrs --strategy 8 --time 600 --workers 1 \
-  /home/hack/TPTP-v10.0.0/Problems/LCL/LCL002-1.p < /dev/null
+(ulimit -v 10485760; MRS_MAX_MEMORY_MB=4000 MRS_EXP_SELECTION=fifo \
+  target/release/mrs --strategy 8 --time 60 --workers 1 "$P" < /dev/null)
 
-# Chain comparison (tools in /tmp/opencode)
-chainmatch <E proof .s> <gen.tsv> <given.tsv>
-ancestry   <E proof .s> <gen.tsv> <given.tsv>
+# Chain comparison (compile the standalone tools from the challenge branch)
+rustc -O -o /tmp/lcl-chainmatch docs/research/lcl002-tools/chainmatch.rs
+/tmp/lcl-chainmatch docs/research/lcl002-tools/reference/LCL002-1.s gen.tsv given.tsv
 ```

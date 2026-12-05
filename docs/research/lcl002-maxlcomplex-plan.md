@@ -1,17 +1,19 @@
 # Implementation Plan: Literal Selection (`MaxLComplex`) & Retention Unblock for `LCL002-1`
 
-> Status: MaxLComplex selection/tests, the opt-in resolution-asymmetry diagnostic,
-> and the bounded default-regression screen are implemented on
-> `feat/lcl002-maxlcomplex`; `LCL002-1` remains unproved. The full Phase 2
-> configuration grid and Phase 3 retention work remain open.
-> Branch: `feat/lcl002-maxlcomplex`
-> Objective: Implement an E-equivalent literal selection strategy in MRS, address memory retention constraints, and validate whether `LCL002-1` can be solved or pushed past the multi-day stall.
+> Status: Consolidated into the team challenge branch `challenge/lcl002-1` from
+> local `main` (`bfb28a3`). MaxLComplex, the opt-in resolution-asymmetry
+> diagnostic, remediation experiments, and bounded default-regression screen
+> are recorded; `LCL002-1` remains unproved. The full Phase 2 configuration grid
+> and Phase 3 retention work remain open.
+> Branch: `challenge/lcl002-1`
+> Objective: Evaluate an E-style literal-selection strategy in MRS, address memory-retention constraints, and validate whether `LCL002-1` can be solved or advanced beyond the previous search frontier.
 
 ---
 
 ## 1. Problem Statement & Findings Recap
 
-Controlled E 3.2.5 ablations on the authentic 3-clause problem (`/tmp/opencode/LCL002-1-original.p`) confirmed:
+Controlled E 3.2.5 ablations on the standalone TPTP-v10.0.0 input committed at
+`docs/research/lcl002-tools/input/Problems/LCL/LCL002-1.p` confirmed:
 - **Literal selection is decisive:** Plain weight ordering (`Clauseweight(ConstPrio,1,1,1)` or `-x Weight`) with no selection or with `SelectComplex` results in `ResourceOut` at 60 s+. With `SelectMaxLComplex` or `SelectMaxLComplexAvoidPosPred`, E refutes in **~1.2 s / 4,952 processed clauses**.
 - **MRS lacks ordering-based selection:** Existing variants (`All`, `AllNegative`, `MaxNegative`, `MaxNegativeOrMaxPositive`) only use symbol-count weight or polarity, never KBO/LPO ordering maximality. Furthermore, `apply_max_neg` in `strategy.rs` silently rewrites `AllNegative` to `MaxNegative` on all equality-free problems unless `MRS_NO_SINGLE_NEG=1` is set.
 - **Base strategy clarification:** MRS base `s8` is `LPO + GoalDirected(10)`, not KBO weight. The real E-like KBO base strategies are `s1` (`AgeWeight(3) + KBO`) and `s11` (`ConjSymbolBoost + KBO`).
@@ -83,7 +85,7 @@ Controlled E 3.2.5 ablations on the authentic 3-clause problem (`/tmp/opencode/L
 
 ### Phase 2: Experimental Evaluation on KBO Strategies (`s1` & `s11`)
 
-1. **Test Configurations on `/tmp/opencode/LCL002-1-original.p` (60 s & 180 s):**
+1. **Test Configurations on `$TPTP/Problems/LCL/LCL002-1.p` (60 s & 180 s):**
    - Base Strategy `s1` (`AgeWeight(3) + KBO`) with:
      - `MRS_EXP_LITERAL_SELECTION=max_lcomplex`
      - Compare queue variants:
@@ -158,13 +160,20 @@ If Phase 2 runs show dramatic queue filtering but still hit the 5,192 MB memory 
 3. **Update Research Documentation:**
    - Record all empirical results, processed counts, and memory numbers in `docs/research/lcl002-s8-experiments.md`.
 
-The four workspace gates pass. A sequential 18-problem CASC-30 smoke
+The consolidated challenge branch passed all four workspace gates in the Nix
+development shell. A sequential 18-problem CASC-30 smoke
 (`6` each from FNE, FEQ, and UEQ; one worker; 3 s internal limit; 3,000 MB
 memory cap) had identical SZS statuses between the pre-change binary and the
 current binary: 2 raw `Theorem`, 16 `Timeout`. Total processed clauses were
 74,054 vs. 74,562, and mean processed rate was 1,788.4 vs. 1,787.9 clauses/s.
 The local corpus has no reference-answer table, so these rows are status and
 throughput regression observations, not certified score evidence.
+
+The remediation-branch screen is in
+`docs/research/lcl002-s8-experiments.md` §"Remediation-branch experiment
+screen". Its current findings do not justify promoting the 32K cache cap, the
+global SR-width override, or the default LRS age reserve as-is. The team
+challenge defines follow-up acceptance tests for each.
 
 ---
 

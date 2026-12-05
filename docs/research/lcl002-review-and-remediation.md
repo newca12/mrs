@@ -1,5 +1,20 @@
 # Review and Remediation Analysis: LCL002-1 and Strategy s8
 
+> **Later validation note (2026-12-05):** This report records the remediation
+> branch's hypotheses and design, not all of them as confirmed root causes. The
+> 2.5 GB allocation size is consistent with the estimated `pattern_renames`
+> table growth, but the allocator attribution was not directly instrumented.
+> In a 120 s screen the 32,768-entry cap cleared 559 times and processed fewer
+> clauses than the uncapped comparison; a temporary 1,048,576-entry cap had no
+> clears in that short run, so long-run safety remains unverified. The
+> `MRS_EXP_NO_GEN_SR` hook sets `max_subsumption_resolution_literals=Some(0)`,
+> which affects more width-gated SR paths than its name suggests. The 25% LRS
+> age reserve also reduced processed clauses in the short LCL002 paired screen
+> and did not move the measured E-chain selection positions. See
+> `lcl002-team-challenge.md` and the remediation screen in
+> `lcl002-s8-experiments.md` for data and open acceptance criteria. No
+> remediation is promoted to a default by this note.
+
 > Date: December 2026
 > Context: Review of `docs/research/lcl002-s8-experiments.md` and resolution of the rating-0.00 failure on `LCL002-1`.
 

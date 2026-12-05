@@ -11,8 +11,11 @@ rustc -O -o chainmatch docs/research/lcl002-tools/chainmatch.rs
 ## Inputs
 
 - **E proof** `reference/LCL002-1.s`: E 3.2.5 derivation, 132 steps
-  `c_0_3`…`c_0_134`, with parents. The problem is `reference/LCL002-1.p` (also
-  in the TPTP library, `Problems/LCL/LCL002-1.p`).
+  `c_0_3`…`c_0_134`, with parents. `reference/LCL002-1.p` is E's annotated
+  TSTP proof transcript, including the input clauses and derived steps; it is
+  not the standalone benchmark input. The original problem is included at
+  `input/Problems/LCL/LCL002-1.p` (TPTP v10.0.0); use `input/` as `TPTP` for
+  the challenge's standalone runs, or point at a full TPTP-v10.0.0 tree.
 - **Generated dump** from `MRS_DUMP_GENERATED=<file>`: one line per clause
   pushed to the queue, `weight<TAB>goal distance<TAB>id<TAB>clause`.
 - **Given dump** from `MRS_DUMP_GIVEN=<file>`: one line per clause selected as

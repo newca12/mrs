@@ -27,6 +27,7 @@ hardware, and environment.
 | Know the actual formal guarantees and missing proofs | [Formal guarantee inventory](reference/formal-guarantees.md) |
 | Implement the remaining formal assurance work | [Formal assurance roadmap](research/formal-assurance-roadmap.md) |
 | Run the experimental LCL condensed-detachment pre-pass | [Condensed-detachment experiment](research/condensed-detachment.md) |
+| Join the `LCL002-1` prover challenge | [Team challenge brief](research/lcl002-team-challenge.md) |
 | Work on a soundness-sensitive change | [Development methodology](policies/methodology.md) |
 | Prepare a release | [Release policy](policies/release.md) |
 | Learn the calculus interactively | [The mdBook](book/README.md) |

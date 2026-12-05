@@ -1,3 +1,7 @@
+> Archived study-log snapshot from `origin/fix/lcl002-s8-remediation` at
+> `7080427`, preserved for provenance. Read the current challenge brief and
+> `../lcl002-s8-experiments.md` for later qualifications and experiments.
+
 # LCL002-1: experiments, E ablations, and the selector gap
 
 > Status: diagnostic research log, December 2026. Nothing here is adopted into
