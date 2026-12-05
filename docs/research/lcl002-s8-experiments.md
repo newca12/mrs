@@ -508,6 +508,38 @@ experiment hooks and this note are uncommitted in the main worktree. The
 analysis tools are in `docs/research/lcl002-tools/`, with the E reference proof
 and the engine-check problems.
 
+## MaxLComplex selection (feat/lcl002-maxlcomplex, December 2026)
+
+E 3.2.5 on `LCL002-1`, default options except the literal selection, 60 s:
+`SelectMaxLComplex` and `SelectMaxLComplexAvoidPosPred` refute it after 3,883
+processed and 80,135 generated clauses. `SelectComplex` and `NoSelection` both
+hit ResourceOut.
+
+MRS now has `LiteralSelection::MaxLComplex`
+(`crates/mrs-calculus/src/literal_selection.rs`): literals maximal under the
+ordering are computed, the heaviest maximal negative literal is selected, and
+the heaviest negative literal of the clause is the fallback. It is applied in
+the four search-loop sites through `selected_literals_for_search`, and enabled
+with `MRS_EXP_LITERAL_SELECTION=max_lcomplex`. Default schedules are unchanged.
+
+| Configuration | Budget | Processed | Generated | Outcome |
+|---|---|---|---|---|
+| s1 (KBO, AgeWeight(3)), max_lcomplex | 60 s | 1,485 | 58k | Timeout |
+| s8 (LPO), max_lcomplex | 60 s | 1,859 | 69k | Timeout |
+| s1, max_lcomplex | 240 s | 2,911 | 142k | Timeout (LRS discarded 115k) |
+| s1, max_lcomplex, `MRS_NO_LRS=1` | 240 s | 3,842 | 135k | Timeout |
+| s1, max_lcomplex, LRS off, `queue:weight=2,age=1` | 240 s | 4,265 | 136k | Timeout |
+
+- The selection cuts generation sharply: about 35–40 generated clauses per
+  processed clause, against about 120 with the default s8 selection.
+- With LRS off the processed count reaches E's 3,883 at refutation, but MRS
+  still does not refute the problem. The remaining difference is in the
+  resolution step, not in the selection rule. The plan's Phase 4 names the
+  suspect: MRS requires the selected literals of both parents, while E
+  restricts only the negative "into" side.
+- Not done yet: the four unit tests planned in Phase 1, the Phase 4 resolution
+  change, and the Phase 5 regression runs.
+
 ## Open questions
 
 1. **Why does the weight ordering never reach `c_0_23`?** It has weight 22, and

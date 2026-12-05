@@ -29,6 +29,11 @@ pub enum LiteralSelection {
     /// If no negative literals exist, select the single positive literal with maximal weight.
     /// This is very aggressive and sacrifices completeness for speed.
     MaxNegativeOrMaxPositive,
+    /// E's `SelectMaxLComplex`: among the literals maximal under the term
+    /// ordering, select the heaviest negative one. If no maximal literal is
+    /// negative, select the heaviest negative literal of the clause. Needs the
+    /// ordering, so it is applied through [`selected_literals_for_search`].
+    MaxLComplex,
 }
 
 /// Returns the indices of selected (eligible) literals in a clause.
@@ -39,6 +44,7 @@ pub enum LiteralSelection {
 pub fn selected_literals(clause: &Clause, strategy: &LiteralSelection) -> Vec<usize> {
     match strategy {
         LiteralSelection::All => (0..clause.len()).collect(),
+        LiteralSelection::MaxLComplex => (0..clause.len()).collect(),
         LiteralSelection::AllNegative => {
             let neg_indices: Vec<usize> = clause
                 .literals
@@ -128,6 +134,7 @@ pub fn selected_literals_id(
 ) -> Vec<usize> {
     match strategy {
         LiteralSelection::All => (0..clause.literals.len()).collect(),
+        LiteralSelection::MaxLComplex => (0..clause.literals.len()).collect(),
         LiteralSelection::AllNegative => {
             let neg_indices: Vec<usize> = clause
                 .literals
@@ -199,6 +206,78 @@ fn id_term_weight(term: TermId, bank: &TermBank) -> u32 {
         TermNode::Var(_) => 1,
         TermNode::App(_, args) => 1 + args.iter().map(|&a| id_term_weight(a, bank)).sum::<u32>(),
     }
+}
+
+/// Eligible literals for the search loop. Dispatches to the ordering-based
+/// `MaxLComplex` selection, and otherwise to [`selected_literals_id`].
+pub fn selected_literals_for_search(
+    clause: &IdClause,
+    strategy: &LiteralSelection,
+    ordering: &crate::ordering::TermOrdering,
+    bank: &mut TermBank,
+) -> Vec<usize> {
+    match strategy {
+        LiteralSelection::MaxLComplex => selected_literals_max_lcomplex_id(clause, ordering, bank),
+        _ => selected_literals_id(clause, strategy, bank),
+    }
+}
+
+/// E's `SelectMaxLComplex` on an `IdClause`.
+///
+/// Literals are maximal under `ordering` when no other literal's atom is
+/// strictly greater. A single maximal literal is selected. With several
+/// maximal literals, the heaviest maximal negative literal is selected. If all
+/// maximal literals are positive, the heaviest negative literal of the clause
+/// is selected, and an all-positive clause keeps its maximal literals.
+/// Clauses with equality atoms keep all literals (conservative).
+pub fn selected_literals_max_lcomplex_id(
+    clause: &IdClause,
+    ordering: &crate::ordering::TermOrdering,
+    bank: &mut TermBank,
+) -> Vec<usize> {
+    let n = clause.literals.len();
+    if n <= 1 {
+        return (0..n).collect();
+    }
+    if clause
+        .literals
+        .iter()
+        .any(|l| !matches!(l.atom, IdAtom::Pred(_, _)))
+    {
+        return (0..n).collect();
+    }
+    let atom_terms: Vec<TermId> = clause
+        .literals
+        .iter()
+        .map(|l| match &l.atom {
+            IdAtom::Pred(sym, args) => bank.intern_app(*sym, args.clone()),
+            IdAtom::Eq(_, _) => unreachable!("guarded above"),
+        })
+        .collect();
+    let maximal: Vec<usize> = (0..n)
+        .filter(|&i| {
+            !(0..n).any(|j| {
+                j != i
+                    && ordering.compare_id(atom_terms[j], atom_terms[i], bank)
+                        == crate::ordering::TermComparison::Greater
+            })
+        })
+        .collect();
+    if maximal.len() <= 1 {
+        return maximal;
+    }
+    let heaviest_negative = |indices: &mut dyn Iterator<Item = usize>| {
+        indices
+            .filter(|&i| !clause.literals[i].positive)
+            .max_by_key(|&i| id_literal_weight(&clause.literals[i], bank))
+    };
+    if let Some(i) = heaviest_negative(&mut maximal.iter().copied()) {
+        return vec![i];
+    }
+    if let Some(i) = heaviest_negative(&mut (0..n)) {
+        return vec![i];
+    }
+    maximal
 }
 
 /// Ordered-inference restriction: for a clause that has **no negative literal**

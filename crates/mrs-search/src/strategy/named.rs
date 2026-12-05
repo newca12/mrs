@@ -191,6 +191,7 @@ fn apply_experiment_overrides(config: &mut SearchConfig) {
             "max_neg" => LiteralSelection::MaxNegative,
             "max_neg_or_max_pos" => LiteralSelection::MaxNegativeOrMaxPositive,
             "all" => LiteralSelection::All,
+            "max_lcomplex" => LiteralSelection::MaxLComplex,
             other => {
                 eprintln!("warning: unknown MRS_EXP_LITERAL_SELECTION={other}; ignored");
                 config.literal_selection.clone()

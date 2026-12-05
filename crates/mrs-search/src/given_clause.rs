@@ -19,7 +19,9 @@ use mrs_calculus::demodulation;
 use mrs_calculus::equality;
 use mrs_calculus::factoring;
 use mrs_calculus::literal_selection::LiteralSelection;
-use mrs_calculus::literal_selection::{restrict_to_maximal_id, selected_literals_id};
+use mrs_calculus::literal_selection::{
+    restrict_to_maximal_id, selected_literals_for_search, selected_literals_id,
+};
 use mrs_calculus::resolution;
 use mrs_calculus::subsumption;
 use mrs_calculus::superposition;
@@ -2255,7 +2257,12 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
         // Compute selected literals for the given clause (with the ordered-
         // inference maximal-literal restriction for all-positive clauses).
         let given_sel = {
-            let base = selected_literals_id(&given, &config.literal_selection, &state.term_bank);
+            let base = selected_literals_for_search(
+                &given,
+                &config.literal_selection,
+                &ordering,
+                &mut state.term_bank,
+            );
             if ordered_inferences {
                 restrict_to_maximal_id(&given, &base, &ordering, &mut state.term_bank)
             } else {
@@ -2342,10 +2349,11 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
                         #[cfg(feature = "parent-guidance")]
                         let parent_sample = sample;
                         let active_sel = {
-                            let base = selected_literals_id(
+                            let base = selected_literals_for_search(
                                 &partner,
                                 &config.literal_selection,
-                                &state.term_bank,
+                                &ordering,
+                                &mut state.term_bank,
                             );
                             if ordered_inferences {
                                 restrict_to_maximal_id(
@@ -2469,10 +2477,11 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
                         continue;
                     }
                     let active_sel = {
-                        let base = selected_literals_id(
+                        let base = selected_literals_for_search(
                             active,
                             &config.literal_selection,
-                            &state.term_bank,
+                            &ordering,
+                            &mut state.term_bank,
                         );
                         if ordered_inferences {
                             restrict_to_maximal_id(active, &base, &ordering, &mut state.term_bank)
@@ -2510,10 +2519,11 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
                 }
                 if sos_depth == u32::MAX || given.distance < sos_depth {
                     let given_sel_local = {
-                        let base = selected_literals_id(
+                        let base = selected_literals_for_search(
                             &given,
                             &config.literal_selection,
-                            &state.term_bank,
+                            &ordering,
+                            &mut state.term_bank,
                         );
                         if ordered_inferences {
                             restrict_to_maximal_id(&given, &base, &ordering, &mut state.term_bank)
