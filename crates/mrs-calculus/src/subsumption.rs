@@ -90,7 +90,7 @@ fn subsumes_id_until_inner(
 /// Maximum cached renamed clause patterns before the cache is cleared.
 /// This prevents unbounded growth and avoids multi-gigabyte reallocations
 /// during long searches.
-const MAX_PATTERN_RENAMES: usize = 32_768;
+const MAX_PATTERN_RENAMES: usize = 1_048_576;
 
 /// The active clause renamed by `offset`, memoised per bank and offset. The
 /// stored source literals are compared on every lookup, so an in-place rewrite

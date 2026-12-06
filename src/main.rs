@@ -751,7 +751,11 @@ fn run() {
         process::exit(0);
     }
 
-    let has_conjecture = !lowered.conjectures.is_empty();
+    // CNF negated goals live in `cnf_clauses`, not `conjectures`. Use the
+    // role-aware count so their successful refutations are reported as
+    // `Theorem`, while genuinely axiom-only satisfiability problems remain
+    // `Unsatisfiable`/`Satisfiable` problems.
+    let has_conjecture = lowered.input_conjectures_count > 0;
 
     // SInE is now performed per portfolio strategy in parallel (with threshold tuning),
     // so we do not run a single global pre-filter on LoweredFormulas anymore.
