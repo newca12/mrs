@@ -162,7 +162,45 @@ pub fn clause_weight_fn(
         ClauseWeightFn::ConjSymbolBoost => clause_weight_conj_boost(clause, bank, config, goal_map),
         ClauseWeightFn::SymbolWeight => clause_weight_symbol(clause, bank, config),
         ClauseWeightFn::GoalDistance => clause_weight_goal_distance(clause, bank, config, goal_map),
+        ClauseWeightFn::SymbolCount => clause_weight_symbol_count_id(clause, bank),
     }
+}
+
+/// E `ConstPrio`-style clause weight: every function-symbol occurrence and
+/// every variable occurrence costs 1, and a predicate occurrence costs 1.
+///
+/// This is independent of `SymbolConfig::weights`, so it stays at the E weight
+/// even when the KBO symbol weights assign non-variable symbols weight 2.
+pub fn clause_weight_symbol_count_id(clause: &IdClause, bank: &TermBank) -> u32 {
+    clause
+        .literals
+        .iter()
+        .map(|lit| match &lit.atom {
+            IdAtom::Pred(_, args) => 1u32.saturating_add(
+                args.iter()
+                    .map(|&a| term_symbol_count_id(a, bank))
+                    .sum::<u32>(),
+            ),
+            IdAtom::Eq(l, r) => term_symbol_count_id(*l, bank) + term_symbol_count_id(*r, bank),
+        })
+        .sum()
+}
+
+fn term_symbol_count_id(term: TermId, bank: &TermBank) -> u32 {
+    let mut stack: Vec<TermId> = vec![term];
+    let mut count: u32 = 0;
+    while let Some(t) = stack.pop() {
+        match bank.get(t) {
+            TermNode::Var(_) => {
+                count = count.saturating_add(1);
+            }
+            TermNode::App(_, args) => {
+                count = count.saturating_add(1);
+                stack.extend_from_slice(args);
+            }
+        }
+    }
+    count
 }
 
 /// Depth-weighted variant: every symbol occurrence costs `weight * (depth + 1)`.
@@ -573,6 +611,34 @@ mod tests {
         ))]);
         let config = SymbolConfig::default();
         assert_eq!(clause_weight(&c, &config), 4);
+    }
+
+    #[test]
+    fn symbol_count_weight_matches_e_const_prio_not_uniform() {
+        // p(f(a, X)): predicate p, function f and constant a, variable X.
+        let mut syms = SymbolTable::new();
+        let p = syms.intern("p");
+        let f = syms.intern("f");
+        let a = syms.intern("a");
+        let c = make_clause(vec![Literal::pos(Atom::pred(
+            p,
+            vec![Term::app(f, vec![Term::constant(a), Term::var(0)])],
+        ))]);
+        let mut bank = TermBank::new();
+        let id_c = bank.clause_from_legacy(&c);
+
+        // `SymbolWeightScheme::Uniform`: non-variable symbols weigh 2,
+        // variables weigh 1 -> p + f + a + X = 2 + 2 + 2 + 1 = 7.
+        let uniform = SymbolConfig {
+            precedence: Vec::new(),
+            weights: vec![2; 8],
+            w0: 1,
+        };
+        assert_eq!(clause_weight_id(&id_c, &bank, &uniform), 7);
+
+        // E `ConstPrio`: every function symbol and variable weighs 1 -> 4,
+        // independent of the (Uniform) symbol weights.
+        assert_eq!(clause_weight_symbol_count_id(&id_c, &bank), 4);
     }
 
     #[test]

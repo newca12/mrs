@@ -171,8 +171,9 @@ pub fn single_strategy(name: &str, total_time: Duration, id: usize) -> Option<St
 
 /// Diagnostic-only overrides for `--strategy N` runs. `MRS_EXP_PRECEDENCE`
 /// takes `unary_freq` or `unary_freq_low`; `MRS_EXP_AVATAR=0` turns AVATAR off;
-/// `MRS_EXP_NO_GEN_SR=1` disables width-gated subsumption resolution for
-/// experiments. Unset variables leave the configuration unchanged.
+/// `MRS_EXP_NO_GEN_SR=1` disables width-gated subsumption resolution;
+/// `MRS_EXP_CLAUSE_WEIGHT=symbol_count` selects E `ConstPrio`-style uniform
+/// symbol weights for experiments. Unset variables leave the configuration unchanged.
 fn apply_experiment_overrides(config: &mut SearchConfig) {
     if let Ok(value) = std::env::var("MRS_EXP_PRECEDENCE") {
         config.precedence_scheme = match value.as_str() {
@@ -209,6 +210,18 @@ fn apply_experiment_overrides(config: &mut SearchConfig) {
         && value != "0"
     {
         config.max_subsumption_resolution_literals = Some(0);
+    }
+    if let Ok(value) = std::env::var("MRS_EXP_CLAUSE_WEIGHT") {
+        config.weight_fn = match value.as_str() {
+            "standard" => crate::ClauseWeightFn::Standard,
+            // E `ConstPrio`: every function symbol and variable weighs 1,
+            // ignoring the (Uniform = 2 per function) KBO symbol weights.
+            "symbol_count" | "const_prio" => crate::ClauseWeightFn::SymbolCount,
+            other => {
+                eprintln!("warning: unknown MRS_EXP_CLAUSE_WEIGHT={other}; ignored");
+                config.weight_fn.clone()
+            }
+        };
     }
 }
 

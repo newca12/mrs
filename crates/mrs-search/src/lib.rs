@@ -943,6 +943,15 @@ pub enum ClauseWeightFn {
     /// Goal distance: scales the clause weight by its distance from the conjecture
     /// in the symbol reachability graph and derivation DAG.
     GoalDistance,
+    /// E `ConstPrio`-style weight: every function-symbol occurrence and every
+    /// variable occurrence costs 1, and a predicate occurrence costs 1.  This
+    /// deliberately ignores the KBO symbol weights (`SymbolConfig::weights`),
+    /// which assign non-variable symbols weight 2 under `SymbolWeightScheme::Uniform`.
+    /// It therefore mirrors E's clause weight more closely on function-rich
+    /// problems while leaving the term ordering untouched.
+    ///
+    /// Experimental and off by default; selected with `MRS_EXP_CLAUSE_WEIGHT=symbol_count`.
+    SymbolCount,
 }
 
 /// Configuration for the search engine.
