@@ -121,6 +121,35 @@ mod budget_tests {
     }
 
     #[test]
+    fn negated_conjecture_relabel_only_affects_negated_only_refutations() {
+        use SzsStatus::*;
+        // A `negated_conjecture`-only refutation is relabelled `Theorem`.
+        assert_eq!(
+            reinterpret_negated_conjecture_status(Unsatisfiable, 1, 0),
+            Theorem
+        );
+        // A positive conjecture already yields `Theorem`; relabelling is a no-op.
+        assert_eq!(
+            reinterpret_negated_conjecture_status(Theorem, 1, 1),
+            Theorem
+        );
+        // No goal role at all: a plain unsatisfiability result is unchanged.
+        assert_eq!(
+            reinterpret_negated_conjecture_status(Unsatisfiable, 0, 0),
+            Unsatisfiable
+        );
+        // Model and non-verdict outcomes are never relabelled.
+        assert_eq!(
+            reinterpret_negated_conjecture_status(Satisfiable, 1, 0),
+            Satisfiable
+        );
+        assert_eq!(
+            reinterpret_negated_conjecture_status(Timeout, 1, 0),
+            Timeout
+        );
+    }
+
+    #[test]
     fn proof_byte_limit_requires_a_positive_integer() {
         assert_eq!(
             parse_positive_bytes("33554432"),
@@ -203,6 +232,14 @@ fn run() {
     let mut pre_phase_only = false;
     let mut pre_phase_probe = false;
     let mut proof_bytes_limit: Option<usize> = None;
+    // Opt-in SZS-status reinterpretation: a problem whose only goal role is
+    // `negated_conjecture` is, by default, a satisfiability problem (a model is
+    // `Satisfiable`, a refutation is `Unsatisfiable`). This flag reinterprets
+    // such a refutation as a proof of the underlying conjecture and reports
+    // `Theorem`. It does not change search, model certification, or the default
+    // CASC/TPTP status convention.
+    let mut negated_conjecture_as_conjecture =
+        env::var("MRS_NEGATED_CONJECTURE_AS_CONJECTURE").is_ok_and(|v| v != "0");
     #[cfg(feature = "ml")]
     let mut ml_premise_weights: Option<String> = None;
 
@@ -478,6 +515,9 @@ fn run() {
             "--certify-ordered" => {
                 certify_ordered = true;
             }
+            "--negated-conjecture-as-conjecture" => {
+                negated_conjecture_as_conjecture = true;
+            }
             "--pre-phase" => {
                 pre_phase = true;
             }
@@ -545,7 +585,7 @@ fn run() {
             _ => {
                 if path.is_some() {
                     eprintln!(
-                        "Usage: mrs [--time <seconds>] [--schedule NAME] [--workers N] [--strategy N|--portfolio IDS] [--selection SELECTOR] [--goal-transform MODE] [--certify-ordered] [--pre-phase] [--proof-bytes-limit N] [--no-bce] [--no-ple] [--no-instgen] [--no-lrs] [--no-sharing] [--self-check] [--stats|--profile] [--profile-json] [--include-root DIR] <file.p>"
+                        "Usage: mrs [--time <seconds>] [--schedule NAME] [--workers N] [--strategy N|--portfolio IDS] [--selection SELECTOR] [--goal-transform MODE] [--certify-ordered] [--negated-conjecture-as-conjecture] [--pre-phase] [--proof-bytes-limit N] [--no-bce] [--no-ple] [--no-instgen] [--no-lrs] [--no-sharing] [--self-check] [--stats|--profile] [--profile-json] [--include-root DIR] <file.p>"
                     );
                     process::exit(1);
                 }
@@ -565,7 +605,7 @@ fn run() {
             });
     let Some(path) = path else {
         eprintln!(
-            "Usage: mrs [--time <seconds>] [--schedule NAME] [--workers N] [--strategy N|--portfolio IDS] [--selection SELECTOR] [--goal-transform MODE] [--certify-ordered] [--pre-phase] [--proof-bytes-limit N] [--no-bce] [--no-ple] [--no-instgen] [--no-lrs] [--no-sharing] [--self-check] [--stats|--profile] [--profile-json] [--include-root DIR] <file.p>"
+            "Usage: mrs [--time <seconds>] [--schedule NAME] [--workers N] [--strategy N|--portfolio IDS] [--selection SELECTOR] [--goal-transform MODE] [--certify-ordered] [--negated-conjecture-as-conjecture] [--pre-phase] [--proof-bytes-limit N] [--no-bce] [--no-ple] [--no-instgen] [--no-lrs] [--no-sharing] [--self-check] [--stats|--profile] [--profile-json] [--include-root DIR] <file.p>"
         );
         eprintln!("  An automated theorem prover for TPTP problems.");
         eprintln!(
@@ -1424,6 +1464,29 @@ fn run() {
     let mut status = final_status;
     let result = final_result;
 
+    // Opt-in: reinterpret a refutation of a problem whose only goal roles are
+    // `negated_conjecture` clauses as a proof of the underlying conjecture.
+    // Such a file asserts the negated conjecture and asks whether the
+    // conjecture follows, so deriving the empty clause does entail it. The
+    // default convention (what CASC/TPTP grade against) keeps a
+    // `negated_conjecture`-only refutation as `Unsatisfiable`; this flag only
+    // relabels the status and never changes the search, the proof, or model
+    // certification.
+    if negated_conjecture_as_conjecture {
+        let relabeled = reinterpret_negated_conjecture_status(
+            status,
+            lowered.input_conjectures_count,
+            lowered.conjectures.len(),
+        );
+        if relabeled != status {
+            info!(
+                "% Note: --negated-conjecture-as-conjecture reinterprets this refutation of a \
+                 negated_conjecture-only input as a theorem proof"
+            );
+            status = relabeled;
+        }
+    }
+
     // A satisfiability claim covers the whole input. A skipped formula or an
     // unresolved include means the search saw only part of it, so a saturated
     // subset must not be reported as a model of the problem.
@@ -1658,6 +1721,31 @@ fn count_proof_nodes(tstp: &str) -> usize {
             line.starts_with("cnf(") || line.starts_with("fof(")
         })
         .count()
+}
+
+/// Relabel a refutation of a `negated_conjecture`-only problem as `Theorem`.
+///
+/// `negated_conjecture` is a goal role whose formula is the negation of the
+/// conjecture, so an input with goal roles but no positive `conjecture` is a
+/// theorem-proving problem written in negated form: deriving the empty clause
+/// entails the underlying conjecture. By default MRS keeps such a refutation at
+/// `Unsatisfiable` — the convention CASC and the TPTP library grade against —
+/// and this helper implements the opt-in `--negated-conjecture-as-conjecture`
+/// relabelling. Any other status, a missing goal role, or any positive
+/// conjecture is returned unchanged.
+fn reinterpret_negated_conjecture_status(
+    status: SzsStatus,
+    input_conjectures_count: usize,
+    positive_conjectures: usize,
+) -> SzsStatus {
+    if input_conjectures_count > 0
+        && positive_conjectures == 0
+        && status == SzsStatus::Unsatisfiable
+    {
+        SzsStatus::Theorem
+    } else {
+        status
+    }
 }
 
 /// Returns peak virtual memory in MB by reading /proc/self/status (Linux only).
