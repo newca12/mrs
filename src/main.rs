@@ -142,6 +142,63 @@ mod budget_tests {
     }
 }
 
+#[cfg(test)]
+mod prephase_route_tests {
+    use super::lowering;
+    use mrs_prephase::plan::{Algorithm, PrePass};
+    use mrs_search::MetaInput;
+
+    #[test]
+    fn compact_condensed_detachment_route_is_structural() {
+        // Same small monadic Horn/FNE shape as LCL002-1, deliberately given a
+        // synthetic name and no LCL source-domain prefix. Routing must depend on
+        // the clauses, not a problem ID or TPTP directory.
+        let input = r#"
+            cnf(meredith,axiom,
+              is_a_theorem(or(not(or(not(or(not(X),Y)),or(Z,or(U,V)))),or(not(or(not(U),X)),or(Z,or(V,X)))))).
+            cnf(detachment,axiom,
+              ~is_a_theorem(or(not(X),Y)) | ~is_a_theorem(X) | is_a_theorem(Y)).
+            cnf(goal,negated_conjecture,
+              ~is_a_theorem(or(not(or(not(b),c)),or(not(or(a,b)),or(a,c))))).
+        "#;
+        let problem = mrs_tptp::parse_tptp(input).expect("synthetic CD problem parses");
+        let lowered = lowering::lower_problem(&problem);
+        let meta = MetaInput {
+            dialect: "CNF".into(),
+            n_input_formulas: 3,
+            n_conjecture_formulas: 1,
+            n_input_cnf_clauses: 3,
+            ..MetaInput::default()
+        };
+
+        let decision = mrs_search::prephase::decide(
+            "SYN-cd-shape.p",
+            &meta,
+            &lowered.cnf_clauses,
+            &lowered.symbols,
+        );
+
+        assert!(decision.analysis.source_domain != "LCL");
+        assert!(
+            decision
+                .plan
+                .rationale
+                .contains("rule `compact-condensed-detachment`")
+        );
+        assert_eq!(
+            decision.plan.strategy_order[0].name,
+            "s16_compact_condensed_detachment"
+        );
+        assert!(
+            decision
+                .plan
+                .pre_passes
+                .contains(&PrePass::CondensedDetachment)
+        );
+        assert_eq!(decision.plan.algorithm, Algorithm::Superposition);
+    }
+}
+
 fn main() {
     // Parsing and clausification recurse too. Size their stack explicitly like
     // search/checker threads instead of relying on a wrapper's ulimit setting.

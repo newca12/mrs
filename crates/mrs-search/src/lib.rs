@@ -978,6 +978,9 @@ pub struct SearchConfig {
     /// generated and the calculus stays refutationally complete. `None` means no
     /// width limit.
     pub max_subsumption_resolution_literals: Option<usize>,
+    /// Bypass subsumption resolution on newly generated clauses only.
+    /// Given-side and backward SR retain their independent width settings.
+    pub skip_generated_subsumption_resolution: bool,
     /// Maximum number of literals for which condensation is attempted.
     ///
     /// `condense_id` tries every pair of literals and, for each pair, runs a
@@ -1030,6 +1033,10 @@ pub struct SearchConfig {
     pub sine_depth_limit: Option<usize>,
     /// LRS target calculation policy.
     pub lrs_policy: LrsPolicy,
+    /// Run the bounded condensed-detachment pre-pass before this schedule.
+    /// Normally selected by the pre-phase for a recognized compact-Horn shape;
+    /// disabled by default and independent of the legacy environment opt-in.
+    pub enable_condensed_detachment_prepass: bool,
     /// Optional Twee-style goal-directed preprocessing transformation.
     pub goal_transformation: Option<GoalTransformMode>,
     /// Number of given-clause iterations between shared-pool polls.
@@ -1126,6 +1133,7 @@ impl Default for SearchConfig {
             ordering: TermOrdering::KBO,
             max_term_weight: Some(200),
             max_subsumption_resolution_literals: Some(20),
+            skip_generated_subsumption_resolution: false,
             max_condensation_literals: Some(10),
             use_avatar: true,
             emit_avatar_trace: false,
@@ -1140,6 +1148,7 @@ impl Default for SearchConfig {
             sine_depth_limit: None,
             goal_transformation: None,
             lrs_policy: LrsPolicy::WallClock,
+            enable_condensed_detachment_prepass: false,
             // Default: no cross-strategy clause sharing. Sharing stays
             // available opt-in via `MRS_SHARED_POOL_INTERVAL=<N>` or an
             // explicit per-schedule `shared_pool_poll_interval`.
