@@ -82,7 +82,7 @@ for the profile that motivated it and the measured rates.
 
 | Environment variable | Effect |
 |---|---|
-| `MRS_CONDENSED_DETACHMENT=1` | Enable the bounded, proof-producing pre-pass for the compact LCL `is_a_theorem` condensed-detachment encoding. It is off by default, has a three-second per-problem budget and 15-second process-wide budget, and falls through to the normal schedule when it does not refute. |
+| `MRS_CONDENSED_DETACHMENT=1` | Enable the bounded, proof-producing pre-pass for the compact LCL `is_a_theorem` condensed-detachment encoding. It is off by default, has a three-second per-problem budget and 15-second process-wide budget, and falls through to the normal schedule when it does not refute. An opted-in `--pre-phase` structural route may also request it for compact condensed-detachment-shaped FNE inputs. |
 
 When the pre-pass runs it prints one line to stderr, whether or not it finds
 anything:

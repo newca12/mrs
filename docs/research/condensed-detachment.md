@@ -1,6 +1,6 @@
 # LCL Condensed-Detachment Pre-pass
 
-The optional `MRS_CONDENSED_DETACHMENT=1` pre-pass targets compact LCL problems
+The bounded `MRS_CONDENSED_DETACHMENT=1` pre-pass targets compact LCL problems
 that encode theoremhood with a unit predicate `is_a_theorem(F)` and the rule
 
 ```text
@@ -13,6 +13,22 @@ The emitted TSTP graph is therefore an ordinary resolution DAG, not a trusted
 special inference. Input-shape recognition is deliberately narrow; any
 unsupported shape or exhausted bound falls through to the standard strategy
 portfolio.
+
+The experimental `--pre-phase` router can request this pre-pass and put a
+Mai-Code-2-derived specialist first for a **structural** compact-CD signature:
+small Horn FNE clause sets with one unary predicate, unary/binary operators,
+unit facts/goals, and a width-three rule. It does not inspect the problem name,
+TPTP source-domain prefix, or header rating. The route is marked an uncalibrated
+prior: its candidate strategy strictly solved LCL002-1 on teenf9901 in 151.6 s,
+but it has not been validated as an eight-worker portfolio or on a paired LCL
+campaign. Other inputs retain the existing pre-phase routes. The specialist
+preserves the measured `MRS_NO_LRS=1` and `MRS_EXP_NO_GEN_SR=1` effects per
+worker; the latter also changes other width-gated SR paths, so the profile is
+experimental rather than a generally recommended default.
+
+For `crates/mrs-bench/systems/mrs/invoke.sh`, set `MRS_PREPHASE=1` and leave
+`MRS_SCHEDULE` unset to let this router replace the inferred division schedule.
+An explicit `MRS_SCHEDULE` remains authoritative and makes pre-phase report-only.
 
 **Status: the early FIFO prototype was measured on the full FNE division in both CASC editions (2026-10-01)
 and produced 0 refutations. A redesigned engine was then measured once on the curated
@@ -33,7 +49,8 @@ and the [LCL-202 campaign report](../reports/benchmarks/lcl-202-condensed-detach
   pre-pass ceiling.
 - A derived formula may not exceed the largest input/goal formula plus 18 term
   nodes, with a minimum ceiling of 36; `MRS_CD_MAX_WEIGHT` can override it.
-- Disabled unless `MRS_CONDENSED_DETACHMENT=1` is set.
+- Disabled unless `MRS_CONDENSED_DETACHMENT=1` is set or an opted-in pre-phase
+  route requests it for the compact structural signature above.
 - Skipped when strict asynchronous self-checking is active, so it cannot consume
   the verifier's reserved wall-clock budget outside candidate coordination.
 - A bounded no-result outcome is inconclusive; the regular schedule still runs.
