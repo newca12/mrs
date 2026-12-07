@@ -29,11 +29,6 @@ pub enum LiteralSelection {
     /// If no negative literals exist, select the single positive literal with maximal weight.
     /// This is very aggressive and sacrifices completeness for speed.
     MaxNegativeOrMaxPositive,
-    /// E's `SelectMaxLComplex`: select the heaviest maximal negative literal,
-    /// falling back to the heaviest negative literal when all maxima are
-    /// positive. Requires the active term ordering and is applied through
-    /// [`selected_literals_for_search`].
-    MaxLComplex,
 }
 
 /// Returns the indices of selected (eligible) literals in a clause.
@@ -44,7 +39,6 @@ pub enum LiteralSelection {
 pub fn selected_literals(clause: &Clause, strategy: &LiteralSelection) -> Vec<usize> {
     match strategy {
         LiteralSelection::All => (0..clause.len()).collect(),
-        LiteralSelection::MaxLComplex => (0..clause.len()).collect(),
         LiteralSelection::AllNegative => {
             let neg_indices: Vec<usize> = clause
                 .literals
@@ -134,7 +128,6 @@ pub fn selected_literals_id(
 ) -> Vec<usize> {
     match strategy {
         LiteralSelection::All => (0..clause.literals.len()).collect(),
-        LiteralSelection::MaxLComplex => (0..clause.literals.len()).collect(),
         LiteralSelection::AllNegative => {
             let neg_indices: Vec<usize> = clause
                 .literals
@@ -206,82 +199,6 @@ fn id_term_weight(term: TermId, bank: &TermBank) -> u32 {
         TermNode::Var(_) => 1,
         TermNode::App(_, args) => 1 + args.iter().map(|&a| id_term_weight(a, bank)).sum::<u32>(),
     }
-}
-
-/// Dispatch search-time selection policies that need the active term ordering.
-pub fn selected_literals_for_search(
-    clause: &IdClause,
-    strategy: &LiteralSelection,
-    ordering: &crate::ordering::TermOrdering,
-    bank: &mut TermBank,
-) -> Vec<usize> {
-    match strategy {
-        LiteralSelection::MaxLComplex => selected_literals_max_lcomplex_id(clause, ordering, bank),
-        _ => selected_literals_id(clause, strategy, bank),
-    }
-}
-
-/// Predicate-only port of E's `SelectMaxLComplex`. Equality-containing clauses
-/// are left unrestricted because this selector does not compare equality and
-/// predicate atoms in one ordering.
-pub fn selected_literals_max_lcomplex_id(
-    clause: &IdClause,
-    ordering: &crate::ordering::TermOrdering,
-    bank: &mut TermBank,
-) -> Vec<usize> {
-    let Some(maximal) = maximal_predicate_literals_id(clause, ordering, bank) else {
-        return (0..clause.literals.len()).collect();
-    };
-    let n = clause.literals.len();
-    if maximal.len() <= 1 {
-        return maximal;
-    }
-
-    let heaviest_negative = |indices: &mut dyn Iterator<Item = usize>| {
-        indices
-            .filter(|&index| !clause.literals[index].positive)
-            .max_by_key(|&index| id_literal_weight(&clause.literals[index], bank))
-    };
-    if let Some(index) = heaviest_negative(&mut maximal.iter().copied()) {
-        return vec![index];
-    }
-    if let Some(index) = heaviest_negative(&mut (0..n)) {
-        return vec![index];
-    }
-    maximal
-}
-
-fn maximal_predicate_literals_id(
-    clause: &IdClause,
-    ordering: &crate::ordering::TermOrdering,
-    bank: &mut TermBank,
-) -> Option<Vec<usize>> {
-    if clause
-        .literals
-        .iter()
-        .any(|literal| !matches!(literal.atom, IdAtom::Pred(_, _)))
-    {
-        return None;
-    }
-    let atom_terms: Vec<TermId> = clause
-        .literals
-        .iter()
-        .map(|literal| match &literal.atom {
-            IdAtom::Pred(symbol, args) => bank.intern_app(*symbol, args.clone()),
-            IdAtom::Eq(_, _) => unreachable!("predicate-only clause checked above"),
-        })
-        .collect();
-    Some(
-        (0..clause.literals.len())
-            .filter(|&index| {
-                !(0..clause.literals.len()).any(|other| {
-                    other != index
-                        && ordering.compare_id(atom_terms[other], atom_terms[index], bank)
-                            == crate::ordering::TermComparison::Greater
-                })
-            })
-            .collect(),
-    )
 }
 
 /// Ordered-inference restriction: for a clause that has **no negative literal**
@@ -450,65 +367,6 @@ mod tests {
 
         let selected = selected_literals(&clause, &LiteralSelection::AllNegative);
         assert_eq!(selected, vec![0, 2]);
-    }
-
-    #[test]
-    fn max_lcomplex_selects_the_unique_maximal_literal() {
-        use mrs_core::term_bank::TermBank;
-
-        let mut symbols = SymbolTable::new();
-        let p = symbols.intern("p");
-        let f = symbols.intern("f");
-        let a = symbols.intern("a");
-        let mut ids = ClauseIdGen::new();
-        let clause = make_clause(
-            &mut ids,
-            vec![
-                Literal::pos(Atom::pred(p, vec![Term::app(f, vec![Term::constant(a)])])),
-                Literal::neg(Atom::pred(p, vec![Term::constant(a)])),
-            ],
-        );
-        let mut bank = TermBank::new();
-        let clause = bank.clause_from_legacy(&clause);
-
-        assert_eq!(
-            selected_literals_for_search(
-                &clause,
-                &LiteralSelection::MaxLComplex,
-                &crate::ordering::TermOrdering::KBO,
-                &mut bank,
-            ),
-            vec![0]
-        );
-    }
-
-    #[test]
-    fn max_lcomplex_selects_a_maximal_negative_over_a_maximal_positive() {
-        use mrs_core::term_bank::TermBank;
-
-        let mut symbols = SymbolTable::new();
-        let p = symbols.intern("p");
-        let a = symbols.intern("a");
-        let mut ids = ClauseIdGen::new();
-        let clause = make_clause(
-            &mut ids,
-            vec![
-                Literal::pos(Atom::pred(p, vec![Term::constant(a)])),
-                Literal::neg(Atom::pred(p, vec![Term::constant(a)])),
-            ],
-        );
-        let mut bank = TermBank::new();
-        let clause = bank.clause_from_legacy(&clause);
-
-        assert_eq!(
-            selected_literals_for_search(
-                &clause,
-                &LiteralSelection::MaxLComplex,
-                &crate::ordering::TermOrdering::KBO,
-                &mut bank,
-            ),
-            vec![1]
-        );
     }
 
     // --- restrict_to_maximal_id (ordered-inference) regression tests ---

@@ -351,15 +351,7 @@ pub struct TermBank {
     /// sides of every test, and a callgrind profile of a single-strategy UEQ run
     /// put that walk at about 8 % of search instructions.
     max_var_memo: Vec<MaxVarMemo>,
-    /// Standardized-apart active clauses reused by subsumption matching.
-    /// Entries are bounded by the matching-side policy in `mrs-calculus`.
-    pub pattern_renames: HashMap<(ClauseId, VarId), PatternRename>,
 }
-
-/// A renamed pattern and the source literals used to create it. The source
-/// snapshot prevents stale reuse if an in-place simplification preserves the
-/// clause ID.
-pub type PatternRename = (SmallVec<[IdLiteral; 4]>, std::sync::Arc<IdClause>);
 
 /// Memoised answer of [`TermBank::max_var`]: the largest `VarId` in a term, or
 /// `NoVar` for a ground one, or `Unknown` before it has been asked for.
@@ -393,13 +385,6 @@ impl TermBank {
     /// Returns true if the term bank contains no terms.
     pub fn is_empty(&self) -> bool {
         self.nodes.is_empty()
-    }
-
-    /// Drops cached standardized-apart clauses. The entry bound is enforced by
-    /// the subsumption matcher; this explicit clear lets LRS release retained
-    /// clause references after pruning.
-    pub fn clear_pattern_renames(&mut self) {
-        self.pattern_renames.clear();
     }
 
     /// Interns a variable into the term bank.

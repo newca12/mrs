@@ -113,8 +113,8 @@ fn condensed_detachment_lemma_count(value: Option<&str>) -> usize {
         .min(500)
 }
 
-fn condensed_detachment_enabled(value: Option<&str>, prephase_requested: bool) -> bool {
-    prephase_requested || value.is_some_and(|value| value != "0")
+fn condensed_detachment_enabled(value: Option<&str>) -> bool {
+    value.is_some_and(|value| value != "0")
 }
 
 use std::borrow::Cow;
@@ -1216,10 +1216,7 @@ pub fn run_schedule_with_candidate_receiver(
     ));
     let mut cd_lemma_handoff = LemmaHandoff::default();
     let cd_enabled = std::env::var("MRS_CONDENSED_DETACHMENT").ok();
-    let cd_requested_by_prephase = actual_configs
-        .iter()
-        .any(|config| config.enable_condensed_detachment_prepass);
-    if condensed_detachment_enabled(cd_enabled.as_deref(), cd_requested_by_prephase)
+    if condensed_detachment_enabled(cd_enabled.as_deref())
         && condensed_detachment_process_elapsed() < cd_process_ceiling
         && candidate_receiver.is_none()
     {
@@ -2176,10 +2173,9 @@ mod tests {
 
     #[test]
     fn condensed_detachment_remains_opt_in() {
-        assert!(!condensed_detachment_enabled(None, false));
-        assert!(!condensed_detachment_enabled(Some("0"), false));
-        assert!(condensed_detachment_enabled(Some("1"), false));
-        assert!(condensed_detachment_enabled(None, true));
+        assert!(!condensed_detachment_enabled(None));
+        assert!(!condensed_detachment_enabled(Some("0")));
+        assert!(condensed_detachment_enabled(Some("1")));
     }
 
     #[test]
