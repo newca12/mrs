@@ -135,6 +135,10 @@ pub enum GoalTransform {
 /// to change when a strategy's parameters are retuned.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StrategyKind {
+    /// Stable numeric ID matching the base strategy slot (1–15), or 16 for a
+    /// routed specialist.
+    #[serde(default)]
+    pub id: usize,
     /// Stable slug used in reports and in `--pre-phase-trace` output.
     pub name: String,
     pub selection: Selection,
@@ -168,7 +172,13 @@ pub struct StrategyKind {
 impl StrategyKind {
     /// The default constructor, used by the catalogue below.
     fn new(name: &str) -> Self {
+        let id = name
+            .strip_prefix('s')
+            .and_then(|suffix| suffix.split('_').next())
+            .and_then(|digits| digits.parse::<usize>().ok())
+            .expect("strategy slugs must start with an s-prefixed numeric ID");
         Self {
+            id,
             name: name.to_string(),
             selection: Selection::AgeWeight(5),
             literal_selection: LiteralSelection::AllNegative,
@@ -846,15 +856,9 @@ pub fn rules() -> &'static [Rule] {
             calibrated: false,
             evidence: "prior: Profile::is_large_theory (150 axioms) plus ConjSymbolBoost",
         },
-        Rule {
-            name: "horn",
-            when: &[(Condition::Class(H, "HORN"))],
-            algorithm: Superposition,
-            order: &[12, 11, 4, 6, 10, 1, 8],
-            pre_passes: &[],
-            calibrated: false,
-            evidence: "prior: strategy s12, the Horn-preference configuration",
-        },
+        // FNE must precede the generic Horn row: most FNE problems are Horn,
+        // and allowing the shape rule to win discards the division portfolio's
+        // measured s13/s15/s7/s3 slots, including several easy baseline solves.
         Rule {
             name: "fne-resolution",
             when: &[(Condition::Class(L, "FNE"))],
@@ -863,6 +867,15 @@ pub fn rules() -> &'static [Rule] {
             pre_passes: &[],
             calibrated: false,
             evidence: "prior: casc_fne",
+        },
+        Rule {
+            name: "horn",
+            when: &[(Condition::Class(H, "HORN"))],
+            algorithm: Superposition,
+            order: &[12, 11, 4, 6, 10, 1, 8],
+            pre_passes: &[],
+            calibrated: false,
+            evidence: "prior: strategy s12, the Horn-preference configuration",
         },
         Rule {
             name: "deep-equational",
@@ -1130,8 +1143,14 @@ mod tests {
                     "rule `{}` names pre-phase strategy {id}, outside 1..=16",
                     rule.name
                 );
+                let strategy = strategy_by_id(*id);
+                assert_eq!(
+                    strategy.id, *id,
+                    "rule `{}` references a strategy with the wrong ID",
+                    rule.name
+                );
                 assert!(
-                    strategy_by_id(*id).name.starts_with('s'),
+                    strategy.name.starts_with('s'),
                     "rule `{}` references missing strategy {id}",
                     rule.name
                 );
@@ -1176,6 +1195,23 @@ mod tests {
             "s16_compact_condensed_detachment"
         );
         assert_eq!(plan.pre_passes, vec![PrePass::CondensedDetachment]);
+    }
+
+    #[test]
+    fn fne_horn_uses_the_division_portfolio_before_the_generic_horn_rule() {
+        let plan = route(&Analysis {
+            n_clauses: 9,
+            logic_class: LogicClass::NonEquational,
+            shape_class: ShapeClass::Horn,
+            label: "FNE/HORN/TINY/TIGHT/CONNECTED".to_string(),
+            ..Analysis::default()
+        });
+
+        assert!(plan.rationale.contains("rule `fne-resolution`"));
+        assert_eq!(
+            plan.strategy_order.iter().map(|s| s.id).collect::<Vec<_>>(),
+            vec![11, 13, 4, 8, 15, 7, 3, 1, 10]
+        );
     }
 
     #[test]
