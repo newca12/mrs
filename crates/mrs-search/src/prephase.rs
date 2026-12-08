@@ -87,6 +87,7 @@ pub fn schedule_from_plan(plan: &Plan, budget: Duration, workers: usize) -> Vec<
 /// Map one plan entry onto a `SearchConfig`.
 pub fn config_from(kind: &StrategyKind) -> SearchConfig {
     let mut config = SearchConfig {
+        strategy_id: kind.id,
         selection: match kind.selection {
             Selection::AgeWeight(n) => SelectionStrategy::AgeWeight(n),
             Selection::SmallestFirst => SelectionStrategy::SmallestFirst,
@@ -482,6 +483,12 @@ mod tests {
         let base = &base[..catalogue.len()];
         for (index, (expected, kind)) in base.iter().zip(catalogue.iter()).enumerate() {
             let actual = config_from(kind);
+            assert_eq!(
+                actual.strategy_id,
+                index + 1,
+                "s{}: strategy ID differs",
+                index + 1
+            );
             // `run_schedule` rewrites `ordering` into its problem-specific form,
             // so compare the requested ordering, not the resolved one.
             assert!(
@@ -575,6 +582,7 @@ mod tests {
             LiteralSelection::MaxLComplex
         ));
         assert!(matches!(config.ordering, TermOrdering::KBO));
+        assert_eq!(config.strategy_id, 16);
         assert_eq!(config.weight_fn, crate::ClauseWeightFn::ConjSymbolBoost);
         assert!(!config.use_avatar);
         assert_eq!(config.lrs_policy, LrsPolicy::Disabled);
