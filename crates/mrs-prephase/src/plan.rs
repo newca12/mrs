@@ -804,6 +804,7 @@ pub fn rules() -> &'static [Rule] {
             when: &[
                 Condition::Numeric(Feature::DefiniteRatio, Test::Ge(0.99)),
                 Condition::NotClass(L, "UEQ"),
+                Condition::NotClass(L, "FNE"),
             ],
             algorithm: Superposition,
             order: &[2, 14, 4, 5, 12, 8, 10],
@@ -813,7 +814,10 @@ pub fn rules() -> &'static [Rule] {
         },
         Rule {
             name: "hyper-resolution",
-            when: &[(Condition::Numeric(Feature::DualHornRatio, Test::Ge(0.95)))],
+            when: &[
+                Condition::Numeric(Feature::DualHornRatio, Test::Ge(0.95)),
+                Condition::NotClass(L, "FNE"),
+            ],
             algorithm: Superposition,
             order: &[2, 12, 4, 5, 14, 8, 15],
             pre_passes: &[],
@@ -831,6 +835,7 @@ pub fn rules() -> &'static [Rule] {
             when: &[
                 Condition::Numeric(Feature::MaxTermDepth, Test::Gt(10.0)),
                 Condition::NotClass(L, "UEQ"),
+                Condition::NotClass(L, "FNE"),
             ],
             algorithm: Superposition,
             order: &[15, 12, 2, 4, 5, 8, 10],
@@ -856,9 +861,9 @@ pub fn rules() -> &'static [Rule] {
             calibrated: false,
             evidence: "prior: Profile::is_large_theory (150 axioms) plus ConjSymbolBoost",
         },
-        // FNE must precede the generic Horn row: most FNE problems are Horn,
-        // and allowing the shape rule to win discards the division portfolio's
-        // measured s13/s15/s7/s3 slots, including several easy baseline solves.
+        // Preserve the established FNE portfolio before the remaining generic
+        // shape rules. Forward/hyper-resolution are calibrated as feasibility
+        // evidence, not as a replacement for casc_fne's known s11/s13 solves.
         Rule {
             name: "fne-resolution",
             when: &[(Condition::Class(L, "FNE"))],
@@ -1211,6 +1216,60 @@ mod tests {
         assert_eq!(
             plan.strategy_order.iter().map(|s| s.id).collect::<Vec<_>>(),
             vec![11, 13, 4, 8, 15, 7, 3, 1, 10]
+        );
+    }
+
+    #[test]
+    fn definite_fne_uses_the_division_portfolio() {
+        let plan = route(&Analysis {
+            n_clauses: 20,
+            definite_ratio: 1.0,
+            logic_class: LogicClass::NonEquational,
+            shape_class: ShapeClass::Horn,
+            label: "FNE/HORN/TINY/TIGHT/CONNECTED".to_string(),
+            ..Analysis::default()
+        });
+
+        assert!(plan.rationale.contains("rule `fne-resolution`"));
+        assert_eq!(
+            plan.strategy_order.iter().map(|s| s.id).collect::<Vec<_>>(),
+            vec![11, 13, 4, 8, 15, 7, 3, 1, 10]
+        );
+    }
+
+    #[test]
+    fn dual_horn_fne_uses_the_division_portfolio() {
+        let plan = route(&Analysis {
+            n_clauses: 20,
+            dual_horn_ratio: 1.0,
+            logic_class: LogicClass::NonEquational,
+            shape_class: ShapeClass::NonHorn,
+            label: "FNE/NON_HORN/TINY/TIGHT/CONNECTED".to_string(),
+            ..Analysis::default()
+        });
+
+        assert!(plan.rationale.contains("rule `fne-resolution`"));
+        assert_eq!(
+            plan.strategy_order.iter().map(|s| s.id).collect::<Vec<_>>(),
+            vec![11, 13, 4, 8, 15, 7, 3, 1, 10]
+        );
+    }
+
+    #[test]
+    fn definite_non_fne_keeps_forward_chaining() {
+        let plan = route(&Analysis {
+            n_clauses: 20,
+            definite_ratio: 1.0,
+            logic_class: LogicClass::Equational,
+            shape_class: ShapeClass::Horn,
+            label: "FEQ/HORN/TINY/TIGHT/CONNECTED".to_string(),
+            ..Analysis::default()
+        });
+
+        assert!(plan.rationale.contains("rule `forward-chaining`"));
+        assert_eq!(
+            plan.strategy_order.iter().map(|s| s.id).collect::<Vec<_>>(),
+            vec![2, 14, 4, 5, 12, 8, 10]
         );
     }
 
