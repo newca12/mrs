@@ -564,7 +564,13 @@ The question is whether those division schedules are optimal for 8 cores.
 > to 225.516 s, so the difference is not explained solely by near-deadline truncation. This
 > cross-host, different-build observation does not isolate the cause of the solve-set difference.
 > See
-> `docs/reports/benchmarks/cert-30-fne-2026-11-23.md`.
+> `docs/reports/benchmarks/cert-30-fne-2026-11-23.md`. Two sequential CASC-30 FNE
+> active-routing runs on `mtsdev02` then measured 42/100 strict `VerifiedGood` at
+> `16e7e12c` and 46/100 at the later build containing the FNE `e867022` guard;
+> all 42 first-run solves were retained and four `forward-chaining` timeouts
+> converted to `fne-resolution` theorems. Both trees were dirty, so this is one
+> supplemental pair rather than promotion evidence. See
+> `docs/reports/benchmarks/fne-casc30-prephase-active-2026-12-10.md`.
 > **November 23 CASC-30 UEQ run** on `mtsdev02` (`~/campaign-casc-30-ueq-J1-02-20261123`)
 > returned 145 raw refutations; full-library replay certified all 145 `VerifiedGood`, with
 > 0 `Unknown`, 0 `VerifiedBad`, and 0 memory resource-outs. It shares 144 solves by name with
