@@ -477,7 +477,14 @@ The question is whether those division schedules are optimal for 8 cores.
 > 0 `VerifiedBad`. The bundled audit remains unchanged, and this is not a full-campaign
 > re-audit. The run used a 16-physical-core host with 108,816 MB effective memory; it is
 > supplemental, not a standardized CASC score. See
-> `docs/reports/benchmarks/cert-j13-full-2026-11-23.md`. A
+> `docs/reports/benchmarks/cert-j13-full-2026-11-23.md`. A later Dec 9 active
+> pre-phase UEQ-only run on the same host
+> (`campaign-casc-j13-fne-prephase-lcl-ueq-route-active-J1-99-20261209`) returned
+> 149/400 strict `VerifiedGood` with 0 `Unknown` or `VerifiedBad`. Its audit corpus
+> digest matches Nov 23, but the dirty producer/audit revisions differ; 138 solves
+> are common, 11 are Dec-only, and 6 Nov-only. The +5 net count is an unpaired
+> high-water observation, not a causal pre-phase result. See
+> `docs/reports/benchmarks/ueq-j13-prephase-active-2026-12-09.md`. A
 > November 5 CASC-J13 UEQ explicit portfolio `[1,2,5,7,8,12,14,15]` strictly
 > certified 119/400. Against the November 3 shipped-order observation, 116
 > solves are common, three are candidate-only, and 27 were not reproduced; this

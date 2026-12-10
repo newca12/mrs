@@ -28,6 +28,10 @@ the current commit and has been rerun under current controls.
   weight-guided given-clause search, generalized shape recognition, and fast
   subsumption on 202 logic-calculus problems; one dirty-tree run observed two
   additional certified solves and a 424× wall-time difference on a retained solve.
+- [CASC-J13 UEQ active pre-phase campaign](benchmarks/ueq-j13-prephase-active-2026-12-09.md):
+  one same-host supplemental run with active `ueq-completion`, 149/400 strictly
+  verified refutations, and 11 gains / 6 losses against the November 23 run;
+  descriptive evidence only, not a paired routing estimate.
 
 | Area | Contents |
 |---|---|

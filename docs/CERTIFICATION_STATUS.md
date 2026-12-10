@@ -1134,8 +1134,26 @@ In UEQ, all **144 / 144 refutations verified strictly as `VerifiedGood` (100.0%)
 
 The producer tree was dirty at commit `f028182991b60e346d142606062833c94b5dd81c`
 (binary SHA-256 `fefeee2010972bafb8e939b56c58878c01990516a937d805d8a5323f97f909e7`).
-This is a supplemental observation on a 16-physical-core host setting a new raw solve
-high-water mark on CASC-J13. See the [full CASC-J13 report](reports/benchmarks/cert-j13-full-2026-11-23.md).
+This is a supplemental observation on a 16-physical-core host. See the [full CASC-J13 report](reports/benchmarks/cert-j13-full-2026-11-23.md).
+
+### Active pre-phase UEQ observation (2026-12-09; supplemental)
+
+The 400-problem campaign
+`~/campaign-casc-j13-fne-prephase-lcl-ueq-route-active-J1-99-20261209` used the
+local `mrs` adapter with `MRS_PREPHASE=1`, no explicit schedule, and active
+per-problem routing. All 400 rows selected `ueq-completion` and reported the
+strategy order `[4,8,12,11,2,14,15,1]`. It generated **149 `Unsatisfiable`** and
+the bundled strict audit returned **149/149 `VerifiedGood`**, with 0 `VerifiedBad`,
+0 `Unknown`, 0 verifier timeouts, and 0 proof omissions.
+
+The run used the same `teenf9901` host and the same audited corpus digest as the
+November 23 run, but different producer and audit binaries: the dirty producer
+was `16e7e12c`, with binary SHA-256
+`9dae6c84dc16c26c69ccf7268985cec5de00a50a92e20fac2ce62f142e511af8`.
+The solve sets are not nested: 138 problems are common, 11 are December-only,
+and 6 November-only, for +5 net. This is a descriptive high-water observation,
+not a paired estimate of pre-phase or any single implementation change. See the
+[active pre-phase UEQ report](reports/benchmarks/ueq-j13-prephase-active-2026-12-09.md).
 
 ### CASC-J13 UEQ explicit-portfolio experiment (2026-11-04)
 
