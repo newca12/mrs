@@ -15,7 +15,7 @@
 use std::time::Duration;
 
 use crate::{
-    GoalTransformMode, LiteralSelection, LrsPolicy, PrecedenceScheme, SearchConfig,
+    GoalTransformMode, LiteralSelection, LrsPolicy, PrecedenceScheme, QueueType, SearchConfig,
     SelectionStrategy, SymbolWeightScheme, TermOrdering,
 };
 use mrs_core::SymbolTable;
@@ -86,11 +86,13 @@ pub fn schedule_from_plan(plan: &Plan, budget: Duration, workers: usize) -> Vec<
 
 /// Map one plan entry onto a `SearchConfig`.
 pub fn config_from(kind: &StrategyKind) -> SearchConfig {
-    SearchConfig {
+    let mut config = SearchConfig {
+        strategy_id: kind.id,
         selection: match kind.selection {
             Selection::AgeWeight(n) => SelectionStrategy::AgeWeight(n),
             Selection::SmallestFirst => SelectionStrategy::SmallestFirst,
             Selection::GoalDirected(n) => SelectionStrategy::GoalDirected(n),
+            Selection::WeightOnly => SelectionStrategy::MultiQueue(vec![(QueueType::Weight, 1)]),
         },
         literal_selection: match kind.literal_selection {
             mrs_prephase::plan::LiteralSelection::AllNegative => LiteralSelection::AllNegative,
@@ -99,6 +101,7 @@ pub fn config_from(kind: &StrategyKind) -> SearchConfig {
             mrs_prephase::plan::LiteralSelection::Maximal => {
                 LiteralSelection::MaxNegativeOrMaxPositive
             }
+            mrs_prephase::plan::LiteralSelection::MaxLComplex => LiteralSelection::MaxLComplex,
         },
         ordering: match kind.ordering {
             mrs_prephase::plan::Ordering::Kbo => TermOrdering::KBO,
@@ -144,8 +147,17 @@ pub fn config_from(kind: &StrategyKind) -> SearchConfig {
                 Some(GoalTransformMode::MaximalSubterms)
             }
         },
+        lrs_policy: match kind.lrs_policy {
+            mrs_prephase::plan::LrsPolicy::WallClock => LrsPolicy::WallClock,
+            mrs_prephase::plan::LrsPolicy::Disabled => LrsPolicy::Disabled,
+        },
         ..SearchConfig::default()
+    };
+    if let Some(limit) = kind.max_subsumption_resolution_literals {
+        config.max_subsumption_resolution_literals = Some(limit);
     }
+    config.skip_generated_subsumption_resolution = kind.skip_generated_subsumption_resolution;
+    config
 }
 
 /// Apply the plan's preprocessing switches to a schedule.
@@ -163,7 +175,9 @@ pub fn apply_pre_passes(schedule: &mut [SearchConfig], plan: &Plan) {
         _ => None,
     });
     let algorithm = plan.algorithm;
+    let condensed_detachment = plan.pre_passes.contains(&PrePass::CondensedDetachment);
     for (slot, config) in schedule.iter_mut().enumerate() {
+        config.enable_condensed_detachment_prepass = condensed_detachment;
         match sine {
             Some((tolerance, depth_limit)) => {
                 // Signature-based axiom filtering removes premises the
@@ -469,6 +483,12 @@ mod tests {
         let base = &base[..catalogue.len()];
         for (index, (expected, kind)) in base.iter().zip(catalogue.iter()).enumerate() {
             let actual = config_from(kind);
+            assert_eq!(
+                actual.strategy_id,
+                index + 1,
+                "s{}: strategy ID differs",
+                index + 1
+            );
             // `run_schedule` rewrites `ordering` into its problem-specific form,
             // so compare the requested ordering, not the resolved one.
             assert!(
@@ -545,6 +565,48 @@ mod tests {
             "s4 must fall back to a maximal positive literal when a clause has no \
              negative one; MaxNegative alone is a narrower inference set and loses \
              the large CASC-30 UEQ CSR*-10 problems"
+        );
+    }
+
+    #[test]
+    fn compact_cd_candidate_maps_its_search_controls_to_the_engine() {
+        use crate::select::QueueType;
+
+        let config = config_from(&catalogue::s16_compact_condensed_detachment());
+        assert!(
+            matches!(config.selection, SelectionStrategy::MultiQueue(ref queues)
+            if queues == &vec![(QueueType::Weight, 1)])
+        );
+        assert!(matches!(
+            config.literal_selection,
+            LiteralSelection::MaxLComplex
+        ));
+        assert!(matches!(config.ordering, TermOrdering::KBO));
+        assert_eq!(config.strategy_id, 16);
+        assert_eq!(config.weight_fn, crate::ClauseWeightFn::ConjSymbolBoost);
+        assert!(!config.use_avatar);
+        assert_eq!(config.lrs_policy, LrsPolicy::Disabled);
+        assert_eq!(config.max_subsumption_resolution_literals, Some(0));
+        assert!(config.skip_generated_subsumption_resolution);
+    }
+
+    #[test]
+    fn condensed_detachment_prepass_marker_reaches_the_schedule() {
+        let plan = Plan {
+            label: "FNE/HORN/TINY/TIGHT/CONNECTED".into(),
+            division: "FNE".into(),
+            algorithm: Algorithm::Superposition,
+            strategy_order: vec![catalogue::s16_compact_condensed_detachment()],
+            pre_passes: vec![PrePass::CondensedDetachment],
+            rationale: "test route".into(),
+        };
+        let mut schedule = schedule_from_plan(&plan, Duration::from_secs(8), 4);
+        apply_pre_passes(&mut schedule, &plan);
+        assert_eq!(schedule.len(), 4);
+        assert!(
+            schedule
+                .iter()
+                .all(|config| config.enable_condensed_detachment_prepass)
         );
     }
 

@@ -56,6 +56,13 @@ run_arm() {
     local arm_dir="${OUTPUT}/${arm}"
     mkdir -p "${arm_dir}"
 
+    local prephase_env
+    case "${arm}" in
+        baseline) prephase_env=0 ;;
+        prephase) prephase_env=1 ;;
+        *) echo "Unknown arm: ${arm}" >&2; return 2 ;;
+    esac
+
     local first=1
     while IFS= read -r problem; do
         [[ -n "${problem}" ]] || continue
@@ -64,7 +71,7 @@ run_arm() {
         local status
         status="$(mktemp)"
 
-        env MRS_PREPHASE="${arm}" "${BINARY}" \
+        env MRS_PREPHASE="${prephase_env}" "${BINARY}" \
             --time "${SOFT_TIME}" \
             --workers "${WORKERS}" \
             "${schedule_args[@]}" \

@@ -58,7 +58,7 @@ pub fn subsumes_id_until(
     let c1_literals: &[IdLiteral] = if is_ground_id(c1, bank) {
         &c1.literals
     } else {
-        renamed = rename_clause_id(c1, offset, bank);
+        renamed = pattern_clause(c1, offset, bank);
         &renamed.literals
     };
 
@@ -74,6 +74,31 @@ pub fn subsumes_id_until(
         &mut steps,
         deadline,
     )
+}
+
+/// Maximum cached renamed patterns per term bank. The cap keeps this memoized
+/// optimization bounded while retaining enough recent patterns to avoid the
+/// clear-all churn seen at much smaller limits on compact LCL searches.
+const MAX_PATTERN_RENAMES: usize = 1_048_576;
+
+/// Standardize an active clause apart, reusing the interned copy for the same
+/// clause/offset. The source snapshot prevents stale reuse after a rewrite that
+/// keeps the clause ID.
+fn pattern_clause(clause: &IdClause, offset: u32, bank: &mut TermBank) -> std::sync::Arc<IdClause> {
+    if let Some((source, renamed)) = bank.pattern_renames.get(&(clause.id, offset))
+        && source.as_slice() == clause.literals.as_slice()
+    {
+        return std::sync::Arc::clone(renamed);
+    }
+    if bank.pattern_renames.len() >= MAX_PATTERN_RENAMES {
+        bank.clear_pattern_renames();
+    }
+    let renamed = std::sync::Arc::new(rename_clause_id(clause, offset, bank));
+    bank.pattern_renames.insert(
+        (clause.id, offset),
+        (clause.literals.clone(), std::sync::Arc::clone(&renamed)),
+    );
+    renamed
 }
 
 /// Backtracking step limit for subsumption matching.
@@ -885,7 +910,7 @@ pub fn subsumption_resolution_id_until(
     let active_literals: &[IdLiteral] = if ground_active {
         &active_clause.literals
     } else {
-        renamed = rename_clause_id(active_clause, offset, bank);
+        renamed = pattern_clause(active_clause, offset, bank);
         &renamed.literals
     };
 
@@ -1431,5 +1456,41 @@ mod tests2 {
             Some(past)
         ));
         assert!(subsumes_id_until(&general, &specific, &mut bank, None));
+    }
+
+    #[test]
+    fn renamed_pattern_cache_preserves_subsumption_and_clear_semantics() {
+        let mut symbols = SymbolTable::new();
+        let p = symbols.intern("p");
+        let q = symbols.intern("q");
+        let mut ids = ClauseIdGen::new();
+        let mut bank = TermBank::new();
+        let positive = |predicate, variable, bank: &mut TermBank| IdLiteral {
+            positive: true,
+            atom: IdAtom::Pred(
+                predicate,
+                smallvec::SmallVec::from_vec(vec![bank.intern_var(variable)]),
+            ),
+        };
+        let general = id_clause(
+            &mut ids,
+            vec![positive(p, 0, &mut bank), positive(q, 1, &mut bank)],
+            "general",
+        );
+        let specific = id_clause(
+            &mut ids,
+            vec![positive(p, 2, &mut bank), positive(q, 3, &mut bank)],
+            "specific",
+        );
+
+        assert!(subsumes_id(&general, &specific, &mut bank));
+        assert_eq!(bank.pattern_renames.len(), 1);
+        assert!(subsumes_id(&general, &specific, &mut bank));
+        assert_eq!(bank.pattern_renames.len(), 1);
+
+        bank.clear_pattern_renames();
+        assert!(bank.pattern_renames.is_empty());
+        assert!(subsumes_id(&general, &specific, &mut bank));
+        assert_eq!(bank.pattern_renames.len(), 1);
     }
 }

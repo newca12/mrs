@@ -88,6 +88,11 @@ Other limits on interpretation:
 - The output folders contain CSVs and per-problem stderr, but no producer binary
   hash or `run_meta.json`.
 
+> **Harness update 2026-12-10:** `ab.sh` now maps the `baseline` arm to
+> `MRS_PREPHASE=0` and the `prephase` arm to `1`. The archived observation below
+> remains unchanged and still has the report-only-analysis confound described
+> here.
+
 ## Interpretation and follow-up
 
 The complete FEQ/UEQ screen is close to even and mixed by division, but the

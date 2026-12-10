@@ -239,7 +239,7 @@ rules: `docs/results/perf/README.md`.
 | `--quiet` | — | Suppress non-SZS stderr; **requires `proover` feature** |
 | `-` (positional) | — | Read TPTP from stdin; **requires `proover` feature** |
 | `--certify-ordered` | — | Diagnostic bounded function-free EPR ordered-resolution certification; use with `--workers 1 --strategy N`; unsupported inputs return `GaveUp` |
-| `--pre-phase` | — | Run the pre-phase: measure the problem, print the routing decision and the evidence for it, and — **only when no `--schedule`/`--strategy`/`--portfolio` was named** — let the routed plan replace the portfolio. Experimental; see `docs/reports/prephase/` |
+| `--pre-phase` | — | Force-enable the default pre-phase router if `MRS_PREPHASE=0` was set. It measures the problem and — **only when no explicit `--schedule`/`--strategy`/`--portfolio` was named** — lets the routed plan replace the portfolio; `--auto-schedule` does not block it. |
 | `--pre-phase-only` | — | Analyse, print, and exit without searching. For auditing a routing decision |
 | `--pre-phase-probe` | — | Also run the bounded search-behaviour probe and print its trajectory |
 | `--list-rules` | — | Print the pre-phase routing table, one row per rule, with each row's conditions, order and a calibrated/prior flag |
@@ -315,7 +315,7 @@ The root `Cargo.toml` is both `[workspace]` and `[package]` — valid but unusua
 ## 10. Architecture notes
 
 - **Strategy portfolio:** 15 active strategies run **in parallel**. When `MRS_SHARED_POOL_INTERVAL` is positive they share a pool of derived unit equalities; sharing is disabled by default. A 16th diagnostic strategy (`MRS_SINGLE_STRATEGY=16`) gets `Duration::ZERO` in normal runs.
-- **Pre-phase:** off by default (`--pre-phase` / `MRS_PREPHASE=1` enables it). When enabled and no schedule was named explicitly, it replaces the portfolio with the routed plan. When a schedule *is* named it only reports the decision, so the feature's own A/B stays readable. See §12.
+- **Pre-phase:** on by default. It replaces the portfolio with the routed plan unless an explicit `--schedule`, `--strategy`, or `--portfolio` is named. `--auto-schedule` is compatible with active routing. Set `MRS_PREPHASE=0` for the legacy static default schedule; `--pre-phase` forces it back on for a particular run. See §12.
 - **Default time budget:** 30 seconds; overridable with `--time <seconds>`.
 - **LRS (Limited Resource Strategy):** every 100 given-clause iterations, the prover estimates the remaining iteration budget from `elapsed/iteration` and prunes the passive queue to that size (min 2000). This prevents memory explosion and teardown latency on hard problems. Set `TRACE_LRS=1` to see per-prune log lines on stderr.
 - **Refutation-based:** conjectures are negated before search. A problem with no `conjecture` role checks satisfiability (outputs `Unsatisfiable`/`Satisfiable`).
@@ -477,7 +477,14 @@ The question is whether those division schedules are optimal for 8 cores.
 > 0 `VerifiedBad`. The bundled audit remains unchanged, and this is not a full-campaign
 > re-audit. The run used a 16-physical-core host with 108,816 MB effective memory; it is
 > supplemental, not a standardized CASC score. See
-> `docs/reports/benchmarks/cert-j13-full-2026-11-23.md`. A
+> `docs/reports/benchmarks/cert-j13-full-2026-11-23.md`. A later Dec 9 active
+> pre-phase UEQ-only run on the same host
+> (`campaign-casc-j13-fne-prephase-lcl-ueq-route-active-J1-99-20261209`) returned
+> 149/400 strict `VerifiedGood` with 0 `Unknown` or `VerifiedBad`. Its audit corpus
+> digest matches Nov 23, but the dirty producer/audit revisions differ; 138 solves
+> are common, 11 are Dec-only, and 6 Nov-only. The +5 net count is an unpaired
+> high-water observation, not a causal pre-phase result. See
+> `docs/reports/benchmarks/ueq-j13-prephase-active-2026-12-09.md`. A
 > November 5 CASC-J13 UEQ explicit portfolio `[1,2,5,7,8,12,14,15]` strictly
 > certified 119/400. Against the November 3 shipped-order observation, 116
 > solves are common, three are candidate-only, and 27 were not reproduced; this
@@ -557,7 +564,13 @@ The question is whether those division schedules are optimal for 8 cores.
 > to 225.516 s, so the difference is not explained solely by near-deadline truncation. This
 > cross-host, different-build observation does not isolate the cause of the solve-set difference.
 > See
-> `docs/reports/benchmarks/cert-30-fne-2026-11-23.md`.
+> `docs/reports/benchmarks/cert-30-fne-2026-11-23.md`. Two sequential CASC-30 FNE
+> active-routing runs on `mtsdev02` then measured 42/100 strict `VerifiedGood` at
+> `16e7e12c` and 46/100 at the later build containing the FNE `e867022` guard;
+> all 42 first-run solves were retained and four `forward-chaining` timeouts
+> converted to `fne-resolution` theorems. Both trees were dirty, so this is one
+> supplemental pair rather than promotion evidence. See
+> `docs/reports/benchmarks/fne-casc30-prephase-active-2026-12-10.md`.
 > **November 23 CASC-30 UEQ run** on `mtsdev02` (`~/campaign-casc-30-ueq-J1-02-20261123`)
 > returned 145 raw refutations; full-library replay certified all 145 `VerifiedGood`, with
 > 0 `Unknown`, 0 `VerifiedBad`, and 0 memory resource-outs. It shares 144 solves by name with
@@ -710,8 +723,10 @@ historical workflow and telemetry details.
 
 `mrs-prephase` holds the pre-phase: a bounded analysis of a problem run before
 the first inference, whose output is a class label, a feasibility estimate, and a
-routing plan. It is **off by default** and every routing rule is marked
-`calibrated` or `prior` in `mrs --list-rules`.
+routing plan. It is **on by default**. Set `MRS_PREPHASE=0` to use the static
+schedule, or name an explicit schedule/strategy/portfolio to keep pre-phase
+report-only. Every routing rule is marked `calibrated` or `prior` in
+`mrs --list-rules`.
 
 **What it does**
 

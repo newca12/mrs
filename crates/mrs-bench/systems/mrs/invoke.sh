@@ -270,7 +270,14 @@ if [[ "${DIV_LOWER}" == "eps" && "${MRS_EPS_CERTIFY:-1}" != "0" ]]; then
     exit 0
 fi
 
-ARGS=(--time "${SOFT_TIME}" --workers "${MRS_WORKERS:-8}" --schedule "${SCHEDULE}")
+ARGS=(--time "${SOFT_TIME}" --workers "${MRS_WORKERS:-8}")
+# An explicit schedule remains authoritative. Otherwise, when the experimental
+# pre-phase router is enabled, omit the division schedule so mrs can replace it
+# with the structurally routed plan. Passing the inferred division schedule
+# here would make --pre-phase report-only and silently prevent routing.
+if [[ -n "${MRS_SCHEDULE:-}" || "${MRS_PREPHASE:-1}" == "0" ]]; then
+    ARGS+=(--schedule "${SCHEDULE}")
+fi
 # Hardware profile: casc for a real competition-shaped run, casc-sim to simulate
 # one on a development host, adaptive (the default) to fit whatever this is.
 if [[ -n "${MRS_HARDWARE:-}" ]]; then

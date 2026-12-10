@@ -19,7 +19,9 @@ use mrs_calculus::demodulation;
 use mrs_calculus::equality;
 use mrs_calculus::factoring;
 use mrs_calculus::literal_selection::LiteralSelection;
-use mrs_calculus::literal_selection::{restrict_to_maximal_id, selected_literals_id};
+use mrs_calculus::literal_selection::{
+    restrict_to_maximal_id, selected_literals_for_search, selected_literals_id,
+};
 use mrs_calculus::resolution;
 use mrs_calculus::subsumption;
 use mrs_calculus::superposition;
@@ -1768,6 +1770,7 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
                         .unwrap_or(0);
                     let discarded = state.unprocessed.prune(target_size, age_reserve);
                     state.stats.lrs_discarded += discarded as u64;
+                    state.term_bank.clear_pattern_renames();
                     if std::env::var("TRACE_LRS").is_ok() {
                         eprintln!(
                             "[LRS] pruned passive queue to target={} (discarded {})",
@@ -2245,7 +2248,12 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
         // Compute selected literals for the given clause (with the ordered-
         // inference maximal-literal restriction for all-positive clauses).
         let given_sel = {
-            let base = selected_literals_id(&given, &config.literal_selection, &state.term_bank);
+            let base = selected_literals_for_search(
+                &given,
+                &config.literal_selection,
+                &ordering,
+                &mut state.term_bank,
+            );
             if ordered_inferences {
                 restrict_to_maximal_id(&given, &base, &ordering, &mut state.term_bank)
             } else {
@@ -2332,10 +2340,11 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
                         #[cfg(feature = "parent-guidance")]
                         let parent_sample = sample;
                         let active_sel = {
-                            let base = selected_literals_id(
+                            let base = selected_literals_for_search(
                                 &partner,
                                 &config.literal_selection,
-                                &state.term_bank,
+                                &ordering,
+                                &mut state.term_bank,
                             );
                             if ordered_inferences {
                                 restrict_to_maximal_id(
@@ -2448,10 +2457,11 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
                         continue;
                     }
                     let active_sel = {
-                        let base = selected_literals_id(
+                        let base = selected_literals_for_search(
                             active,
                             &config.literal_selection,
-                            &state.term_bank,
+                            &ordering,
+                            &mut state.term_bank,
                         );
                         if ordered_inferences {
                             restrict_to_maximal_id(active, &base, &ordering, &mut state.term_bank)
@@ -2489,10 +2499,11 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
                 }
                 if sos_depth == u32::MAX || given.distance < sos_depth {
                     let given_sel_local = {
-                        let base = selected_literals_id(
+                        let base = selected_literals_for_search(
                             &given,
                             &config.literal_selection,
-                            &state.term_bank,
+                            &ordering,
+                            &mut state.term_bank,
                         );
                         if ordered_inferences {
                             restrict_to_maximal_id(&given, &base, &ordering, &mut state.term_bank)
@@ -3570,17 +3581,20 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
                 let mut clause_fv = FeatureVector::from_id_clause(&clause, &state.term_bank);
                 let mut clause = clause;
                 let sat_width_threshold = config.max_subsumption_resolution_literals.unwrap_or(20);
+                let skip_generated_sr = config.skip_generated_subsumption_resolution;
                 // See the given-clause forward-SR loop for why the candidate
                 // list is built once and the feature-vector test re-applied per
                 // removal instead of the list being rebuilt.
-                let mut sr_candidates = if sr_width_ok(clause.literals.len()) {
+                let mut sr_candidates = if !skip_generated_sr && sr_width_ok(clause.literals.len())
+                {
                     state
                         .processed
                         .subsumption_resolution_candidates_for(&clause, &clause_fv)
                 } else {
                     Vec::new()
                 };
-                let initial_sat_pair = sat_simplification_enabled
+                let initial_sat_pair = !skip_generated_sr
+                    && sat_simplification_enabled
                     && clause.literals.len() > sat_width_threshold
                     && clause.literals.len() <= crate::sat_subsumption::MAX_SAT_SR_WIDTH;
                 if initial_sat_pair {

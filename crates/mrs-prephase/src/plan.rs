@@ -13,8 +13,9 @@
 //! 1. A wrong routing decision costs a competition run, and a rule table can be
 //!    read, argued with and audited. A 40-coefficient logistic regression can
 //!    only be trusted.
-//! 2. More decisively: the decision this table has to make is *which of fifteen
-//!    configurations to try first*, and the measurement that justifies it is
+//! 2. More decisively: the decision this table has to make is *which measured
+//!    base configuration or explicitly marked routed specialist to try first*,
+//!    and the measurement that justifies it is
 //!    conditional coverage — "on problems with these structural properties,
 //!    configuration X solves strictly more than configuration Y". That evidence
 //!    is a rule. A model would fit it worse while looking better.
@@ -41,6 +42,8 @@ pub enum Selection {
     SmallestFirst,
     /// Age, but every n-th pop prefers the clause closest to the conjecture.
     GoalDirected(u32),
+    /// Always select the lightest clause (the `weight` queue only).
+    WeightOnly,
 }
 
 /// Which literals may participate in an inference.
@@ -57,6 +60,8 @@ pub enum LiteralSelection {
     /// One maximal negative literal, or one maximal positive literal when the
     /// clause has no negative one. Faster, and incomplete for positive answers.
     Maximal,
+    /// E-style maximal-complex selection for predicate-only clauses.
+    MaxLComplex,
 }
 
 /// Reduction ordering for orienting equations.
@@ -105,6 +110,14 @@ pub enum SymbolWeight {
     ConjectureBonus,
 }
 
+/// LRS policy for a routed strategy.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LrsPolicy {
+    #[default]
+    WallClock,
+    Disabled,
+}
+
 /// Twee-style goal-directed term flattening.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum GoalTransform {
@@ -122,6 +135,10 @@ pub enum GoalTransform {
 /// to change when a strategy's parameters are retuned.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StrategyKind {
+    /// Stable numeric ID matching the base strategy slot (1–15), or 16 for a
+    /// routed specialist.
+    #[serde(default)]
+    pub id: usize,
     /// Stable slug used in reports and in `--pre-phase-trace` output.
     pub name: String,
     pub selection: Selection,
@@ -137,12 +154,31 @@ pub struct StrategyKind {
     pub precedence: Precedence,
     pub symbol_weight: SymbolWeight,
     pub goal_transform: GoalTransform,
+    /// Whether this strategy disables LRS pruning.
+    #[serde(default)]
+    pub lrs_policy: LrsPolicy,
+    /// Override the width limit for subsumption resolution. `None` keeps the
+    /// engine default; `Some(0)` preserves the Mai Code-2 diagnostic profile,
+    /// which disables several width-gated SR paths, not only generated-clause SR.
+    #[serde(default)]
+    pub max_subsumption_resolution_literals: Option<usize>,
+    /// Skip forward SR for newly generated clauses without changing the other
+    /// SR paths. The compact-CD experiment also uses a zero width limit above
+    /// for fidelity to its measured diagnostic profile.
+    #[serde(default)]
+    pub skip_generated_subsumption_resolution: bool,
 }
 
 impl StrategyKind {
     /// The default constructor, used by the catalogue below.
     fn new(name: &str) -> Self {
+        let id = name
+            .strip_prefix('s')
+            .and_then(|suffix| suffix.split('_').next())
+            .and_then(|digits| digits.parse::<usize>().ok())
+            .expect("strategy slugs must start with an s-prefixed numeric ID");
         Self {
+            id,
             name: name.to_string(),
             selection: Selection::AgeWeight(5),
             literal_selection: LiteralSelection::AllNegative,
@@ -155,6 +191,38 @@ impl StrategyKind {
             precedence: Precedence::InvFreq,
             symbol_weight: SymbolWeight::Uniform,
             goal_transform: GoalTransform::None,
+            lrs_policy: LrsPolicy::WallClock,
+            max_subsumption_resolution_literals: None,
+            skip_generated_subsumption_resolution: false,
+        }
+    }
+}
+
+/// A pre-phase-only structural signature. These are clauses-of-shape tests,
+/// not problem-name or TPTP-domain tests.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Signature {
+    /// Compact monadic Horn FNE input with the small unary/binary operator
+    /// vocabulary used by the condensed-detachment encodings.
+    CompactCondensedDetachment,
+}
+
+impl Signature {
+    fn matches(self, analysis: &Analysis) -> bool {
+        match self {
+            Self::CompactCondensedDetachment => {
+                analysis.logic_class == LogicClass::NonEquational
+                    && analysis.shape_class == crate::ShapeClass::Horn
+                    && analysis.n_clauses <= 32
+                    && analysis.n_goal_clauses == 1
+                    && analysis.n_predicates == 1
+                    && analysis.max_pred_arity == 1
+                    && analysis.n_functions >= 2
+                    && analysis.max_fun_arity == 2
+                    && analysis.n_width_1 >= 2
+                    && analysis.n_width_3 >= 1
+                    && analysis.max_clause_len <= 3
+            }
         }
     }
 }
@@ -416,8 +484,28 @@ pub mod catalogue {
         s
     }
 
+    /// Pre-phase-only specialist for compact condensed-detachment signatures.
+    /// This is the Mai Code-2 search profile, not a base CASC strategy.
+    pub fn s16_compact_condensed_detachment() -> StrategyKind {
+        let mut s = StrategyKind::new("s16_compact_condensed_detachment");
+        s.selection = Selection::WeightOnly;
+        s.literal_selection = LiteralSelection::MaxLComplex;
+        s.weight_fn = WeightFn::ConjSymbolBoost;
+        s.avatar = false;
+        s.precedence = Precedence::GoalBoost;
+        s.lrs_policy = LrsPolicy::Disabled;
+        // This reproduces the tested `MRS_EXP_NO_GEN_SR=1` profile. The old
+        // override also changed the shared SR-width threshold, not just the
+        // generated-clause SR scan; retain that behavior only on this routed
+        // experimental slot until a controlled replacement is measured.
+        s.max_subsumption_resolution_literals = Some(0);
+        s.skip_generated_subsumption_resolution = true;
+        s
+    }
+
     /// The fifteen configurations, in base-strategy order. Index `i` is base
-    /// strategy `i + 1`.
+    /// strategy `i + 1`. The pre-phase-only condensed-detachment candidate is
+    /// deliberately not included in this base-strategy catalogue.
     pub fn all() -> Vec<StrategyKind> {
         vec![
             s01_balanced_kbo(),
@@ -466,6 +554,7 @@ pub enum Condition {
     Numeric(Feature, Test),
     Class(ClassAxis, &'static str),
     NotClass(ClassAxis, &'static str),
+    Signature(Signature),
 }
 
 /// How a rule compares a numeric [`Feature`] against a threshold.
@@ -518,8 +607,9 @@ pub struct Rule {
     /// row has.
     pub when: &'static [Condition],
     pub algorithm: Algorithm,
-    /// Base-strategy IDs, most promising first. `mrs-search` cycles them across
-    /// workers.
+    /// Pre-phase strategy IDs, most promising first. IDs 1–15 are the base
+    /// catalogue; ID 16 is the compact condensed-detachment specialist. The
+    /// search adapter cycles the order across workers.
     pub order: &'static [usize],
     pub pre_passes: &'static [PrePass],
     /// `false` means the row is a prior: it encodes what the engine already
@@ -546,6 +636,7 @@ impl Rule {
             }
             Condition::Class(axis, name) => axis.matches(analysis, name),
             Condition::NotClass(axis, name) => !axis.matches(analysis, name),
+            Condition::Signature(signature) => signature.matches(analysis),
         })
     }
 
@@ -618,6 +709,7 @@ pub fn rules() -> &'static [Rule] {
     use Algorithm::*;
     use ClassAxis::{Goal as G, Logic as L, Scale as S, Shape as H};
     use PrePass::*;
+    use Signature::*;
     &[
         Rule {
             name: "empty",
@@ -680,6 +772,18 @@ pub fn rules() -> &'static [Rule] {
             calibrated: false,
             evidence: "prior: casc_epu",
         },
+        Rule {
+            name: "compact-condensed-detachment",
+            when: &[Condition::Signature(CompactCondensedDetachment)],
+            algorithm: Superposition,
+            // The first worker uses the Mai Code-2 profile. Remaining workers
+            // keep the established FNE alternatives; the rule is selected by
+            // structure, never by problem name or source-domain label.
+            order: &[16, 13, 4, 8, 15, 7, 3, 1, 10, 12, 6, 2, 9, 14, 5, 11],
+            pre_passes: &[CondensedDetachment],
+            calibrated: false,
+            evidence: "uncalibrated structural prior: a compact monadic Horn FNE signature routes the tested Mai Code-2 profile first; LCL002-1 was strict-verified on teenf9901 in 151.6 s, but no paired portfolio/corpus validation exists. The profile keeps the broad SR-width effect of MRS_EXP_NO_GEN_SR=1",
+        },
         // A definite clause set — every clause has exactly one positive literal
         // — is a forward-chaining problem, and a dual-Horn set is a
         // hyper-resolution problem. Both measured at a materially above-base
@@ -700,6 +804,7 @@ pub fn rules() -> &'static [Rule] {
             when: &[
                 Condition::Numeric(Feature::DefiniteRatio, Test::Ge(0.99)),
                 Condition::NotClass(L, "UEQ"),
+                Condition::NotClass(L, "FNE"),
             ],
             algorithm: Superposition,
             order: &[2, 14, 4, 5, 12, 8, 10],
@@ -709,7 +814,10 @@ pub fn rules() -> &'static [Rule] {
         },
         Rule {
             name: "hyper-resolution",
-            when: &[(Condition::Numeric(Feature::DualHornRatio, Test::Ge(0.95)))],
+            when: &[
+                Condition::Numeric(Feature::DualHornRatio, Test::Ge(0.95)),
+                Condition::NotClass(L, "FNE"),
+            ],
             algorithm: Superposition,
             order: &[2, 12, 4, 5, 14, 8, 15],
             pre_passes: &[],
@@ -727,6 +835,7 @@ pub fn rules() -> &'static [Rule] {
             when: &[
                 Condition::Numeric(Feature::MaxTermDepth, Test::Gt(10.0)),
                 Condition::NotClass(L, "UEQ"),
+                Condition::NotClass(L, "FNE"),
             ],
             algorithm: Superposition,
             order: &[15, 12, 2, 4, 5, 8, 10],
@@ -752,15 +861,9 @@ pub fn rules() -> &'static [Rule] {
             calibrated: false,
             evidence: "prior: Profile::is_large_theory (150 axioms) plus ConjSymbolBoost",
         },
-        Rule {
-            name: "horn",
-            when: &[(Condition::Class(H, "HORN"))],
-            algorithm: Superposition,
-            order: &[12, 11, 4, 6, 10, 1, 8],
-            pre_passes: &[],
-            calibrated: false,
-            evidence: "prior: strategy s12, the Horn-preference configuration",
-        },
+        // Preserve the established FNE portfolio before the remaining generic
+        // shape rules. Forward/hyper-resolution are calibrated as feasibility
+        // evidence, not as a replacement for casc_fne's known s11/s13 solves.
         Rule {
             name: "fne-resolution",
             when: &[(Condition::Class(L, "FNE"))],
@@ -769,6 +872,15 @@ pub fn rules() -> &'static [Rule] {
             pre_passes: &[],
             calibrated: false,
             evidence: "prior: casc_fne",
+        },
+        Rule {
+            name: "horn",
+            when: &[(Condition::Class(H, "HORN"))],
+            algorithm: Superposition,
+            order: &[12, 11, 4, 6, 10, 1, 8],
+            pre_passes: &[],
+            calibrated: false,
+            evidence: "prior: strategy s12, the Horn-preference configuration",
         },
         Rule {
             name: "deep-equational",
@@ -871,6 +983,9 @@ fn describe_condition(condition: &Condition) -> String {
     match condition {
         Condition::Class(axis, name) => format!("{} == {name}", axis_name(*axis)),
         Condition::NotClass(axis, name) => format!("{} != {name}", axis_name(*axis)),
+        Condition::Signature(Signature::CompactCondensedDetachment) => {
+            "signature == compact-condensed-detachment".to_string()
+        }
         Condition::Numeric(feature, test) => {
             let name = feature_name(*feature);
             match test {
@@ -916,6 +1031,9 @@ impl Rule {
 }
 
 fn strategy_by_id(id: usize) -> StrategyKind {
+    if id == 16 {
+        return catalogue::s16_compact_condensed_detachment();
+    }
     catalogue::all()
         .into_iter()
         .nth(id.saturating_sub(1))
@@ -1026,12 +1144,144 @@ mod tests {
             assert!(!rule.order.is_empty(), "rule `{}` has no order", rule.name);
             for id in rule.order {
                 assert!(
-                    (1..=15).contains(id),
-                    "rule `{}` names base strategy {id}, outside 1..=15",
+                    (1..=16).contains(id),
+                    "rule `{}` names pre-phase strategy {id}, outside 1..=16",
+                    rule.name
+                );
+                let strategy = strategy_by_id(*id);
+                assert_eq!(
+                    strategy.id, *id,
+                    "rule `{}` references a strategy with the wrong ID",
+                    rule.name
+                );
+                assert!(
+                    strategy.name.starts_with('s'),
+                    "rule `{}` references missing strategy {id}",
                     rule.name
                 );
             }
         }
+    }
+
+    fn compact_cd_analysis() -> Analysis {
+        Analysis {
+            name: "synthetic-not-an-LCL-problem".to_string(),
+            source_domain: "SYN".to_string(),
+            n_clauses: 3,
+            n_width_1: 2,
+            n_width_3: 1,
+            max_clause_len: 3,
+            n_goal_clauses: 1,
+            n_predicates: 1,
+            max_pred_arity: 1,
+            n_functions: 2,
+            max_fun_arity: 2,
+            logic_class: LogicClass::NonEquational,
+            shape_class: ShapeClass::Horn,
+            scale_class: ScaleClass::Tiny,
+            goal_class: GoalClass::Tight,
+            decomposition_class: crate::DecompositionClass::Connected,
+            label: "FNE/HORN/TINY/TIGHT/CONNECTED".to_string(),
+            ..Analysis::default()
+        }
+    }
+
+    #[test]
+    fn compact_condensed_detachment_route_uses_structure_not_source_domain() {
+        let analysis = compact_cd_analysis();
+        let plan = route(&analysis);
+
+        assert!(
+            plan.rationale
+                .contains("rule `compact-condensed-detachment`")
+        );
+        assert_eq!(
+            plan.strategy_order[0].name,
+            "s16_compact_condensed_detachment"
+        );
+        assert_eq!(plan.pre_passes, vec![PrePass::CondensedDetachment]);
+    }
+
+    #[test]
+    fn fne_horn_uses_the_division_portfolio_before_the_generic_horn_rule() {
+        let plan = route(&Analysis {
+            n_clauses: 9,
+            logic_class: LogicClass::NonEquational,
+            shape_class: ShapeClass::Horn,
+            label: "FNE/HORN/TINY/TIGHT/CONNECTED".to_string(),
+            ..Analysis::default()
+        });
+
+        assert!(plan.rationale.contains("rule `fne-resolution`"));
+        assert_eq!(
+            plan.strategy_order.iter().map(|s| s.id).collect::<Vec<_>>(),
+            vec![11, 13, 4, 8, 15, 7, 3, 1, 10]
+        );
+    }
+
+    #[test]
+    fn definite_fne_uses_the_division_portfolio() {
+        let plan = route(&Analysis {
+            n_clauses: 20,
+            definite_ratio: 1.0,
+            logic_class: LogicClass::NonEquational,
+            shape_class: ShapeClass::Horn,
+            label: "FNE/HORN/TINY/TIGHT/CONNECTED".to_string(),
+            ..Analysis::default()
+        });
+
+        assert!(plan.rationale.contains("rule `fne-resolution`"));
+        assert_eq!(
+            plan.strategy_order.iter().map(|s| s.id).collect::<Vec<_>>(),
+            vec![11, 13, 4, 8, 15, 7, 3, 1, 10]
+        );
+    }
+
+    #[test]
+    fn dual_horn_fne_uses_the_division_portfolio() {
+        let plan = route(&Analysis {
+            n_clauses: 20,
+            dual_horn_ratio: 1.0,
+            logic_class: LogicClass::NonEquational,
+            shape_class: ShapeClass::NonHorn,
+            label: "FNE/NON_HORN/TINY/TIGHT/CONNECTED".to_string(),
+            ..Analysis::default()
+        });
+
+        assert!(plan.rationale.contains("rule `fne-resolution`"));
+        assert_eq!(
+            plan.strategy_order.iter().map(|s| s.id).collect::<Vec<_>>(),
+            vec![11, 13, 4, 8, 15, 7, 3, 1, 10]
+        );
+    }
+
+    #[test]
+    fn definite_non_fne_keeps_forward_chaining() {
+        let plan = route(&Analysis {
+            n_clauses: 20,
+            definite_ratio: 1.0,
+            logic_class: LogicClass::Equational,
+            shape_class: ShapeClass::Horn,
+            label: "FEQ/HORN/TINY/TIGHT/CONNECTED".to_string(),
+            ..Analysis::default()
+        });
+
+        assert!(plan.rationale.contains("rule `forward-chaining`"));
+        assert_eq!(
+            plan.strategy_order.iter().map(|s| s.id).collect::<Vec<_>>(),
+            vec![2, 14, 4, 5, 12, 8, 10]
+        );
+    }
+
+    #[test]
+    fn compact_condensed_detachment_route_rejects_near_miss_signatures() {
+        let mut analysis = compact_cd_analysis();
+        analysis.n_predicates = 2;
+        assert!(!Signature::CompactCondensedDetachment.matches(&analysis));
+
+        let mut analysis = compact_cd_analysis();
+        analysis.logic_class = LogicClass::Equational;
+        assert!(!Signature::CompactCondensedDetachment.matches(&analysis));
     }
 
     #[test]
