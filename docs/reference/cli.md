@@ -19,8 +19,11 @@ memory-aware count based on physical CPUs.
 |---|---|
 | `--time SECONDS` | Positive wall-clock budget. |
 | `--workers N` | Positive number of search workers. |
-| `--schedule NAME` | Select a named schedule; default is `casc`. |
-| `--auto-schedule` | Select `casc_ueq`, `casc_epr`, `casc_fne`, or `casc_feq` from clause shape. An explicit `--schedule` wins. |
+| `--schedule NAME` | Select a named schedule and make pre-phase report-only for this run. Set `MRS_PREPHASE=0` to use `casc` as the static default when no schedule is named. |
+| `--auto-schedule` | Detect the division as a fallback hint. With default pre-phase routing, the detected division does not block active replacement; with `MRS_PREPHASE=0`, select `casc_ueq`, `casc_epr`, `casc_fne`, or `casc_feq`. An explicit `--schedule` wins. |
+| `--pre-phase` | Force-enable structural routing, overriding `MRS_PREPHASE=0` for that invocation. It is already on by default. |
+| `--pre-phase-only` | Analyze and print the routed plan, then exit without search. |
+| `--pre-phase-probe` | Also run the bounded pre-phase behavior probe. |
 | `--strategy N` | Run one base strategy for the full budget. Valid IDs are 1 through 15 and require a CASC schedule. |
 | `--portfolio IDS` | Run an explicit cooperative portfolio such as `12,11,10,6,8,1,4,13`; supply one ID per worker. |
 | `--list-schedules` | Print registered schedule names and exit. |
@@ -82,7 +85,8 @@ for the profile that motivated it and the measured rates.
 
 | Environment variable | Effect |
 |---|---|
-| `MRS_CONDENSED_DETACHMENT=1` | Enable the bounded, proof-producing pre-pass for the compact LCL `is_a_theorem` condensed-detachment encoding. It is off by default, has a three-second per-problem budget and 15-second process-wide budget, and falls through to the normal schedule when it does not refute. |
+| `MRS_PREPHASE=0` | Disable the default structural router and use the static schedule. Explicit schedules remain authoritative either way. |
+| `MRS_CONDENSED_DETACHMENT=1` | Force-enable the bounded, proof-producing pre-pass for the compact LCL `is_a_theorem` condensed-detachment encoding. It remains disabled as a global override by default, but the default pre-phase structural route requests it for matched compact condensed-detachment-shaped FNE inputs. |
 
 When the pre-pass runs it prints one line to stderr, whether or not it finds
 anything:

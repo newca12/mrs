@@ -13,13 +13,11 @@
 # deadline fires and flushes a clean SZS status line before StarExec's
 # external signal could kill the process mid-search with no output.
 #
-# Division/category detection uses `--auto-schedule` (content-based:
-# presence of equality literals, function symbols, unit-equality-only
-# clause sets) rather than parsing the problem's directory path, because
-# StarExec sometimes executes solvers using absolute flat paths (e.g.
-# /starexec/sandbox/problem_123.p) that carry no division information —
-# see docs/FAQ.md for the full rationale. This also means this script
-# does not need to be told which division it is running.
+# Division/category detection uses `--auto-schedule` as a content-based fallback
+# because StarExec may use flat paths with no division information. Pre-phase
+# routing is on by default and treats that detection as a hint rather than an
+# explicit schedule, so matched structural routes remain active in competition.
+# Set MRS_PREPHASE=0 to restore the static auto-selected division schedule.
 set -euo pipefail
 
 PROBLEM="${1:?Usage: starexec_run_default <problem_path>}"

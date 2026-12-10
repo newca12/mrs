@@ -20,7 +20,7 @@ measures.
 | `mrs-tools analyze-prephase` | Current Rust replacement in `crates/mrs-bench` | joins the two; coverage, set cover, conditional coverage, solo-matrix portfolio simulation, deterministic alternating-name cross-validation |
 | `ab.sh` | `crates/mrs-bench/prephase/ab.sh` | cooperative A/B of the pre-phase against the shipped per-division portfolio |
 | `mrs-search::prephase` | `crates/mrs-search/src/prephase.rs` | plan → `SearchConfig`, plus the bounded search-behaviour probe |
-| `--pre-phase`, `--list-rules` | `src/main.rs` | the in-binary wiring, off by default |
+| `--pre-phase`, `--list-rules` | `src/main.rs` | the in-binary wiring; routing is on by default, with `MRS_PREPHASE=0` selecting the static baseline |
 
 Data: the full 26,990-problem TPTP-v9.3.0 distribution analysed; the CASC-30
 corpus (2,901 problems) analysed, 600 of them labelled across all 15 base
@@ -412,6 +412,14 @@ counts in this report are withdrawn** because the original analyzer inverted the
 priority order by placing selected strategies last. The 30 s set-cover results
 remain descriptions of a solo matrix, not measurements of concurrent routed
 portfolios.
+
+*(Update 2026-12-10: the end-to-end CASC-30 FNE active-routing pair confirmed
+why calibrated per-strategy rows must not silently replace a division portfolio:
+excluding FNE from the `forward-chaining`/`hyper-resolution` shape routes changed
+42/100 to 46/100 on one same-host sequential pair, reproducing all 42 prior
+solves and converting four timeouts. All 46 second-run proofs verified. This is
+one pair from dirty trees, not the required randomized replication; see the
+[December report](../benchmarks/fne-casc30-prephase-active-2026-12-10.md).)*
 
 *(Update 2026-11-02: The 240 s solo matrices have now been reviewed. Alongside
 the analyzer order inversion, a missing CSV delimiter in `prephase_dump`

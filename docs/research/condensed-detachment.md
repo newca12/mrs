@@ -1,6 +1,6 @@
 # LCL Condensed-Detachment Pre-pass
 
-The optional `MRS_CONDENSED_DETACHMENT=1` pre-pass targets compact LCL problems
+The bounded `MRS_CONDENSED_DETACHMENT=1` pre-pass targets compact LCL problems
 that encode theoremhood with a unit predicate `is_a_theorem(F)` and the rule
 
 ```text
@@ -13,6 +13,23 @@ The emitted TSTP graph is therefore an ordinary resolution DAG, not a trusted
 special inference. Input-shape recognition is deliberately narrow; any
 unsupported shape or exhausted bound falls through to the standard strategy
 portfolio.
+
+The default pre-phase router requests this pre-pass and puts a
+Mai-Code-2-derived specialist first for a **structural** compact-CD signature:
+small Horn FNE clause sets with one unary predicate, unary/binary operators,
+unit facts/goals, and a width-three rule. It does not inspect the problem name,
+TPTP source-domain prefix, or header rating. The route is marked an uncalibrated
+prior. Its candidate strategy strictly solved LCL002-1 on teenf9901 in 151.6 s;
+subsequent active campaigns also retained solved compact cases and converted
+several prior timeouts, but the specialist has not yet passed randomized paired
+replication. Other inputs retain the existing pre-phase routes. The specialist
+preserves the measured `MRS_NO_LRS=1` and `MRS_EXP_NO_GEN_SR=1` effects per
+worker; the latter also changes other width-gated SR paths, so the profile is
+experimental rather than a generally recommended default.
+
+`crates/mrs-bench/systems/mrs/invoke.sh` enables this active route by default;
+leave `MRS_SCHEDULE` unset. Set `MRS_PREPHASE=0` for static division scheduling.
+An explicit `MRS_SCHEDULE` remains authoritative and makes pre-phase report-only.
 
 **Status: the early FIFO prototype was measured on the full FNE division in both CASC editions (2026-10-01)
 and produced 0 refutations. A redesigned engine was then measured once on the curated
@@ -33,7 +50,8 @@ and the [LCL-202 campaign report](../reports/benchmarks/lcl-202-condensed-detach
   pre-pass ceiling.
 - A derived formula may not exceed the largest input/goal formula plus 18 term
   nodes, with a minimum ceiling of 36; `MRS_CD_MAX_WEIGHT` can override it.
-- Disabled unless `MRS_CONDENSED_DETACHMENT=1` is set.
+- Disabled as a global override unless `MRS_CONDENSED_DETACHMENT=1` is set, but
+  requested by the default pre-phase route for the compact structural signature above.
 - Skipped when strict asynchronous self-checking is active, so it cannot consume
   the verifier's reserved wall-clock budget outside candidate coordination.
 - A bounded no-result outcome is inconclusive; the regular schedule still runs.
@@ -324,10 +342,11 @@ Full details are documented in [LCL-202 campaign report](../reports/benchmarks/l
 ## Conclusion
 
 The LCL-202 run satisfies the earlier criterion for algorithmic viability: it produced
-strictly verified refutations. It does not answer whether a global default is beneficial;
-the dataset is curated for this fragment, the runs were single observations from dirty
-trees, and no paired full-division control was run. Therefore the pre-pass remains opt-in
-via `MRS_CONDENSED_DETACHMENT=1` and disabled when the variable is unset or `0`. The
+strictly verified refutations. Later active full-division observations retained the
+matched compact cases and added refutations, so the narrow structural route is now part
+of the default pre-phase router. These were single observations from dirty trees, not
+paired promotion evidence; set `MRS_PREPHASE=0` to restore static routing for an A/B.
+The global `MRS_CONDENSED_DETACHMENT=1` override remains available for other inputs. The
 proof-backed lemma handoff is also disabled by default (`MRS_CD_LEMMA_COUNT=0`); the
 2026-11-30 targeted `LCL002-1` run with 25 lemmas timed out without a proof. Use a positive
 count only for an explicitly measured experiment. See the follow-up in
@@ -342,8 +361,8 @@ nix develop -c cargo run -- problems/cd-prototype-smoke.p
 MRS_CONDENSED_DETACHMENT=1 nix develop -c cargo run -- problems/cd-prototype-smoke.p
 ```
 
-The opt-in run emits the `condensed_detachment=ran ... stop=refutation` line and
-the proof verifies under `mrs-proover --strict`.
+The force-enabled run emits the `condensed_detachment=ran ... stop=refutation`
+line and the proof verifies under `mrs-proover --strict`.
 
 Unit tests run generated proofs through the independent `mrs-proof-kernel`, and
 `reports_why_it_stopped_so_a_null_result_is_readable` pins the stop reasons this

@@ -52,6 +52,10 @@ fn resolve_proof_bytes_limit(
     }
 }
 
+fn resolve_prephase_enabled(cli_requested: bool, env_value: Result<String, env::VarError>) -> bool {
+    cli_requested || !matches!(env_value, Ok(ref value) if value == "0")
+}
+
 fn run_time_budget(mode: mrs_search::HardwareMode, seconds: u64, factor: f64) -> Duration {
     if mode != mrs_search::HardwareMode::CascSim {
         return Duration::from_secs(seconds);
@@ -71,6 +75,17 @@ fn casc_sim_address_space_budget_mb(requested_mb: Option<u64>, effective_mb: Opt
 #[cfg(test)]
 mod budget_tests {
     use super::*;
+    #[test]
+    fn prephase_is_default_on_and_can_be_explicitly_disabled() {
+        assert!(resolve_prephase_enabled(
+            false,
+            Err(env::VarError::NotPresent)
+        ));
+        assert!(resolve_prephase_enabled(false, Ok("1".into())));
+        assert!(!resolve_prephase_enabled(false, Ok("0".into())));
+        assert!(resolve_prephase_enabled(true, Ok("0".into())));
+    }
+
     #[test]
     fn preparation_search_and_certification_share_simulation_allowance() {
         use mrs_search::HardwareMode;
@@ -142,6 +157,63 @@ mod budget_tests {
     }
 }
 
+#[cfg(test)]
+mod prephase_route_tests {
+    use super::lowering;
+    use mrs_prephase::plan::{Algorithm, PrePass};
+    use mrs_search::MetaInput;
+
+    #[test]
+    fn compact_condensed_detachment_route_is_structural() {
+        // Same small monadic Horn/FNE shape as LCL002-1, deliberately given a
+        // synthetic name and no LCL source-domain prefix. Routing must depend on
+        // the clauses, not a problem ID or TPTP directory.
+        let input = r#"
+            cnf(meredith,axiom,
+              is_a_theorem(or(not(or(not(or(not(X),Y)),or(Z,or(U,V)))),or(not(or(not(U),X)),or(Z,or(V,X)))))).
+            cnf(detachment,axiom,
+              ~is_a_theorem(or(not(X),Y)) | ~is_a_theorem(X) | is_a_theorem(Y)).
+            cnf(goal,negated_conjecture,
+              ~is_a_theorem(or(not(or(not(b),c)),or(not(or(a,b)),or(a,c))))).
+        "#;
+        let problem = mrs_tptp::parse_tptp(input).expect("synthetic CD problem parses");
+        let lowered = lowering::lower_problem(&problem);
+        let meta = MetaInput {
+            dialect: "CNF".into(),
+            n_input_formulas: 3,
+            n_conjecture_formulas: 1,
+            n_input_cnf_clauses: 3,
+            ..MetaInput::default()
+        };
+
+        let decision = mrs_search::prephase::decide(
+            "SYN-cd-shape.p",
+            &meta,
+            &lowered.cnf_clauses,
+            &lowered.symbols,
+        );
+
+        assert!(decision.analysis.source_domain != "LCL");
+        assert!(
+            decision
+                .plan
+                .rationale
+                .contains("rule `compact-condensed-detachment`")
+        );
+        assert_eq!(
+            decision.plan.strategy_order[0].name,
+            "s16_compact_condensed_detachment"
+        );
+        assert!(
+            decision
+                .plan
+                .pre_passes
+                .contains(&PrePass::CondensedDetachment)
+        );
+        assert_eq!(decision.plan.algorithm, Algorithm::Superposition);
+    }
+}
+
 fn main() {
     // Parsing and clausification recurse too. Size their stack explicitly like
     // search/checker threads instead of relying on a wrapper's ulimit setting.
@@ -170,6 +242,7 @@ fn run() {
     let start = Instant::now();
     let mut time_secs: u64 = 30;
     let mut schedule_name: Option<String> = None;
+    let mut schedule_explicit = false;
     let mut path: Option<String> = None;
     let mut log_ml_data: Option<String> = None;
     let mut ml_log_csv = false;
@@ -197,8 +270,8 @@ fn run() {
     let mut goal_transform: Option<mrs_cnf::GoalTransformMode> = None;
     let mut certify_ordered = false;
     // Pre-phase: measure the problem, then route the portfolio from the
-    // measurement. Off unless asked for, so this stays a measurement rather than
-    // a silent behaviour change.
+    // measurement. It is the default router; MRS_PREPHASE=0 opts out and explicit
+    // schedule/strategy/portfolio selections remain authoritative.
     let mut pre_phase = false;
     let mut pre_phase_only = false;
     let mut pre_phase_probe = false;
@@ -328,6 +401,7 @@ fn run() {
                     process::exit(1);
                 });
                 schedule_name = Some(val);
+                schedule_explicit = true;
             }
             "--log-ml-data" => {
                 let val = args.next().unwrap_or_else(|| {
@@ -348,6 +422,7 @@ fn run() {
                 // If ml weights are provided but no schedule is selected, default to the `ml` schedule.
                 if schedule_name.is_none() {
                     schedule_name = Some("ml".to_string());
+                    schedule_explicit = true;
                 }
             }
             "--parent-guidance-weights" => {
@@ -505,6 +580,7 @@ fn run() {
             // Deprecated alias: --fast is now --schedule fast.
             "--fast" => {
                 schedule_name = Some("fast".to_string());
+                schedule_explicit = true;
             }
             "--list-rules" => {
                 println!("{}", mrs_prephase::plan::describe_rules());
@@ -569,7 +645,7 @@ fn run() {
         );
         eprintln!("  An automated theorem prover for TPTP problems.");
         eprintln!(
-            "  Schedules: {} (default: casc)",
+            "  Schedules: {} (pre-phase routes by default; MRS_PREPHASE=0 uses casc)",
             mrs_search::strategy::named::ALL.join(", ")
         );
         process::exit(1);
@@ -1054,13 +1130,25 @@ fn run() {
         }
     }
 
-    // Rule-based schedule auto-detection (replaces the retired ML schedule
-    // classifier; see docs/research/ml.md). An explicit --schedule always
-    // wins. Works in any build.
+    let prephase_enabled = resolve_prephase_enabled(pre_phase, env::var("MRS_PREPHASE"));
+    let prephase_replaces_schedule =
+        prephase_enabled && !schedule_explicit && exact_strategy.is_none() && portfolio.is_none();
+
+    // Rule-based schedule auto-detection remains available when pre-phase is
+    // disabled or an exact/explicit experiment needs a division schedule.
+    // With default pre-phase routing, --auto-schedule is a fallback hint rather
+    // than an implicit explicit schedule that suppresses structural routing.
     if auto_schedule && schedule_name.is_none() {
         let assigned = mrs_search::strategy::auto_schedule_name(&all_clauses);
-        schedule_name = Some(assigned.to_string());
-        info!("% Auto schedule: chose portfolio '{}'", assigned);
+        if prephase_replaces_schedule {
+            info!(
+                "% Auto schedule: detected portfolio '{}'; active pre-phase routing is authoritative",
+                assigned
+            );
+        } else {
+            schedule_name = Some(assigned.to_string());
+            info!("% Auto schedule: chose portfolio '{}'", assigned);
+        }
     }
 
     let elapsed = start.elapsed();
@@ -1163,7 +1251,6 @@ fn run() {
         // explicitly. An explicit `--schedule` / `--strategy` / `--portfolio` is
         // a measurement instruction, and silently overriding it would make every
         // A/B of this feature unreadable.
-        let prephase_enabled = pre_phase || std::env::var("MRS_PREPHASE").is_ok_and(|v| v != "0");
         let mut decision: Option<mrs_search::prephase::Decision> = None;
         if prephase_enabled {
             let mut route = mrs_search::prephase::decide(
@@ -1207,7 +1294,7 @@ fn run() {
                 println!("{}", szs_status_line(SzsStatus::GaveUp, problem_name));
                 process::exit(0);
             }
-            if schedule_name.is_none() && exact_strategy.is_none() && portfolio.is_none() {
+            if prephase_replaces_schedule {
                 let mut configs = mrs_search::prephase::schedule_from_plan(
                     &route.plan,
                     search_budget,
