@@ -1321,6 +1321,23 @@ The producer tree was dirty at commit `cef44237029c7ffe436b640553627c882c000bca`
 This is a supplemental observation on 8-core hardware. The cross-host solve-set difference is
 unpaired and does not isolate its cause or establish a schedule effect. See the [full FNE report](reports/benchmarks/cert-30-fne-2026-11-23.md).
 
+### CASC-30 FNE active pre-phase routing pair (2026-12-09–10; supplemental)
+
+Two sequential campaigns on `mtsdev02` used `--systems mrs`, active
+`MRS_PREPHASE=1`, eight workers, and the official 240-second limit. The first
+dirty build (`16e7e12c`) returned **42 `Theorem`**, all strictly `VerifiedGood`.
+The second dirty build (`1aaa8e81`, including the FNE routing guard in
+`e867022`) returned **46 `Theorem`**, again **46/46 `VerifiedGood`**, with 0
+`VerifiedBad`, `Unknown`, proof omission, or process error.
+
+The 42 first-run solves were all reproduced. Four prior timeouts converted:
+`CSR060+2`, `CSR115+6`, `CSR115+31`, and `CSR115+98`. All four moved from the
+generic `forward-chaining` route to `fne-resolution`; the compact-CD route and
+its eight solved cases were unchanged. Both audits used the same corpus digest
+and checker binaries. This is one same-host sequential source/build comparison,
+not the required randomized two-pair replication, and the producer trees were
+dirty. See the [active pre-phase comparison](reports/benchmarks/fne-casc30-prephase-active-2026-12-10.md).
+
 ### CASC-30 EPU explicit-portfolio screen (2026-11-05, supplemental)
 
 The 100-row run

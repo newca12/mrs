@@ -32,6 +32,10 @@ the current commit and has been rerun under current controls.
   one same-host supplemental run with active `ueq-completion`, 149/400 strictly
   verified refutations, and 11 gains / 6 losses against the November 23 run;
   descriptive evidence only, not a paired routing estimate.
+- [CASC-30 FNE active pre-phase comparison](benchmarks/fne-casc30-prephase-active-2026-12-10.md):
+  two sequential same-host active-routing runs observed 42/100 to 46/100 after
+  preserving `casc_fne` ahead of generic chaining/hyper-resolution rules; all
+  46 second-run proofs verified, but this is one pair, not promotion evidence.
 
 | Area | Contents |
 |---|---|
