@@ -46,15 +46,58 @@ for setting in VERUS_THREADS VERUS_MUTATION_WORKERS; do
 done
 export VERUS_NUM_THREADS="$VERUS_THREADS"
 export VERUS_MUTATION_WORKERS
-printf 'available_physical_cores=%s verus_threads=%s mutation_workers=%s\n' \
-  "$DETECTED_THREADS" "$VERUS_THREADS" "$VERUS_MUTATION_WORKERS"
+AVAILABLE_MEMORY_MB="$(awk '/^MemAvailable:/ {printf "%d", $2 / 1024; exit}' /proc/meminfo 2>/dev/null || true)"
+MUTATION_WORKER_BUDGET_MB=1536
+if [[ ! "$AVAILABLE_MEMORY_MB" =~ ^[0-9]+$ ]]; then
+  AVAILABLE_MEMORY_MB=0
+fi
+RECOMMENDED_MUTATION_WORKERS=0
+if [[ "$AVAILABLE_MEMORY_MB" -gt 0 ]]; then
+  RECOMMENDED_MUTATION_WORKERS=$((AVAILABLE_MEMORY_MB / MUTATION_WORKER_BUDGET_MB))
+  if [[ "$RECOMMENDED_MUTATION_WORKERS" -lt 1 ]]; then
+    RECOMMENDED_MUTATION_WORKERS=1
+  elif [[ "$RECOMMENDED_MUTATION_WORKERS" -gt "$DETECTED_THREADS" ]]; then
+    RECOMMENDED_MUTATION_WORKERS="$DETECTED_THREADS"
+  fi
+fi
+printf 'available_physical_cores=%s verus_threads=%s mutation_workers=%s available_memory_mb=%s recommended_mutation_workers=%s\n' \
+  "$DETECTED_THREADS" "$VERUS_THREADS" "$VERUS_MUTATION_WORKERS" \
+  "$AVAILABLE_MEMORY_MB" "$RECOMMENDED_MUTATION_WORKERS"
+if [[ "$RECOMMENDED_MUTATION_WORKERS" -gt 0 && "$VERUS_MUTATION_WORKERS" -gt "$RECOMMENDED_MUTATION_WORKERS" ]]; then
+  printf 'warning: VERUS_MUTATION_WORKERS=%s exceeds the measured memory recommendation of %s; set it explicitly only with sufficient RAM\n' \
+    "$VERUS_MUTATION_WORKERS" "$RECOMMENDED_MUTATION_WORKERS" >&2
+fi
 
+VERIFY_PHASE=0
 run_check() {
+  VERIFY_PHASE=$((VERIFY_PHASE + 1))
+  local phase="$VERIFY_PHASE"
+  local started=0
+  if [[ "${MRS_VERUS_TIMING:-}" == 1 ]] && command -v date >/dev/null 2>&1; then
+    started="$(date +%s%3N)"
+  fi
+  local status
+  set +e
   if [[ -n "${VERUS_LOG:-}" ]]; then
     "$@" 2>&1 | tee -a "$VERUS_LOG"
+    status=${PIPESTATUS[0]}
   else
     "$@"
+    status=$?
   fi
+  set -e
+  if [[ "$started" -ne 0 ]]; then
+    local finished
+    finished="$(date +%s%3N)"
+    local timing
+    printf -v timing 'verify_phase_ms=%s phase=%s status=%s command=%q' \
+      "$((finished - started))" "$phase" "$status" "$1"
+    printf '%s\n' "$timing"
+    if [[ -n "${VERUS_LOG:-}" ]]; then
+      printf '%s\n' "$timing" >> "$VERUS_LOG"
+    fi
+  fi
+  return "$status"
 }
 
 requested_rust_toolchain() {

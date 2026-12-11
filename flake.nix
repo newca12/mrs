@@ -104,7 +104,10 @@
             curl
             unzip
             pkg-config
+            procps
             rustup
+            time
+            util-linux
           ];
 
           shellHook = ''

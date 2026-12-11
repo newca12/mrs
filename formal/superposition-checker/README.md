@@ -103,7 +103,34 @@ formal/superposition-checker/verify.sh
 The verification gate detects the available CPU count and uses it for Verus
 verification threads and concurrent single-threaded mutation checks by default.
 Override those counts with `VERUS_THREADS` and `VERUS_MUTATION_WORKERS` when
-needed.
+needed. The gate also prints a memory-based mutation-worker recommendation using
+the study's conservative 1536 MiB per worker bound and warns, without changing an
+explicit/default selection, when the selected count exceeds available host RAM.
+Cgroup limits can be lower than host `MemAvailable`, so constrained runners must
+still set `VERUS_MUTATION_WORKERS` deliberately.
+
+For the performance study, set `MRS_VERUS_TIMING=1` to emit phase and mutation
+wall times without changing pass/fail behavior. [`profile-command.sh`](profile-command.sh)
+records host/source identity, dirty-source hashes, command output, CPU time,
+per-command peak RSS, sampled aggregate session RSS and wall time for any complete
+experiment, for example:
+
+```sh
+formal/superposition-checker/profile-command.sh /tmp/opencode/verus-baseline -- \
+  env VERUS_THREADS=1 VERUS_MUTATION_WORKERS=1 \
+  formal/superposition-checker/verify.sh
+```
+
+For an isolated negative-control measurement, repeat `--mutation NAME` on
+`mrs-tools verus-mutation-check`; the option selects exact inventory names only.
+It reports a **profile** result and must never be used as a release gate, while
+omitting it continues to require all 76 verifier-negative and 57 runtime
+mutations.
+
+Keep the output directory outside the repository so the dirty-source identity
+remains stable. The full command remains the release gate; focused profile runs
+are development evidence, not substitutes for the complete mutation inventory.
+See [`PERFORMANCE_STUDY.md`](PERFORMANCE_STUDY.md) for the comparison protocol.
 
 **RHEL 8 note:** the 2026-11-13 local verification ran on RHEL 8.10 (glibc
 2.28), which cannot load the pinned Verus ELF requiring glibc 2.39. The local
