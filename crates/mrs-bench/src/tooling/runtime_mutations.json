@@ -12,7 +12,7 @@
     "expected_failure": null,
     "wire": false,
     "no_cheating": false,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30,
     "compile_failure_all": [
       "invariant not satisfied",
@@ -32,7 +32,7 @@
     "expected_failure": "unifier cumulative work regression failed",
     "wire": true,
     "no_cheating": false,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30,
     "compile_failure_any": [
       "is_ascii_digit",
@@ -52,9 +52,9 @@
     "expected_failure": "DAG cumulative work composition regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30,
-    "compile_smt_rlimit": 60
+    "compile_smt_rlimit": 240
   },
   {
     "name": "first_order_core_resets_work_after_dag_structure",
@@ -69,7 +69,7 @@
     "expected_failure": "DAG cumulative work composition regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -85,7 +85,7 @@
     "expected_failure": "DAG condensation shared work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30,
     "compile_smt_rlimit": 60
   },
@@ -106,7 +106,7 @@
     "expected_failure": "DAG congruence shared work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -122,7 +122,7 @@
     "expected_failure": "DAG demodulation shared work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -138,7 +138,7 @@
     "expected_failure": "DAG equality factoring shared work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30,
     "compile_smt_rlimit": 60
   },
@@ -155,7 +155,7 @@
     "expected_failure": "DAG equality resolution shared work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -175,7 +175,7 @@
     "expected_failure": "DAG exact resolution shared work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -195,7 +195,7 @@
     "expected_failure": "DAG excluded middle shared work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30,
     "compile_smt_rlimit": 60
   },
@@ -212,7 +212,7 @@
     "expected_failure": "DAG clause factoring shared work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -228,7 +228,7 @@
     "expected_failure": "DAG first-order resolution shared work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30,
     "compile_smt_rlimit": 60
   },
@@ -245,7 +245,7 @@
     "expected_failure": "DAG instantiation shared work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -265,7 +265,7 @@
     "expected_failure": "DAG nullary resolution shared work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30,
     "compile_smt_rlimit": 60
   },
@@ -282,7 +282,7 @@
     "expected_failure": "DAG reflexivity shared work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -298,7 +298,7 @@
     "expected_failure": "DAG subsumption resolution shared work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -314,7 +314,7 @@
     "expected_failure": "DAG superposition shared work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30,
     "compile_smt_rlimit": 60
   },
@@ -335,7 +335,7 @@
     "expected_failure": "DAG symmetry shared work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -355,7 +355,7 @@
     "expected_failure": "DAG tautology shared work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30,
     "compile_smt_rlimit": 60
   },
@@ -376,7 +376,7 @@
     "expected_failure": "DAG transitivity shared work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -392,7 +392,7 @@
     "expected_failure": "DAG weakening shared work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -408,7 +408,7 @@
     "expected_failure": "superposition preflight/replay shared work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30,
     "compile_smt_rlimit": 60
   },
@@ -425,7 +425,7 @@
     "expected_failure": "DAG cumulative work composition regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -441,7 +441,7 @@
     "expected_failure": "atom comparison cumulative work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -457,7 +457,7 @@
     "expected_failure": "clause deletion cumulative work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30,
     "compile_smt_rlimit": 60
   },
@@ -474,7 +474,7 @@
     "expected_failure": "clause freshening cumulative work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30,
     "compile_smt_rlimit": 60
   },
@@ -491,7 +491,7 @@
     "expected_failure": "congruence step work-meter regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -507,7 +507,7 @@
     "expected_failure": "equality factoring pivot work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30,
     "compile_smt_rlimit": 60
   },
@@ -524,7 +524,7 @@
     "expected_failure": "excluded middle work-meter regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30,
     "compile_smt_rlimit": 60
   },
@@ -541,7 +541,7 @@
     "expected_failure": "freshening cumulative work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -557,7 +557,7 @@
     "expected_failure": "clause freshening cumulative work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30,
     "compile_smt_rlimit": 60
   },
@@ -574,7 +574,7 @@
     "expected_failure": "input leaf comparison budget regression failed",
     "wire": false,
     "no_cheating": false,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30,
     "compile_smt_rlimit": 60
   },
@@ -591,7 +591,7 @@
     "expected_failure": "DAG superposition shared work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -607,7 +607,7 @@
     "expected_failure": "path sequence cumulative work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -623,7 +623,7 @@
     "expected_failure": "reflexivity work-meter regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -639,7 +639,7 @@
     "expected_failure": "replay output cumulative work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -655,7 +655,7 @@
     "expected_failure": "replay output cumulative work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -671,7 +671,7 @@
     "expected_failure": "replay substitution cumulative work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -687,7 +687,7 @@
     "expected_failure": "replay output cumulative work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -703,7 +703,7 @@
     "expected_failure": null,
     "wire": false,
     "no_cheating": false,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -719,7 +719,7 @@
     "expected_failure": "selected-term cumulative work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -735,7 +735,7 @@
     "expected_failure": "subsumption literal comparison work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -751,7 +751,7 @@
     "expected_failure": "symmetry step work-meter regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -771,7 +771,7 @@
     "expected_failure": "superposition parent-variable collision regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -787,7 +787,7 @@
     "expected_failure": "tautology work-meter regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -803,7 +803,7 @@
     "expected_failure": "transitivity step work-meter regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30,
     "compile_smt_rlimit": 60
   },
@@ -820,7 +820,7 @@
     "expected_failure": "transitivity fallback scan work-meter regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -836,7 +836,7 @@
     "expected_failure": "unifier cumulative work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -852,7 +852,7 @@
     "expected_failure": "DAG certification regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -868,7 +868,7 @@
     "expected_failure": null,
     "wire": false,
     "no_cheating": false,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30,
     "compile_failure_any": [
       "class.is_some() ==> cnf_identifier_start_matches"
@@ -887,7 +887,7 @@
     "expected_failure": null,
     "wire": false,
     "no_cheating": false,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30,
     "compile_failure_any": [
       "cnf_identifier_class_for_span"
@@ -906,7 +906,7 @@
     "expected_failure": null,
     "wire": false,
     "no_cheating": false,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30,
     "compile_failure_any": [
       "cnf_token_span_matches",
@@ -928,7 +928,7 @@
     "expected_failure": null,
     "wire": false,
     "no_cheating": false,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30,
     "compile_failure_any": [
       "cnf_token_span_matches",
@@ -950,7 +950,7 @@
     "expected_failure": "DAG literal permutation shared work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -966,7 +966,7 @@
     "expected_failure": "DAG alpha/permutation work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
   {
@@ -982,7 +982,7 @@
     "expected_failure": "indexed input work regression failed",
     "wire": false,
     "no_cheating": true,
-    "timeout_compile_s": 300,
+    "timeout_compile_s": 900,
     "timeout_run_s": 30,
     "compile_smt_rlimit": 60
   }

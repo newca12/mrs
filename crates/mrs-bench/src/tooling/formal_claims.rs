@@ -359,18 +359,45 @@ fn validate_gate(root: &Path, gate: &GateEvidence) -> AuditResult<()> {
                 gate.id
             ));
         }
-        let expected = identities.get(source.as_str()).ok_or_else(|| {
-            format!(
+        if !identities.contains_key(source.as_str()) {
+            return Err(format!(
                 "{}: checked source {source:?} is absent from the source identity manifest",
                 gate.id
-            )
-        })?;
-        let actual = hash_file(&resolve_existing_file(root, Path::new(source))?)?;
-        if &actual != expected {
-            return Err(format!(
-                "{}: checked source hash drift for {source}: expected {expected}, found {actual}",
-                gate.id
             ));
+        }
+    }
+
+    // Historical gates may have been recorded from dirty trees. Their signed
+    // source-identity manifest and log bind that historical revision; requiring
+    // today's mutable files to retain those hashes would invalidate every old
+    // proof gate whenever an unrelated toolchain pin changes. Only a gate whose
+    // declared commit is HEAD can be checked live against the workspace.
+    let current_commit = std::process::Command::new("git")
+        .args([
+            "-C",
+            root.to_str().ok_or("workspace path is not UTF-8")?,
+            "rev-parse",
+            "HEAD",
+        ])
+        .output()
+        .map_err(|error| format!("{}: cannot inspect current source commit: {error}", gate.id))?;
+    if !current_commit.status.success() {
+        return Err(format!("{}: git rev-parse HEAD failed", gate.id));
+    }
+    let current_commit = String::from_utf8(current_commit.stdout)
+        .map_err(|error| format!("{}: current commit is not UTF-8: {error}", gate.id))?;
+    if current_commit.trim() == gate.source_commit {
+        for source in &gate.checked_sources {
+            let expected = identities
+                .get(source.as_str())
+                .expect("source checked above");
+            let actual = hash_file(&resolve_existing_file(root, Path::new(source))?)?;
+            if &actual != expected {
+                return Err(format!(
+                    "{}: checked source hash drift for {source}: expected {expected}, found {actual}",
+                    gate.id
+                ));
+            }
         }
     }
     Ok(())

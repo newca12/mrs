@@ -204,19 +204,20 @@ forbidden-image freshness mutation; removing a redundant check alone is not a
 valid negative test. Separately, the compiled target-parent collision mutant
 must fail the collision-specific runtime assertion.
 
-The checked-in manifest pins Verus release `0.2026.11.22.1ce6a59` (tag
-`release/0.2026.11.22.1ce6a59`) and its Linux x86_64 asset, SHA-256, source
+The checked-in manifest pins Verus release `0.2026.12.06.d8ac11a` (tag
+`release/0.2026.12.06.d8ac11a`) and its Linux x86_64 asset, SHA-256, source
 commit, and Rust toolchain in [`verus-toolchain.json`](verus-toolchain.json). The
-pin requests Rust `1.100.0-x86_64-unknown-linux-gnu`, as declared by the
+pin requests Rust `1.100.1-x86_64-unknown-linux-gnu`, as declared by the
 release's
-[`rust-toolchain.toml`](https://github.com/verus-lang/verus/blob/release/0.2026.11.22.1ce6a59/rust-toolchain.toml).
+[`rust-toolchain.toml`](https://github.com/verus-lang/verus/blob/release/0.2026.12.06.d8ac11a/rust-toolchain.toml).
 CI uses this exact checked-in manifest for installation, verification, and the
 independent runtime builds. It does not discover releases or generate a
 per-workflow pin; updating Verus is an explicit manifest change. The installer
 downloads the pinned release asset and verifies its recorded checksum before
 extraction. The verification log records requested and effective toolchains.
 The first-order core, reproducible runtime builds, and compiled-runtime mutants
-use `--rlimit 30`; verifier-negative mutants keep Verus's default limit so they
+use `--rlimit 60` by default; the slow closure-composition runtime mutant uses
+`--rlimit 240`. Verifier-negative mutants keep Verus's default limit so they
 reject promptly. Mutation jobs use one solver thread each and share the
 `VERUS_MUTATION_WORKERS` Rayon pool. Verus uses its bundled Z3. The earlier
 2026-11-21 rolling-release verification is historical evidence for that pin,

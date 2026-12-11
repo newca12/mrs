@@ -4185,7 +4185,6 @@ spec fn domain_unique(sigma: Substitution) -> bool {
 }
 
 /// Executable mirror of the mathematical term syntax.
-#[derive(PartialEq, Eq)]
 pub enum ExecTerm {
     Var(u64),
     Const(u64),
@@ -4606,7 +4605,7 @@ pub struct FreshenResult {
     mapping: Vec<ExecBinding>,
 }
 
-spec fn view(term: ExecTerm) -> Term
+pub open spec fn view(term: ExecTerm) -> Term
     decreases term
 {
     match term {
@@ -6577,6 +6576,9 @@ fn executable_unifier_certificate_examples()
     assert(apply(view(cycle_left), view_subst(cyclic@))
         == apply(view(cycle_right), view_subst(cyclic@)));
     let cyclic_result = check_unifier(&cycle_left, &cycle_right, &cyclic, 1);
+    assert(cyclic.len() == 1);
+    assert(1usize / 1usize == 1usize);
+    assert(domain_unique(view_subst(cyclic@)));
     assert(cyclic_result);
 
     // Adversarial case: repeated variable on left with conflicting distinct constants on right.
@@ -9303,6 +9305,27 @@ fn same_term(left: &ExecTerm, right: &ExecTerm) -> (same: bool)
         _ => false,
     }
 }
+
+impl PartialEq for ExecTerm {
+    fn eq(&self, other: &Self) -> (same: bool)
+        ensures
+            same == (view(*self) == view(*other)),
+    {
+        same_term(self, other)
+    }
+}
+
+impl vstd::std_specs::cmp::PartialEqSpecImpl for ExecTerm {
+    closed spec fn obeys_eq_spec() -> bool {
+        true
+    }
+
+    closed spec fn eq_spec(&self, other: &ExecTerm) -> bool {
+        view(*self) == view(*other)
+    }
+}
+
+impl Eq for ExecTerm {}
 
 fn same_term_with_work(
     left: &ExecTerm,
@@ -21347,8 +21370,10 @@ proof fn lemma_cnf_trivia_after_append(
         == Some(cnf_trivia_next(comment_open, byte))
     decreases end - start
 {
+    reveal_with_fuel(cnf_trivia_after, 2);
     if start == end {
         assert(comment_open == initial_comment_open);
+        assert(bytes[start] == byte);
         assert(cnf_trivia_after(bytes, start, end + 1, initial_comment_open)
             == Some(cnf_trivia_next(initial_comment_open, byte)));
     } else {

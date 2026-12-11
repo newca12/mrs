@@ -17,8 +17,10 @@ pub use interpreted::{
 
 use num_bigint::BigInt;
 use num_integer::Integer;
-use num_rational::BigRational;
+use num_rational::Ratio;
 use num_traits::{One, Signed, Zero};
+
+pub type BigRational = Ratio<BigInt>;
 use std::cmp::Ordering;
 use std::fmt;
 

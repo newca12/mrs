@@ -438,10 +438,10 @@ regression rejects a nested source omitted from the verification list. It does n
 audit Rust modules outside this formal directory.
 
 The CI-installable Verus executable is pinned to the published release
-`0.2026.11.22.1ce6a59` (tag `release/0.2026.11.22.1ce6a59`), source commit
-`1ce6a59bd72713cf486a7660097fe5ac57519617`, with a verified Linux x86_64 asset
+`0.2026.12.06.d8ac11a` (tag `release/0.2026.12.06.d8ac11a`), source commit
+`d8ac11accc6e2977d3f2b528d81cca437b47f18f`, with a verified Linux x86_64 asset
 SHA-256 recorded in `verus-toolchain.json`. Its `rust-toolchain.toml` declares
-Rust `1.100.0-x86_64-unknown-linux-gnu`, matching the requested toolchain.
+Rust `1.100.1-x86_64-unknown-linux-gnu`, matching the requested toolchain.
 `verify.sh` records both requested and effective values. CI uses this checked-in
 manifest directly for installation, verification, and runtime builds; there is
 no rolling-release discovery or per-run manifest generation. The earlier
@@ -449,18 +449,23 @@ no rolling-release discovery or per-run manifest generation. The earlier
 at [`docs/results/verus-release-asset-404-20261121/`](../../docs/results/verus-release-asset-404-20261121/)
 as history for that previous pin. Updating the current pin requires a fresh full
 verification run and recorded evidence.
-The full local source/runtime/bridge/mutation gate for the current release
-passed on 2026-11-23 with module counts `5 / 668 / 5 / 5`, zero errors, all
-bridge tests passing, and all 69 verifier-negative plus 55 compiled-runtime
-mutations rejected. Its release metadata, verification log, and checked-source
-identities are archived at
+The full local source/runtime/bridge/mutation gate for the prior
+`0.2026.11.22.1ce6a59` release passed on 2026-11-23 with module counts
+`5 / 668 / 5 / 5`, zero errors, all bridge tests passing, and all 69
+verifier-negative plus 55 compiled-runtime mutations rejected. The current
+`0.2026.12.06.d8ac11a` pin passed `5 / 727 / 5 / 5`, plus 76 verifier-negative
+and 57 compiled-runtime mutations on 2026-12-10/11. The slow closure-composition
+mutant required a split rerun at SMT rlimit 240. Current evidence is archived in
+[`docs/results/verus-release-20261210/`](../../docs/results/verus-release-20261210/).
+The previous release metadata, verification log, and checked-source identities are archived at
 [`docs/results/verus-release-20261123/`](../../docs/results/verus-release-20261123/).
 This does not constitute a full independent-runner verification.
 The first-order core and reproducible runtime builds use the explicit Verus SMT
-`--rlimit 30`; the default limit of 10 reproducibly exhausted resources in the
-structural-preflight loop. Compiled-runtime mutations use `--rlimit 30` by default.
-Seventeen targeted compiled-runtime mutations have per-case `--rlimit 60`
-overrides. The mutation inventory and
+`--rlimit 60`; the newer Verus release requires the higher bound for the CNF
+lowering loop, while the default limit of 10 reproducibly exhausted resources in
+the structural-preflight loop. Compiled-runtime mutations use `--rlimit 60` by default.
+Sixteen targeted compiled-runtime mutations have per-case `--rlimit 60`
+overrides, and the slow closure-composition mutant has `--rlimit 240`. The mutation inventory and
 [indexed-input audit](../../docs/reports/audits/f2-indexed-input-2026-11-24.md)
 record them separately from the unmodified checker limit.
 The gate records each exception. `verify.sh`
