@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated": "2026-11-24",
+  "updated": "2026-12-11",
   "support_manifest": {
     "path": "formal/superposition-checker/supported-rules.json",
     "sha256": "28f2d8a39c403db7f57b571fa0ae5ad4f4e5f9fb02b5d339f3a03748e0b63a40"
@@ -655,6 +655,58 @@
           "Checker SMT limit 30; seventeen runtime mutants use the case-specific compile limit 60"
         ],
         "qualification": "The complete pinned local run binds the multi-clause document-level lowering and axiom-document binding to the checked source. Runtime build reproduction is same-host only. No production wire command, include-closure proof, or end-to-end status guarantee is established."
+      },
+      {
+        "id": "pinned-verus-release-2026-12-10",
+        "kind": "pinned_verus_gate",
+        "result": "passed",
+        "source_commit": "c4d2cb66df8dda3a40e6d714f23a246aba680d93",
+        "log": {
+          "path": "docs/results/verus-release-20261210/verus-verification.log",
+          "sha256": "d16739ad1cca8ecdccb4b954b32fe06814a81bdc453418786a688365ed0eec0b"
+        },
+        "source_identity_manifest": {
+          "path": "docs/results/verus-release-20261210/source-identities.sha256",
+          "sha256": "616a17dd4ebde717174cfe0dfac544a312787483c0f477b1feebcd46c2824d64"
+        },
+        "checked_sources": [
+          "Cargo.lock",
+          "Cargo.toml",
+          "crates/mrs-bench/Cargo.toml",
+          "crates/mrs-bench/src/bin/mrs_tools.rs",
+          "crates/mrs-bench/src/tooling.rs",
+          "crates/mrs-bench/src/tooling/formal.rs",
+          "crates/mrs-proof-kernel/Cargo.toml",
+          "crates/mrs-proover/Cargo.toml",
+          "crates/mrs-proover/tests/verus_bridge.rs",
+          "formal/superposition-checker/build-runtime.sh",
+          "formal/superposition-checker/first_order_core.rs",
+          "formal/superposition-checker/install-verus.sh",
+          "formal/superposition-checker/superposition_checker.rs",
+          "formal/superposition-checker/target_rigidity.rs",
+          "formal/superposition-checker/tools.sh",
+          "formal/superposition-checker/variable_superposition.rs",
+          "formal/superposition-checker/verus-toolchain.json",
+          "formal/superposition-checker/verify.sh"
+        ],
+        "required_log_markers": [
+          "verification_source_commit=c4d2cb66df8dda3a40e6d714f23a246aba680d93",
+          "verus_version=0.2026.12.06.d8ac11a",
+          "verus_binary_sha256=e3ae645e2621ca57ad29425dbd440fde8ea6e9616b051daf8d08951849530cb8",
+          "effective_rust_toolchain=1.100.1-x86_64-unknown-linux-gnu",
+          "first_order_core_smt_rlimit=60",
+          "verification results:: 727 verified, 0 errors",
+          "reproducible verified runtime and DAG regressions passed",
+          "runtime mutation rejected: first_order_core_resets_work_after_dag_closure (rlimit=240, expected runtime panic observed)",
+          "mutation gate passed: verifier_negative=76 compiled_runtime=57"
+        ],
+        "resources": [
+          "Detected physical cores: 2; default Verus/mutation workers: 2",
+          "First-order core SMT rlimit: 60",
+          "Slow closure-composition runtime mutant SMT rlimit: 240; compile ceiling: 900 seconds",
+          "The bulk mutation inventory was observed before the physical-core default fix; the slow mutant was rerun alone"
+        ],
+        "qualification": "Full pinned-gate evidence for Verus 0.2026.12.06.d8ac11a under Rust 1.100.1: 727 first-order-core items, all four module checks, reproducible runtime/DAG regressions, and 76 verifier-negative plus 57 compiled-runtime mutations passed. The worktree was dirty at parent commit c4d2cb66df8dda3a40e6d714f23a246aba680d93. The closure-composition runtime mutant required rlimit 240 and was verified in a split rerun after the bulk mutation inventory hit its former 300-second compile ceiling."
       }
     ],
     "corpora": [

@@ -1,8 +1,8 @@
 {
-  "verus": "0.2026.11.22.1ce6a59",
-  "release_tag": "release/0.2026.11.22.1ce6a59",
-  "release_commit": "1ce6a59bd72713cf486a7660097fe5ac57519617",
-  "rust_toolchain": "1.100.0-x86_64-unknown-linux-gnu",
-  "linux_x86_64_asset": "verus-0.2026.11.22.1ce6a59-x86-linux.zip",
-  "linux_x86_64_sha256": "c955d5958877f4f907cce80aa996d4239a481984829d82e325938c7bf242b0db"
+  "verus": "0.2026.12.06.d8ac11a",
+  "release_tag": "release/0.2026.12.06.d8ac11a",
+  "release_commit": "d8ac11accc6e2977d3f2b528d81cca437b47f18f",
+  "rust_toolchain": "1.100.1-x86_64-unknown-linux-gnu",
+  "linux_x86_64_asset": "verus-0.2026.12.06.d8ac11a-x86-linux.zip",
+  "linux_x86_64_sha256": "48b15010f46aa5a8f9bf3452dd8729643db2b99bd536dc74367310e15a156d0e"
 }

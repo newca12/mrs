@@ -14,7 +14,7 @@ use sha2::{Digest, Sha256};
 use wait_timeout::ChildExt;
 
 type ToolResult<T> = Result<T, Box<dyn Error>>;
-const CORE_SMT_RLIMIT: &str = "30";
+const CORE_SMT_RLIMIT: &str = "60";
 const MAX_RUNTIME_MUTATION_SMT_RLIMIT: u32 = 1000;
 const VERIFIER_MUTATIONS: &str = include_str!("verifier_mutations.json");
 const RUNTIME_MUTATIONS: &str = include_str!("runtime_mutations.json");
@@ -37,9 +37,7 @@ const UNVERIFIED_RUNTIME_BOUNDARY: [&str; 6] = [
 ];
 
 fn available_thread_count() -> usize {
-    std::thread::available_parallelism()
-        .map(std::num::NonZeroUsize::get)
-        .unwrap_or(1)
+    num_cpus::get_physical().max(1)
 }
 
 #[derive(Args, Debug)]
@@ -539,7 +537,7 @@ struct RuntimeMutation {
 }
 
 fn runtime_mutation_smt_rlimit(case: &RuntimeMutation) -> ToolResult<String> {
-    let rlimit = case.compile_smt_rlimit.unwrap_or(30);
+    let rlimit = case.compile_smt_rlimit.unwrap_or(60);
     if !(1..=MAX_RUNTIME_MUTATION_SMT_RLIMIT).contains(&rlimit) {
         return Err(format!(
             "{} compile_smt_rlimit must be in 1..={MAX_RUNTIME_MUTATION_SMT_RLIMIT}",
@@ -1116,22 +1114,22 @@ mod tests {
     #[test]
     fn verus_runtime_evidence_matches_the_pinned_verifier_and_toolchain() {
         let pin = VerusToolchainPin {
-            verus: "0.2026.11.22.1ce6a59".into(),
-            rust_toolchain: "1.100.0-x86_64-unknown-linux-gnu".into(),
+            verus: "0.2026.12.06.d8ac11a".into(),
+            rust_toolchain: "1.100.1-x86_64-unknown-linux-gnu".into(),
         };
-        let output = "Verus\n  Version: 0.2026.11.22.1ce6a59\n  Profile: release\n  Toolchain: 1.100.0-x86_64-unknown-linux-gnu (overridden by environment variable RUSTUP_TOOLCHAIN)\n";
+        let output = "Verus\n  Version: 0.2026.12.06.d8ac11a\n  Profile: release\n  Toolchain: 1.100.1-x86_64-unknown-linux-gnu (overridden by environment variable RUSTUP_TOOLCHAIN)\n";
         let identity = validate_verus_identity(output, &pin).unwrap();
         assert_eq!(identity.version, pin.verus);
         assert_eq!(identity.rust_toolchain, pin.rust_toolchain);
 
-        let wrong_version = output.replace("0.2026.11.22.1ce6a59", "0.2026.11.19.other");
+        let wrong_version = output.replace("0.2026.12.06.d8ac11a", "0.2026.12.05.other");
         assert!(
             validate_verus_identity(&wrong_version, &pin)
                 .unwrap_err()
                 .to_string()
                 .contains("Verus version mismatch")
         );
-        let wrong_toolchain = output.replace("1.100.0-x86_64", "1.99.1-x86_64");
+        let wrong_toolchain = output.replace("1.100.1-x86_64", "1.100.0-x86_64");
         assert!(
             validate_verus_identity(&wrong_toolchain, &pin)
                 .unwrap_err()

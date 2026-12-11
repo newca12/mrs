@@ -2,7 +2,7 @@
 
 <!-- Generated from formal-claims.json by `mrs-tools audit-formal-claims --write-summary`. Do not edit by hand. -->
 
-Ledger updated: `2026-11-24`.
+Ledger updated: `2026-12-11`.
 
 This is a current evidence index, not a proof artifact or self-authenticating attestation. The checker verifies the pinned files, declarations, manifest assertions, gate-log markers, and corpus digests. Only `proved + integrated` and `proved standalone` statuses carry formal proof evidence; runtime checks and finite corpora do not establish universal soundness.
 
@@ -477,6 +477,16 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Checked source paths:** 9
 - **Gate configuration:** CPU affinity: taskset -c 0,2,4,6; Verus threads, mutation workers and Cargo jobs: 4 each; Checker SMT limit 30; seventeen runtime mutants use the case-specific compile limit 60
 - **Qualification:** The complete pinned local run binds the multi-clause document-level lowering and axiom-document binding to the checked source. Runtime build reproduction is same-host only. No production wire command, include-closure proof, or end-to-end status guarantee is established.
+
+### pinned-verus-release-2026-12-10
+
+- **Result:** passed (pinned_verus_gate)
+- **Source commit:** `c4d2cb66df8dda3a40e6d714f23a246aba680d93` (the exact checked files are separately identity-bound)
+- **Log:** [`docs/results/verus-release-20261210/verus-verification.log`](../../docs/results/verus-release-20261210/verus-verification.log) — SHA-256 `d16739ad1cca8ecdccb4b954b32fe06814a81bdc453418786a688365ed0eec0b`
+- **Source identity file:** [`docs/results/verus-release-20261210/source-identities.sha256`](../../docs/results/verus-release-20261210/source-identities.sha256) — SHA-256 `616a17dd4ebde717174cfe0dfac544a312787483c0f477b1feebcd46c2824d64`
+- **Checked source paths:** 18
+- **Gate configuration:** Detected physical cores: 2; default Verus/mutation workers: 2; First-order core SMT rlimit: 60; Slow closure-composition runtime mutant SMT rlimit: 240; compile ceiling: 900 seconds; The bulk mutation inventory was observed before the physical-core default fix; the slow mutant was rerun alone
+- **Qualification:** Full pinned-gate evidence for Verus 0.2026.12.06.d8ac11a under Rust 1.100.1: 727 first-order-core items, all four module checks, reproducible runtime/DAG regressions, and 76 verifier-negative plus 57 compiled-runtime mutations passed. The worktree was dirty at parent commit c4d2cb66df8dda3a40e6d714f23a246aba680d93. The closure-composition runtime mutant required rlimit 240 and was verified in a split rerun after the bulk mutation inventory hit its former 300-second compile ceiling.
 
 ## Exact corpus identities
 

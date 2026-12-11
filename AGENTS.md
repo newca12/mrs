@@ -21,7 +21,7 @@ its child modules (for example, `src/tooling.rs` with
 ## 1. NixOS WSL Development Environment (SOTA)
 The host environment is **NixOS running inside Windows Subsystem for Linux (WSL)**.
 - Traditional FHS assumptions do NOT apply. Files and libraries are versioned under `/nix/store/` instead of `/lib` or `/usr/include`.
-- This project uses **Nix Flakes** (`flake.nix`) and **direnv** (`.envrc`) to declare its development dependencies (including Rust compiler stable 1.100.0, cargo, clippy, rustfmt, rust-analyzer, pkg-config, git, cargo-nextest, `ripgrep`, `fd`, and `jaq`).
+- This project uses **Nix Flakes** (`flake.nix`) and **direnv** (`.envrc`) to declare its development dependencies (including Rust compiler stable 1.100.1, cargo, clippy, rustfmt, rust-analyzer, pkg-config, git, cargo-nextest, `ripgrep`, `fd`, and `jaq`).
 
 ### Tooling Preferences
 - Prefer the harness's dedicated file tools (`glob`, `grep`, `read`, and `patch`) for repository search, inspection, and edits when they fit the task.
@@ -107,7 +107,7 @@ reproducible Verus version/toolchain and asset checksum. CI uses that same
 checked-in pin for verification and runtime-build jobs; it does not resolve a
 release dynamically or generate a per-run manifest.
 
-Use the isolated Verus Nix shell (separate from the workspace Rust 1.100.0
+Use the isolated Verus Nix shell (separate from the workspace Rust 1.100.1
 toolchain):
 
 ```bash
@@ -117,8 +117,8 @@ nix develop .#verus -c formal/superposition-checker/verify.sh
 
 `VERUS=/path/to/verus formal/superposition-checker/verify.sh` can select an
 already installed binary. The `verus` shell uses a separate `RUSTUP_HOME` and
-`CARGO_HOME` by default, so installing Verus's required Rust 1.100.0 toolchain
-does not alter the workspace Rust 1.100.0 toolchain. The verifier release and its
+`CARGO_HOME` by default, so installing Verus's required Rust 1.100.1 toolchain
+does not alter the workspace Rust 1.100.1 toolchain. The verifier release and its
 required Rust toolchain are pinned separately. Changes to the formal
 specification, executable checker, toolchain pins, or archived fixtures must
 keep this verification gate passing.
