@@ -127,6 +127,7 @@ use mrs_core::clause::{Clause, ClauseIdGen};
 use mrs_core::display::DisplayWithSymbols;
 use mrs_proof::tstp::format_tstp;
 
+use crate::combinator_reduction::try_refutation as try_combinator_reduction_refutation;
 use crate::condensed_detachment::{
     LemmaHandoff, try_refutation_with_lemma_handoff as try_condensed_detachment_refutation,
 };
@@ -1194,6 +1195,75 @@ pub fn run_schedule_with_candidate_receiver(
                     },
                 );
             }
+        }
+    }
+
+    // Bounded applicative reduction for combinator-shaped unit-equality
+    // fragments. This is diagnostic and opt-in: duplicating reduction rules
+    // such as W are deliberately oriented as written because KBO/LPO may make
+    // both directions incomparable. Every derived step remains an ordinary,
+    // replayable equality proof node.
+    let combinator_enabled = std::env::var("MRS_COMBINATOR_REDUCTION")
+        .ok()
+        .is_some_and(|value| value != "0");
+    if combinator_enabled && candidate_receiver.is_none() {
+        let budget = Duration::from_millis(condensed_detachment_env_bound(
+            "MRS_COMBINATOR_BUDGET_MS",
+            crate::combinator_reduction::DEFAULT_BUDGET_MS,
+        ))
+        .min(
+            remaining_schedule_budget(schedule_total_budget, schedule_start.elapsed())
+                .unwrap_or_default(),
+        );
+        let limits = crate::combinator_reduction::Limits {
+            max_steps: condensed_detachment_env_bound(
+                "MRS_COMBINATOR_MAX_STEPS",
+                crate::combinator_reduction::DEFAULT_MAX_STEPS as u64,
+            ) as usize,
+            max_term_size: condensed_detachment_env_bound(
+                "MRS_COMBINATOR_MAX_TERM_SIZE",
+                crate::combinator_reduction::DEFAULT_MAX_TERM_SIZE as u64,
+            ) as usize,
+        };
+        let mut telemetry = crate::combinator_reduction::Telemetry::default();
+        let mut combinator_id_gen = id_gen.clone();
+        let result = try_combinator_reduction_refutation(
+            &clauses_owned,
+            provenance,
+            &mut combinator_id_gen,
+            symbols,
+            budget,
+            limits,
+            &mut telemetry,
+        );
+        eprintln!(
+            "% SZS detail combinator_reduction=ran shape={} stop={} rules={} goals={} rewrites={} elapsed_ms={} budget_ms={}",
+            if telemetry.shape_matched {
+                "matched"
+            } else {
+                "unmatched"
+            },
+            telemetry.stop_reason.as_str(),
+            telemetry.rules,
+            telemetry.candidate_goals,
+            telemetry.rewrites,
+            telemetry.elapsed_ms,
+            budget.as_millis(),
+        );
+        if let Some(result) = result {
+            let report = crate::ScheduleReport {
+                workers: workers.unwrap_or_else(|| num_cpus::get_physical().max(1)),
+                elapsed_ms: schedule_start.elapsed().as_millis() as u64,
+                strategies: vec![crate::StrategyReport {
+                    strategy_idx: 0,
+                    strategy_id: 0,
+                    result: result.clone(),
+                    stats: crate::SearchStats::default(),
+                    elapsed_ms: schedule_start.elapsed().as_millis() as u64,
+                }],
+                ..crate::ScheduleReport::default()
+            };
+            return (result, report);
         }
     }
 
