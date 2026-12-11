@@ -24,6 +24,11 @@ the current commit and has been rerun under current controls.
   historical CASC recurrence (28 editions), TPTP v10.0.0 difficulty filtering,
   candidate ranking schema, and read-only Codex SQL queries to generate
   disposable UEQ, FEQ, and FNE campaign lists.
+- [TPTP v10.0.0 rating-0.0 Codex follow-up](benchmarks/codex-tptp-v10-rating0-followup-2026-12-11.md):
+  a 2,641-problem classical first-order rerun at `0dc4c46`, with 1,951 raw
+  solves, 1,944 strict `VerifiedGood`, zero `VerifiedBad`, and 88 gains / 39
+  losses versus the retained 0.2.3 rows; one unpaired cross-configuration
+  observation, not a causal code comparison.
 - [LCL-202 condensed detachment campaign](benchmarks/lcl-202-condensed-detachment-2026-11-27.md):
   weight-guided given-clause search, generalized shape recognition, and fast
   subsumption on 202 logic-calculus problems; one dirty-tree run observed two
