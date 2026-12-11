@@ -4,7 +4,7 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use clap::Args;
 use rayon::prelude::*;
@@ -60,6 +60,9 @@ pub struct RuntimeCheckArgs {
 pub struct MutationCheckArgs {
     verus: PathBuf,
     source: PathBuf,
+    /// Development-only exact mutation selection; omit for the complete release inventory.
+    #[arg(long = "mutation", value_name = "NAME")]
+    mutation: Vec<String>,
 }
 
 #[derive(Args, Debug)]
@@ -95,6 +98,7 @@ struct ProcessOutput {
     status: ExitStatus,
     stdout: Vec<u8>,
     stderr: Vec<u8>,
+    elapsed: Duration,
 }
 
 fn workspace_root() -> PathBuf {
@@ -129,6 +133,7 @@ fn run_capture(
     } else {
         Stdio::null()
     });
+    let started = Instant::now();
     let mut child = command.spawn()?;
     if let Some(input) = input {
         let write = child
@@ -156,7 +161,14 @@ fn run_capture(
         status,
         stdout: fs::read(stdout_file.path())?,
         stderr: fs::read(stderr_file.path())?,
+        elapsed: started.elapsed(),
     })
+}
+
+fn report_timing(label: &str, elapsed: Duration) {
+    if std::env::var("MRS_VERUS_TIMING").as_deref() == Ok("1") {
+        println!("verus_timing_ms={} case={label}", elapsed.as_millis());
+    }
 }
 
 fn output_text(output: &ProcessOutput) -> String {
@@ -314,6 +326,10 @@ pub fn runtime_check(args: RuntimeCheckArgs) -> ToolResult<()> {
             None,
             Duration::from_secs(300),
         )?;
+        report_timing(
+            &format!("runtime_compile_pass_{}", pass + 1),
+            output.elapsed,
+        );
         if !output.status.success() {
             return Err(format!(
                 "Verus runtime compilation failed:\n{}",
@@ -336,6 +352,7 @@ pub fn runtime_check(args: RuntimeCheckArgs) -> ToolResult<()> {
         manifest: args.manifest,
     })?;
     let runtime = run_capture(&mut Command::new(&binary), None, Duration::from_secs(30))?;
+    report_timing("runtime_dag_regression", runtime.elapsed);
     if !runtime.status.success() {
         return Err(format!(
             "verified runtime regression failed:\n{}",
@@ -625,6 +642,22 @@ fn run_runtime_mutation(
     case: &RuntimeMutation,
     compile_timeout_override: Option<Duration>,
 ) -> ToolResult<()> {
+    let started = Instant::now();
+    let result = run_runtime_mutation_inner(verus, original, temp, case, compile_timeout_override);
+    report_timing(
+        &format!("runtime_mutation: {}", case.name),
+        started.elapsed(),
+    );
+    result
+}
+
+fn run_runtime_mutation_inner(
+    verus: &Path,
+    original: &str,
+    temp: &Path,
+    case: &RuntimeMutation,
+    compile_timeout_override: Option<Duration>,
+) -> ToolResult<()> {
     let compile_timeout =
         compile_timeout_override.unwrap_or(Duration::from_secs(case.timeout_compile_s));
     let smt_rlimit = runtime_mutation_smt_rlimit(case)?;
@@ -757,7 +790,46 @@ pub fn mutation_check(args: MutationCheckArgs) -> ToolResult<()> {
         )
         .into());
     }
-    for case in &runtime_mutations {
+    let mut selected_verifier = Vec::new();
+    let mut selected_runtime = Vec::new();
+    if args.mutation.is_empty() {
+        selected_verifier.extend(verifier_mutations.iter());
+        selected_runtime.extend(runtime_mutations.iter());
+    } else {
+        let requested: std::collections::HashSet<_> = args.mutation.iter().collect();
+        if requested.len() != args.mutation.len() {
+            return Err("duplicate mutation selection".into());
+        }
+        let mut known = std::collections::HashSet::new();
+        for case in &verifier_mutations {
+            if args.mutation.contains(&case.name) {
+                if !known.insert(case.name.clone()) {
+                    return Err(format!("duplicate mutation selection: {}", case.name).into());
+                }
+                selected_verifier.push(case);
+            }
+        }
+        for case in &runtime_mutations {
+            if args.mutation.contains(&case.name) {
+                if !known.insert(case.name.clone()) {
+                    return Err(format!("duplicate mutation selection: {}", case.name).into());
+                }
+                selected_runtime.push(case);
+            }
+        }
+        for requested in &args.mutation {
+            if !known.contains(requested) {
+                return Err(format!("unknown mutation selection: {requested}").into());
+            }
+        }
+        println!(
+            "mutation_profile_selection requested={} verifier_negative={} compiled_runtime={}",
+            args.mutation.len(),
+            selected_verifier.len(),
+            selected_runtime.len()
+        );
+    }
+    for case in &selected_runtime {
         let rlimit = runtime_mutation_smt_rlimit(case)?;
         if case.compile_smt_rlimit.is_some() {
             println!("runtime_mutation_smt_rlimit={} case={}", rlimit, case.name);
@@ -802,7 +874,7 @@ pub fn mutation_check(args: MutationCheckArgs) -> ToolResult<()> {
         .num_threads(workers)
         .build()?;
     let results = pool.install(|| {
-        verifier_mutations
+        selected_verifier
             .par_iter()
             .enumerate()
             .map(|(index, mutation)| {
@@ -838,6 +910,10 @@ pub fn mutation_check(args: MutationCheckArgs) -> ToolResult<()> {
                     Duration::from_secs(300),
                 )
                 .map_err(|error| error.to_string())?;
+                report_timing(
+                    &format!("verifier_mutation: {}", mutation.name),
+                    output.elapsed,
+                );
                 if output.status.success() {
                     return Err(format!("Verus accepted mutation: {}", mutation.name));
                 }
@@ -851,8 +927,9 @@ pub fn mutation_check(args: MutationCheckArgs) -> ToolResult<()> {
             result.map_err(|error| -> Box<dyn Error> { error.into() })?
         );
     }
+    let selected_runtime_count = selected_runtime.len();
     let runtime_results = pool.install(|| {
-        runtime_mutations
+        selected_runtime
             .par_iter()
             .map(|case| {
                 run_runtime_mutation(&verus, &source, temp.path(), case, compile_timeout_override)
@@ -863,7 +940,15 @@ pub fn mutation_check(args: MutationCheckArgs) -> ToolResult<()> {
     for result in runtime_results {
         result.map_err(|error| -> Box<dyn Error> { error.into() })?;
     }
-    println!("mutation gate passed: verifier_negative=76 compiled_runtime=57");
+    if args.mutation.is_empty() {
+        println!("mutation gate passed: verifier_negative=76 compiled_runtime=57");
+    } else {
+        println!(
+            "mutation profile passed: verifier_negative={} compiled_runtime={}",
+            selected_verifier.len(),
+            selected_runtime_count
+        );
+    }
     Ok(())
 }
 

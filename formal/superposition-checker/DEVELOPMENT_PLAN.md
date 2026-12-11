@@ -206,6 +206,29 @@ that no interchange or caller exists are superseded by this update.
   Verus-release builds; the manifest's `cross_host_artifact_reproducibility_checked`
   remains false until the new CI comparison has passed.
 
+### 2026-12-11 duplicate-ID trigger A/B checkpoint
+
+- **REJECTED:** the proof-only trigger
+  `#![trigger dag.nodes[j].id]` on the inner duplicate-ID invariant reduced the
+  focused `check_dag_structure_with_work` root from 44.0–44.8 s to 26.7–27.6 s
+  on the pinned NixOS verifier, and made that focused root pass at Verus's
+  default rlimit after the unchanged root exhausted it. Explicit triggers on
+  the final pairwise uniqueness quantifier added no benefit.
+- **Gate regression:** the strict 727-item file still passed at rlimit 60, but
+  the trigger was about 6% slower over two whole-file runs. More decisively, the
+  `first_order_core_resets_work_at_dag_first_order_resolution` runtime mutant
+  compiled twice at rlimit 60 without the trigger (62.8/73.2 s), then exhausted
+  the outer duplicate-ID loop twice with the trigger (129.7/129.8 s; 726/727
+  verified).
+- **Methodology:** `--verify-root --verify-function` is only an advisory screen
+  for this quantified proof; its 39% focused improvement was a false positive
+  for the whole-file mutation context. The exact affected mutation at rlimit 60
+  is required before accepting a proof-structure performance change. The
+  trigger was reverted. Future work should prefer carrying prefix uniqueness in
+  the outer invariant or extracting the freshness loop, not raising the SMT
+  limit. Full commands, results and scope are recorded in
+  `docs/reports/audits/verus-duplicate-id-trigger-ab-2026-12-11.md`.
+
 ### 2026-11-13 RHEL 8 Verus compatibility note
 
 - **DONE (local M0 verification environment):** this session ran on RHEL 8.10

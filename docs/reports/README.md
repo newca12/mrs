@@ -17,6 +17,11 @@ the current commit and has been rerun under current controls.
   failed CI installer root cause, pinned published binary correction and URL
   path-encoding fix; the new pin's full verification/runtime/bridge/mutation
   gate passed and its evidence is archived.
+- [Verus duplicate-ID trigger A/B](audits/verus-duplicate-id-trigger-ab-2026-12-11.md):
+  a proof-only trigger sped the focused verification root by 39% but made the
+  first-order-resolution work-reset mutant exhaust rlimit 60; the trigger was
+  rejected and focused-only verification is recorded as an unreliable proxy for
+  whole-file mutation compilation.
 - [Term traversal and index cleanup](benchmarks/term-transforms-2026-11-21.md):
   lazy-copy transformations, exact-order retrieval tests and identity-bound
   fixed-work diagnostics; instruction reduction with mixed wall-clock results.
