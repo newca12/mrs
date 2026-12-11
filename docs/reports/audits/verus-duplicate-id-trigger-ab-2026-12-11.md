@@ -119,15 +119,31 @@ the unchanged mutant passed 2/2 at rlimit 60. That result is local evidence,
 not a claim that the RHEL observations were incorrect or that every host has
 the same solver trajectory.
 
-## Follow-up boundary
+## Structural follow-up
 
-Further duplicate-ID work should continue as a proof-structure investigation,
-not by adding the trigger or raising the release SMT limit. Candidate work may
-include carrying prefix uniqueness in the outer loop invariant or extracting
-the inner freshness loop behind a narrow lemma/contract. Validation must start
-with strict whole-file verification and the affected runtime mutation at rlimit
-60; focused verification is advisory only.
+The rejected trigger showed that the robust fix should preserve and reuse the
+proof fact rather than add solver guidance. A later proof-only change carried
+pairwise node-ID uniqueness for the already-checked prefix in the outer loop
+invariant:
 
-The implementation was evaluated in a detached worktree and reverted. No
-production proof, solver limit, isolation policy, or mutation inventory changed
-as a result of this experiment.
+```verus
+forall|left: int, right: int| 0 <= left < right < i as int
+    ==> dag.nodes[left].id != dag.nodes[right].id
+```
+
+No executable code, work charge, solver limit, scheduler, or mutation manifest
+changed. With that invariant:
+
+- focused `check_dag_structure_with_work` at default rlimit passed in 29.885 s;
+- the strict 727-item file passed at rlimit 60 in 85.801 s;
+- the exact `first_order_core_resets_work_at_dag_first_order_resolution`
+  mutation completed compilation and reached the expected runtime rejection at
+  rlimit 60 in three consecutive runs: 98.750 / 94.142 / 96.983 s process wall.
+
+This meets the local promotion criterion that the affected mutation pass at the
+release limit without a trigger, limit increase, or isolation. It still requires
+the Ubuntu CI gate to provide cross-host release evidence.
+
+The trigger implementation was evaluated in a detached worktree and reverted.
+The invariant-only structural fix remains as the candidate production proof
+change; no solver limit, isolation policy, or mutation inventory changed.

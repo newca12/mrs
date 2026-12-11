@@ -220,13 +220,18 @@ that no interchange or caller exists are superseded by this update.
   compiled twice at rlimit 60 without the trigger (62.8/73.2 s), then exhausted
   the outer duplicate-ID loop twice with the trigger (129.7/129.8 s; 726/727
   verified).
+- **Structural fix:** after rejecting the trigger, carrying pairwise node-ID
+  uniqueness for the checked prefix in the outer loop invariant made the strict
+  727-item source pass at rlimit 60 and the exact first-order-resolution work-reset
+  mutant compile and reject at runtime in three consecutive runs (94.1–98.8 s),
+  without changing executable code, work charges, limits, scheduling or the
+  mutation manifest.
 - **Methodology:** `--verify-root --verify-function` is only an advisory screen
   for this quantified proof; its 39% focused improvement was a false positive
   for the whole-file mutation context. The exact affected mutation at rlimit 60
   is required before accepting a proof-structure performance change. The
-  trigger was reverted. Future work should prefer carrying prefix uniqueness in
-  the outer invariant or extracting the freshness loop, not raising the SMT
-  limit. Full commands, results and scope are recorded in
+  trigger was reverted. Ubuntu CI remains the cross-host release confirmation.
+  Full commands, results and scope are recorded in
   `docs/reports/audits/verus-duplicate-id-trigger-ab-2026-12-11.md`.
 
 ### 2026-11-13 RHEL 8 Verus compatibility note
