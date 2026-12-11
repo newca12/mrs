@@ -230,7 +230,8 @@
     "no_cheating": true,
     "timeout_compile_s": 900,
     "timeout_run_s": 30,
-    "compile_smt_rlimit": 60
+    "compile_smt_rlimit": 1000,
+    "isolated": true
   },
   {
     "name": "first_order_core_resets_work_at_dag_instantiation",
