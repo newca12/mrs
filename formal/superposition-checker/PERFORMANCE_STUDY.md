@@ -363,8 +363,9 @@ an explicit unchanged T3 release run before promotion.
   configuration and an unchanged worktree: all 76 verifier-negative and 57
   runtime mutations passed the negative gate. This was not adopted as the
   `main` release manifest, and a supported Ubuntu rerun remains release evidence.
-- [ ] Refactor the mutation-specific proof/root to avoid the observed host-specific
-  9–10 minute availability failure without weakening the negative check.
+- [x] Carry duplicate-ID prefix uniqueness in the outer loop invariant. On the
+  NixOS host, the exact affected mutation then compiled and rejected as expected
+  at rlimit 60 in three consecutive runs, without weakening the negative check.
 - [x] Add a memory-aware worker recommendation without weakening explicit
   `VERUS_MUTATION_WORKERS` overrides; cgroup-aware headroom remains open.
 - [ ] Separate development-only commands from the complete release command in the

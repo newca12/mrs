@@ -14990,6 +14990,8 @@ fn check_dag_structure_with_work(
             total_literals <= literal_limit,
             total_parents <= node_limit,
             *work <= work_limit,
+            forall|left: int, right: int| 0 <= left < right < i as int
+                ==> dag.nodes[left].id != dag.nodes[right].id,
             decreases dag.nodes.len() - i
     {
         let node = &dag.nodes[i];
