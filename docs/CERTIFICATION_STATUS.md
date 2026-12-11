@@ -124,6 +124,15 @@ Campaign: `crates/mrs-bench/certification_campaign.sh` — runs the normal
 competition route and then replays the archived proofs through the kernel with
 a reason histogram. The `audit_casc_proofs` report is the raw data.
 
+A December 11 Codex follow-up at `0dc4c46` covered 2,641 TPTP v10.0.0 CNF/FOF
+rating-0.0 problems in the EPR/FEQ/FNE/UEQ classifications. It produced 1,951
+decisive rows: 1,944 `VerifiedGood`, seven kernel `Unknown`, and zero
+`VerifiedBad`. Relative to the retained `mrs-0.2.3-gca16b8f` rows on exactly the
+same names, the raw solve set gained 88 and lost 39 (+49 net). This is an
+unpaired cross-configuration Codex observation: the revision, invocation path,
+hardware mode, and memory policy changed, so it is not a source-only or CASC
+promotion comparison. See the [rating-0 follow-up report](reports/benchmarks/codex-tptp-v10-rating0-followup-2026-12-11.md).
+
 ### Archived CASC-J13 run `casc-j13-W8J2-nosharing-20260923` (180 s, 8 workers)
 
 215 refutations, re-verified on a dev box. **The re-audit figure is 193

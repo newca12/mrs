@@ -45,6 +45,8 @@ All 42 problems were re-executed against HEAD using the exact sweep configuratio
 
 Database `/home/hack/CODEX/codex-tptp-v10.0.0.db` has been patched accordingly (backup retained at `codex-tptp-v10.0.0.db.bak`), updating `kernel_validated = 'VerifiedGood'` and `proover_validated = 'VerifiedGood'`, increasing total certified proofs from 4,892 to 4,934.
 
+A December 11 follow-up restricted the same database to 2,641 CNF/FOF EPR/FEQ/FNE/UEQ problems with current header rating 0.0 and ran producer commit `0dc4c46`. It recorded 1,951 decisive rows, 1,944 `VerifiedGood`, seven `Unknown`, and zero `VerifiedBad`. Against the retained `mrs-0.2.3-gca16b8f` rows for the same names, that is 88 gained solves and 39 losses (+49 net). The comparison changes source, wrapper, hardware mode, and memory policy, so it is descriptive rather than causal; see [the dedicated rating-0 follow-up report](codex-tptp-v10-rating0-followup-2026-12-11.md).
+
 | Problem | Division | Status | Solve Time (s) | Kernel Time (s) | Kernel Verdict |
 |:---|:---|:---|---:|---:|:---|
 | `PHI/PHI011+1.p` | EPU | Theorem | 0.036 | 0.010 | **VerifiedGood** |
