@@ -89,6 +89,12 @@ pub struct CertificationSummaryArgs {
     run_meta: PathBuf,
 }
 
+impl CertificationSummaryArgs {
+    pub fn new(report: PathBuf, run_meta: PathBuf) -> Self {
+        Self { report, run_meta }
+    }
+}
+
 #[derive(Args, Debug)]
 pub struct CountVerifiedArgs {
     audit_csv: PathBuf,
