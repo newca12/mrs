@@ -219,95 +219,6 @@ normalization gate.
 
 ### 2.2 KB-lite prototype (`lemma_closure`, opt-in)
 
-Implemented on this branch as `crates/mrs-search/src/lemma_closure.rs`
-(`MRS_LEMMA_CLOSURE=1`): given-clause loop over unit equalities with
-legacy ordered superposition, demodulation interreduction by orientable
-processed rules (own bounded, variable-shifted implementation — the
-legacy `demodulate()` has no pass cap and does not shift rule variables,
-which loops/captures here), AC-aware canonical deduplication, two-tier
-(weight) selection, and goal rewriting by each processed lemma.
-
-**It does not yet close RNG013-6.**  At default bounds (1 s) it derives
-hundreds of lemmas and processes ~40–170 without reaching the closing
-lemmas; at 60 s / 200k lemmas (6,711 derived, 657 processed) it still has
-not derived E's `c_0_24`/`c_0_29` shapes (Prover9-equivalent forms of the
-early lemmas *are* derived and processed — see below).  Two bugs were
-found and fixed in the process:
-
-1. A hand-rolled superposition that applied the mgu only to the rewritten
-   side produced false lemmas (e.g. `X0 = -X2`); replaced with the legacy
-   calculus `superpose()` (mgu applied to the whole conclusion, witnessed).
-2. Legacy `demodulate()` interreduction could loop forever through
-   variable capture (no pass cap); replaced with a bounded, shifted,
-   witnessed single-step interreduction.
-
-The remaining gap is generation/selection volume: E reaches the proof
-with 3,542 generated / 558 processed clauses via discrimination-indexed
-ordered superposition, while this prototype generates ~10–45× more
-candidates per processed lemma (identity/zero variants).  Closing that
-gap (indexed candidate pairs, stricter ordering, AC-normalized *stored*
-lemmas rather than dedup-only) is the follow-up if this route is pursued;
-the module is kept opt-in and diagnostic in the meantime.  It also does
-not close COL003-2 (2-rule gate now passes, but the schematic route
-explodes there too — ground closure remains the right mechanism for COL).
-
-Two further archived proofs sharpen the diagnosis:
-
-- **Prover9 (0.01 s, 27 given clauses)** uses a different chain:
-  `add(mul(A,B), mul(-A,B)) = 0` (via distributivity backwards +
-  `mul(0,A)=0`), `add(A,add(-A,B)) = B` (via assoc + inverse + identity),
-  commuted variants, then paramodulates the first into the second at a
-  *variable* position to get `-(mul(-A,B)) = mul(A,B)`, hence
-  `-(mul(A,B)) = mul(-A,B)` after inverse-inverse.  Paramodulation into
-  variable positions is exactly what ordered superposition (ours and E's)
-  excludes — legacy `superpose` only rewrites at non-variable positions.
-- **Waldmeister/EQP (completion provers, ~0.4 s)** confirm the
-  completion-shaped route: orient equations by a reduction ordering,
-  generate critical pairs, simplify to interreduction.  Those provers
-  also all use AC-aware handling for `add`.
-
-Our closure *does* derive and process equivalents of the early lemmas
-(`0 = add(mul(-X,Y), mul(X,Y))`, `add(-X,add(X,Y)) = Y` in variant forms),
-but never reaches the closing pair within budget: at 60 s / 200k lemmas
-it processes 657 lemmas with 6,711 derived and still has not derived a
-goal-closing form.  A 2-level discrimination-signature index (root symbol
-+ argument head symbols, wildcard-compatible) over processed subterms and
-sides was then implemented for candidate-pair selection: at 60 s it
-processes 587 lemmas / 5,393 derived — no material gain, because most
-schematic patterns have variable arguments whose signatures are wildcards
-compatible with nearly everything, while legacy `superpose()` per accepted
-pair remains the dominant cost.  E's 3,755 unification attempts come from
-a full discrimination-tree unification index, which this 2-level version
-does not replicate.  The other candidate improvements with evidence
-behind them are (b) AC-normalized *stored* lemmas (assoc/comm variants
-currently flood the queue as distinct lemmas; dedup-only AC keys already
-help but the stored forms still multiply superposition results), and
-(c) variable-position paramodulation (Prover9's closing step), a riskier
-addition.  At 240 s (235 s pre-pass budget) the closure processes 981
-lemmas and still times out; per-given cost grows with the processed set,
-so longer budgets buy little without indexed generation.  Strengthening
-the signature to depth-3 truncated terms and restoring the (now sound,
-mgu-to-whole-clause) hand-rolled superposition in place of legacy
-`superpose()` changed throughput only modestly (~260 processed / 5 s, no
-bogus lemmas), still with no close.  A full discrimination-tree unification
-index over processed subterms (exact query, unit-tested against brute
-force) plus AC-normalized *stored* lemmas (assoc/comm rewrites as
-witnessed demodulation steps under a lexicographic termination measure)
-were then implemented: 973 processed / 13,660 derived at 240 s, still no
-close.  Two further candidates were measured and also do not close it
-within 60 s: variable-position paramodulation (`MRS_LEMMA_VARPOS=1`,
-Prover9-style: 373–384 processed, generation worse) and ordering variants
-(`MRS_LEMMA_ORDERING=lpo|custom` with InvFreq/Freq/ArityMax precedences:
-351–469 processed at 20 s, LPO generating 24k derived).  Backward
-interreduction of pending lemmas remains untested; the generation-volume
-gap to E (3,755 unification attempts, discrimination-indexed ordered
-superposition) is the binding constraint, not budget.  Parallelizing the
-superposition batch across scoped threads (DT-selected partners, cloned
-id generators with remapping) was also measured: 609 processed / 60 s vs
-629 sequential — phase timers show superpose is a minor share next to
-sequential interreduction and canonicalization, so batch parallelism
-alone does not move the needle on this host (4 physical cores).
-
 ---
 
 ## 3. Summary
@@ -315,5 +226,5 @@ alone does not move the needle on this host (4 physical cores).
 | Problem | Mechanism | Status on this branch |
 |---|---|---|
 | SYN072-1 | EPR full grounding discarded; SAT abstraction has no equality reasoning | **Fixed**: ground fallback at grounding exhaustion; 0.002 s, `VerifiedGood` |
-| SYN072-1 (secondary) | Portfolio matching/clock throughput collapse on wide equality clauses | Documented, not fixed; `MRS_NO_CONDENSE` diagnostic added |
+| SYN072-1 (secondary) | Portfolio matching/clock throughput collapse on wide equality clauses | Documented, not fixed |
 | RNG013-6..RNG018-6 | AC normalization erases distributivity/cancellation positions | **Fixed structurally**: alternating AC-normalized and syntactic-distributed portfolio; 8-worker 0.03–0.10 s, all six `VerifiedGood` |
