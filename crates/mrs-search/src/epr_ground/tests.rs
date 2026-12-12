@@ -779,11 +779,15 @@ fn epr_model_path_uses_real_equality_semantics() {
 
     let (result, telemetry) =
         try_epr_ground_with_originals(&clauses, &clauses, &[], &mut id_gen, &symbols, budget);
-    assert!(result.is_none());
-    assert!(matches!(
-        telemetry.fallback,
-        Some("model_fixpoint" | "grounding_exhausted")
-    ));
+    // Whole-set grounding plus real equality makes this tiny instance
+    // unsatisfiable (`p(a)`, `~p(b)`, `a=b`).  The ground fallback must
+    // refute it instead of trusting the propositional abstraction's SAT.
+    let Some(SearchResult::Refutation(_, tstp)) = result else {
+        panic!("expected refutation, telemetry={telemetry:?}");
+    };
+    assert!(tstp.contains("$false"), "proof must end in $false:\n{tstp}");
+    assert_eq!(telemetry.result, "refutation");
+    assert!(telemetry.fallback.is_none());
 }
 
 #[test]

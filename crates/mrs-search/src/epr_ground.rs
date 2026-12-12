@@ -1666,6 +1666,30 @@ fn try_epr_ground_with_model(
             // table out of bounds, and would claim a wider search that does not
             // exist.
             if rung + 1 >= MAX_RUNGS {
+                // Whole-set grounding was taken, so the instance set is the
+                // complete Herbrand expansion (within caps).  The SAT
+                // abstraction has no equality reasoning, so its `Sat` verdict
+                // cannot refute equality-bearing profiles (e.g. SYN072-1).
+                // Run the ground given-clause loop over those instances; only
+                // an actual refutation is returned.
+                if tele.full_grounding {
+                    let (result, nodes) = ground_refutation_fallback(
+                        &ground,
+                        clauses,
+                        provenance,
+                        id_gen,
+                        &local_symbols,
+                        budget.timeout.saturating_sub(start.elapsed()),
+                    );
+                    if let Some(result) = result {
+                        tele.elapsed_ms = start.elapsed().as_millis() as u64;
+                        tele.rounds = round;
+                        tele.proof_extracted = true;
+                        tele.proof_nodes = nodes;
+                        tele.result = "refutation";
+                        return (Some(result), tele);
+                    }
+                }
                 tele.elapsed_ms = start.elapsed().as_millis() as u64;
                 tele.rounds = round;
                 tele.fallback = Some(if rung_done {
