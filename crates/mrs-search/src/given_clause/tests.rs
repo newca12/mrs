@@ -73,7 +73,10 @@ fn detects_distributed_ac_symbols_without_gating_unary_nesting() {
     );
     let (comm_syms, assoc_syms, _, _) = detect_ac_symbols(&state);
     let ac: HashSet<SymbolId> = comm_syms.intersection(&assoc_syms).copied().collect();
-    assert_eq!(distributed_ac_symbols(&state, &ac), HashSet::from_iter([add]));
+    assert_eq!(
+        distributed_ac_symbols(&state, &ac),
+        HashSet::from_iter([add])
+    );
 
     let mut ids = ClauseIdGen::new();
     let robbins = input(

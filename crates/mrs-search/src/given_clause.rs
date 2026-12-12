@@ -447,7 +447,12 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
 
     let (comm_syms, assoc_syms, to_remove, ac_axiom_symbols) =
         if std::env::var("MRS_NO_AC").is_ok_and(|value| value != "0") {
-            (HashSet::default(), HashSet::default(), Vec::new(), Vec::new())
+            (
+                HashSet::default(),
+                HashSet::default(),
+                Vec::new(),
+                Vec::new(),
+            )
         } else {
             detect_ac_symbols(state)
         };
