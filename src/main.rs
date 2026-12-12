@@ -1413,7 +1413,10 @@ fn run() {
                     include_source_snapshots: std::sync::Arc::clone(&include_source_snapshots),
                     cert_oversubscribed,
                     search_workers,
-                    cert_workers: 1,
+                    // Up to two isolated checkers race (see coordinator
+                    // docs); in the common single-candidate case only one
+                    // ever runs, so this does not add steady oversubscription.
+                    cert_workers: coordinator::MAX_CONCURRENT_CERTIFIERS,
                     start_time: start,
                 });
             let (res, rep) = mrs_search::strategy::run_schedule_with_candidate_receiver(
