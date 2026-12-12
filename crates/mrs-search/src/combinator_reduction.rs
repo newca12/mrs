@@ -264,8 +264,18 @@ fn unit_disequality(clause: &Clause) -> Option<(&Term, &Term)> {
     Some((left, right))
 }
 
-fn is_ground(term: &Term) -> bool {
-    term.free_vars().is_empty()
+fn shift_term(term: &Term, offset: u32) -> Term {
+    match term {
+        Term::Var(var) => Term::Var(var + offset),
+        Term::App(symbol, args) => Term::App(
+            *symbol,
+            args.iter().map(|arg| shift_term(arg, offset)).collect(),
+        ),
+    }
+}
+
+fn max_var(term: &Term) -> Option<u32> {
+    term.free_vars().into_iter().max()
 }
 
 // ---------------------------------------------------------------------------
@@ -277,6 +287,12 @@ enum EdgeJust {
     Axiom {
         rule_idx: usize,
         pattern_is_left: bool,
+        /// Traversing this edge rewrites by matching `pattern` and replacing
+        /// with `template`.  It is replayable as a demodulation step only
+        /// when every template variable is bound by the pattern; reverse
+        /// traversals such as K-expansion (`x -> (k x) y`) are not, because
+        /// verifiers recompute the matching substitution from the pattern.
+        replayable: bool,
     },
     Congruence,
 }
@@ -294,6 +310,11 @@ struct EGraph {
     parent: Vec<usize>,
     rank: Vec<u8>,
     adjacency: Vec<Vec<(usize, EdgeJust)>>,
+    /// Congruence-generation depth: goal subterms and axiom-instance terms
+    /// are 0; a generated variant has depth parent+1.  Generation only
+    /// expands depth-0 terms, which keeps variant-of-variant explosion
+    /// bounded while allowing size-increasing unfolding replacements.
+    gen_depth: Vec<usize>,
 }
 
 impl EGraph {
@@ -304,6 +325,7 @@ impl EGraph {
             parent: Vec::new(),
             rank: Vec::new(),
             adjacency: Vec::new(),
+            gen_depth: Vec::new(),
         }
     }
 
@@ -320,13 +342,13 @@ impl EGraph {
         root
     }
 
-    fn add_term(&mut self, term: &Term) -> Option<usize> {
+    fn add_term(&mut self, term: &Term, depth: usize) -> Option<usize> {
         if let Some(&id) = self.index.get(term) {
             return Some(id);
         }
         if let Term::App(_, args) = term {
             for arg in args {
-                self.add_term(arg)?;
+                self.add_term(arg, depth)?;
             }
         }
         let id = self.terms.len();
@@ -335,6 +357,7 @@ impl EGraph {
         self.parent.push(id);
         self.rank.push(0);
         self.adjacency.push(Vec::new());
+        self.gen_depth.push(depth);
         Some(id)
     }
 
@@ -374,6 +397,11 @@ impl EGraph {
                 break;
             }
             for &(y, just) in &self.adjacency[x] {
+                if let EdgeJust::Axiom { replayable, .. } = just
+                    && !replayable
+                {
+                    continue;
+                }
                 if prev[y].is_none() {
                     prev[y] = Some((x, just));
                     queue.push_back(y);
@@ -409,16 +437,24 @@ fn ground_closure(
     telemetry: &mut Telemetry,
 ) -> Option<SearchResult> {
     let (left, right) = unit_disequality(candidate)?;
-    if !is_ground(left) || !is_ground(right) {
-        return None;
-    }
+    // Variables in the goal are rigid parameters: they are atoms of the
+    // e-graph and are never bound by matching (patterns are shifted apart
+    // before matching, and instances introducing other variables are
+    // rejected).  This handles goals such as `J(X) f = f (J(X) f)` while
+    // remaining sound: every step is an equational derivation under the
+    // universal goal clause.
+    let cand_vars: HashSet<u32> = left
+        .free_vars()
+        .union(&right.free_vars())
+        .copied()
+        .collect();
     let mut eg = EGraph::new();
-    let left_id = eg.add_term(left)?;
-    let right_id = eg.add_term(right)?;
+    let left_id = eg.add_term(left, 0)?;
+    let right_id = eg.add_term(right, 0)?;
     telemetry.terms = eg.terms.len();
     if left_id == right_id {
         return emit_refutation(
-            candidate, &eg, left_id, right_id, rules, by_id, id_gen, symbols, telemetry,
+            candidate, &eg, left_id, right_id, rules, by_id, id_gen, symbols, deadline, telemetry,
         );
     }
 
@@ -449,15 +485,20 @@ fn ground_closure(
                 let orientations = [(&rule.lhs, &rule.rhs, true)];
                 for (pattern, template, pattern_is_left) in orientations {
                     over_budget!();
-                    let Ok(substitution) = match_term(pattern, &term) else {
+                    let offset = max_var(&term).map_or(0, |var| var + 1);
+                    let shifted_pattern = shift_term(pattern, offset);
+                    let shifted_template = shift_term(template, offset);
+                    let Ok(substitution) = match_term(&shifted_pattern, &term) else {
                         continue;
                     };
-                    let instance = substitution.apply_term(template);
-                    if !is_ground(&instance) || instance.size() > limits.max_term_size {
+                    let instance = substitution.apply_term(&shifted_template);
+                    if instance.size() > limits.max_term_size
+                        || !instance.free_vars().is_subset(&cand_vars)
+                    {
                         continue;
                     }
                     let before = eg.terms.len();
-                    let Some(inst_id) = eg.add_term(&instance) else {
+                    let Some(inst_id) = eg.add_term(&instance, 0) else {
                         continue;
                     };
                     if std::env::var("MRS_COMBINATOR_TRACE").is_ok_and(|value| value != "0") {
@@ -476,22 +517,28 @@ fn ground_closure(
                     if eg.union(tid, inst_id) {
                         telemetry.rewrites += 1;
                         changed = true;
+                        let forward_replayable =
+                            rule.rhs.free_vars().is_subset(&rule.lhs.free_vars());
+                        let backward_replayable =
+                            rule.lhs.free_vars().is_subset(&rule.rhs.free_vars());
                         eg.add_edge(
                             tid,
                             inst_id,
                             EdgeJust::Axiom {
                                 rule_idx,
                                 pattern_is_left,
+                                replayable: forward_replayable,
                             },
                             EdgeJust::Axiom {
                                 rule_idx,
                                 pattern_is_left: !pattern_is_left,
+                                replayable: backward_replayable,
                             },
                         );
                         if eg.find(left_id) == eg.find(right_id) {
                             return emit_refutation(
                                 candidate, &eg, left_id, right_id, rules, by_id, id_gen, symbols,
-                                telemetry,
+                                deadline, telemetry,
                             );
                         }
                     }
@@ -539,7 +586,8 @@ fn ground_closure(
                 eg.add_edge(a, b, EdgeJust::Congruence, EdgeJust::Congruence);
                 if eg.find(left_id) == eg.find(right_id) {
                     return emit_refutation(
-                        candidate, &eg, left_id, right_id, rules, by_id, id_gen, symbols, telemetry,
+                        candidate, &eg, left_id, right_id, rules, by_id, id_gen, symbols, deadline,
+                        telemetry,
                     );
                 }
             }
@@ -556,7 +604,15 @@ fn ground_closure(
                 classes.entry(root).or_default().push(tid);
             }
             let snapshot: Vec<Term> = eg.terms.clone();
-            for term in &snapshot {
+            let depths: Vec<usize> = eg.gen_depth.clone();
+            for (term, &depth) in snapshot.iter().zip(depths.iter()) {
+                // Only depth-0 terms (goal subterms and axiom instances)
+                // expand; variants of variants were the explosion source,
+                // while size-increasing replacements from depth-0 terms
+                // (definition unfolding) remain available.
+                if depth > 0 {
+                    continue;
+                }
                 let Term::App(_, args) = term else {
                     continue;
                 };
@@ -578,7 +634,7 @@ fn ground_closure(
                         {
                             continue;
                         }
-                        if eg.add_term(&variant).is_some() {
+                        if eg.add_term(&variant, depth + 1).is_some() {
                             telemetry.rewrites += 1;
                             telemetry.terms = eg.terms.len();
                             changed = true;
@@ -620,6 +676,7 @@ fn emit_refutation(
     by_id: &mut HashMap<ClauseId, Clause>,
     id_gen: &mut ClauseIdGen,
     symbols: &mrs_core::SymbolTable,
+    deadline: Instant,
     telemetry: &mut Telemetry,
 ) -> Option<SearchResult> {
     let path = eg.find_path(left_id, right_id)?;
@@ -634,9 +691,13 @@ fn emit_refutation(
         by_id,
         id_gen,
         symbols,
+        deadline,
         telemetry,
     )?;
 
+    if std::env::var("MRS_COMBINATOR_TRACE").is_ok_and(|value| value != "0") {
+        eprintln!("% combinator emission rewrite done");
+    }
     // The left side now equals the right side syntactically.
     for empty in equality_resolve(&current, id_gen) {
         if !empty.is_empty() {
@@ -644,13 +705,28 @@ fn emit_refutation(
         }
         by_id.insert(empty.id, empty.clone());
         let proof = collect_proof_dag(&empty, by_id)?;
+        if std::env::var("MRS_COMBINATOR_TRACE").is_ok_and(|value| value != "0") {
+            eprintln!("% combinator emission dag collected nodes={}", proof.len());
+        }
         let tstp = format_tstp(&proof, symbols);
+        if std::env::var("MRS_COMBINATOR_TRACE").is_ok_and(|value| value != "0") {
+            eprintln!("% combinator emission formatted bytes={}", tstp.len());
+        }
         if tstp.is_empty() {
             continue;
         }
         return Some(SearchResult::Refutation(empty.id, tstp));
     }
     None
+}
+
+fn clause_side_terms(current: &Clause, side: usize) -> Option<(Term, Term)> {
+    let (left, right) = unit_disequality(current)?;
+    if side == 0 {
+        Some((left.clone(), right.clone()))
+    } else {
+        Some((right.clone(), left.clone()))
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -664,29 +740,41 @@ fn rewrite_along(
     by_id: &mut HashMap<ClauseId, Clause>,
     id_gen: &mut ClauseIdGen,
     symbols: &mrs_core::SymbolTable,
+    deadline: Instant,
     telemetry: &mut Telemetry,
 ) -> Option<Clause> {
+    // Emission must terminate even when BFS arg-paths route outside the
+    // current subterm: bound the position depth and check the deadline.
+    // The per-edge subterm guards below make any remaining recursion
+    // strictly descend into smaller subterms.
+    if pos.len() > 64 || Instant::now() >= deadline {
+        return None;
+    }
     for edge in path {
         match edge.just {
             EdgeJust::Axiom {
                 rule_idx,
                 pattern_is_left,
+                ..
             } => {
                 let rule = &rules[rule_idx];
-                let (pattern, template) = if pattern_is_left {
+                let (pattern, _template) = if pattern_is_left {
                     (&rule.lhs, &rule.rhs)
                 } else {
                     (&rule.rhs, &rule.lhs)
                 };
-                let (cur_left, cur_right) = unit_disequality(&current)?;
-                let (side_term, other_term) = if side == 0 {
-                    (cur_left.clone(), cur_right.clone())
-                } else {
-                    (cur_right.clone(), cur_left.clone())
-                };
+                let (side_term, other_term) = clause_side_terms(&current, side)?;
                 let subterm = side_term.subterm_at(pos)?.clone();
-                let substitution = match_term(pattern, &subterm).ok()?;
-                let replacement = substitution.apply_term(template);
+                if subterm != eg.terms[edge.from] {
+                    return None;
+                }
+                let offset = max_var(&subterm).map_or(0, |var| var + 1);
+                let substitution = match_term(&shift_term(pattern, offset), &subterm).ok()?;
+                // The replacement is the e-graph term at the edge head; it
+                // agrees with applying the matching substitution (checked by
+                // construction of the edge), and using it directly avoids
+                // variable-capture in the substitution application.
+                let replacement = eg.terms[edge.to].clone();
                 let new_side = side_term.replace_at(pos, &replacement);
                 let (new_left, new_right) = if side == 0 {
                     (new_side, other_term)
@@ -726,6 +814,10 @@ fn rewrite_along(
             }
             EdgeJust::Congruence => {
                 let from_term = eg.terms[edge.from].clone();
+                let (side_term, _) = clause_side_terms(&current, side)?;
+                if side_term.subterm_at(pos) != Some(&from_term) {
+                    return None;
+                }
                 let to_term = eg.terms[edge.to].clone();
                 let (Term::App(_, from_args), Term::App(_, to_args)) = (&from_term, &to_term)
                 else {
@@ -742,7 +834,7 @@ fn rewrite_along(
                     sub_pos.push(idx);
                     current = rewrite_along(
                         current, side, &sub_pos, &subpath, eg, rules, by_id, id_gen, symbols,
-                        telemetry,
+                        deadline, telemetry,
                     )?;
                 }
             }
@@ -932,6 +1024,61 @@ mod tests {
         };
         assert!(tstp.contains("$false"), "proof must end in $false:\n{tstp}");
         assert_eq!(telemetry.stop_reason, StopReason::Refutation);
+    }
+
+    #[test]
+    fn ground_closure_refutes_definition_formulation() {
+        // COL003-12 shape: `strong_fixed_point = J` definition equation plus
+        // a direct disequality goal over the definition constant.  Closure
+        // must unfold the constant by congruence generation.
+        let mut fx = fixture();
+        let strong_fp = fx.symbols.intern("strong_fixed_point");
+        let mut id_gen = ClauseIdGen::new();
+        let mut clauses = combinator_clauses(&fx, &mut id_gen, j_term(&fx));
+        clauses.retain(|clause| {
+            !matches!(&clause.source, ClauseSource::Input { name, .. } if name == "strong_fixed_point" || name == "prove_strong_fixed_point")
+        });
+        let (apply, fixed_pt) = (fx.apply, fx.fixed_pt);
+        clauses.push(input_clause(
+            &mut id_gen,
+            vec![Literal::pos(Atom::Eq(
+                Term::constant(strong_fp),
+                j_term(&fx),
+            ))],
+            "strong_fixed_point_definition",
+            "axiom",
+        ));
+        clauses.push(input_clause(
+            &mut id_gen,
+            vec![Literal::neg(Atom::Eq(
+                app2(apply, Term::constant(strong_fp), Term::constant(fixed_pt)),
+                app2(
+                    apply,
+                    Term::constant(fixed_pt),
+                    app2(apply, Term::constant(strong_fp), Term::constant(fixed_pt)),
+                ),
+            ))],
+            "prove_strong_fixed_point",
+            "negated_conjecture",
+        ));
+        let mut telemetry = Telemetry::default();
+        let result = try_refutation(
+            &clauses,
+            &[],
+            &mut id_gen,
+            &fx.symbols,
+            Duration::from_secs(10),
+            Limits {
+                max_steps: 20_000,
+                max_term_size: 128,
+            },
+            &mut telemetry,
+        );
+        assert!(
+            matches!(result, Some(SearchResult::Refutation(..))),
+            "expected refutation, got stop={:?}",
+            telemetry.stop_reason
+        );
     }
 
     #[test]
