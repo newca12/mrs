@@ -1,14 +1,26 @@
-//! Bounded, proof-producing applicative rewriting for combinator-shaped inputs.
+//! Bounded, proof-producing ground congruence closure for combinator-shaped
+//! equality fragments.
 //!
-//! This diagnostic pre-pass recognizes unit equations whose left side is an
-//! applicative redex and deliberately keeps the input orientation.  That is
-//! useful for duplicating combinators such as `W x y = (x y) y`, which a
-//! conventional KBO/LPO demodulation index cannot orient in either direction.
+//! The archived proofs of problems such as `COL003-2` never normalize the goal
+//! term: greedy $B/W$ rewriting of $J f$ diverges by duplication.  Instead,
+//! cvc5/Z3-style solvers instantiate unit equations only at ground terms that
+//! already occur in the goal/e-graph, and E/Vampire derive a handful of
+//! schematic lemmas.  This pre-pass implements the ground route:
 //!
-//! Every rewrite is emitted as an ordinary demodulation node and every final
-//! contradiction is checked by equality resolution.  Therefore a successful
-//! pass is replayable by the normal proof kernel.  A timeout, exhausted bound,
-//! or unrecognized input simply falls through to the regular portfolio.
+//! 1. resolve the negative predicate goal against its definition clause to a
+//!    unit disequality (the step every archived proof starts with, and the one
+//!    literal selection can starve in the main loop);
+//! 2. build an e-graph over ground terms: match every unit equation
+//!    (forward, LHS to RHS) against graph terms, add ground instances, union
+//!    them, and union congruence-equal applications;
+//! 3. when the two goal sides become connected, replay the connecting path as
+//!    ordinary demodulation steps on the goal clause, each carrying a
+//!    demodulation witness, and close by equality resolution.
+//!
+//! A successful pass is therefore an ordinary replayable proof.  A timeout,
+//! exhausted bound, non-ground goal, or unrecognized input simply falls
+//! through to the regular portfolio.  Bounds are time, operation count, and
+//! term size; at the defaults they keep this pass well under a gigabyte.
 
 use std::time::{Duration, Instant};
 
@@ -17,15 +29,17 @@ use mrs_calculus::resolution::resolve;
 use mrs_core::clause::{Clause, ClauseId, ClauseIdGen, ClauseSource, Literal};
 use mrs_core::display::DisplayWithSymbols;
 use mrs_core::formula::Atom;
+use mrs_core::symbol::SymbolId;
 use mrs_core::term::Term;
+use mrs_core::witness::{DemodStepWitness, ProofNodeId, ProofWitness};
 use mrs_proof::tstp::format_tstp;
 use mrs_unify::matching::match_term;
 
-use crate::{HashMap, SearchResult};
+use crate::{HashMap, HashSet, SearchResult};
 
 pub const DEFAULT_BUDGET_MS: u64 = 500;
-pub const DEFAULT_MAX_STEPS: usize = 2_000;
-pub const DEFAULT_MAX_TERM_SIZE: usize = 512;
+pub const DEFAULT_MAX_STEPS: usize = 20_000;
+pub const DEFAULT_MAX_TERM_SIZE: usize = 128;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum StopReason {
@@ -55,6 +69,7 @@ impl StopReason {
 
 #[derive(Debug, Clone, Default)]
 pub struct Limits {
+    /// Bound on e-graph operations (new terms plus unions), not wall steps.
     pub max_steps: usize,
     pub max_term_size: usize,
 }
@@ -74,12 +89,14 @@ pub struct Telemetry {
     pub stop_reason: StopReason,
     pub rules: usize,
     pub candidate_goals: usize,
+    /// E-graph operations consumed (new terms plus unions).
     pub rewrites: usize,
+    pub terms: usize,
     pub elapsed_ms: u64,
 }
 
 #[derive(Clone)]
-struct RewriteRule {
+struct UnitRule {
     clause: Clause,
     lhs: Term,
     rhs: Term,
@@ -101,32 +118,38 @@ pub fn try_refutation(
         return None;
     }
 
-    let rules: Vec<_> = clauses.iter().filter_map(applicative_rule).collect();
+    // Fragment gate: at least one binary-applicative unit equation (the
+    // combinator shape).  The closure itself uses every unit equation,
+    // because ground instances of non-applicative equations are equally
+    // replayable and often needed for congruence steps.
+    let has_applicative = clauses
+        .iter()
+        .any(|clause| applicative_rule(clause).is_some());
+    let rules: Vec<UnitRule> = clauses.iter().filter_map(unit_rule).collect();
     telemetry.rules = rules.len();
-    if rules.is_empty() {
+    if !has_applicative || rules.is_empty() {
         telemetry.stop_reason = StopReason::NoFragment;
         telemetry.elapsed_ms = started.elapsed().as_millis() as u64;
         return None;
     }
     telemetry.shape_matched = true;
 
-    let negative_units: Vec<_> = clauses
-        .iter()
-        .filter(|clause| clause.literals.len() == 1 && !clause.literals[0].is_positive())
-        .filter(|clause| matches!(clause.literals[0].atom, Atom::Pred(..)))
-        .collect();
-    if negative_units.is_empty() {
-        telemetry.stop_reason = StopReason::NoGoals;
-        telemetry.elapsed_ms = started.elapsed().as_millis() as u64;
-        return None;
-    }
-
     let mut by_id: HashMap<ClauseId, Clause> = HashMap::default();
     for clause in clauses.iter().chain(provenance) {
         by_id.entry(clause.id).or_insert_with(|| clause.clone());
     }
 
-    let mut candidates = Vec::new();
+    // Goal unit-resolution: resolve negative predicate units against every
+    // clause, and keep any clause that is already a unit disequality.
+    let mut candidates: Vec<Clause> = Vec::new();
+    for clause in clauses.iter().filter(|clause| is_unit_disequality(clause)) {
+        candidates.push(clause.clone());
+    }
+    let negative_units: Vec<_> = clauses
+        .iter()
+        .filter(|clause| clause.literals.len() == 1 && !clause.literals[0].is_positive())
+        .filter(|clause| matches!(clause.literals[0].atom, Atom::Pred(..)))
+        .collect();
     for goal in negative_units {
         for clause in clauses {
             if Instant::now() >= deadline {
@@ -145,84 +168,18 @@ pub fn try_refutation(
         return finish(None, started, StopReason::NoGoals, telemetry);
     }
 
-    if let Some(result) = close_unit_equalities(
-        clauses,
-        &candidates,
-        &mut by_id,
-        id_gen,
-        symbols,
-        deadline,
-        limits.max_steps,
-        limits.max_term_size,
-        telemetry,
-    ) {
-        return Some(result);
-    }
-
-    for mut goal in candidates {
-        let mut rewrite_left_next = true;
-        while let Some((left, right)) = unit_disequality(&goal) {
-            if Instant::now() >= deadline {
-                return finish(None, started, StopReason::Deadline, telemetry);
-            }
-            if telemetry.rewrites >= limits.max_steps {
-                return finish(None, started, StopReason::MaxSteps, telemetry);
-            }
-
-            let left_rewrite = || rewrite_once(left, &rules, limits.max_term_size);
-            let right_rewrite = || rewrite_once(right, &rules, limits.max_term_size);
-            let rewrote = if rewrite_left_next {
-                left_rewrite()
-                    .map(|(term, rule)| (term, right.clone(), rule))
-                    .or_else(|| right_rewrite().map(|(term, rule)| (left.clone(), term, rule)))
-            } else {
-                right_rewrite()
-                    .map(|(term, rule)| (left.clone(), term, rule))
-                    .or_else(|| left_rewrite().map(|(term, rule)| (term, right.clone(), rule)))
-            };
-
-            let Some((new_left, new_right, rule)) = rewrote else {
-                break;
-            };
-            let derived = Clause::new_avatar(
-                id_gen.next(),
-                vec![Literal::neg(Atom::Eq(new_left, new_right))],
-                ClauseSource::Inference {
-                    rule: "demodulation",
-                    parents: vec![goal.id, rule.clause.id].into(),
-                },
-                Vec::new(),
-            );
-            telemetry.rewrites += 1;
-            rewrite_left_next = !rewrite_left_next;
-            if std::env::var("MRS_COMBINATOR_TRACE").is_ok_and(|value| value != "0")
-                && telemetry.rewrites <= 50
-            {
-                eprintln!(
-                    "% combinator rewrite n={} equation={}",
-                    telemetry.rewrites,
-                    derived.literals[0].atom.display(symbols),
-                );
-            }
-            by_id.insert(derived.id, derived.clone());
-            goal = derived;
-        }
-
-        for empty in equality_resolve(&goal, id_gen) {
-            if !empty.is_empty() {
-                continue;
-            }
-            by_id.insert(empty.id, empty.clone());
-            let Some(proof) = collect_proof_dag(&empty, &by_id) else {
-                continue;
-            };
-            let tstp = format_tstp(&proof, symbols);
-            if tstp.is_empty() {
-                continue;
-            }
+    for candidate in &candidates {
+        if let Some(result) = ground_closure(
+            candidate, &rules, &mut by_id, id_gen, symbols, deadline, &limits, telemetry,
+        ) {
             telemetry.elapsed_ms = started.elapsed().as_millis() as u64;
             telemetry.stop_reason = StopReason::Refutation;
-            return Some(SearchResult::Refutation(empty.id, tstp));
+            return Some(result);
+        }
+        if telemetry.stop_reason == StopReason::Deadline
+            || telemetry.stop_reason == StopReason::MaxSteps
+        {
+            return finish(None, started, telemetry.stop_reason, telemetry);
         }
     }
 
@@ -240,7 +197,31 @@ fn finish(
     result
 }
 
-fn applicative_rule(clause: &Clause) -> Option<RewriteRule> {
+fn proof_id(clause: &Clause) -> ProofNodeId {
+    clause.proof_id.unwrap_or(ProofNodeId(clause.id.0))
+}
+
+fn applicative_rule(clause: &Clause) -> Option<UnitRule> {
+    let rule = unit_rule(clause)?;
+    let Term::App(app, lhs_args) = &rule.lhs else {
+        return None;
+    };
+    if lhs_args.len() != 2
+        || !matches!(&rule.rhs, Term::App(rhs_app, rhs_args) if rhs_app == app && rhs_args.len() == 2)
+    {
+        return None;
+    }
+    if !left_spine_has_constant(&rule.lhs) || rule.lhs.size() < 4 || rule.rhs.size() < 3 {
+        return None;
+    }
+    let lhs_vars = rule.lhs.free_vars();
+    if !rule.rhs.free_vars().is_subset(&lhs_vars) {
+        return None;
+    }
+    Some(rule)
+}
+
+fn unit_rule(clause: &Clause) -> Option<UnitRule> {
     if !clause.avatar.is_empty() || clause.literals.len() != 1 {
         return None;
     }
@@ -251,22 +232,7 @@ fn applicative_rule(clause: &Clause) -> Option<RewriteRule> {
     let Atom::Eq(lhs, rhs) = &literal.atom else {
         return None;
     };
-    let Term::App(app, lhs_args) = lhs else {
-        return None;
-    };
-    if lhs_args.len() != 2
-        || !matches!(rhs, Term::App(rhs_app, rhs_args) if rhs_app == app && rhs_args.len() == 2)
-    {
-        return None;
-    }
-    if !left_spine_has_constant(lhs) || lhs.size() < 4 || rhs.size() < 3 {
-        return None;
-    }
-    let lhs_vars = lhs.free_vars();
-    if !rhs.free_vars().is_subset(&lhs_vars) {
-        return None;
-    }
-    Some(RewriteRule {
+    Some(UnitRule {
         clause: clause.clone(),
         lhs: lhs.clone(),
         rhs: rhs.clone(),
@@ -298,296 +264,496 @@ fn unit_disequality(clause: &Clause) -> Option<(&Term, &Term)> {
     Some((left, right))
 }
 
-fn rewrite_once(
-    term: &Term,
-    rules: &[RewriteRule],
-    max_size: usize,
-) -> Option<(Term, RewriteRule)> {
-    for position in term.non_variable_positions() {
-        let Some(target) = term.subterm_at(&position) else {
-            continue;
-        };
-        let target_max = target.free_vars().into_iter().max().unwrap_or(0);
-        for rule in rules {
-            let offset = target_max + 1;
-            let pattern = shift_term(&rule.lhs, offset);
-            let Ok(substitution) = match_term(&pattern, target) else {
-                continue;
-            };
-            let replacement = substitution.apply_term(&shift_term(&rule.rhs, offset));
-            let rewritten = term.replace_at(&position, &replacement);
-            if rewritten.size() <= max_size {
-                return Some((rewritten, rule.clone()));
+fn is_ground(term: &Term) -> bool {
+    term.free_vars().is_empty()
+}
+
+// ---------------------------------------------------------------------------
+// E-graph over ground terms.
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy, Debug)]
+enum EdgeJust {
+    Axiom {
+        rule_idx: usize,
+        pattern_is_left: bool,
+    },
+    Congruence,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct PathEdge {
+    from: usize,
+    to: usize,
+    just: EdgeJust,
+}
+
+struct EGraph {
+    terms: Vec<Term>,
+    index: HashMap<Term, usize>,
+    parent: Vec<usize>,
+    rank: Vec<u8>,
+    adjacency: Vec<Vec<(usize, EdgeJust)>>,
+}
+
+impl EGraph {
+    fn new() -> Self {
+        Self {
+            terms: Vec::new(),
+            index: HashMap::default(),
+            parent: Vec::new(),
+            rank: Vec::new(),
+            adjacency: Vec::new(),
+        }
+    }
+
+    fn find(&mut self, mut x: usize) -> usize {
+        let mut root = x;
+        while self.parent[root] != root {
+            root = self.parent[root];
+        }
+        while self.parent[x] != x {
+            let next = self.parent[x];
+            self.parent[x] = root;
+            x = next;
+        }
+        root
+    }
+
+    fn add_term(&mut self, term: &Term) -> Option<usize> {
+        if let Some(&id) = self.index.get(term) {
+            return Some(id);
+        }
+        if let Term::App(_, args) = term {
+            for arg in args {
+                self.add_term(arg)?;
             }
         }
+        let id = self.terms.len();
+        self.terms.push(term.clone());
+        self.index.insert(term.clone(), id);
+        self.parent.push(id);
+        self.rank.push(0);
+        self.adjacency.push(Vec::new());
+        Some(id)
+    }
+
+    /// Returns true when two previously separate classes were merged.
+    fn union(&mut self, a: usize, b: usize) -> bool {
+        let ra = self.find(a);
+        let rb = self.find(b);
+        if ra == rb {
+            return false;
+        }
+        match self.rank[ra].cmp(&self.rank[rb]) {
+            std::cmp::Ordering::Less => self.parent[ra] = rb,
+            std::cmp::Ordering::Greater => self.parent[rb] = ra,
+            std::cmp::Ordering::Equal => {
+                self.parent[rb] = ra;
+                self.rank[ra] = self.rank[ra].saturating_add(1);
+            }
+        }
+        true
+    }
+
+    fn add_edge(&mut self, a: usize, b: usize, just_ab: EdgeJust, just_ba: EdgeJust) {
+        self.adjacency[a].push((b, just_ab));
+        self.adjacency[b].push((a, just_ba));
+    }
+
+    fn find_path(&self, from: usize, to: usize) -> Option<Vec<PathEdge>> {
+        if from == to {
+            return Some(Vec::new());
+        }
+        let mut prev: Vec<Option<(usize, EdgeJust)>> = vec![None; self.terms.len()];
+        let mut queue = std::collections::VecDeque::new();
+        prev[from] = Some((from, EdgeJust::Congruence));
+        queue.push_back(from);
+        while let Some(x) = queue.pop_front() {
+            if x == to {
+                break;
+            }
+            for &(y, just) in &self.adjacency[x] {
+                if prev[y].is_none() {
+                    prev[y] = Some((x, just));
+                    queue.push_back(y);
+                }
+            }
+        }
+        prev[to]?;
+        let mut path = Vec::new();
+        let mut cur = to;
+        while cur != from {
+            let (p, just) = prev[cur]?;
+            path.push(PathEdge {
+                from: p,
+                to: cur,
+                just,
+            });
+            cur = p;
+        }
+        path.reverse();
+        Some(path)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn ground_closure(
+    candidate: &Clause,
+    rules: &[UnitRule],
+    by_id: &mut HashMap<ClauseId, Clause>,
+    id_gen: &mut ClauseIdGen,
+    symbols: &mrs_core::SymbolTable,
+    deadline: Instant,
+    limits: &Limits,
+    telemetry: &mut Telemetry,
+) -> Option<SearchResult> {
+    let (left, right) = unit_disequality(candidate)?;
+    if !is_ground(left) || !is_ground(right) {
+        return None;
+    }
+    let mut eg = EGraph::new();
+    let left_id = eg.add_term(left)?;
+    let right_id = eg.add_term(right)?;
+    telemetry.terms = eg.terms.len();
+    if left_id == right_id {
+        return emit_refutation(
+            candidate, &eg, left_id, right_id, rules, by_id, id_gen, symbols, telemetry,
+        );
+    }
+
+    macro_rules! over_budget {
+        () => {
+            if Instant::now() >= deadline {
+                telemetry.stop_reason = StopReason::Deadline;
+                return None;
+            }
+            if telemetry.rewrites >= limits.max_steps {
+                telemetry.stop_reason = StopReason::MaxSteps;
+                return None;
+            }
+        };
+    }
+
+    loop {
+        let mut changed = false;
+        let snapshot: Vec<usize> = (0..eg.terms.len()).collect();
+        for tid in snapshot {
+            let term = eg.terms[tid].clone();
+            for (rule_idx, rule) in rules.iter().enumerate() {
+                // Forward instantiation only, as in trigger-based E-matching:
+                // matching an RHS pattern such as `(X Y) Y` against every
+                // application explodes the graph with spurious instances.
+                // Edges are stored undirected, so paths may still traverse
+                // an instance backwards during proof emission.
+                let orientations = [(&rule.lhs, &rule.rhs, true)];
+                for (pattern, template, pattern_is_left) in orientations {
+                    over_budget!();
+                    let Ok(substitution) = match_term(pattern, &term) else {
+                        continue;
+                    };
+                    let instance = substitution.apply_term(template);
+                    if !is_ground(&instance) || instance.size() > limits.max_term_size {
+                        continue;
+                    }
+                    let before = eg.terms.len();
+                    let Some(inst_id) = eg.add_term(&instance) else {
+                        continue;
+                    };
+                    if std::env::var("MRS_COMBINATOR_TRACE").is_ok_and(|value| value != "0") {
+                        eprintln!(
+                            "% combinator instance rule={} term={} instance={}",
+                            rule.clause.id.0,
+                            term.display(symbols),
+                            instance.display(symbols),
+                        );
+                    }
+                    if eg.terms.len() > before {
+                        telemetry.rewrites += 1;
+                        telemetry.terms = eg.terms.len();
+                        changed = true;
+                    }
+                    if eg.union(tid, inst_id) {
+                        telemetry.rewrites += 1;
+                        changed = true;
+                        eg.add_edge(
+                            tid,
+                            inst_id,
+                            EdgeJust::Axiom {
+                                rule_idx,
+                                pattern_is_left,
+                            },
+                            EdgeJust::Axiom {
+                                rule_idx,
+                                pattern_is_left: !pattern_is_left,
+                            },
+                        );
+                        if eg.find(left_id) == eg.find(right_id) {
+                            return emit_refutation(
+                                candidate, &eg, left_id, right_id, rules, by_id, id_gen, symbols,
+                                telemetry,
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
+        // Congruence pass: applications whose arguments are class-equal.
+        let mut signatures: HashMap<(SymbolId, Vec<usize>), usize> = HashMap::default();
+        let mut merges: Vec<(usize, usize)> = Vec::new();
+        for tid in 0..eg.terms.len() {
+            let term = eg.terms[tid].clone();
+            let Term::App(symbol, args) = &term else {
+                continue;
+            };
+            let mut key_args = Vec::with_capacity(args.len());
+            let mut complete = true;
+            for arg in args {
+                let Some(&arg_id) = eg.index.get(arg) else {
+                    complete = false;
+                    break;
+                };
+                key_args.push(eg.find(arg_id));
+            }
+            if !complete {
+                continue;
+            }
+            let key = (*symbol, key_args);
+            match signatures.get(&key) {
+                Some(&other) => {
+                    if eg.find(other) != eg.find(tid) {
+                        merges.push((other, tid));
+                    }
+                }
+                None => {
+                    signatures.insert(key, tid);
+                }
+            }
+        }
+        for (a, b) in merges {
+            over_budget!();
+            if eg.union(a, b) {
+                telemetry.rewrites += 1;
+                changed = true;
+                eg.add_edge(a, b, EdgeJust::Congruence, EdgeJust::Congruence);
+                if eg.find(left_id) == eg.find(right_id) {
+                    return emit_refutation(
+                        candidate, &eg, left_id, right_id, rules, by_id, id_gen, symbols, telemetry,
+                    );
+                }
+            }
+        }
+
+        // Congruence term generation: if `a ~ a'` and `f(a, ...)` is in the
+        // graph, also add `f(a', ...)`.  Without these variants the next
+        // axiom instance often has nothing to match against (e.g. `(WC) A`
+        // is reached from `(WA) A` through `(W (WC)) A`).
+        {
+            let mut classes: HashMap<usize, Vec<usize>> = HashMap::default();
+            for tid in 0..eg.terms.len() {
+                let root = eg.find(tid);
+                classes.entry(root).or_default().push(tid);
+            }
+            let snapshot: Vec<Term> = eg.terms.clone();
+            for term in &snapshot {
+                let Term::App(_, args) = term else {
+                    continue;
+                };
+                for (idx, arg) in args.iter().enumerate() {
+                    let Some(&arg_id) = eg.index.get(arg) else {
+                        continue;
+                    };
+                    let root = eg.find(arg_id);
+                    let Some(mates) = classes.get(&root) else {
+                        continue;
+                    };
+                    for &mate in mates {
+                        if mate == arg_id {
+                            continue;
+                        }
+                        over_budget!();
+                        let variant = term.replace_at(&[idx], &eg.terms[mate]);
+                        if variant.size() > limits.max_term_size || eg.index.contains_key(&variant)
+                        {
+                            continue;
+                        }
+                        if eg.add_term(&variant).is_some() {
+                            telemetry.rewrites += 1;
+                            telemetry.terms = eg.terms.len();
+                            changed = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        if std::env::var("MRS_COMBINATOR_TRACE").is_ok_and(|value| value != "0") {
+            let classes: HashSet<usize> = (0..eg.terms.len()).map(|i| eg.find(i)).collect();
+            eprintln!(
+                "% combinator saturation terms={} classes={} ops={} changed={}",
+                eg.terms.len(),
+                classes.len(),
+                telemetry.rewrites,
+                changed,
+            );
+        }
+        if !changed {
+            break;
+        }
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// Proof emission: replay the connecting path as demodulation steps on the
+// goal disequality clause.
+// ---------------------------------------------------------------------------
+
+#[allow(clippy::too_many_arguments)]
+fn emit_refutation(
+    candidate: &Clause,
+    eg: &EGraph,
+    left_id: usize,
+    right_id: usize,
+    rules: &[UnitRule],
+    by_id: &mut HashMap<ClauseId, Clause>,
+    id_gen: &mut ClauseIdGen,
+    symbols: &mrs_core::SymbolTable,
+    telemetry: &mut Telemetry,
+) -> Option<SearchResult> {
+    let path = eg.find_path(left_id, right_id)?;
+    let mut current = candidate.clone();
+    current = rewrite_along(
+        current,
+        0,
+        &[],
+        &path,
+        eg,
+        rules,
+        by_id,
+        id_gen,
+        symbols,
+        telemetry,
+    )?;
+
+    // The left side now equals the right side syntactically.
+    for empty in equality_resolve(&current, id_gen) {
+        if !empty.is_empty() {
+            continue;
+        }
+        by_id.insert(empty.id, empty.clone());
+        let proof = collect_proof_dag(&empty, by_id)?;
+        let tstp = format_tstp(&proof, symbols);
+        if tstp.is_empty() {
+            continue;
+        }
+        return Some(SearchResult::Refutation(empty.id, tstp));
     }
     None
 }
 
 #[allow(clippy::too_many_arguments)]
-fn close_unit_equalities(
-    clauses: &[Clause],
-    goals: &[Clause],
+fn rewrite_along(
+    mut current: Clause,
+    side: usize,
+    pos: &[usize],
+    path: &[PathEdge],
+    eg: &EGraph,
+    rules: &[UnitRule],
     by_id: &mut HashMap<ClauseId, Clause>,
     id_gen: &mut ClauseIdGen,
     symbols: &mrs_core::SymbolTable,
-    deadline: Instant,
-    max_steps: usize,
-    max_term_size: usize,
     telemetry: &mut Telemetry,
-) -> Option<SearchResult> {
-    let mut pending = Vec::new();
-    let mut active: Vec<Clause> = Vec::new();
-    let mut seen = crate::HashSet::default();
-    for clause in clauses
-        .iter()
-        .filter(|clause| is_unit_positive_equality(clause))
-    {
-        if insert_equation(clause.clone(), &mut pending, &mut seen) {
-            telemetry.rewrites += 1;
-        }
-    }
-
-    while !pending.is_empty() {
-        if Instant::now() >= deadline {
-            telemetry.stop_reason = StopReason::Deadline;
-            return None;
-        }
-        if telemetry.rewrites >= max_steps {
-            telemetry.stop_reason = StopReason::MaxSteps;
-            return None;
-        }
-        let best = pending
-            .iter()
-            .enumerate()
-            .min_by_key(|(index, clause)| (equation_priority(clause, goals), *index))
-            .map(|(index, _)| index)?;
-        let given = pending.remove(best);
-        for goal in goals {
-            for empty in resolve(&given, goal, id_gen) {
-                if empty.is_empty() {
-                    by_id.insert(empty.id, empty.clone());
-                    let proof = collect_proof_dag(&empty, by_id)?;
-                    let tstp = format_tstp(&proof, symbols);
-                    if !tstp.is_empty() {
-                        return Some(SearchResult::Refutation(empty.id, tstp));
-                    }
-                }
-            }
-        }
-
-        for partner in &active {
-            for derived in superpose_unit(&given, partner, id_gen, max_term_size)
-                .into_iter()
-                .chain(superpose_unit(partner, &given, id_gen, max_term_size))
-            {
-                if Instant::now() >= deadline {
-                    telemetry.stop_reason = StopReason::Deadline;
-                    return None;
+) -> Option<Clause> {
+    for edge in path {
+        match edge.just {
+            EdgeJust::Axiom {
+                rule_idx,
+                pattern_is_left,
+            } => {
+                let rule = &rules[rule_idx];
+                let (pattern, template) = if pattern_is_left {
+                    (&rule.lhs, &rule.rhs)
+                } else {
+                    (&rule.rhs, &rule.lhs)
+                };
+                let (cur_left, cur_right) = unit_disequality(&current)?;
+                let (side_term, other_term) = if side == 0 {
+                    (cur_left.clone(), cur_right.clone())
+                } else {
+                    (cur_right.clone(), cur_left.clone())
+                };
+                let subterm = side_term.subterm_at(pos)?.clone();
+                let substitution = match_term(pattern, &subterm).ok()?;
+                let replacement = substitution.apply_term(template);
+                let new_side = side_term.replace_at(pos, &replacement);
+                let (new_left, new_right) = if side == 0 {
+                    (new_side, other_term)
+                } else {
+                    (other_term, new_side)
+                };
+                let mut term_path = vec![side];
+                term_path.extend_from_slice(pos);
+                let mut derived = Clause::new_avatar(
+                    id_gen.next(),
+                    vec![Literal::neg(Atom::Eq(new_left, new_right))],
+                    ClauseSource::Inference {
+                        rule: "demodulation",
+                        parents: vec![current.id, rule.clause.id].into(),
+                    },
+                    Vec::new(),
+                );
+                derived.witness = Some(ProofWitness::Demodulation {
+                    target: proof_id(&current),
+                    rule_parents: vec![proof_id(&rule.clause)],
+                    steps: vec![DemodStepWitness {
+                        rule_parent: proof_id(&rule.clause),
+                        lit_idx: 0,
+                        term_path,
+                        substitution: Some(substitution),
+                    }],
+                });
+                telemetry.rewrites += 1;
+                if std::env::var("MRS_COMBINATOR_TRACE").is_ok_and(|value| value != "0") {
+                    eprintln!(
+                        "% combinator demod step equation={}",
+                        derived.literals[0].atom.display(symbols),
+                    );
                 }
                 by_id.insert(derived.id, derived.clone());
-                if insert_equation(derived.clone(), &mut pending, &mut seen) {
-                    telemetry.rewrites += 1;
-                    if std::env::var("MRS_COMBINATOR_TRACE").is_ok_and(|value| value != "0")
-                        && telemetry.rewrites <= 100
-                    {
-                        eprintln!(
-                            "% combinator equation n={} weight={} equation={}",
-                            telemetry.rewrites,
-                            equation_weight(&derived),
-                            derived.literals[0].atom.display(symbols),
-                        );
+                current = derived;
+            }
+            EdgeJust::Congruence => {
+                let from_term = eg.terms[edge.from].clone();
+                let to_term = eg.terms[edge.to].clone();
+                let (Term::App(_, from_args), Term::App(_, to_args)) = (&from_term, &to_term)
+                else {
+                    return None;
+                };
+                for (idx, (from_arg, to_arg)) in from_args.iter().zip(to_args.iter()).enumerate() {
+                    if from_arg == to_arg {
+                        continue;
                     }
-                }
-            }
-        }
-        for derived in superpose_unit(&given, &given, id_gen, max_term_size) {
-            by_id.insert(derived.id, derived.clone());
-            if insert_equation(derived, &mut pending, &mut seen) {
-                telemetry.rewrites += 1;
-            }
-        }
-        active.push(given);
-    }
-    None
-}
-
-fn is_unit_positive_equality(clause: &Clause) -> bool {
-    clause.literals.len() == 1
-        && clause.literals[0].is_positive()
-        && matches!(clause.literals[0].atom, Atom::Eq(_, _))
-}
-
-fn unit_equality(clause: &Clause) -> Option<(&Term, &Term)> {
-    if !is_unit_positive_equality(clause) {
-        return None;
-    }
-    let Atom::Eq(left, right) = &clause.literals[0].atom else {
-        return None;
-    };
-    Some((left, right))
-}
-
-fn equation_weight(clause: &Clause) -> usize {
-    unit_equality(clause)
-        .map(|(left, right)| left.size() + right.size())
-        .unwrap_or(usize::MAX)
-}
-
-fn equation_priority(clause: &Clause, goals: &[Clause]) -> (usize, usize) {
-    let Some((left, right)) = unit_equality(clause) else {
-        return (usize::MAX, usize::MAX);
-    };
-    let goal_var_max = goals
-        .iter()
-        .flat_map(Clause::free_vars)
-        .max()
-        .map_or(0, |var| var + 1);
-    let shifted_left = shift_term(left, goal_var_max);
-    let shifted_right = shift_term(right, goal_var_max);
-    let mut hits = 0usize;
-    let mut largest = 0usize;
-    for goal in goals {
-        let Some((goal_left, goal_right)) = unit_disequality(goal) else {
-            continue;
-        };
-        for goal_term in [goal_left, goal_right] {
-            for position in goal_term.non_variable_positions() {
-                let Some(subterm) = goal_term.subterm_at(&position) else {
-                    continue;
-                };
-                for candidate in [&shifted_left, &shifted_right] {
-                    if mrs_unify::unify(candidate, subterm).is_ok() {
-                        hits += 1;
-                        largest = largest.max(candidate.size());
-                    }
+                    let from_id = *eg.index.get(from_arg)?;
+                    let to_id = *eg.index.get(to_arg)?;
+                    let subpath = eg.find_path(from_id, to_id)?;
+                    let mut sub_pos = pos.to_vec();
+                    sub_pos.push(idx);
+                    current = rewrite_along(
+                        current, side, &sub_pos, &subpath, eg, rules, by_id, id_gen, symbols,
+                        telemetry,
+                    )?;
                 }
             }
         }
     }
-    (
-        equation_weight(clause).saturating_sub(hits.saturating_mul(4) + largest),
-        equation_weight(clause),
-    )
-}
-
-fn insert_equation(
-    clause: Clause,
-    pending: &mut Vec<Clause>,
-    seen: &mut crate::HashSet<String>,
-) -> bool {
-    if !is_unit_positive_equality(&clause) {
-        return false;
-    }
-    let key = canonical_equation_key(&clause);
-    if !seen.insert(key) {
-        return false;
-    }
-    pending.push(clause);
-    true
-}
-
-fn superpose_unit(
-    rule: &Clause,
-    target: &Clause,
-    id_gen: &mut ClauseIdGen,
-    max_term_size: usize,
-) -> Vec<Clause> {
-    let Some((rule_left, rule_right)) = unit_equality(rule) else {
-        return Vec::new();
-    };
-    let Some((target_left, target_right)) = unit_equality(target) else {
-        return Vec::new();
-    };
-    let offset = target
-        .free_vars()
-        .into_iter()
-        .max()
-        .map_or(0, |var| var + 1);
-    let target_terms = [(target_left, false), (target_right, true)];
-    let mut results = Vec::new();
-    for (unshifted_from, unshifted_to) in [(rule_left, rule_right), (rule_right, rule_left)] {
-        if matches!(unshifted_from, Term::Var(_)) {
-            continue;
-        }
-        let from = shift_term(unshifted_from, offset);
-        let to = shift_term(unshifted_to, offset);
-        for (base, on_right) in target_terms {
-            for position in base.non_variable_positions() {
-                let Some(subterm) = base.subterm_at(&position) else {
-                    continue;
-                };
-                let Ok(substitution) = mrs_unify::unify(&from, subterm) else {
-                    continue;
-                };
-                let replacement = substitution.apply_term(&to);
-                let rewritten = base.replace_at(&position, &replacement);
-                if rewritten.size() > max_term_size {
-                    continue;
-                }
-                let (left, right) = if on_right {
-                    (substitution.apply_term(target_left), rewritten)
-                } else {
-                    (rewritten, substitution.apply_term(target_right))
-                };
-                if left == right || left.size() + right.size() > max_term_size.saturating_mul(2) {
-                    continue;
-                }
-                results.push(Clause::new(
-                    id_gen.next(),
-                    vec![Literal::pos(Atom::Eq(left, right))],
-                    ClauseSource::Inference {
-                        rule: "superposition",
-                        parents: vec![rule.id, target.id].into(),
-                    },
-                ));
-            }
-        }
-    }
-    results
-}
-
-fn canonical_equation_key(clause: &Clause) -> String {
-    let Some((left, right)) = unit_equality(clause) else {
-        return String::new();
-    };
-    let mut vars = HashMap::default();
-    let left = canonical_term(left, &mut vars);
-    let right = canonical_term(right, &mut vars);
-    format!("{left}={right}")
-}
-
-fn canonical_term(term: &Term, vars: &mut HashMap<u32, u32>) -> String {
-    match term {
-        Term::Var(var) => {
-            let next = vars.len() as u32;
-            format!("X{}", *vars.entry(*var).or_insert(next))
-        }
-        Term::App(symbol, args) if args.is_empty() => format!("f{}", symbol.index()),
-        Term::App(symbol, args) => format!(
-            "f{}({})",
-            symbol.index(),
-            args.iter()
-                .map(|arg| canonical_term(arg, vars))
-                .collect::<Vec<_>>()
-                .join(",")
-        ),
-    }
-}
-
-fn shift_term(term: &Term, offset: u32) -> Term {
-    match term {
-        Term::Var(var) => Term::Var(var + offset),
-        Term::App(symbol, args) => Term::App(
-            *symbol,
-            args.iter().map(|arg| shift_term(arg, offset)).collect(),
-        ),
-    }
+    Some(current)
 }
 
 fn collect_proof_dag(root: &Clause, by_id: &HashMap<ClauseId, Clause>) -> Option<Vec<Clause>> {
     let mut stack = vec![root.id];
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = HashSet::default();
     let mut proof = Vec::new();
     while let Some(id) = stack.pop() {
         if !seen.insert(id) {
@@ -608,92 +774,186 @@ mod tests {
     use super::*;
     use mrs_core::SymbolTable;
 
-    fn w_rule(symbols: &mut SymbolTable, id_gen: &mut ClauseIdGen) -> (Clause, mrs_core::SymbolId) {
+    struct Fixture {
+        symbols: SymbolTable,
+        apply: SymbolId,
+        b: SymbolId,
+        w: SymbolId,
+        fixed_pt: SymbolId,
+        fixed_point: SymbolId,
+    }
+
+    fn input_clause(
+        id_gen: &mut ClauseIdGen,
+        literals: Vec<Literal>,
+        name: &str,
+        role: &str,
+    ) -> Clause {
+        Clause::new(
+            id_gen.next(),
+            literals,
+            ClauseSource::Input {
+                name: name.into(),
+                role: role.into(),
+            },
+        )
+    }
+
+    fn app2(apply: SymbolId, x: Term, y: Term) -> Term {
+        Term::app(apply, vec![x, y])
+    }
+
+    fn fixture() -> Fixture {
+        let mut symbols = SymbolTable::new();
         let apply = symbols.intern("apply");
+        let b = symbols.intern("b");
         let w = symbols.intern("w");
-        let left = Term::app(
+        let fixed_pt = symbols.intern("fixed_pt");
+        let fixed_point = symbols.intern("fixed_point");
+        Fixture {
+            symbols,
             apply,
-            vec![
-                Term::app(apply, vec![Term::constant(w), Term::var(0)]),
-                Term::var(1),
-            ],
+            b,
+            w,
+            fixed_pt,
+            fixed_point,
+        }
+    }
+
+    fn combinator_clauses(fx: &Fixture, id_gen: &mut ClauseIdGen, goal: Term) -> Vec<Clause> {
+        let (apply, b, w, fixed_pt, fixed_point) =
+            (fx.apply, fx.b, fx.w, fx.fixed_pt, fx.fixed_point);
+        let b_rule = input_clause(
+            id_gen,
+            vec![Literal::pos(Atom::Eq(
+                app2(
+                    apply,
+                    app2(
+                        apply,
+                        app2(apply, Term::constant(b), Term::var(0)),
+                        Term::var(1),
+                    ),
+                    Term::var(2),
+                ),
+                app2(apply, Term::var(0), app2(apply, Term::var(1), Term::var(2))),
+            ))],
+            "b_definition",
+            "axiom",
         );
-        let right = Term::app(
+        let w_rule = input_clause(
+            id_gen,
+            vec![Literal::pos(Atom::Eq(
+                app2(
+                    apply,
+                    app2(apply, Term::constant(w), Term::var(0)),
+                    Term::var(1),
+                ),
+                app2(apply, app2(apply, Term::var(0), Term::var(1)), Term::var(1)),
+            ))],
+            "w_definition",
+            "axiom",
+        );
+        let strong = input_clause(
+            id_gen,
+            vec![
+                Literal::neg(Atom::Eq(
+                    app2(apply, Term::var(0), Term::constant(fixed_pt)),
+                    app2(
+                        apply,
+                        Term::constant(fixed_pt),
+                        app2(apply, Term::var(0), Term::constant(fixed_pt)),
+                    ),
+                )),
+                Literal::pos(Atom::Pred(fixed_point, vec![Term::var(0)])),
+            ],
+            "strong_fixed_point",
+            "axiom",
+        );
+        let neg_goal = input_clause(
+            id_gen,
+            vec![Literal::neg(Atom::Pred(fixed_point, vec![goal]))],
+            "prove_strong_fixed_point",
+            "negated_conjecture",
+        );
+        vec![b_rule, w_rule, strong, neg_goal]
+    }
+
+    fn j_term(fx: &Fixture) -> Term {
+        let (apply, b, w) = (fx.apply, fx.b, fx.w);
+        app2(
             apply,
-            vec![
-                Term::app(apply, vec![Term::var(0), Term::var(1)]),
-                Term::var(1),
-            ],
-        );
-        (
-            Clause::new(
-                id_gen.next(),
-                vec![Literal::pos(Atom::Eq(left, right))],
-                ClauseSource::Input {
-                    name: "w_definition".into(),
-                    role: "axiom".into(),
-                },
+            app2(
+                apply,
+                Term::constant(b),
+                app2(apply, Term::constant(w), Term::constant(w)),
             ),
-            apply,
+            app2(
+                apply,
+                app2(apply, Term::constant(b), Term::constant(w)),
+                app2(
+                    apply,
+                    app2(apply, Term::constant(b), Term::constant(b)),
+                    Term::constant(b),
+                ),
+            ),
         )
     }
 
     #[test]
     fn recognizes_applicative_duplicating_rule() {
-        let mut symbols = SymbolTable::new();
+        let fx = fixture();
         let mut id_gen = ClauseIdGen::new();
-        let (rule, _) = w_rule(&mut symbols, &mut id_gen);
-        assert!(applicative_rule(&rule).is_some());
+        let clauses = combinator_clauses(&fx, &mut id_gen, j_term(&fx));
+        let w_clause = &clauses[1];
+        assert!(applicative_rule(w_clause).is_some());
     }
 
     #[test]
-    fn rewrites_w_redex_without_ordering() {
-        let mut symbols = SymbolTable::new();
+    fn ground_closure_refutes_col003_2_shape() {
+        let fx = fixture();
         let mut id_gen = ClauseIdGen::new();
-        let (clause, apply) = w_rule(&mut symbols, &mut id_gen);
-        let rule = applicative_rule(&clause).unwrap();
-        let a = Term::constant(symbols.intern("a"));
-        let b = Term::constant(symbols.intern("b"));
-        let w = Term::constant(symbols.intern("w"));
-        let redex = Term::app(apply, vec![Term::app(apply, vec![w, a.clone()]), b.clone()]);
-        let expected = Term::app(apply, vec![Term::app(apply, vec![a, b.clone()]), b]);
-
-        let (rewritten, _) = rewrite_once(&redex, &[rule], 128).unwrap();
-        assert_eq!(rewritten, expected);
+        let clauses = combinator_clauses(&fx, &mut id_gen, j_term(&fx));
+        let mut telemetry = Telemetry::default();
+        let limits = Limits {
+            max_steps: 20_000,
+            max_term_size: 128,
+        };
+        let result = try_refutation(
+            &clauses,
+            &[],
+            &mut id_gen,
+            &fx.symbols,
+            Duration::from_secs(10),
+            limits,
+            &mut telemetry,
+        );
+        let Some(SearchResult::Refutation(_, tstp)) = result else {
+            panic!("expected refutation, got stop={:?}", telemetry.stop_reason);
+        };
+        assert!(tstp.contains("$false"), "proof must end in $false:\n{tstp}");
+        assert_eq!(telemetry.stop_reason, StopReason::Refutation);
     }
 
     #[test]
-    fn canonical_equation_key_ignores_variable_names() {
-        let mut symbols = SymbolTable::new();
+    fn ground_closure_does_not_refute_unrelated_goal() {
+        let mut fx = fixture();
         let mut id_gen = ClauseIdGen::new();
-        let (first, apply) = w_rule(&mut symbols, &mut id_gen);
-        let w = symbols.intern("w");
-        let renamed = Clause::new(
-            id_gen.next(),
-            vec![Literal::pos(Atom::Eq(
-                Term::app(
-                    apply,
-                    vec![
-                        Term::app(apply, vec![Term::constant(w), Term::var(7)]),
-                        Term::var(8),
-                    ],
-                ),
-                Term::app(
-                    apply,
-                    vec![
-                        Term::app(apply, vec![Term::var(7), Term::var(8)]),
-                        Term::var(8),
-                    ],
-                ),
-            ))],
-            ClauseSource::Input {
-                name: "renamed_w".into(),
-                role: "axiom".into(),
-            },
+        let unrelated = Term::constant(fx.symbols.intern("unrelated"));
+        let clauses = combinator_clauses(&fx, &mut id_gen, unrelated);
+        let mut telemetry = Telemetry::default();
+        let limits = Limits {
+            max_steps: 2_000,
+            max_term_size: 128,
+        };
+        let result = try_refutation(
+            &clauses,
+            &[],
+            &mut id_gen,
+            &fx.symbols,
+            Duration::from_secs(5),
+            limits,
+            &mut telemetry,
         );
-        assert_eq!(
-            canonical_equation_key(&first),
-            canonical_equation_key(&renamed)
-        );
+        assert!(result.is_none(), "unrelated goal must not refute");
     }
 }

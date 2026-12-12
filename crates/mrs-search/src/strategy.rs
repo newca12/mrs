@@ -1237,7 +1237,7 @@ pub fn run_schedule_with_candidate_receiver(
             &mut telemetry,
         );
         eprintln!(
-            "% SZS detail combinator_reduction=ran shape={} stop={} rules={} goals={} rewrites={} elapsed_ms={} budget_ms={}",
+            "% SZS detail combinator_reduction=ran shape={} stop={} rules={} goals={} rewrites={} terms={} elapsed_ms={} budget_ms={}",
             if telemetry.shape_matched {
                 "matched"
             } else {
@@ -1247,6 +1247,7 @@ pub fn run_schedule_with_candidate_receiver(
             telemetry.rules,
             telemetry.candidate_goals,
             telemetry.rewrites,
+            telemetry.terms,
             telemetry.elapsed_ms,
             budget.as_millis(),
         );
