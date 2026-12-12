@@ -15,11 +15,12 @@ MRS reads [TPTP](https://www.tptp.org/) problem files and outputs results in [SZ
 
 MRS separates search from proof checking. Search produces a candidate TSTP
 refutation; the distinct `mrs-proof-kernel` replays its inference steps against
-the cited parents. Use `--self-check` to require strict kernel certification
-before a theorem/proof result is emitted. This option is **off by default**:
-without it, a `Theorem` result and emitted proof have not necessarily been
-accepted by the strict kernel. Rejected or inconclusive candidates fail closed
-when self-checking is enabled. See [Trust and verification](docs/reference/trust-and-verification.md)
+the cited parents. Strict kernel certification is **on by default**: a
+candidate refutation is checked asynchronously while sibling workers keep
+searching, and only a certified candidate is emitted as a theorem/proof.
+Rejected or inconclusive candidates fail closed to `GaveUp`. Use
+`--no-self-check` to emit raw uncertified candidates (measurement/control
+runs). See [Trust and verification](docs/reference/trust-and-verification.md)
 and the [certification status](docs/CERTIFICATION_STATUS.md).
 
 ```bash
@@ -33,7 +34,7 @@ deliberately separate:
 
 | Layer | Actual assurance |
 |---|---|
-| Ordinary search | Produces candidate proofs; no proved whole-engine soundness/completeness or strict certification requirement by default. |
+| Ordinary search | Produces candidate proofs; by default candidate refutations are strict-kernel checked before emission (`--no-self-check` opts out). No proved whole-engine soundness/completeness. |
 | `--self-check` / standalone strict verifier | A separate **ordinary Rust** kernel checks supported refutations against the supplied problem. Strong runtime/regression evidence, not formal verification of that kernel. |
 | Finite models / bounded ground-EPR closure | Separate runtime-checked routes; not a formally proved model evaluator or grounding/closure completeness theorem. |
 | Verus checker | Machine-checked supported inference replay, proof-DAG refutation and wire/token decoding **over decoded IR**. The main theorem is parameterized by arbitrary semantic carrier `D`, with a nonempty `ISet<D>` domain; no numeric/countability restriction is required. |
@@ -119,7 +120,7 @@ mrs [options] <file.p>
 | `--strategy <N>` | — | Run one base strategy for the full budget. Valid IDs are 1 through 15. |
 | `--selection <selector>` | — | Experimental queue-policy override for all scheduled workers (`fifo`, `smallest`, `age:N`, `goal:N`, `ml:N:ALPHA`, or `queue:...`). Used by the local autosearch tool. |
 | `--portfolio <IDs>` | — | Run one explicit base strategy per worker, for example `12,11,10,6,8,1,4,13`. |
-| `--self-check` | off | Strict-check candidate refutations before emitting theorem/proof output. Rejection or inconclusive verification becomes `GaveUp`. |
+| `--self-check` / `--no-self-check` | on | Strict-check candidate refutations before emitting theorem/proof output (default; `--no-self-check` disables). Rejection or inconclusive verification becomes `GaveUp`. |
 | `--certify-ordered` | off | Run bounded ordered-resolution certification; requires `--workers 1 --strategy N`. |
 | `--list-schedules` | — | Print known schedule names and exit |
 

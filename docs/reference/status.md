@@ -36,8 +36,10 @@ and [formal implementation roadmap](../research/formal-assurance-roadmap.md).
 - `--certify-ordered` covers a bounded fragment and returns `GaveUp` outside it.
 - Model certificates are validated separately; the normal `mrs` output path is
   not a general finite-model generator.
-- Strict self-check is off by default; the ordinary proof/model kernels are
-  runtime checks, not formally verified implementations. The main formal carrier
+- Strict self-check is on by default (`--no-self-check` opts out; the CASC EPS
+  harness passes `--no-self-check` to preserve its dual-track behaviour); the
+  ordinary proof/model kernels are runtime checks, not formally verified
+  implementations. The main formal carrier
   is now generic, but original-TPTP/signature fidelity and the compiler/erasure
   boundary are not proved by that parameterization.
 

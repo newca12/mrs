@@ -57,6 +57,46 @@ fn self_check_rejection_preserves_search_result_in_telemetry() {
 }
 
 #[test]
+fn self_check_is_default_and_no_self_check_opts_out() {
+    let problem = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("problems/socrates.p");
+    let default_output = Command::new(env!("CARGO_BIN_EXE_mrs"))
+        .args(["--time", "5", "--workers", "1", "--schedule", "fast"])
+        .arg(&problem)
+        .output()
+        .expect("mrs CLI should run");
+    assert!(default_output.status.success());
+    let default_stdout = String::from_utf8_lossy(&default_output.stdout);
+    let default_stderr = String::from_utf8_lossy(&default_output.stderr);
+    assert!(default_stdout.contains("% SZS status Theorem for socrates"));
+    assert!(
+        default_stderr.contains("self_check=Certified"),
+        "default run must strict-check: {default_stderr}"
+    );
+
+    let raw_output = Command::new(env!("CARGO_BIN_EXE_mrs"))
+        .args([
+            "--no-self-check",
+            "--time",
+            "5",
+            "--workers",
+            "1",
+            "--schedule",
+            "fast",
+        ])
+        .arg(&problem)
+        .output()
+        .expect("mrs CLI should run");
+    assert!(raw_output.status.success());
+    let raw_stdout = String::from_utf8_lossy(&raw_output.stdout);
+    let raw_stderr = String::from_utf8_lossy(&raw_output.stderr);
+    assert!(raw_stdout.contains("% SZS status Theorem for socrates"));
+    assert!(
+        !raw_stderr.contains("self_check=Certified"),
+        "--no-self-check must skip certification telemetry: {raw_stderr}"
+    );
+}
+
+#[test]
 fn unsupported_formula_in_include_is_not_reported_satisfiable() {
     let root = std::env::temp_dir().join(format!(
         "mrs-unsupported-include-{}-{}",

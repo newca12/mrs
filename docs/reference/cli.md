@@ -36,7 +36,7 @@ Named schedules are documented in [Schedules](schedules.md).
 
 | Option | Meaning |
 |---|---|
-| `--self-check` / `--certified` | Asynchronously strict-check candidate refutations and fail closed if certification is rejected or inconclusive. |
+| `--self-check` / `--certified` (default) / `--no-self-check` | Asynchronously strict-check candidate refutations and fail closed if certification is rejected or inconclusive. `--no-self-check` disables certification and emits raw uncertified candidates (measurement/control runs). |
 | `--cert-reserve-worker` | Reserve one worker for strict certification when using `--self-check`. |
 | `--certify-ordered` | Run the bounded ordered-resolution certifier. Requires `--workers 1 --strategy N`. Unsupported inputs return `GaveUp`. |
 | `--stats`, `--info`, `--analyze`, `--profile` | Print the textual structural problem profile and exit. |

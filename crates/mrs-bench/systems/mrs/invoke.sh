@@ -84,7 +84,10 @@ ulimit -s unlimited 2>/dev/null || true
 # not fit).
 
 # EPS is measured with both the fail-closed certified path and the ordinary
-# cooperative portfolio. Keep the normal worker allotment by running one
+# cooperative portfolio. This dual track is intentionally unchanged by the
+# binary-wide strict self-check default: both child processes below receive
+# --no-self-check explicitly, preserving the pre-default EPS behaviour.
+# Keep the normal worker allotment by running one
 # certifier worker plus MRS_WORKERS-1 portfolio workers concurrently. Their
 # memory ceilings partition the run-level allowance. The certified result can
 # add sound EPS coverage while the established portfolio continues searching.
@@ -156,11 +159,11 @@ if [[ "${DIV_LOWER}" == "eps" && "${MRS_EPS_CERTIFY:-1}" != "0" ]]; then
     fi
     env "${CERT_MEMORY_ENV[@]+"${CERT_MEMORY_ENV[@]}"}" "${BINARY}" --time "${SOFT_TIME}" --workers "${CERT_WORKERS}" \
         "${HARDWARE_ARGS[@]+"${HARDWARE_ARGS[@]}"}" --schedule casc_eps \
-        --strategy "${CERTIFY_STRATEGY}" --certify-ordered "${PROBLEM}" \
+        --strategy "${CERTIFY_STRATEGY}" --no-self-check --certify-ordered "${PROBLEM}" \
         >"${TMP_DIR}/cert.stdout" 2>"${TMP_DIR}/cert.stderr" &
     CERT_PID=$!
 
-    PORTFOLIO_ARGS=(--time "${SOFT_TIME}" --workers "${PORTFOLIO_WORKERS}" --schedule "${SCHEDULE}")
+    PORTFOLIO_ARGS=(--time "${SOFT_TIME}" --workers "${PORTFOLIO_WORKERS}" --schedule "${SCHEDULE}" --no-self-check)
     if [[ -n "${MRS_PORTFOLIO:-}" ]]; then
         PORTFOLIO_ARGS+=(--portfolio "${MRS_PORTFOLIO}")
     fi
@@ -271,6 +274,12 @@ if [[ "${DIV_LOWER}" == "eps" && "${MRS_EPS_CERTIFY:-1}" != "0" ]]; then
 fi
 
 ARGS=(--time "${SOFT_TIME}" --workers "${MRS_WORKERS:-8}")
+# The binary defaults to strict self-check (oversubscribed async certification;
+# no --cert-reserve-worker). MRS_SELF_CHECK=0 is the raw-emission control arm
+# for paired campaigns and solo diagnostic sweeps.
+if [[ "${MRS_SELF_CHECK:-1}" == "0" ]]; then
+    ARGS+=(--no-self-check)
+fi
 # An explicit schedule remains authoritative. Otherwise, when the experimental
 # pre-phase router is enabled, omit the division schedule so mrs can replace it
 # with the structurally routed plan. Passing the inferred division schedule
