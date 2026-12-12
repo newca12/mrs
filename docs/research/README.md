@@ -12,5 +12,6 @@ runtime contracts unless a current reference page explicitly adopts a result.
 | [Parent guidance experiment](parent-guidance.md) | Opt-in parent-pair prediction, trace collection, training, and pruning contract. |
 | [SAT-based subsumption and resolution](sat-subsumption-resolution.md) | Opt-in bounded CaDiCaL backend reusing match sets for subsumption and SR. |
 | [Clause-selection autosearch](autosearch.md) | Family-split, resource-bounded search over given-clause queue policies. |
+| [RNG013-6 and SYN072-1 studies](rating0-rng013-syn072.md) | Distributed-AC normalization fix and EPR grounding-exhaustion fallback, with strict proof evidence. |
 | [Competition selection](competition-selection.md) | TPTP/CASC corpus selection and permutation studies. |
 | [Hardware](hardware.md) | Historical hardware, ISA, and scaling measurements. |
