@@ -2,7 +2,9 @@ use std::io::Read;
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
-use mrs_bench::tooling::{autosearch, bench, corpus, formal, formal_claims, prephase, reaudit};
+use mrs_bench::tooling::{
+    autosearch, bench, campaign, corpus, formal, formal_claims, prephase, reaudit,
+};
 
 #[derive(Parser)]
 #[command(
@@ -33,6 +35,8 @@ enum Command {
     CertificationDashboard(bench::DashboardArgs),
     /// Summarize a strict audit CSV (used by certification_campaign.sh).
     SummarizeCertification(bench::CertificationSummaryArgs),
+    /// Run a search campaign and strict-certify its proofs (certification_campaign.sh).
+    CertificationCampaign(campaign::CertificationCampaignArgs),
     /// Count strictly certified refutations in an audit CSV.
     CountVerified(bench::CountVerifiedArgs),
     /// Add the resolved prover binary digest to run_meta.json.
@@ -106,6 +110,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         Command::SummarizeCertification(args) => {
             mrs_bench::tooling::bench::summarize_certification(args)
         }
+        Command::CertificationCampaign(args) => {
+            mrs_bench::tooling::campaign::run_certification_campaign(args)
+        }
         Command::CountVerified(args) => mrs_bench::tooling::bench::count_verified(args),
         Command::RecordBinaryHash(args) => mrs_bench::tooling::bench::record_binary_hash(args),
         Command::ReadBinaryHash(args) => mrs_bench::tooling::bench::read_binary_hash(args),
@@ -157,6 +164,9 @@ fn main() {
         let exit_code = if error
             .downcast_ref::<mrs_bench::tooling::bench::CanaryContaminated>()
             .is_some()
+            || error
+                .downcast_ref::<mrs_bench::tooling::campaign::CampaignUsageError>()
+                .is_some()
         {
             2
         } else {
