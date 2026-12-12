@@ -190,7 +190,10 @@ fn async_certified_flag_with_adequate_budget_certifies() {
     assert!(stdout.contains("% SZS output start Proof for socrates"));
     assert!(stdout.contains("% Candidate certification audit:"));
     assert!(stdout.contains("Candidates received:"));
-    assert!(stdout.contains("Certified candidate index: 1"));
+    // Several pre-pass candidates race for the two checker slots, so which
+    // one certifies first (and therefore the certified index) is legitimately
+    // nondeterministic — the old FIFO coordinator made it always 1.
+    assert!(stdout.contains("Certified candidate index: "));
 
     assert!(
         stderr.contains("self_check=Certified"),
@@ -198,18 +201,25 @@ fn async_certified_flag_with_adequate_budget_certifies() {
     );
     assert!(stderr.contains("cert_oversubscribed=false"));
     assert!(stderr.contains("cert_search_workers=1"));
-    assert!(stderr.contains("cert_workers=1"));
-    assert!(stderr.contains("cert_idx=1"));
+    // Two checker slots may race; only one candidate exists here, so one runs.
+    assert!(stderr.contains("cert_workers=2"));
+    assert!(stderr.contains("cert_idx=") && !stderr.contains("cert_idx=0"));
 }
 
 #[test]
-fn async_certified_short_budget_records_rejection_telemetry() {
+fn async_certified_tight_budget_attempts_small_proof_instead_of_reserve_rejecting() {
+    // A 2s budget leaves < 2s after search finds the refutation, so the old
+    // fixed 2s admission reserve rejected every candidate sight-unseen and
+    // the run ended GaveUp. Admission is now size-scaled (100ms floor for a
+    // tiny proof): the candidate is attempted and certifies well inside the
+    // budget. Fail-closed rejection when remaining time is below the scaled
+    // reserve is pinned deterministically in the coordinator unit tests.
     let problem = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("problems/socrates.p");
     let output = Command::new(env!("CARGO_BIN_EXE_mrs"))
         .args([
             "--certified",
             "--time",
-            "1",
+            "2",
             "--workers",
             "2",
             "--schedule",
@@ -229,15 +239,13 @@ fn async_certified_short_budget_records_rejection_telemetry() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
 
-    // One-second budget leaves < 2s reserve, so candidates are rejected due to reserve
-    assert!(stdout.contains("% SZS status GaveUp for socrates"));
+    assert!(stdout.contains("% SZS status Theorem for socrates"));
     assert!(stdout.contains("% Candidate certification audit:"));
-    assert!(stdout.contains("Candidates rejected:"));
-    assert!(stdout.contains("insufficient time remains"));
+    assert!(stdout.contains("Candidates received:"));
 
     assert!(stderr.contains("result=Refutation"));
-    assert!(stderr.contains("self_check=Rejected"));
+    assert!(stderr.contains("self_check=Certified"));
     assert!(stderr.contains("candidates="));
-    assert!(stderr.contains("rejections="));
+    assert!(stderr.contains("rejections=0"));
     assert!(stderr.contains("cert_oversubscribed=true"));
 }
