@@ -262,7 +262,12 @@ fn run() {
     let mut portfolio: Option<Vec<usize>> = None;
     let mut selection_override: Option<mrs_search::SelectionStrategy> = None;
     let mut ml_prune_ratio: Option<f32> = None;
-    let mut self_check = false;
+    // Strict self-check is the default: candidate refutations are certified
+    // by the proof kernel before a Theorem status is emitted. Simulation over
+    // the latest casc-j12/j13/30 campaigns (2026-12-12) measured ~0.5% of
+    // strictly auditable solves lost to in-run deadline truncation.
+    // --no-self-check restores raw emission for measurement/control runs.
+    let mut self_check = true;
     let mut cert_reserve_worker = false;
     let mut include_root: Option<PathBuf> = None;
     let mut stats_mode = false;
@@ -474,6 +479,9 @@ fn run() {
             "--self-check" | "--certified" => {
                 self_check = true;
             }
+            "--no-self-check" => {
+                self_check = false;
+            }
             "--cert-reserve-worker" => {
                 cert_reserve_worker = true;
             }
@@ -621,7 +629,7 @@ fn run() {
             _ => {
                 if path.is_some() {
                     eprintln!(
-                        "Usage: mrs [--time <seconds>] [--schedule NAME] [--workers N] [--strategy N|--portfolio IDS] [--selection SELECTOR] [--goal-transform MODE] [--certify-ordered] [--pre-phase] [--proof-bytes-limit N] [--no-bce] [--no-ple] [--no-instgen] [--no-lrs] [--no-sharing] [--self-check] [--stats|--profile] [--profile-json] [--include-root DIR] <file.p>"
+                        "Usage: mrs [--time <seconds>] [--schedule NAME] [--workers N] [--strategy N|--portfolio IDS] [--selection SELECTOR] [--goal-transform MODE] [--certify-ordered] [--pre-phase] [--proof-bytes-limit N] [--no-bce] [--no-ple] [--no-instgen] [--no-lrs] [--no-sharing] [--self-check|--no-self-check] [--stats|--profile] [--profile-json] [--include-root DIR] <file.p>"
                     );
                     process::exit(1);
                 }
@@ -641,7 +649,7 @@ fn run() {
             });
     let Some(path) = path else {
         eprintln!(
-            "Usage: mrs [--time <seconds>] [--schedule NAME] [--workers N] [--strategy N|--portfolio IDS] [--selection SELECTOR] [--goal-transform MODE] [--certify-ordered] [--pre-phase] [--proof-bytes-limit N] [--no-bce] [--no-ple] [--no-instgen] [--no-lrs] [--no-sharing] [--self-check] [--stats|--profile] [--profile-json] [--include-root DIR] <file.p>"
+            "Usage: mrs [--time <seconds>] [--schedule NAME] [--workers N] [--strategy N|--portfolio IDS] [--selection SELECTOR] [--goal-transform MODE] [--certify-ordered] [--pre-phase] [--proof-bytes-limit N] [--no-bce] [--no-ple] [--no-instgen] [--no-lrs] [--no-sharing] [--self-check|--no-self-check] [--stats|--profile] [--profile-json] [--include-root DIR] <file.p>"
         );
         eprintln!("  An automated theorem prover for TPTP problems.");
         eprintln!(

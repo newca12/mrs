@@ -239,6 +239,7 @@ rules: `docs/results/perf/README.md`.
 | `--quiet` | — | Suppress non-SZS stderr; **requires `proover` feature** |
 | `-` (positional) | — | Read TPTP from stdin; **requires `proover` feature** |
 | `--certify-ordered` | — | Diagnostic bounded function-free EPR ordered-resolution certification; use with `--workers 1 --strategy N`; unsupported inputs return `GaveUp` |
+| `--self-check` / `--no-self-check` | on | Strict kernel certification of candidate refutations is the **default** (async, oversubscribed; no reserve worker). Archive simulation over the latest casc-j12/j13/30 campaigns estimated ~0.5% of strictly auditable solves lost to deadline truncation, so raw-emission campaigns must pass `--no-self-check` explicitly. The CASC EPS harness (`invoke.sh` EPS branch) passes `--no-self-check` to preserve its dual-track behaviour; `MRS_SELF_CHECK=0` selects the raw control arm in `invoke.sh` |
 | `--pre-phase` | — | Force-enable the default pre-phase router if `MRS_PREPHASE=0` was set. It measures the problem and — **only when no explicit `--schedule`/`--strategy`/`--portfolio` was named** — lets the routed plan replace the portfolio; `--auto-schedule` does not block it. |
 | `--pre-phase-only` | — | Analyse, print, and exit without searching. For auditing a routing decision |
 | `--pre-phase-probe` | — | Also run the bounded search-behaviour probe and print its trajectory |

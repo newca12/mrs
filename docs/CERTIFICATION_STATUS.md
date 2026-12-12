@@ -24,6 +24,14 @@ the competition-mode score table by comparing a different strict-mode run.
 > Establish a fresh paired baseline before performance promotion; see
 > [`methodology`](policies/methodology.md#85-experimental-design-and-evidence-strength)
 > and the active [`roadmap`](../ROADMAP.md).
+>
+> Producer default change (2026-12-12): `mrs` now strict-checks candidate
+> refutations in-run by default (`--no-self-check` restores raw emission; the
+> CASC EPS harness opts out to preserve its dual track). Campaigns before
+> that change emitted uncertified candidates for post-hoc audit here; do not
+> compare raw counts across the change without naming the mode. The
+> archive simulation behind the change estimated 862–864 of 868 auditable
+> solves retained under in-run certification across casc-j12/j13/30.
 
 This page records historical `mrs-proover` scores and what fraction of
 `mrs`'s own proofs its strict kernel can certify, with the hardware each number

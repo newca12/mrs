@@ -199,6 +199,11 @@ definitive answers. A SAT abstraction is not a first-order model certificate.
 
 ## P5 — Actual eight-core portfolio (months 6–9)
 
+- Adopted 2026-12-12: oversubscribed (no-reserve-worker) strict self-check
+  became the binary default. Archive simulation over the latest complete
+  casc-j12/j13/30 campaign per division estimated ~0.5% of strictly auditable
+  solves lost to in-run deadline truncation (862–864 of 868 certified;
+  892 raw). The reserve-worker allocation comparison below remains open.
 - [ ] Optimize certified outcomes including proof size and checking latency.
 - [ ] FEQ MultiQueue / Strategy 15 retention: integrate Strategy 15's SymbolWeight
   heuristic into MultiQueue priority channels or a hybrid archetype (`casc_feq_mq_hybrid`)

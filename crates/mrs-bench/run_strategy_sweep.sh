@@ -45,4 +45,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Build the strategy system list (s01..s15)
 SYSTEMS=$(seq 1 15 | awk '{printf "mrs-s%02d%s", $1, (NR<15?",":"")}')
 
+# Solo sweeps measure raw per-strategy coverage; strict kernel yield is
+# measured separately by certification campaigns. Opt out of the binary's
+# self-check default unless the caller explicitly sets MRS_SELF_CHECK.
+export MRS_SELF_CHECK="${MRS_SELF_CHECK:-0}"
+
 exec bash "${SCRIPT_DIR}/casc.sh" --systems "${SYSTEMS}" "$@"

@@ -40,9 +40,12 @@ nix develop -c cargo run --features proover -- \
   --self-check --workers 8 problem.p
 ```
 
-Candidate refutations are checked by the independent strict kernel. A rejected
-or inconclusive candidate becomes `GaveUp`, and the unverified proof is not
-emitted. For stdin with includes, also pass `--include-root`.
+Strict self-checking is on by default (the flag below is explicit but
+redundant); pass `--no-self-check` to emit raw uncertified candidates.
+Candidate refutations are checked asynchronously by the independent strict
+kernel while sibling workers keep searching. A rejected or inconclusive
+candidate becomes `GaveUp`, and the unverified proof is not emitted. For
+stdin with includes, also pass `--include-root`.
 
 ## Bounded ordered certification
 
