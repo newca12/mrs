@@ -905,6 +905,22 @@ fn audit_one(run: &RunRow, mut row: AuditRow, args: &Args) -> AuditRow {
     row
 }
 
+/// First ancestor of `dir` (including itself) that contains an `Axioms/`
+/// directory — the include root for problems whose `%include` directives
+/// name `Axioms/...` files.  Edition roots keep `Axioms/` beside the
+/// division directories, and a `Problems/`-rooted corpus keeps it one
+/// level up, so walking up covers both layouts.
+fn include_root_fallback(dir: &Path) -> Option<PathBuf> {
+    let mut current = Some(dir);
+    while let Some(path) = current {
+        if path.join("Axioms").is_dir() {
+            return Some(path.to_path_buf());
+        }
+        current = path.parent();
+    }
+    None
+}
+
 fn run_check(
     check: Check,
     proof_path: &Path,
@@ -921,7 +937,16 @@ fn run_check(
     // `--problems-dir` below points at the staged competition problem, while
     // TPTP points at the library used by its `%include` directives. Preserve
     // the caller's TPTP environment instead of redirecting it to the problem
-    // corpus, which may not contain `Axioms/`.
+    // corpus, which may not contain `Axioms/`.  When the caller did not set
+    // TPTP, derive the include root from the corpus ancestors: the staged
+    // copy alone has no `Axioms/` ancestor, so include-dependent problems
+    // (e.g. HEN) would otherwise audit as Unknown for a missing include
+    // rather than on their proofs.
+    if std::env::var_os("TPTP").is_none()
+        && let Some(include_root) = include_root_fallback(&args.problems_dir)
+    {
+        command.env("TPTP", include_root);
+    }
     command.arg("--problems-dir").arg(proof_dir);
     command.arg("--workers").arg(workers.to_string());
     command.arg("--time").arg(limit.to_string());
@@ -1700,6 +1725,28 @@ mod tests {
         fs::write(&problem, "tff(test, type, p: $o).\n").unwrap();
 
         assert_eq!(find_problem(root.path(), "tfn", "ITP302_10"), Some(problem));
+    }
+
+    #[test]
+    fn include_root_fallback_walks_up_to_axioms_dir() {
+        let root = tempfile::tempdir().unwrap();
+        let problems = root.path().join("Problems/HEN");
+        fs::create_dir_all(&problems).unwrap();
+        fs::create_dir_all(root.path().join("Axioms")).unwrap();
+
+        // Corpus rooted at the Problems directory resolves one level up;
+        // corpus rooted at the edition directory resolves in place.
+        assert_eq!(
+            include_root_fallback(&problems),
+            Some(root.path().to_path_buf())
+        );
+        assert_eq!(
+            include_root_fallback(root.path()),
+            Some(root.path().to_path_buf())
+        );
+
+        let bare = tempfile::tempdir().unwrap();
+        assert_eq!(include_root_fallback(bare.path()), None);
     }
 
     /// The stdout `mrs` writes when it drops an over-budget proof. Taken from a
