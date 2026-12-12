@@ -450,10 +450,22 @@ pub fn reconstruct_demodulation(
             visited_clauses: HashSet<Vec<Literal>>,
             current_path: Vec<DemodStep>,
             found_paths: Vec<Vec<DemodStep>>,
+            nodes: usize,
         }
 
         impl<'a> DemodSearch<'a> {
             fn search(&mut self, current: &Clause, depth: usize) -> Result<(), ElaborationError> {
+                // Depth alone does not bound this search: branching over
+                // positions x rules is exponential in depth, and visited
+                // marking is path-local.  A global node budget keeps proof
+                // formatting terminating; exceeding it abandons elaboration
+                // for this node (the caller falls back to the recorded proof).
+                self.nodes += 1;
+                if self.nodes > 10_000 {
+                    return Err(ElaborationError::LimitExceeded(
+                        "Demodulation search node budget exceeded".into(),
+                    ));
+                }
                 if current.literals == self.goal.literals {
                     self.found_paths.push(self.current_path.clone());
                     return Ok(());
@@ -512,6 +524,7 @@ pub fn reconstruct_demodulation(
             visited_clauses: visited_search,
             current_path: Vec::new(),
             found_paths: Vec::new(),
+            nodes: 0,
         };
 
         searcher.search(target, 0)?;
