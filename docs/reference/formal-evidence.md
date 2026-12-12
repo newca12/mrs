@@ -2,7 +2,7 @@
 
 <!-- Generated from formal-claims.json by `mrs-tools audit-formal-claims --write-summary`. Do not edit by hand. -->
 
-Ledger updated: `2026-12-11`.
+Ledger updated: `2026-12-12`.
 
 This is a current evidence index, not a proof artifact or self-authenticating attestation. The checker verifies the pinned files, declarations, manifest assertions, gate-log markers, and corpus digests. Only `proved + integrated` and `proved standalone` statuses carry formal proof evidence; runtime checks and finite corpora do not establish universal soundness.
 

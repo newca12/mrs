@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated": "2026-12-11",
+  "updated": "2026-12-12",
   "support_manifest": {
     "path": "formal/superposition-checker/supported-rules.json",
     "sha256": "28f2d8a39c403db7f57b571fa0ae5ad4f4e5f9fb02b5d339f3a03748e0b63a40"
