@@ -753,6 +753,10 @@ pub trait CandidateReceiver: Send + Sync {
     fn certified_result(&self) -> Option<SearchResult>;
 }
 
+fn distributed_ac_syntactic_slot(slot: usize, slots: usize) -> bool {
+    slots > 1 && slot % 2 == 1
+}
+
 pub fn run_schedule(
     clauses: &[Clause],
     provenance: &[Clause],
@@ -853,8 +857,10 @@ pub fn run_schedule_with_candidate_receiver(
     let apply_max_neg = is_fne && !disable_single_neg;
 
     let mut actual_configs = Vec::new();
-    for (search_config, _) in &schedule.strategies {
+    for (slot, (search_config, _)) in schedule.strategies.iter().enumerate() {
         let mut actual_config = search_config.clone();
+        actual_config.distributed_ac_syntactic =
+            distributed_ac_syntactic_slot(slot, schedule.strategies.len());
         if std::env::var("MRS_NO_LRS").is_ok()
             || std::env::var("MRS_LRS_POLICY").as_deref() == Ok("disabled")
         {

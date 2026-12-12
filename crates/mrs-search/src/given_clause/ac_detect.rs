@@ -155,6 +155,70 @@ pub(super) fn detect_ac_symbols(
     (comm, assoc, to_remove, ac_axioms)
 }
 
+fn term_root(term: TermId, bank: &mrs_core::term_bank::TermBank) -> Option<SymbolId> {
+    match bank.get(term) {
+        TermNode::App(symbol, _) => Some(*symbol),
+        TermNode::Var(_) => None,
+    }
+}
+
+fn distribution_shape(
+    outer: TermId,
+    ac_side: TermId,
+    ac_symbol: SymbolId,
+    bank: &mrs_core::term_bank::TermBank,
+) -> bool {
+    let TermNode::App(outer_symbol, outer_args) = bank.get(outer) else {
+        return false;
+    };
+    let TermNode::App(side_symbol, side_args) = bank.get(ac_side) else {
+        return false;
+    };
+    if *outer_symbol == ac_symbol
+        || *side_symbol != ac_symbol
+        || outer_args.len() != 2
+        || side_args.len() != 2
+    {
+        return false;
+    }
+    let distributed_children = side_args
+        .iter()
+        .all(|child| term_root(*child, bank) == Some(*outer_symbol));
+    let contains_ac_argument = outer_args
+        .iter()
+        .any(|child| term_root(*child, bank) == Some(ac_symbol));
+    distributed_children && contains_ac_argument
+}
+
+/// AC normalization is canonical only for pure AC terms.  Normalizing a
+/// symbol that participates in distributivity erases the syntactic positions
+/// used by cancellation proofs; keep those operators syntactic for matching.
+pub(super) fn distributed_ac_symbols(
+    state: &SearchState,
+    ac_syms: &HashSet<SymbolId>,
+) -> HashSet<SymbolId> {
+    let mut distributed = HashSet::default();
+    if ac_syms.is_empty() {
+        return distributed;
+    }
+    for clause in state.clause_store.values() {
+        if clause.len() != 1 || !clause.literals[0].positive {
+            continue;
+        }
+        let IdAtom::Eq(left, right) = &clause.literals[0].atom else {
+            continue;
+        };
+        for symbol in ac_syms {
+            if distribution_shape(*left, *right, *symbol, &state.term_bank)
+                || distribution_shape(*right, *left, *symbol, &state.term_bank)
+            {
+                distributed.insert(*symbol);
+            }
+        }
+    }
+    distributed
+}
+
 /// Debug-only consistency check for the two independent copies used in
 /// superposition: the active-index partner and its proof/search store entry.
 /// This intentionally avoids a verbose inference trace and fires only when

@@ -4,6 +4,16 @@ use mrs_core::clause::{ClauseIdGen, ClauseSource};
 use mrs_core::{Atom, Literal, SymbolTable, Term};
 
 #[test]
+fn distributed_ac_representation_alternates_only_in_portfolios() {
+    assert!(!distributed_ac_syntactic_slot(0, 1));
+    assert!(!distributed_ac_syntactic_slot(0, 4));
+    assert!(distributed_ac_syntactic_slot(1, 4));
+    assert!(!distributed_ac_syntactic_slot(2, 4));
+    assert!(distributed_ac_syntactic_slot(3, 4));
+    assert!(distributed_ac_syntactic_slot(7, 8));
+}
+
+#[test]
 fn condensed_detachment_remains_opt_in() {
     assert!(!condensed_detachment_enabled(None, false));
     assert!(!condensed_detachment_enabled(Some("0"), false));

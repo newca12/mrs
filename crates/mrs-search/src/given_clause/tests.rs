@@ -6,6 +6,104 @@ use mrs_core::{Atom, Literal, SymbolTable, Term};
 use std::sync::Arc;
 
 #[test]
+fn detects_distributed_ac_symbols_without_gating_unary_nesting() {
+    let mut symbols = SymbolTable::new();
+    let add = symbols.intern("add");
+    let mul = symbols.intern("multiply");
+    let negate = symbols.intern("negate");
+    let mut ids = ClauseIdGen::new();
+    let input = |id_gen: &mut ClauseIdGen, lhs: Term, rhs: Term, name: &str| {
+        Clause::new(
+            id_gen.next(),
+            vec![Literal::pos(Atom::Eq(lhs, rhs))],
+            ClauseSource::Input {
+                name: name.into(),
+                role: "axiom".into(),
+            },
+        )
+    };
+    let comm = input(
+        &mut ids,
+        Term::app(add, vec![Term::var(0), Term::var(1)]),
+        Term::app(add, vec![Term::var(1), Term::var(0)]),
+        "comm",
+    );
+    let assoc = input(
+        &mut ids,
+        Term::app(
+            add,
+            vec![
+                Term::app(add, vec![Term::var(0), Term::var(1)]),
+                Term::var(2),
+            ],
+        ),
+        Term::app(
+            add,
+            vec![
+                Term::var(0),
+                Term::app(add, vec![Term::var(1), Term::var(2)]),
+            ],
+        ),
+        "assoc",
+    );
+    let distribute = input(
+        &mut ids,
+        Term::app(
+            mul,
+            vec![
+                Term::app(add, vec![Term::var(0), Term::var(1)]),
+                Term::var(2),
+            ],
+        ),
+        Term::app(
+            add,
+            vec![
+                Term::app(mul, vec![Term::var(0), Term::var(2)]),
+                Term::app(mul, vec![Term::var(1), Term::var(2)]),
+            ],
+        ),
+        "distribute",
+    );
+    let state = SearchState::new(
+        vec![comm.clone(), assoc.clone(), distribute],
+        ids,
+        Arc::new(SymbolConfig::default()),
+        Arc::new(symbols.clone()),
+        false,
+    );
+    let (comm_syms, assoc_syms, _, _) = detect_ac_symbols(&state);
+    let ac: HashSet<SymbolId> = comm_syms.intersection(&assoc_syms).copied().collect();
+    assert_eq!(distributed_ac_symbols(&state, &ac), HashSet::from_iter([add]));
+
+    let mut ids = ClauseIdGen::new();
+    let robbins = input(
+        &mut ids,
+        Term::app(
+            negate,
+            vec![Term::app(
+                add,
+                vec![
+                    Term::app(negate, vec![Term::var(0)]),
+                    Term::app(negate, vec![Term::var(1)]),
+                ],
+            )],
+        ),
+        Term::var(0),
+        "robbins",
+    );
+    let state = SearchState::new(
+        vec![comm, assoc, robbins],
+        ids,
+        Arc::new(SymbolConfig::default()),
+        Arc::new(symbols),
+        false,
+    );
+    let (comm_syms, assoc_syms, _, _) = detect_ac_symbols(&state);
+    let ac: HashSet<SymbolId> = comm_syms.intersection(&assoc_syms).copied().collect();
+    assert!(distributed_ac_symbols(&state, &ac).is_empty());
+}
+
+#[test]
 fn imported_witness_substitution_uses_receiver_symbols() {
     let mut publisher = SymbolTable::new();
     let a = publisher.intern("a");

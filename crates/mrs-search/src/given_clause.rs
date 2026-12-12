@@ -445,7 +445,12 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
             .is_none_or(|max| width <= max)
     };
 
-    let (comm_syms, assoc_syms, to_remove, ac_axiom_symbols) = detect_ac_symbols(state);
+    let (comm_syms, assoc_syms, to_remove, ac_axiom_symbols) =
+        if std::env::var("MRS_NO_AC").is_ok_and(|value| value != "0") {
+            (HashSet::default(), HashSet::default(), Vec::new(), Vec::new())
+        } else {
+            detect_ac_symbols(state)
+        };
     if state.budget_expired() {
         return SearchResult::Timeout;
     }
@@ -453,6 +458,13 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
     state.assoc_symbols = assoc_syms.clone();
 
     let ac_syms: HashSet<SymbolId> = comm_syms.intersection(&assoc_syms).copied().collect();
+    let mut ac_normalize_syms = ac_syms.clone();
+    if config.distributed_ac_syntactic {
+        let distributed = distributed_ac_symbols(state, &ac_syms);
+        for symbol in distributed {
+            ac_normalize_syms.remove(&symbol);
+        }
+    }
     state.ac_axiom_ids = ac_axiom_symbols
         .into_iter()
         .filter(|(_, symbol)| ac_syms.contains(symbol))
@@ -461,7 +473,7 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
     state.ac_axiom_ids.sort_unstable();
     state.ac_axiom_ids.dedup();
     if !ac_syms.is_empty() {
-        state.ac_normalize_all(&ac_syms);
+        state.ac_normalize_all(&ac_normalize_syms);
         if state.budget_expired() {
             return SearchResult::Timeout;
         }
@@ -902,7 +914,7 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
                     .collect(),
             );
         }
-        let mut given = state.ac_normalize_for_search(given, &ac_syms);
+        let mut given = state.ac_normalize_for_search(given, &ac_normalize_syms);
 
         let trace_progress = std::env::var("TRACE_PROGRESS").is_ok();
         if trace_progress {
@@ -2503,7 +2515,7 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
                 // Preserve the pre-normalized inference in the proof store;
                 // AC normalization is an operational search representation.
                 state.register_clause(&clause);
-                let clause = state.ac_normalize_for_search(clause, &ac_syms);
+                let clause = state.ac_normalize_for_search(clause, &ac_normalize_syms);
 
                 trace_stage(trace_progress, iteration, new_index, "demod", &stage_mark);
                 let stage_mark = std::time::Instant::now();

@@ -991,6 +991,12 @@ pub struct SearchConfig {
     /// elimination; the clause is still generated and the calculus stays
     /// refutationally complete. `None` means no width limit.
     pub max_condensation_literals: Option<usize>,
+    /// Keep AC operators syntactic when they participate in distributivity.
+    /// The portfolio alternates this flag across strategy slots so one half
+    /// retains canonical AC normalization and the other exposes
+    /// distributivity/cancellation positions.  Opt-in diagnostics use
+    /// `MRS_NO_AC_NORMALIZE` to force the syntactic side everywhere.
+    pub distributed_ac_syntactic: bool,
     /// Whether to enable AVATAR clause splitting via an embedded SAT solver.
     pub use_avatar: bool,
     /// Emit a replayable CaDiCaL SAT trace for the final AVATAR certificate.
@@ -1136,6 +1142,7 @@ impl Default for SearchConfig {
             max_subsumption_resolution_literals: Some(20),
             skip_generated_subsumption_resolution: false,
             max_condensation_literals: Some(10),
+            distributed_ac_syntactic: false,
             use_avatar: true,
             emit_avatar_trace: false,
             unit_only_resolution: false,
