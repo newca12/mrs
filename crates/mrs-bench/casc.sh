@@ -392,6 +392,35 @@ if [[ -z "${TPTP:-}" ]]; then
     export TPTP="${PROBLEMS_DIR}"
 fi
 
+# Fail fast when the corpus uses Axioms/ includes but no include root has
+# an Axioms/ directory.  A Problems-only copy (e.g. a filtered subset that
+# copied only *.p files) otherwise records every include-dependent problem
+# — the whole HEN domain except HEN010-10 — as an instant GaveUp on a
+# 1-clause truncation, which reads as prover coverage loss in run.csv.
+# Resolution mirrors mrs: $TPTP first, then an ancestor of the problem
+# file that contains Axioms/.
+if [[ ! -d "${TPTP}/Axioms" ]]; then
+    _include_sample="$(grep -rl --include='*.p' -m1 "include('Axioms/" "${PROBLEMS_DIR}" 2>/dev/null | head -n 1 || true)"
+    if [[ -n "${_include_sample}" ]]; then
+        _sample_dir="$(dirname "${_include_sample}")"
+        _include_resolved=0
+        while true; do
+            if [[ -d "${_sample_dir}/Axioms" ]]; then
+                _include_resolved=1
+                break
+            fi
+            [[ "${_sample_dir}" == "/" ]] && break
+            _sample_dir="$(dirname "${_sample_dir}")"
+        done
+        if [[ "${_include_resolved}" -eq 0 ]]; then
+            echo "Problems under ${PROBLEMS_DIR} use Axioms/ includes, but no include root contains Axioms/ (TPTP=${TPTP})." >&2
+            echo "Run $(dirname "${BASH_SOURCE[0]}")/setup.sh for this edition, or set TPTP to the full TPTP library root, and retry." >&2
+            exit 2
+        fi
+    fi
+    unset _include_sample _sample_dir _include_resolved
+fi
+
 # ---------- optional pre-flight dual-run canary sanity check ----------
 if [[ "${RUN_SANITY_CHECK}" -eq 1 ]]; then
     echo "Running pre-flight canary dual-run sanity check..."

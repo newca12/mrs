@@ -29,7 +29,21 @@ if [[ -n "${CASC_EXPECTED_BINARY_SHA256:-}" ]]; then
 fi
 
 # Set TPTP root so %include directives resolve.
-# Prefer an already-set TPTP env var; fall back to the CASC-30 extracted archive.
+# Prefer an already-set TPTP env var; otherwise derive the root from the
+# problem path (first ancestor containing Axioms/); last resort is the
+# CASC-30 extracted archive.  The ancestor rule keeps include-dependent
+# domains (e.g. HEN, whose files are mostly just an include plus a goal)
+# resolvable when invoked directly on a full-library tree.
+if [[ -z "${TPTP:-}" ]]; then
+    _tptp_dir="$(cd "$(dirname "${PROBLEM}")" 2>/dev/null && pwd || true)"
+    while [[ -n "${_tptp_dir}" && "${_tptp_dir}" != "/" ]]; do
+        if [[ -d "${_tptp_dir}/Axioms" ]]; then
+            export TPTP="${_tptp_dir}"
+            break
+        fi
+        _tptp_dir="$(dirname "${_tptp_dir}")"
+    done
+fi
 if [[ -z "${TPTP:-}" ]]; then
     export TPTP="${SCRIPT_DIR}/../../problems/casc-30"
 fi
