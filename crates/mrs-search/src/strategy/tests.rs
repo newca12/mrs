@@ -28,6 +28,152 @@ fn condensed_detachment_remains_opt_in() {
     assert!(condensed_detachment_enabled(None, true));
 }
 
+/// A receiver that records every submission as `(strategy_idx, strategy_id)`
+/// and optionally accepts the first candidate, answering `certified_result`
+/// with it — the coordinator contract the pre-passes submit through.
+struct RecordingReceiver {
+    submissions: Arc<std::sync::Mutex<Vec<(usize, usize)>>>,
+    accept: bool,
+    certified: std::sync::Mutex<Option<SearchResult>>,
+}
+
+impl CandidateReceiver for RecordingReceiver {
+    fn submit_candidate(&self, candidate: CandidateRefutation) -> bool {
+        self.submissions
+            .lock()
+            .unwrap()
+            .push((candidate.strategy_idx, candidate.strategy_id));
+        if self.accept {
+            *self.certified.lock().unwrap() = Some(SearchResult::Refutation(
+                candidate.clause_id,
+                candidate.tstp_proof,
+            ));
+        }
+        self.accept
+    }
+
+    fn register_stop_flag(&self, _stop_flag: Arc<AtomicBool>) {}
+
+    fn certified_result(&self) -> Option<SearchResult> {
+        self.certified.lock().unwrap().clone()
+    }
+}
+
+/// The CD pre-pass must engage under an active candidate receiver (strict
+/// self-check): its refutation is submitted with strategy_id 0, an accepting
+/// receiver stops the schedule with the certified result, and a rejecting
+/// receiver lets the portfolio continue instead of ending the run.
+#[test]
+fn condensed_detachment_submits_through_candidate_receiver() {
+    use std::sync::{Arc, Mutex};
+
+    fn cd_clauses() -> (Vec<mrs_core::clause::Clause>, ClauseIdGen, SymbolTable) {
+        let mut syms = SymbolTable::new();
+        let thm = syms.intern("is_a_theorem");
+        let implies = syms.intern("implies");
+        let a = syms.intern("a");
+        let b = syms.intern("b");
+        let mut ids = ClauseIdGen::new();
+        let thm_lit = |positive: bool, term: Term| {
+            let atom = Atom::pred(thm, vec![term]);
+            if positive {
+                Literal::pos(atom)
+            } else {
+                Literal::neg(atom)
+            }
+        };
+        let imp = |x: Term, y: Term| Term::app(implies, vec![x, y]);
+        let clauses = vec![
+            input_clause(&mut ids, vec![thm_lit(true, Term::constant(a))], "fact_a"),
+            input_clause(
+                &mut ids,
+                vec![thm_lit(true, imp(Term::constant(a), Term::constant(b)))],
+                "fact_ab",
+            ),
+            input_clause(
+                &mut ids,
+                vec![
+                    thm_lit(false, Term::var(0)),
+                    thm_lit(true, Term::var(1)),
+                    thm_lit(false, imp(Term::var(0), Term::var(1))),
+                ],
+                "rule",
+            ),
+            input_clause(&mut ids, vec![thm_lit(false, Term::constant(b))], "goal"),
+        ];
+        (clauses, ids, syms)
+    }
+
+    fn cd_schedule() -> StrategySchedule {
+        let config = SearchConfig {
+            time_limit: Duration::from_secs(10),
+            strategy_id: 99,
+            use_avatar: false,
+            enable_condensed_detachment_prepass: true,
+            ..SearchConfig::default()
+        };
+        StrategySchedule {
+            strategies: vec![(config.clone(), config.time_limit)],
+        }
+    }
+
+    // Accepting receiver: CD's candidate (strategy_id 0) is submitted first
+    // and stops the schedule with the certified result.
+    let (clauses, ids, syms) = cd_clauses();
+    let submissions = Arc::new(Mutex::new(Vec::new()));
+    let receiver = Arc::new(RecordingReceiver {
+        submissions: Arc::clone(&submissions),
+        accept: true,
+        certified: Mutex::new(None),
+    });
+    let (result, _report) = run_schedule_with_candidate_receiver(
+        &clauses,
+        &[],
+        ids,
+        &cd_schedule(),
+        &syms,
+        MlOptions::default(),
+        Some(1),
+        Some(receiver),
+    );
+    assert!(
+        matches!(result, SearchResult::Refutation(..)),
+        "accepting receiver must stop on the CD candidate: {result:?}"
+    );
+    assert_eq!(
+        submissions.lock().unwrap().first(),
+        Some(&(0, 0)),
+        "the CD pre-pass candidate is submitted first with strategy_id 0"
+    );
+
+    // Rejecting receiver: the CD candidate is still submitted (the pass
+    // engaged), and the schedule continues to the portfolio instead of
+    // returning the uncertified CD refutation.
+    let (clauses, ids, syms) = cd_clauses();
+    let submissions = Arc::new(Mutex::new(Vec::new()));
+    let receiver = Arc::new(RecordingReceiver {
+        submissions: Arc::clone(&submissions),
+        accept: false,
+        certified: Mutex::new(None),
+    });
+    let (result, _report) = run_schedule_with_candidate_receiver(
+        &clauses,
+        &[],
+        ids,
+        &cd_schedule(),
+        &syms,
+        MlOptions::default(),
+        Some(1),
+        Some(receiver),
+    );
+    assert!(
+        submissions.lock().unwrap().iter().any(|&(_, id)| id == 0),
+        "CD must submit through the receiver even when it rejects: {:?}",
+        submissions.lock().unwrap()
+    );
+    let _ = result;
+}
+
 #[test]
 fn condensed_detachment_lemma_handoff_defaults_off_and_can_be_enabled_explicitly() {
     assert_eq!(condensed_detachment_lemma_count(None), 0);

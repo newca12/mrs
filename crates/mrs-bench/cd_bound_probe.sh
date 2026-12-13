@@ -31,6 +31,11 @@
 #     worker count. `--workers 1` is therefore not a resource concession, it is
 #     what makes the number comparable between the hosts this has been run on
 #     (a 32-core CASC box and a 2-core laptop).
+#   - `--no-self-check` keeps the measured quantity the pre-pass alone: with
+#     the strict coordinator active a CD refutation is submitted as a racing
+#     candidate and `stop=refutation`/proof attribution depends on admission
+#     timing. Strictness is not lost — every refutation is still put through
+#     `mrs-proover --strict` below before it is counted.
 #
 # The reading is the `% SZS detail condensed_detachment=` line, which reports the
 # stop reason that the campaign runs could not report. `stop=refutation` is the
@@ -184,7 +189,7 @@ run_arm() {
         MRS_CD_ONLY=1 \
         MRS_MAX_MEMORY_MB="${CD_MAX_MEMORY_MB:-8000}" \
         TPTP="${TPTP}" \
-            "${MRS_BIN}" --time "${wall}" --workers 1 --schedule "casc_${DIVISION,,}" \
+            "${MRS_BIN}" --no-self-check --time "${wall}" --workers 1 --schedule "casc_${DIVISION,,}" \
             "${problem}" >"${stdout}" 2>"${stderr}" || true
 
         local status shape stop facts inferences elapsed_ms budget strict proof
