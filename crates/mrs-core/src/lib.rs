@@ -68,4 +68,6 @@ pub const RECURSION_STACK_BYTES: usize = 64 * 1024 * 1024;
 pub use subst::Substitution;
 pub use symbol::{SymbolId, SymbolTable};
 pub use term::{Term, VarId};
-pub use witness::{DemodStepWitness, ProofArena, ProofNode, ProofNodeId, ProofWitness};
+pub use witness::{
+    AcMatchKind, AcMatchWitness, DemodStepWitness, ProofArena, ProofNode, ProofNodeId, ProofWitness,
+};

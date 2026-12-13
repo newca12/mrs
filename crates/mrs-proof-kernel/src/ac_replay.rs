@@ -1013,6 +1013,24 @@ pub(super) fn verify_superposition(
     background_commutative: &HashSet<mrs_core::SymbolId>,
     background_associative: &HashSet<mrs_core::SymbolId>,
 ) -> KernelVerdict {
+    verify_superposition_with_witness(
+        parents,
+        conclusion,
+        limits,
+        background_commutative,
+        background_associative,
+        None,
+    )
+}
+
+pub(super) fn verify_superposition_with_witness(
+    parents: &[Formula],
+    conclusion: &Formula,
+    limits: VerificationLimits,
+    background_commutative: &HashSet<mrs_core::SymbolId>,
+    background_associative: &HashSet<mrs_core::SymbolId>,
+    witness: Option<&AcWitness>,
+) -> KernelVerdict {
     if parents.len() != 2 {
         return KernelVerdict::Rejected("superposition must have two parents".into());
     }
@@ -1116,6 +1134,30 @@ pub(super) fn verify_superposition(
             }
         }
     }
+    // Exact-witness replay: a recorded AC match is recomputed
+    // deterministically (no permutation/segment search) against the problem
+    // background AC axioms. A witness that does not validate is evidence of
+    // nothing — fall through to the search below, exactly as for a recorded
+    // demodulation trace.
+    let mut witness_reason: Option<String> = None;
+    if let Some(witness) = witness
+        && (!background_commutative.is_empty() || !background_associative.is_empty())
+        && let Some(unshifted_target) = clause_from_formula(&parents[1], limits)
+    {
+        match verify_ac_superposition_exact(
+            &equation_clause,
+            &unshifted_target,
+            &goal,
+            background_commutative,
+            background_associative,
+            limits,
+            witness,
+        ) {
+            KernelVerdict::Certified => return KernelVerdict::Certified,
+            KernelVerdict::Inconclusive(reason) => witness_reason = Some(reason),
+            KernelVerdict::Rejected(reason) => witness_reason = Some(reason),
+        }
+    }
     // Background-theory AC replay: the prover's superposition is AC-aware
     // even when exported as plain `superposition` (SWV486+1 rewrites with
     // commutativity of `plus`, cited nowhere). Retrying against problem
@@ -1129,7 +1171,12 @@ pub(super) fn verify_superposition(
     ) {
         return KernelVerdict::Certified;
     }
-    KernelVerdict::Rejected("superposition conclusion is not a valid rewrite".into())
+    match witness_reason {
+        Some(reason) => KernelVerdict::Rejected(format!(
+            "superposition conclusion is not a valid rewrite; exact AC witness declined: {reason}"
+        )),
+        None => KernelVerdict::Rejected("superposition conclusion is not a valid rewrite".into()),
+    }
 }
 
 /// Background-AC fallback shared by the superposition entry points below.
@@ -1268,6 +1315,8 @@ pub(super) fn unit_rewrite_closure_matches(
     false
 }
 
+// Test-facing entry point; production dispatch uses the witnessed variant.
+#[cfg(test)]
 pub(super) fn verify_ac_superposition(
     parents: &[Formula],
     conclusion: &Formula,
@@ -1275,10 +1324,75 @@ pub(super) fn verify_ac_superposition(
     background_commutative: &HashSet<mrs_core::SymbolId>,
     background_associative: &HashSet<mrs_core::SymbolId>,
 ) -> KernelVerdict {
+    verify_ac_superposition_with_witness(
+        parents,
+        conclusion,
+        limits,
+        background_commutative,
+        background_associative,
+        None,
+    )
+}
+
+pub(super) fn verify_ac_superposition_with_witness(
+    parents: &[Formula],
+    conclusion: &Formula,
+    limits: VerificationLimits,
+    background_commutative: &HashSet<mrs_core::SymbolId>,
+    background_associative: &HashSet<mrs_core::SymbolId>,
+    witness: Option<&AcWitness>,
+) -> KernelVerdict {
     if parents.len() < 3 {
         return KernelVerdict::Rejected(
             "ac_superposition requires two inference parents and AC axioms".into(),
         );
+    }
+    // Exact-witness replay first, with leniently collected AC sets (only
+    // axioms that classify are admitted, each justified by its cited
+    // premise): a recorded match either recomputes the conclusion here or
+    // is ignored in favour of the search below. The strict rejection of a
+    // malformed cited axiom further down is unchanged when no witness
+    // certifies.
+    let mut witness_reason: Option<String> = None;
+    if let Some(witness) = witness
+        && let Some(source) = clause_from_formula(&parents[0], limits)
+        && let Some(target) = clause_from_formula(&parents[1], limits)
+        && let Some(goal) = clause_from_formula(conclusion, limits)
+    {
+        let (mut commutative, mut associative) = (
+            background_commutative.clone(),
+            background_associative.clone(),
+        );
+        for parent in &parents[2..] {
+            if let Some(clause) = clause_from_formula(parent, limits)
+                && clause.len() == 1
+                && clause[0].positive
+                && let Atom::Eq(left, right) = &clause[0].atom
+                && let Some((symbol, kind)) = classify_ac_axiom(left, right)
+            {
+                match kind {
+                    AcAxiomKind::Commutative => {
+                        commutative.insert(symbol);
+                    }
+                    AcAxiomKind::Associative => {
+                        associative.insert(symbol);
+                    }
+                }
+            }
+        }
+        match verify_ac_superposition_exact(
+            &source,
+            &target,
+            &goal,
+            &commutative,
+            &associative,
+            limits,
+            witness,
+        ) {
+            KernelVerdict::Certified => return KernelVerdict::Certified,
+            KernelVerdict::Inconclusive(reason) => witness_reason = Some(reason),
+            KernelVerdict::Rejected(reason) => witness_reason = Some(reason),
+        }
     }
     let inference = verify_superposition(
         &parents[..2],
@@ -1371,15 +1485,22 @@ pub(super) fn verify_ac_superposition(
             }
         }
     };
+    // Keep the recorded witness's reason in the report when it was present
+    // but did not validate and the search also declined — the same
+    // accelerator-not-evidence convention as demodulation traces.
+    let witness_suffix = match &witness_reason {
+        Some(reason) => format!("; exact AC witness declined: {reason}"),
+        None => String::new(),
+    };
     match replay_verdict {
         AcReplay::Matched => KernelVerdict::Certified,
         AcReplay::BudgetExhausted => KernelVerdict::Inconclusive(format!(
-            "ac_superposition replay exhausted the AC-equivalence budget ({} steps) before deciding",
+            "ac_superposition replay exhausted the AC-equivalence budget ({} steps) before deciding{witness_suffix}",
             limits.max_equivalence_steps
         )),
         AcReplay::NotFound => match inference {
             KernelVerdict::Rejected(reason) => KernelVerdict::Inconclusive(format!(
-                "ac_superposition replay is incomplete: {reason}"
+                "ac_superposition replay is incomplete: {reason}{witness_suffix}"
             )),
             other => other,
         },
@@ -1392,6 +1513,7 @@ pub(super) fn verify_ac_resolution(
     limits: VerificationLimits,
     background_commutative: &HashSet<mrs_core::SymbolId>,
     background_associative: &HashSet<mrs_core::SymbolId>,
+    witness: Option<&AcWitness>,
 ) -> KernelVerdict {
     if parents.len() < 3 {
         return KernelVerdict::Rejected(
@@ -1435,12 +1557,35 @@ pub(super) fn verify_ac_resolution(
         }
     }
 
+    // Exact-witness replay first: validate the recorded σ against the two
+    // resolved atoms modulo AC and recompute the resolvent, with no unifier
+    // search. A witness that does not validate falls through to the search.
+    let mut witness_reason: Option<String> = None;
+    if let Some(witness) = witness {
+        match verify_ac_resolution_exact(
+            &left,
+            &right,
+            &goal,
+            &commutative,
+            &associative,
+            limits,
+            witness,
+        ) {
+            KernelVerdict::Certified => return KernelVerdict::Certified,
+            KernelVerdict::Inconclusive(reason) => witness_reason = Some(reason),
+            KernelVerdict::Rejected(reason) => witness_reason = Some(reason),
+        }
+    }
     if ac_resolution_replay(&left, &right, &goal, &commutative, &associative, limits) {
         KernelVerdict::Certified
     } else {
-        KernelVerdict::Inconclusive(
-            "ac_resolution replay could not establish equivalence within limits".into(),
-        )
+        let witness_suffix = match &witness_reason {
+            Some(reason) => format!("; exact AC witness declined: {reason}"),
+            None => String::new(),
+        };
+        KernelVerdict::Inconclusive(format!(
+            "ac_resolution replay could not establish equivalence within limits{witness_suffix}"
+        ))
     }
 }
 
@@ -2989,5 +3134,435 @@ pub(super) fn verify_paramodulation(
         first
     } else {
         second
+    }
+}
+
+/// Shape of a recorded exact AC match, translated into kernel variable ids.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum AcWitnessKind {
+    Whole,
+    Subset,
+    AssocSegment,
+    Resolution,
+}
+
+/// An `ac_witness(...)` annotation translated from producer variable *names*
+/// into this kernel's standardized-apart frame: first-parent variables keep
+/// their lowered ids, second-parent variables are shifted by the same shift
+/// the search replay applies. Kernel lowering assigns ids by encounter
+/// order per clause, so the producer's `X12` cannot be read as a kernel id —
+/// translation goes through each parent's recorded variable names.
+#[derive(Clone, Debug)]
+pub(super) struct AcWitness {
+    kind: AcWitnessKind,
+    /// Superposition: equation literal index. Resolution: left literal index.
+    first_lit: usize,
+    orientation_left: bool,
+    /// Superposition: target literal index. Resolution: right literal index.
+    second_lit: usize,
+    term_path: Vec<usize>,
+    consumed: Vec<usize>,
+    substitution: HashMap<VarId, Term>,
+}
+
+fn ac_witness_var_number(name: &str) -> Option<usize> {
+    name.strip_prefix('X')?.parse().ok()
+}
+
+/// Translate a parsed `ac_witness(...)` into kernel ids, or `None` when any
+/// part is malformed or unresolvable (the caller then simply replays without
+/// a witness, falling back to search). Binding terms are size- and
+/// depth-capped by the verification limits.
+pub(super) fn translate_ac_witness(
+    info: &mrs_tptp::proover::AcWitnessInfo<'_>,
+    first_var_names: &HashMap<VarId, String>,
+    second_var_names: &HashMap<VarId, String>,
+    second_shift: VarId,
+    symbols: &mut SymbolTable,
+    limits: VerificationLimits,
+) -> Option<AcWitness> {
+    let kind = match info.kind {
+        "whole" => AcWitnessKind::Whole,
+        "subset" => AcWitnessKind::Subset,
+        "assoc_segment" => AcWitnessKind::AssocSegment,
+        "resolution" => AcWitnessKind::Resolution,
+        _ => return None,
+    };
+    if info.bindings.len() > limits.max_equivalence_steps
+        || info.term_path.len() > limits.max_term_depth
+        || info.consumed.len() > limits.max_clause_literals
+    {
+        return None;
+    }
+    let first_by_name: HashMap<&str, VarId> = first_var_names
+        .iter()
+        .map(|(id, name)| (name.as_str(), *id))
+        .collect();
+    let second_by_name: HashMap<&str, VarId> = second_var_names
+        .iter()
+        .map(|(id, name)| (name.as_str(), *id))
+        .collect();
+    // Producer frame: first-parent variables are numbered below this offset,
+    // second-parent variables at or above it. This recovers the producer's
+    // renaming offset from the first parent's own variable names.
+    let name_offset = first_var_names
+        .values()
+        .filter_map(|name| ac_witness_var_number(name))
+        .max()
+        .map_or(0, |max| max + 1);
+    let resolve_var = |name: &str| -> Option<VarId> {
+        let number = ac_witness_var_number(name)?;
+        if number >= name_offset {
+            let original = format!("X{}", number - name_offset);
+            second_by_name
+                .get(original.as_str())
+                .map(|id| id.saturating_add(second_shift))
+        } else {
+            first_by_name.get(name).copied()
+        }
+    };
+    fn convert_term(
+        term: &mrs_tptp::proover::AcWitnessTerm<'_>,
+        depth: usize,
+        nodes: &mut usize,
+        resolve_var: &dyn Fn(&str) -> Option<VarId>,
+        symbols: &mut SymbolTable,
+        limits: VerificationLimits,
+    ) -> Option<Term> {
+        if depth > limits.max_term_depth {
+            return None;
+        }
+        *nodes += 1;
+        if *nodes > limits.max_formula_nodes {
+            return None;
+        }
+        match term {
+            mrs_tptp::proover::AcWitnessTerm::Var(name) => Some(Term::Var(resolve_var(name)?)),
+            mrs_tptp::proover::AcWitnessTerm::Const(name) => {
+                Some(Term::App(symbols.intern(name), Vec::new()))
+            }
+            mrs_tptp::proover::AcWitnessTerm::App(name, args) => {
+                let symbol = symbols.intern(name);
+                let mut converted = Vec::with_capacity(args.len());
+                for arg in args {
+                    converted.push(convert_term(
+                        arg,
+                        depth + 1,
+                        nodes,
+                        resolve_var,
+                        symbols,
+                        limits,
+                    )?);
+                }
+                Some(Term::App(symbol, converted))
+            }
+        }
+    }
+    let mut nodes = 0usize;
+    let mut substitution = HashMap::new();
+    for (var_name, term) in &info.bindings {
+        let var = resolve_var(var_name)?;
+        let value = convert_term(term, 0, &mut nodes, &resolve_var, symbols, limits)?;
+        substitution.insert(var, value);
+    }
+    Some(AcWitness {
+        kind,
+        first_lit: info.eq_lit,
+        orientation_left: info.orientation_left,
+        second_lit: info.target_lit,
+        term_path: info.term_path.clone(),
+        consumed: info.consumed.clone(),
+        substitution,
+    })
+}
+
+fn inconclusive(reason: impl Into<String>) -> KernelVerdict {
+    KernelVerdict::Inconclusive(format!("ac witness: {}", reason.into()))
+}
+
+/// Deterministic replay of one recorded AC superposition match.
+///
+/// Validates, with no search over positions, orientations, pairings or
+/// segments: the cited equation literal and orientation, the exact target
+/// subterm, σ binding no (shifted) target variable, `σ(from)` equivalent
+/// modulo the cited AC axioms to the whole subterm (`Whole`) or to the
+/// rebuilt consumed operands (`Subset`/`AssocSegment`, with the shape
+/// constraints commutativity resp. contiguity), and the recomputed
+/// resolvent equal to the conclusion modulo renaming/condensation/AC.
+/// Any failure is `Inconclusive` — the witness is an accelerator for the
+/// search replay, never an alternative acceptance path.
+pub(super) fn verify_ac_superposition_exact(
+    equation_clause: &[Literal],
+    target_clause: &[Literal],
+    goal: &[Literal],
+    commutative: &HashSet<mrs_core::SymbolId>,
+    associative: &HashSet<mrs_core::SymbolId>,
+    limits: VerificationLimits,
+    witness: &AcWitness,
+) -> KernelVerdict {
+    if matches!(witness.kind, AcWitnessKind::Resolution) {
+        return inconclusive("superposition witness has resolution kind");
+    }
+    let Some(equation_literal) = equation_clause.get(witness.first_lit) else {
+        return inconclusive("equation literal index out of range");
+    };
+    if !equation_literal.positive {
+        return inconclusive("equation literal is not positive");
+    }
+    let Atom::Eq(eq_left, eq_right) = &equation_literal.atom else {
+        return inconclusive("equation literal is not an equality");
+    };
+    let (from, to) = if witness.orientation_left {
+        (eq_left, eq_right)
+    } else {
+        (eq_right, eq_left)
+    };
+    if matches!(from, Term::Var(_)) {
+        return inconclusive("equation side is a variable");
+    }
+    let target_shift = max_var_clause(equation_clause).saturating_add(1);
+    let mut shifted_target = target_clause.to_vec();
+    shift_clause(&mut shifted_target, target_shift);
+    let Some(target_literal) = shifted_target.get(witness.second_lit) else {
+        return inconclusive("target literal index out of range");
+    };
+    let Some(subterm) = lit_subterm(&target_literal.atom, &witness.term_path) else {
+        return inconclusive("term path selects no subterm");
+    };
+    let rigid_target_vars: HashSet<VarId> = shifted_target
+        .iter()
+        .flat_map(|literal| literal.atom.free_vars())
+        .collect();
+    if witness
+        .substitution
+        .keys()
+        .any(|var| rigid_target_vars.contains(var))
+    {
+        return inconclusive("substitution binds a target variable");
+    }
+    let substitution = &witness.substitution;
+    let from_sub = apply_substitution_term(from, substitution);
+    let replacement = match witness.kind {
+        AcWitnessKind::Whole => {
+            let subterm_sub = apply_substitution_term(&subterm, substitution);
+            if !ac_terms_equal_mod(&from_sub, &subterm_sub, commutative, associative, limits) {
+                return inconclusive("σ(from) is not AC-equivalent to the target subterm");
+            }
+            apply_substitution_term(to, substitution)
+        }
+        AcWitnessKind::Subset | AcWitnessKind::AssocSegment => {
+            let (Term::App(symbol, _), Term::App(from_symbol, _)) = (&subterm, from) else {
+                return inconclusive("subset match requires function applications");
+            };
+            if symbol != from_symbol {
+                return inconclusive("subset match symbols differ");
+            }
+            let symbol = *symbol;
+            if !associative.contains(&symbol) {
+                return inconclusive("subset symbol is not associative");
+            }
+            if witness.kind == AcWitnessKind::Subset && !commutative.contains(&symbol) {
+                return inconclusive("subset symbol is not commutative");
+            }
+            let pattern_operands = flatten_ac_term(from, symbol, associative);
+            if pattern_operands.len() < 2 {
+                return inconclusive("subset pattern has fewer than two operands");
+            }
+            let target_operands = flatten_ac_term(&subterm, symbol, associative);
+            if target_operands.len() < 2 || witness.consumed.len() < 2 {
+                return inconclusive("subset match consumes fewer than two operands");
+            }
+            if witness.consumed.windows(2).any(|pair| pair[1] <= pair[0]) {
+                return inconclusive("consumed operands are not strictly increasing");
+            }
+            if witness.kind == AcWitnessKind::AssocSegment
+                && witness
+                    .consumed
+                    .windows(2)
+                    .any(|pair| pair[1] != pair[0] + 1)
+            {
+                return inconclusive("associative segment is not contiguous");
+            }
+            if witness
+                .consumed
+                .iter()
+                .any(|index| *index >= target_operands.len())
+            {
+                return inconclusive("consumed operand index out of range");
+            }
+            let consumed_term = rebuild_ac_term(
+                witness
+                    .consumed
+                    .iter()
+                    .map(|&index| target_operands[index].clone())
+                    .collect(),
+                symbol,
+            );
+            let consumed_sub = apply_substitution_term(&consumed_term, substitution);
+            if !ac_terms_equal_mod(&from_sub, &consumed_sub, commutative, associative, limits) {
+                return inconclusive("σ(from) is not AC-equivalent to the consumed operands");
+            }
+            // Same reconstruction as `ac_subset_superposition_replay`: the
+            // `to` instance takes the first consumed operand's place, every
+            // unconsumed operand survives, all under σ.
+            let to_sub = apply_substitution_term(to, substitution);
+            let mut rewritten_operands =
+                Vec::with_capacity(target_operands.len() - witness.consumed.len() + 1);
+            let mut inserted_to = false;
+            let mut consumed_index = 0;
+            for (index, operand) in target_operands.iter().enumerate() {
+                let consumed_here = consumed_index < witness.consumed.len()
+                    && witness.consumed[consumed_index] == index;
+                if consumed_here {
+                    if !inserted_to {
+                        rewritten_operands.push(to_sub.clone());
+                        inserted_to = true;
+                    }
+                    consumed_index += 1;
+                } else {
+                    rewritten_operands.push(apply_substitution_term(operand, substitution));
+                }
+            }
+            if !inserted_to {
+                rewritten_operands.push(to_sub);
+            }
+            rebuild_ac_term(rewritten_operands, symbol)
+        }
+        AcWitnessKind::Resolution => unreachable!("rejected above"),
+    };
+    let mut replaced_literal = target_literal.clone();
+    if !replace_lit_subterm(&mut replaced_literal, &witness.term_path, replacement) {
+        return inconclusive("term path cannot be replaced");
+    }
+    let mut expected =
+        Vec::with_capacity(equation_clause.len() + shifted_target.len().saturating_sub(1));
+    for (index, literal) in equation_clause.iter().enumerate() {
+        if index != witness.first_lit {
+            expected.push(apply_substitution_literal(literal, substitution));
+        }
+    }
+    for (index, literal) in shifted_target.iter().enumerate() {
+        if index != witness.second_lit {
+            expected.push(apply_substitution_literal(literal, substitution));
+        } else {
+            expected.push(Literal {
+                positive: literal.positive,
+                atom: apply_substitution_atom(&replaced_literal.atom, substitution),
+            });
+        }
+    }
+    let exhausted = std::cell::Cell::new(false);
+    if clause_alpha_equiv(&expected, goal)
+        || clause_alpha_equiv(&condense_clause(&expected), &condense_clause(goal))
+        || ac_clause_alpha_equiv(
+            &expected,
+            goal,
+            commutative,
+            associative,
+            limits,
+            &exhausted,
+        )
+        || ac_clause_alpha_equiv(
+            &condense_clause(&expected),
+            &condense_clause(goal),
+            commutative,
+            associative,
+            limits,
+            &exhausted,
+        )
+    {
+        return KernelVerdict::Certified;
+    }
+    if exhausted.get() {
+        inconclusive("AC-equivalence budget exhausted while comparing the conclusion")
+    } else {
+        inconclusive("recomputed resolvent does not match the conclusion")
+    }
+}
+
+/// Deterministic replay of one recorded AC-resolution substitution:
+/// validates σ makes the two resolved atoms AC-equivalent (with opposite
+/// polarities) and that the recomputed resolvent matches the conclusion.
+/// Failures are `Inconclusive`, falling back to the search replay.
+pub(super) fn verify_ac_resolution_exact(
+    left: &[Literal],
+    right: &[Literal],
+    goal: &[Literal],
+    commutative: &HashSet<mrs_core::SymbolId>,
+    associative: &HashSet<mrs_core::SymbolId>,
+    limits: VerificationLimits,
+    witness: &AcWitness,
+) -> KernelVerdict {
+    if witness.kind != AcWitnessKind::Resolution {
+        return inconclusive("resolution witness has superposition kind");
+    }
+    let Some(left_literal) = left.get(witness.first_lit) else {
+        return inconclusive("left literal index out of range");
+    };
+    let shift = max_var_clause(left).saturating_add(1);
+    let mut shifted_right = right.to_vec();
+    shift_clause(&mut shifted_right, shift);
+    let Some(right_literal) = shifted_right.get(witness.second_lit) else {
+        return inconclusive("right literal index out of range");
+    };
+    if left_literal.positive == right_literal.positive {
+        return inconclusive("resolved literals have the same polarity");
+    }
+    let (Atom::Pred(left_symbol, left_args), Atom::Pred(right_symbol, right_args)) =
+        (&left_literal.atom, &right_literal.atom)
+    else {
+        return inconclusive("resolved atoms are not predicates");
+    };
+    if left_symbol != right_symbol || left_args.len() != right_args.len() {
+        return inconclusive("resolved atoms differ in symbol or arity");
+    }
+    let substitution = &witness.substitution;
+    let left_term =
+        apply_substitution_term(&Term::app(*left_symbol, left_args.clone()), substitution);
+    let right_term =
+        apply_substitution_term(&Term::app(*right_symbol, right_args.clone()), substitution);
+    if !ac_terms_equal_mod(&left_term, &right_term, commutative, associative, limits) {
+        return inconclusive("σ does not make the resolved atoms AC-equivalent");
+    }
+    let mut resolvent = Vec::with_capacity(left.len() + shifted_right.len() - 2);
+    for (index, literal) in left.iter().enumerate() {
+        if index != witness.first_lit {
+            resolvent.push(apply_substitution_literal(literal, substitution));
+        }
+    }
+    for (index, literal) in shifted_right.iter().enumerate() {
+        if index != witness.second_lit {
+            resolvent.push(apply_substitution_literal(literal, substitution));
+        }
+    }
+    let exhausted = std::cell::Cell::new(false);
+    let mut deduplicated = Vec::with_capacity(resolvent.len());
+    for literal in &resolvent {
+        if !deduplicated.contains(literal) {
+            deduplicated.push(literal.clone());
+        }
+    }
+    if clause_alpha_equiv(&resolvent, goal)
+        || clause_alpha_equiv(&deduplicated, goal)
+        || ac_clause_alpha_equiv(
+            &resolvent,
+            goal,
+            commutative,
+            associative,
+            limits,
+            &exhausted,
+        )
+        || ac_clause_alpha_equiv(
+            &deduplicated,
+            goal,
+            commutative,
+            associative,
+            limits,
+            &exhausted,
+        )
+    {
+        KernelVerdict::Certified
+    } else {
+        inconclusive("recomputed resolvent does not match the conclusion")
     }
 }

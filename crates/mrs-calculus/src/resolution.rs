@@ -275,7 +275,10 @@ pub fn resolve_selected_id_until(
                 lit_idx_left: i,
                 lit_idx_right: j,
                 renaming_offset: offset,
-                unifier: None,
+                // Record σ only for AC unification: ordinary resolution is
+                // re-derived deterministically by a verifier, while AC
+                // replay would otherwise re-run a budgeted unifier search.
+                unifier: used_ac.then(|| mgu.to_legacy(bank)),
             });
             resolvents.push(resolvent);
         }

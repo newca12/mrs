@@ -1033,6 +1033,7 @@ mod tests {
             term_path: vec![],
             orientation_left: true,
             unifier: None,
+            ac_match: None,
         });
 
         // AC resolution parent layout: two inference parents, then an axiom.
@@ -1083,6 +1084,7 @@ mod tests {
             term_path: vec![],
             orientation_left: true,
             unifier: None,
+            ac_match: None,
         });
         assert!(topological_sort(&[ax1.clone(), ax2.clone(), ac_without_axiom]).is_err());
 
@@ -1104,6 +1106,7 @@ mod tests {
             term_path: vec![],
             orientation_left: true,
             unifier: None,
+            ac_match: None,
         });
         assert!(
             topological_sort(&[ax1.clone(), ax2.clone(), ac1.clone(), mismatched_ac_witness,])
@@ -1150,6 +1153,7 @@ mod tests {
             term_path: vec![],
             orientation_left: true,
             unifier: None,
+            ac_match: None,
         });
         assert!(topological_sort(&[ax1.clone(), ax2.clone(), ac1.clone(), bad_sup]).is_err());
 
@@ -1170,6 +1174,7 @@ mod tests {
             term_path: vec![],
             orientation_left: true,
             unifier: None,
+            ac_match: None,
         });
         assert!(topological_sort(&[ax1, ax2, ac1, ac2, missing_parent_ac_sup]).is_err());
     }

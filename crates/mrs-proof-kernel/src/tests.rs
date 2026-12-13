@@ -223,6 +223,153 @@ fn certifies_ac_subset_superposition_replay() {
     );
 }
 
+fn check_with_ac_budget(problem: &str, proof: &str, max_ac_unifier_steps: usize) -> KernelVerdict {
+    let problem = parse_tptp(problem).expect("problem parses");
+    let proof = parse_tptp(proof).expect("proof parses");
+    verify_strict(
+        &problem,
+        &proof,
+        VerificationLimits {
+            max_ac_unifier_steps,
+            ..VerificationLimits::default()
+        },
+    )
+}
+
+const AC_WITNESS_PROBLEM: &str = "\
+fof(comm, axiom, ![X,Y] : f(X,Y) = f(Y,X)).\n\
+fof(assoc, axiom, ![X,Y,Z] : f(f(X,Y),Z) = f(X,f(Y,Z))).\n\
+fof(eq, axiom, ![X] : f(a,X) = d).\n\
+fof(target, axiom, p(f(f(a,b),c))).\n\
+fof(negp, axiom, ~p(f(c,d))).";
+
+fn ac_witness_proof(info: &str) -> String {
+    format!(
+        "fof(comm, axiom, ![X,Y] : f(X,Y) = f(Y,X), file('problem.p', comm)).\n\
+         fof(assoc, axiom, ![X,Y,Z] : f(f(X,Y),Z) = f(X,f(Y,Z)), file('problem.p', assoc)).\n\
+         cnf(eq, plain, f(a,X0) = d, file('problem.p', eq)).\n\
+         cnf(target, plain, p(f(f(a,b),c)), file('problem.p', target)).\n\
+         cnf(negp, plain, ~p(f(c,d)), file('problem.p', negp)).\n\
+         cnf(sp, plain, p(f(c,d)), inference(ac_superposition, [status(thm){info}], [eq,target,comm,assoc])).\n\
+         cnf(bot, plain, $false, inference(resolution, [status(thm)], [sp,negp]))."
+    )
+}
+
+#[test]
+fn ac_witness_subset_certifies_with_exhausted_search_budget() {
+    // The recorded match (consumed {a, X:=b} of [a,b,c]) is recomputed
+    // deterministically; with a zero AC-unifier budget the search replay
+    // cannot decide this step at all.
+    let proof = ac_witness_proof(", ac_witness(subset, 0, 1, 0, [0], [0, 1], [bind(X0, b)])");
+    assert_eq!(
+        check_with_ac_budget(AC_WITNESS_PROBLEM, &proof, 0),
+        KernelVerdict::Certified
+    );
+
+    // Control: the identical proof without the annotation is inconclusive
+    // under the same budget — the witness, not a wider search, did the work.
+    let bare = ac_witness_proof("");
+    assert!(
+        matches!(
+            check_with_ac_budget(AC_WITNESS_PROBLEM, &bare, 0),
+            KernelVerdict::Inconclusive(_)
+        ),
+        "search replay must remain budget-bound without a witness"
+    );
+
+    // A forged witness whose recomputation lands on a different conclusion
+    // (consumed {a, c} with X:=c rewrites to p(f(b,d))) never certifies.
+    let forged = ac_witness_proof(", ac_witness(subset, 0, 1, 0, [0], [0, 2], [bind(X0, c)])");
+    assert!(
+        !matches!(
+            check_with_ac_budget(AC_WITNESS_PROBLEM, &forged, 0),
+            KernelVerdict::Certified
+        ),
+        "a witness that recomputes a different resolvent must not certify"
+    );
+}
+
+#[test]
+fn ac_witness_whole_and_assoc_segment_certify_with_exhausted_search_budget() {
+    // Whole-subterm permutation: f(X0,b) against f(b,a) with X0:=a.
+    let problem = "\
+fof(comm, axiom, ![X,Y] : f(X,Y) = f(Y,X)).\n\
+fof(assoc, axiom, ![X,Y,Z] : f(f(X,Y),Z) = f(X,f(Y,Z))).\n\
+fof(eq, axiom, ![X] : f(X,b) = d).\n\
+fof(target, axiom, p(f(b,a))).\n\
+fof(negp, axiom, ~p(d)).";
+    let proof = "\
+fof(comm, axiom, ![X,Y] : f(X,Y) = f(Y,X), file('problem.p', comm)).\n\
+fof(assoc, axiom, ![X,Y,Z] : f(f(X,Y),Z) = f(X,f(Y,Z)), file('problem.p', assoc)).\n\
+cnf(eq, plain, f(X0,b) = d, file('problem.p', eq)).\n\
+cnf(target, plain, p(f(b,a)), file('problem.p', target)).\n\
+cnf(negp, plain, ~p(d), file('problem.p', negp)).\n\
+cnf(sp, plain, p(d), inference(ac_superposition, [status(thm), ac_witness(whole, 0, 1, 0, [0], [], [bind(X0, a)])], [eq,target,comm,assoc])).\n\
+cnf(bot, plain, $false, inference(resolution, [status(thm)], [sp,negp])).";
+    assert_eq!(
+        check_with_ac_budget(problem, proof, 0),
+        KernelVerdict::Certified
+    );
+
+    // Ordered associative segment: ground f(b,c)=d rewrites the middle
+    // segment of f(a,f(b,f(c,e))) (flattened [a,b,c,e], consumed [1,2]).
+    let problem = "\
+fof(comm, axiom, ![X,Y] : f(X,Y) = f(Y,X)).\n\
+fof(assoc, axiom, ![X,Y,Z] : f(f(X,Y),Z) = f(X,f(Y,Z))).\n\
+fof(eq, axiom, f(b,c) = d).\n\
+fof(target, axiom, p(f(a,f(b,f(c,e))))).\n\
+fof(negp, axiom, ~p(f(a,f(d,e)))).";
+    let proof = "\
+fof(comm, axiom, ![X,Y] : f(X,Y) = f(Y,X), file('problem.p', comm)).\n\
+fof(assoc, axiom, ![X,Y,Z] : f(f(X,Y),Z) = f(X,f(Y,Z)), file('problem.p', assoc)).\n\
+cnf(eq, plain, f(b,c) = d, file('problem.p', eq)).\n\
+cnf(target, plain, p(f(a,f(b,f(c,e)))), file('problem.p', target)).\n\
+cnf(negp, plain, ~p(f(a,f(d,e))), file('problem.p', negp)).\n\
+cnf(sp, plain, p(f(a,f(d,e))), inference(ac_superposition, [status(thm), ac_witness(assoc_segment, 0, 1, 0, [0], [1, 2], [])], [eq,target,comm,assoc])).\n\
+cnf(bot, plain, $false, inference(resolution, [status(thm)], [sp,negp])).";
+    assert_eq!(
+        check_with_ac_budget(problem, proof, 0),
+        KernelVerdict::Certified
+    );
+
+    // A non-contiguous segment is not an associative match, even if the
+    // substitution validates against the consumed operands taken together.
+    let forged = proof.replace("[1, 2]", "[1, 3]");
+    assert!(
+        !matches!(
+            check_with_ac_budget(problem, &forged, 0),
+            KernelVerdict::Certified
+        ),
+        "non-contiguous assoc_segment witness must not certify"
+    );
+}
+
+#[test]
+fn ac_witness_resolution_certifies_with_exhausted_search_budget() {
+    let problem = "\
+fof(comm, axiom, ![X,Y] : f(X,Y) = f(Y,X)).\n\
+fof(left, axiom, p(f(a,b))).\n\
+fof(right, axiom, ~p(f(b,a))).";
+    let proof = "\
+fof(comm, axiom, ![X,Y] : f(X,Y) = f(Y,X), file('problem.p', comm)).\n\
+cnf(left, plain, p(f(a,b)), file('problem.p', left)).\n\
+cnf(right, plain, ~p(f(b,a)), file('problem.p', right)).\n\
+cnf(bot, plain, $false, inference(ac_resolution, [status(thm), ac_witness(resolution, 0, 0, [])], [left,right,comm])).";
+    assert_eq!(
+        check_with_ac_budget(problem, proof, 0),
+        KernelVerdict::Certified
+    );
+
+    let bare = proof.replace(", ac_witness(resolution, 0, 0, [])", "");
+    assert!(
+        matches!(
+            check_with_ac_budget(problem, &bare, 0),
+            KernelVerdict::Inconclusive(_)
+        ),
+        "AC resolution search must remain budget-bound without a witness"
+    );
+}
+
 #[test]
 fn certifies_ac_subset_superposition_with_source_variable_absorbing_operands() {
     let mut symbols = SymbolTable::new();

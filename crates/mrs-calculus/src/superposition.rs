@@ -311,34 +311,31 @@ fn superpose_with_id(
                 // axioms. Unlike matching used for demodulation, superposition
                 // may instantiate either standardized-apart parent. Apply the
                 // resulting substitution to every remaining literal below.
-                let (sigma, replacement) =
-                    if let Ok(sigma) = mrs_unify::robinson::unify_id(from, subterm, bank) {
-                        (sigma, to)
-                    } else if assoc_only_root {
-                        match assoc_replacement(
-                            from,
-                            to,
-                            subterm,
-                            bank,
-                            assoc,
-                            &target_vars,
-                            ac_subset_budget,
-                        ) {
-                            Ok(replacement) => replacement,
-                            Err(_) => match mrs_unify::robinson::unify_ac_rigid_id(
-                                from,
-                                subterm,
-                                bank,
-                                comm,
-                                assoc,
-                                Some(&target_vars),
-                            ) {
-                                Ok(sigma) => (sigma, to),
-                                Err(_) => continue,
-                            },
-                        }
-                    } else {
-                        match mrs_unify::robinson::unify_ac_rigid_id(
+                // `ac_shape` records exactly which theory-aware matcher
+                // produced this step (and, for the subset/segment shapes, the
+                // flattened target operands it consumed) so the derived
+                // clause can carry an exact-match witness. `None` is the
+                // syntactic shape, which a verifier re-derives directly.
+                let (sigma, replacement, ac_shape) = if let Ok(sigma) =
+                    mrs_unify::robinson::unify_id(from, subterm, bank)
+                {
+                    (sigma, to, None)
+                } else if assoc_only_root {
+                    match assoc_replacement(
+                        from,
+                        to,
+                        subterm,
+                        bank,
+                        assoc,
+                        &target_vars,
+                        ac_subset_budget,
+                    ) {
+                        Ok((sigma, replacement, consumed)) => (
+                            sigma,
+                            replacement,
+                            Some((mrs_core::AcMatchKind::AssocSegment, consumed)),
+                        ),
+                        Err(_) => match mrs_unify::robinson::unify_ac_rigid_id(
                             from,
                             subterm,
                             bank,
@@ -346,35 +343,58 @@ fn superpose_with_id(
                             assoc,
                             Some(&target_vars),
                         ) {
-                            Ok(sigma) => (sigma, to),
-                            Err(_) => {
-                                if let Ok(replacement) = ac_subset_replacement(
-                                    from,
-                                    to,
-                                    subterm,
-                                    bank,
-                                    comm,
-                                    assoc,
-                                    &target_vars,
-                                    ac_subset_budget,
-                                ) {
-                                    replacement
-                                } else if let Ok(replacement) = assoc_replacement(
-                                    from,
-                                    to,
-                                    subterm,
-                                    bank,
-                                    assoc,
-                                    &target_vars,
-                                    ac_subset_budget,
-                                ) {
-                                    replacement
-                                } else {
-                                    continue;
-                                }
+                            Ok(sigma) => {
+                                (sigma, to, Some((mrs_core::AcMatchKind::Whole, Vec::new())))
+                            }
+                            Err(_) => continue,
+                        },
+                    }
+                } else {
+                    match mrs_unify::robinson::unify_ac_rigid_id(
+                        from,
+                        subterm,
+                        bank,
+                        comm,
+                        assoc,
+                        Some(&target_vars),
+                    ) {
+                        Ok(sigma) => (sigma, to, Some((mrs_core::AcMatchKind::Whole, Vec::new()))),
+                        Err(_) => {
+                            if let Ok((sigma, replacement, consumed)) = ac_subset_replacement(
+                                from,
+                                to,
+                                subterm,
+                                bank,
+                                comm,
+                                assoc,
+                                &target_vars,
+                                ac_subset_budget,
+                            ) {
+                                (
+                                    sigma,
+                                    replacement,
+                                    Some((mrs_core::AcMatchKind::Subset, consumed)),
+                                )
+                            } else if let Ok((sigma, replacement, consumed)) = assoc_replacement(
+                                from,
+                                to,
+                                subterm,
+                                bank,
+                                assoc,
+                                &target_vars,
+                                ac_subset_budget,
+                            ) {
+                                (
+                                    sigma,
+                                    replacement,
+                                    Some((mrs_core::AcMatchKind::AssocSegment, consumed)),
+                                )
+                            } else {
+                                continue;
                             }
                         }
-                    };
+                    }
+                };
 
                 let from_s = sigma.apply_term(from, bank);
                 let to_s = sigma.apply_term(to, bank);
@@ -418,6 +438,21 @@ fn superpose_with_id(
                     },
                     new_avatar,
                 );
+                // Materialize σ only for theory-aware matches: the exact
+                // witness exists so a verifier need not re-run the AC
+                // search, while syntactic steps (the overwhelming majority)
+                // keep the historical `None` and are re-derived directly.
+                let ac_match = ac_shape.map(|(kind, consumed)| {
+                    let mut term_path = Vec::with_capacity(pos.len() + 1);
+                    term_path.push(arg_idx);
+                    term_path.extend(pos.iter().copied());
+                    mrs_core::AcMatchWitness {
+                        kind,
+                        term_path,
+                        consumed,
+                        substitution: sigma.to_legacy(bank),
+                    }
+                });
                 derived.witness = Some(ProofWitness::Superposition {
                     lhs_parent: eq_clause.proof_id.unwrap_or(ProofNodeId(eq_clause.id.0)),
                     rhs_parent: target.proof_id.unwrap_or(ProofNodeId(target.id.0)),
@@ -426,6 +461,7 @@ fn superpose_with_id(
                     term_path: pos,
                     orientation_left: is_left,
                     unifier: None,
+                    ac_match,
                 });
                 results.push(derived);
             }
@@ -449,10 +485,11 @@ pub const AC_SUBSET_MATCH_BUDGET: u32 = 4096;
 /// The AC-subset shape of superposition: rewrite the arguments a match consumed
 /// and leave every other argument of the target term in place.
 ///
-/// Returns `(σ, replacement)` on success, where `replacement` is the term that
-/// takes the subterm's place, built with `to` *uninstantiated* — the caller
-/// applies `σ` to the rebuilt literal, exactly as it does for the whole-subterm
-/// shape.
+/// Returns `(σ, replacement, consumed)` on success, where `replacement` is
+/// the term that takes the subterm's place, built with `to` *uninstantiated* —
+/// the caller applies `σ` to the rebuilt literal, exactly as it does for the
+/// whole-subterm shape — and `consumed` holds the flattened target operand
+/// indices the match consumed, for the exact [`AcMatchWitness`] record.
 ///
 /// Every failure is a non-success: an unsupported AC shape, a match that would
 /// bind a target variable, and an exhausted budget all return `Err`, so a
@@ -467,7 +504,7 @@ fn ac_subset_replacement(
     assoc: &HashSet<SymbolId>,
     target_vars: &HashSet<u32>,
     budget: &mut AcSubsetBudget,
-) -> Result<(IdSubstitution, TermId), mrs_unify::UnifyError> {
+) -> Result<(IdSubstitution, TermId, Vec<usize>), mrs_unify::UnifyError> {
     // Cheap gate before the matcher's own shape check: the whole-subterm
     // unifier fails on every non-AC symbol too, and without this the matcher is
     // entered tens of millions of times per bounded run just to be told the
@@ -518,7 +555,11 @@ fn ac_subset_replacement(
     }
     kept.push(to);
 
-    Ok((found.subst, rebuild_ac_term(kept, symbol, bank)))
+    Ok((
+        found.subst,
+        rebuild_ac_term(kept, symbol, bank),
+        found.consumed,
+    ))
 }
 
 /// Ordered associative superposition. The source's flattened operands match a
@@ -535,7 +576,7 @@ fn assoc_replacement(
     assoc: &HashSet<SymbolId>,
     target_vars: &HashSet<u32>,
     budget: &mut AcSubsetBudget,
-) -> Result<(IdSubstitution, TermId), mrs_unify::UnifyError> {
+) -> Result<(IdSubstitution, TermId, Vec<usize>), mrs_unify::UnifyError> {
     let TermNode::App(symbol, _) = bank.get(subterm) else {
         return Err(mrs_unify::UnifyError::UnsupportedShape);
     };
@@ -576,13 +617,18 @@ fn assoc_replacement(
                 }
                 continue;
             }
+            let consumed: Vec<usize> = (start..end).collect();
             if start == 0 && end == target.len() {
-                return Ok((candidate, to));
+                return Ok((candidate, to, consumed));
             }
             let mut rewritten = target[..start].to_vec();
             rewritten.push(to);
             rewritten.extend_from_slice(&target[end..]);
-            return Ok((candidate, rebuild_ac_term(rewritten, symbol, bank)));
+            return Ok((
+                candidate,
+                rebuild_ac_term(rewritten, symbol, bank),
+                consumed,
+            ));
         }
     }
     Err(last_error)
@@ -910,6 +956,10 @@ fn superpose_with(
                     term_path: pos.clone(),
                     orientation_left: is_left,
                     unifier: Some(sigma),
+                    // The legacy (non-interned) path carries no subset/segment
+                    // matching, so there is no operand matching to record;
+                    // the recorded unifier covers its commutative shape.
+                    ac_match: None,
                 });
                 results.push(derived);
             }
@@ -1251,7 +1301,7 @@ mod tests {
         let mut associative = HashSet::default();
         associative.insert(f);
         let mut budget = AcSubsetBudget::new(32);
-        let (_, replacement) = ac_subset_replacement(
+        let (_, replacement, _) = ac_subset_replacement(
             from,
             d,
             from,
@@ -1283,7 +1333,7 @@ mod tests {
         associative.insert(f);
         let mut budget = AcSubsetBudget::new(32);
 
-        let (subst, replacement) = assoc_replacement(
+        let (subst, replacement, _) = assoc_replacement(
             from,
             b,
             target,

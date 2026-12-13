@@ -168,6 +168,10 @@ pub fn write_tstp(
                     info.push_str(", ");
                     info.push_str(&steps);
                 }
+                if let Some(witness) = format_ac_witness(clause, symbols) {
+                    info.push_str(", ");
+                    info.push_str(&witness);
+                }
                 format!(
                     "inference({}, [{}], [{}])",
                     rule,
@@ -373,6 +377,93 @@ fn format_demodulation_steps(clause: &Clause) -> Option<String> {
         entries.push(format!("rule({index}, {}, [{path}])", step.lit_idx));
     }
     Some(format!("demodulation_steps({})", entries.join(", ")))
+}
+
+/// Whether exact AC witnesses are emitted. `MRS_AC_WITNESS=0` suppresses the
+/// annotation (the search and the recorded `ProofWitness` are unchanged), which
+/// is the off arm of the witness on/off ablation: a verifier then replays AC
+/// steps with its budgeted search exactly as before this recording existed.
+fn ac_witness_enabled() -> bool {
+    !matches!(std::env::var("MRS_AC_WITNESS").as_deref(), Ok("0"))
+}
+
+fn format_substitution_binds(
+    substitution: &mrs_core::subst::Substitution,
+    symbols: &SymbolTable,
+) -> String {
+    // Sorted by variable for deterministic output: `Substitution` iterates in
+    // hash order, and proof bytes should not depend on it.
+    let mut bindings: Vec<(&mrs_core::term::VarId, &mrs_core::Term)> =
+        substitution.iter().collect();
+    bindings.sort_by_key(|(var, _)| **var);
+    bindings
+        .iter()
+        .map(|(var, term)| format!("bind(X{var}, {})", term.display(symbols)))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Emit the exact AC/associative match of a superposition or AC-resolution
+/// step as `ac_witness(...)` (see `mrs_tptp::proover::AcWitnessInfo`).
+///
+/// AC replay in a strict kernel is otherwise a budgeted search over
+/// permutations and segments: a valid FEQ/UEQ step whose search space exceeds
+/// the budget is `Unknown`, however sound the producer's match was. Recording
+/// the match the producer actually used (kind, consumed operands, σ) lets the
+/// kernel recompute that one step deterministically — acceptance still
+/// requires the recomputation to reproduce the conclusion, so a wrong record
+/// can only slow certification down (via the search fallback), never fake it.
+fn format_ac_witness(clause: &Clause, symbols: &SymbolTable) -> Option<String> {
+    if !ac_witness_enabled() {
+        return None;
+    }
+    let ClauseSource::Inference { rule, .. } = &clause.source else {
+        return None;
+    };
+    match clause.witness.as_ref()? {
+        mrs_core::witness::ProofWitness::Superposition {
+            lhs_lit_idx,
+            rhs_lit_idx,
+            orientation_left,
+            ac_match: Some(ac_match),
+            ..
+        } if *rule == "superposition" || *rule == "ac_superposition" => {
+            let kind = match ac_match.kind {
+                mrs_core::AcMatchKind::Whole => "whole",
+                mrs_core::AcMatchKind::Subset => "subset",
+                mrs_core::AcMatchKind::AssocSegment => "assoc_segment",
+            };
+            let path = ac_match
+                .term_path
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join(", ");
+            let consumed = ac_match
+                .consumed
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join(", ");
+            let binds = format_substitution_binds(&ac_match.substitution, symbols);
+            Some(format!(
+                "ac_witness({kind}, {lhs_lit_idx}, {}, {rhs_lit_idx}, [{path}], [{consumed}], [{binds}])",
+                u8::from(*orientation_left)
+            ))
+        }
+        mrs_core::witness::ProofWitness::Resolution {
+            lit_idx_left,
+            lit_idx_right,
+            unifier: Some(unifier),
+            ..
+        } if *rule == "ac_resolution" => {
+            let binds = format_substitution_binds(unifier, symbols);
+            Some(format!(
+                "ac_witness(resolution, {lit_idx_left}, {lit_idx_right}, [{binds}])"
+            ))
+        }
+        _ => None,
+    }
 }
 
 fn format_sat_trace(sat_trace: &Option<mrs_core::clause::AvatarSatTrace>) -> String {
@@ -652,6 +743,125 @@ mod tests {
         let output = format_tstp(&[left, right, commutativity, conclusion], &symbols);
         assert!(output.contains("inference(ac_resolution, [status(thm)], [c1, c2, c3])"));
         assert!(output.contains("cnf(c4, plain, $false"));
+    }
+
+    #[test]
+    fn format_ac_witness_from_superposition_match() {
+        use mrs_core::subst::Substitution;
+        use mrs_core::witness::{AcMatchKind, AcMatchWitness};
+
+        let mut symbols = SymbolTable::new();
+        let f = symbols.intern("f");
+        let p = symbols.intern("p");
+        let a = symbols.intern("a");
+        let b = symbols.intern("b");
+        let c = symbols.intern("c");
+        let d = symbols.intern("d");
+        let x = Term::var(0);
+        let y = Term::var(1);
+        let z = Term::var(2);
+        let input = |id: u64, lit: Literal, name: &str| {
+            Clause::new(
+                ClauseId(id),
+                vec![lit],
+                ClauseSource::Input {
+                    name: name.into(),
+                    role: "axiom".into(),
+                },
+            )
+        };
+        // f(a, X0) = d  -- the equation side, consumed by the subset match.
+        let eq = input(
+            1,
+            Literal::pos(Atom::eq(
+                Term::app(f, vec![Term::constant(a), x.clone()]),
+                Term::constant(d),
+            )),
+            "eq",
+        );
+        // p(f(f(a, b), c))  -- flattened operands [a, b, c].
+        let target = input(
+            2,
+            Literal::pos(Atom::pred(
+                p,
+                vec![Term::app(
+                    f,
+                    vec![
+                        Term::app(f, vec![Term::constant(a), Term::constant(b)]),
+                        Term::constant(c),
+                    ],
+                )],
+            )),
+            "target",
+        );
+        let comm = input(
+            3,
+            Literal::pos(Atom::eq(
+                Term::app(f, vec![x.clone(), y.clone()]),
+                Term::app(f, vec![y.clone(), x.clone()]),
+            )),
+            "comm",
+        );
+        let assoc = input(
+            4,
+            Literal::pos(Atom::eq(
+                Term::app(f, vec![Term::app(f, vec![x.clone(), y.clone()]), z.clone()]),
+                Term::app(f, vec![x.clone(), Term::app(f, vec![y, z])]),
+            )),
+            "assoc",
+        );
+        let mut conclusion = Clause::new(
+            ClauseId(5),
+            vec![Literal::pos(Atom::pred(
+                p,
+                vec![Term::app(f, vec![Term::constant(c), Term::constant(d)])],
+            ))],
+            ClauseSource::Inference {
+                rule: "ac_superposition",
+                parents: vec![ClauseId(1), ClauseId(2), ClauseId(3), ClauseId(4)].into(),
+            },
+        );
+        let mut substitution = Substitution::new();
+        substitution.bind(0, Term::constant(b));
+        conclusion.witness = Some(ProofWitness::Superposition {
+            lhs_parent: ProofNodeId(1),
+            rhs_parent: ProofNodeId(2),
+            lhs_lit_idx: 0,
+            rhs_lit_idx: 0,
+            term_path: vec![0],
+            orientation_left: true,
+            unifier: None,
+            ac_match: Some(AcMatchWitness {
+                kind: AcMatchKind::Subset,
+                term_path: vec![0],
+                consumed: vec![0, 1],
+                substitution,
+            }),
+        });
+
+        let proof = [eq, target, comm, assoc, conclusion];
+        let output = format_tstp(&proof, &symbols);
+        assert!(
+            output.contains("ac_witness(subset, 0, 1, 0, [0], [0, 1], [bind(X0, b)])"),
+            "exact AC match must be emitted: {output}"
+        );
+
+        // The off arm of the witness ablation suppresses the annotation.
+        // SAFETY: this test binary's other tests do not read MRS_AC_WITNESS
+        // concurrently in a way that changes their assertions (only this
+        // test formats a clause carrying an AC match), and the variable is
+        // restored immediately after.
+        unsafe {
+            std::env::set_var("MRS_AC_WITNESS", "0");
+        }
+        let output = format_tstp(&proof, &symbols);
+        unsafe {
+            std::env::remove_var("MRS_AC_WITNESS");
+        }
+        assert!(
+            !output.contains("ac_witness"),
+            "MRS_AC_WITNESS=0 must suppress the annotation: {output}"
+        );
     }
 
     #[test]
