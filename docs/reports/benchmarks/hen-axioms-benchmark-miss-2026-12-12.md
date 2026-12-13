@@ -14,12 +14,14 @@ search saturates instantly, partial-input demotion blocks any
 satisfiability claim, and the row is recorded as `GaveUp` — indistinguishable
 in `run.csv` from a genuine prover failure.
 
-The number also reconciles exactly. Filtering TPTP v10.0.0 HEN by header
-rating `0.00`, SPC containing `HRN`, and 8–16 syntax clauses gives 41
-problems. With `Axioms/` present (below), 27 of those 41 are refuted
-within 10 s and 14 are not. So the missing-include artifact accounts for
-the 27; the other 14 are genuine search difficulty at this budget and
-must not be credited as solves without a rerun.
+The number reconciled exactly on the pre-fix binary. Filtering TPTP
+v10.0.0 HEN by header rating `0.00`, SPC containing `HRN`, and 8–16
+syntax clauses gives 41 problems. With `Axioms/` present, 27 of those 41
+were refuted within 10 s and 14 were not. The missing-include artifact
+therefore explained the 27 reported misses; the other 14 exposed genuine
+search weakness in the relational Henkin encoding. A follow-up
+functional-relation normalization below converts 9 of those 14 to
+finite-budget solves.
 
 ## Reproduction
 
@@ -64,13 +66,58 @@ Within the 41-problem Horn/8–16-clause/rating-0 subset:
   HEN006-1, HEN007-1, HEN007-3, HEN009-1, HEN010-1, HEN010-3, HEN010-6,
   HEN011-1, HEN011-3, HEN012-1.
 
-The timeouts are not only a budget artifact of this host. HEN004-1 —
-9 axiom clauses plus `~ quotient(x,zero,x)`, a two-step derivation on
-paper — times out at 180 s with 4 workers (peak 4,880 MB) and under
-every solo strategy 1–15 at 8 s: the `divide/2` closure axiom generates
-unbounded term nesting and drowns the given-clause loop. That is a real
-search weakness to work on separately; it is not fixed by restoring
-`Axioms/`.
+The pre-fix timeouts were not only a budget artifact of this host.
+HEN004-1 — 9 axiom clauses plus `~ quotient(x,zero,x)` — timed out at
+180 s with 4 workers (peak 4,880 MB) and under every solo strategy 1–15
+at 8 s: retaining `quotient/3` alongside the closure-generated `divide/2`
+terms drowned the given-clause loop before it reached the small
+functional proof.
+
+### Follow-up: normalize total functional relations
+
+The 67 include-dependent HEN files declare a total, uniquely-valued
+operation in relational form:
+
+```text
+quotient(X,Y,divide(X,Y))
+~quotient(X,Y,Z) | ~quotient(X,Y,W) | Z = W
+```
+
+TPTP's HEN002/HEN003 files are equivalent, pre-functionalized encodings,
+and mrs solves HEN004-3 with strategy 12 in 0.25 s. The relational HEN001
+version needlessly spends its search deriving the same equality bridge.
+
+`mrs-search` now recognizes only the narrow syntactic shape above and
+normalizes each occurrence to `divide(X,Y) = Z` with ordinary
+resolution/superposition proof edges. Concrete negative occurrences use
+an `excluded_middle` equality tautology, followed by superposition and
+resolution; both are supported strict-kernel rules. Closure and
+uniqueness remain active (so the normalized presentation is
+satisfiability-equivalent), while original transformed roots and every
+intermediate clause remain in proof provenance. This is generic
+functionality elimination, not a HEN/problem-name rule.
+
+Results on the fixed candidate binary, one worker, strategy 12,
+`--hardware casc`:
+
+- HEN004-1: **`Unsatisfiable` in 5.319 s**, 48 proof nodes, with one
+  worker and a 30 s budget; the default 8-worker route found it in
+  0.259–0.388 s across two runs (618 nodes). The slower fixed-work solo
+  result keeps the two functionality anchors active to preserve
+  equisatisfiability. As an explicit control,
+  `MRS_FUNCTIONAL_RELATIONS=0` times out at 10.078 s with 8 workers.
+- Both the in-process candidate checker and external
+  `mrs-proover --strict` return `VerifiedGood` for the solo and default
+  proofs checked.
+- The static (pre-phase disabled) 8-worker route also solves HEN004-1,
+  in 10.739 s, so the result is not a routing-only effect.
+- Of the pre-fix 14 timeouts, 9 now refute within 11.392 s in a single
+  15 s/strategy-12 diagnostic run: HEN004-1/2, HEN005-1/2, HEN006-1,
+  HEN007-1/3, HEN009-1, and HEN012-1.
+- Five deeper goals remain outside that solo result: HEN010-1 (timeout
+  at 30 s under the default 8-worker route), HEN010-3, HEN010-6,
+  HEN011-1, and HEN011-3. They need a separate full-budget
+  investigation.
 
 ## Fixes
 
@@ -90,6 +137,11 @@ So this failure mode cannot silently recur in repo campaigns:
   problem alone under `proofs/.../Problems/`, which has no `Axioms/`
   ancestor, so include-dependent proofs previously audited as
   `Unknown` whenever the invoker forgot `TPTP`.
+- `mrs-search::functional_relations` derives the equality encoding from
+  exact closure/uniqueness input anchors before the given-clause loop.
+  It is narrow by construction, provenance-preserving, disabled by
+  syntax when either anchor is absent, and can be disabled for A/B runs
+  with `MRS_FUNCTIONAL_RELATIONS=0`.
 
 ## Limits
 
@@ -100,5 +152,5 @@ So this failure mode cannot silently recur in repo campaigns:
 - No campaign numbers in existing reports change: CASC edition runs
   extract `Axioms/` beside `Problems/` via `setup.sh` and set `TPTP`
   accordingly, and the one HEN problem in the CASC rosters
-  (HEN010-10) is include-free. The 14 timeouts above need full-budget
-  reruns before any coverage claim.
+  (HEN010-10) is include-free. The five remaining post-fix timeouts need
+  full-budget paired reruns before any coverage claim.

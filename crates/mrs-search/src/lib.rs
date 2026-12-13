@@ -40,6 +40,7 @@ pub mod condensed_detachment;
 pub mod cwa;
 pub mod der;
 pub mod epr_ground;
+pub(crate) mod functional_relations;
 pub mod fvo;
 pub mod given_clause;
 pub mod goal_distance;

@@ -4,6 +4,13 @@ use mrs_core::clause::{ClauseIdGen, ClauseSource};
 use mrs_core::{Atom, Literal, SymbolTable, Term};
 
 #[test]
+fn functional_relations_default_on_and_support_explicit_opt_out() {
+    assert!(functional_relations_enabled(None));
+    assert!(functional_relations_enabled(Some("1")));
+    assert!(!functional_relations_enabled(Some("0")));
+}
+
+#[test]
 fn distributed_ac_representation_alternates_only_in_portfolios() {
     assert!(!distributed_ac_syntactic_slot(0, 1));
     assert!(!distributed_ac_syntactic_slot(0, 4));
@@ -69,6 +76,94 @@ fn default_preprocessing_preserves_and_certifies_bce_paper_example_four() {
     };
     let problem =
         mrs_tptp::parse_tptp("cnf(c,axiom,p(X,Y)|p(Y,X)). cnf(d,axiom,~p(U,V)|~p(V,U)).").unwrap();
+    let proof = mrs_tptp::parse_tptp(&proof).unwrap();
+    assert_eq!(
+        mrs_proof_kernel::verify_strict(&problem, &proof, Default::default()),
+        mrs_proof_kernel::KernelVerdict::Certified
+    );
+}
+
+#[test]
+fn functional_relation_normalization_reaches_a_strict_refutation_proof() {
+    let mut symbols = SymbolTable::new();
+    let relation = symbols.intern("p");
+    let function = symbols.intern("f");
+    let a = symbols.intern("a");
+    let b = symbols.intern("b");
+    let mut ids = ClauseIdGen::new();
+    let x = Term::Var(0);
+    let y = Term::Var(1);
+    let z = Term::Var(2);
+    let mut goal = Clause::new(
+        ids.next(),
+        vec![Literal::neg(Atom::pred(
+            relation,
+            vec![Term::constant(a), Term::constant(b)],
+        ))],
+        ClauseSource::Input {
+            name: "goal".into(),
+            role: "negated_conjecture".into(),
+        },
+    );
+    goal.distance = 0;
+    let clauses = vec![
+        input_clause(
+            &mut ids,
+            vec![Literal::pos(Atom::pred(
+                relation,
+                vec![x.clone(), Term::app(function, vec![x.clone()])],
+            ))],
+            "closure",
+        ),
+        input_clause(
+            &mut ids,
+            vec![
+                Literal::neg(Atom::pred(relation, vec![x.clone(), y.clone()])),
+                Literal::neg(Atom::pred(relation, vec![x, z.clone()])),
+                Literal::pos(Atom::eq(y, z)),
+            ],
+            "unique",
+        ),
+        input_clause(
+            &mut ids,
+            vec![Literal::pos(Atom::eq(
+                Term::app(function, vec![Term::constant(a)]),
+                Term::constant(b),
+            ))],
+            "value",
+        ),
+        goal,
+    ];
+    let schedule = StrategySchedule {
+        strategies: vec![(
+            SearchConfig {
+                time_limit: Duration::from_secs(2),
+                use_avatar: false,
+                ..Default::default()
+            },
+            Duration::from_secs(2),
+        )],
+    };
+
+    let (result, _) = run_schedule(
+        &clauses,
+        &[],
+        ids,
+        &schedule,
+        &symbols,
+        MlOptions::default(),
+        Some(1),
+    );
+    let SearchResult::Refutation(_, proof) = result else {
+        panic!("functional relation normalization must expose the equation refutation");
+    };
+    let problem = mrs_tptp::parse_tptp(
+        "cnf(closure,axiom,p(X,f(X))).\
+         cnf(unique,axiom,~p(X,Y)|~p(X,Z)|Y=Z).\
+         cnf(value,axiom,f(a)=b).\
+         cnf(goal,negated_conjecture,~p(a,b)).",
+    )
+    .unwrap();
     let proof = mrs_tptp::parse_tptp(&proof).unwrap();
     assert_eq!(
         mrs_proof_kernel::verify_strict(&problem, &proof, Default::default()),
