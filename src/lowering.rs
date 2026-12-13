@@ -8,6 +8,7 @@
 //! Function and predicate names are interned into the [`SymbolTable`].
 
 use std::collections::HashMap;
+use std::time::Instant;
 
 use mrs_core::{
     Atom, Clause, ClauseSource, Formula, Literal, SymbolId, SymbolTable, Term, VarId,
@@ -112,7 +113,32 @@ impl<'a> LowerCtx<'a> {
 /// constructs such as `$ite` and `let`) are not dropped silently. They are
 /// counted in `unsupported_goals` and `unsupported_axioms`, so the caller can
 /// withhold any verdict the missing formulas could invalidate.
+#[allow(dead_code)] // compatibility API; CLI preparation uses lower_problem_until
 pub fn lower_problem(problem: &TPTPProblem<'_>) -> LoweredProblem {
+    lower_problem_until(problem, None).expect("unbounded lowering cannot exhaust a deadline")
+}
+
+/// Cooperative lowering expiry: the deadline was reached between formulas.
+/// Callers must not use the partially lowered problem.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LoweringTimeout;
+
+fn check_lowering_deadline(deadline: Option<Instant>) -> Result<(), LoweringTimeout> {
+    if deadline.is_some_and(|limit| Instant::now() >= limit) {
+        Err(LoweringTimeout)
+    } else {
+        Ok(())
+    }
+}
+
+/// Like [`lower_problem`], but refuses to return a partial lowering once
+/// `deadline` passes. The check runs per formula, matching the granularity
+/// of `clausify_until`; a single formula's internal traversal remains
+/// unbounded (see ROADMAP P2).
+pub fn lower_problem_until(
+    problem: &TPTPProblem<'_>,
+    deadline: Option<Instant>,
+) -> Result<LoweredProblem, LoweringTimeout> {
     let mut lowered = LoweredProblem {
         symbols: SymbolTable::new(),
         axioms: Vec::new(),
@@ -125,8 +151,8 @@ pub fn lower_problem(problem: &TPTPProblem<'_>) -> LoweredProblem {
         unsupported_goals: 0,
         uses_standard_arithmetic: false,
     };
-    lower_into(&mut lowered, problem, None);
-    lowered
+    lower_into_until(&mut lowered, problem, None, deadline)?;
+    Ok(lowered)
 }
 
 /// Lowers additional formulas into an existing `LoweredProblem`.
@@ -134,12 +160,28 @@ pub fn lower_problem(problem: &TPTPProblem<'_>) -> LoweredProblem {
 /// Shares the same symbol table and clause ID generator, so all formulas
 /// (from the main problem and included files) use consistent interning.
 /// Optionally filters by a set of formula names (for include selection).
+#[allow(dead_code)] // compatibility API; include resolution uses lower_into_until
 pub fn lower_into(
     lowered: &mut LoweredProblem,
     problem: &TPTPProblem<'_>,
     selection: Option<&[&str]>,
 ) {
+    lower_into_until(lowered, problem, selection, None)
+        .expect("unbounded lowering cannot exhaust a deadline")
+}
+
+/// Like [`lower_into`], but stops with [`LoweringTimeout`] once `deadline`
+/// passes, checked before each formula is lowered. On expiry `lowered`
+/// holds only the formulas completed before the deadline; callers must
+/// discard it rather than search a partial problem.
+pub fn lower_into_until(
+    lowered: &mut LoweredProblem,
+    problem: &TPTPProblem<'_>,
+    selection: Option<&[&str]>,
+    deadline: Option<Instant>,
+) -> Result<(), LoweringTimeout> {
     for formula in &problem.formulas {
+        check_lowering_deadline(deadline)?;
         if !selected(formula, selection) {
             continue;
         }
@@ -283,6 +325,7 @@ pub fn lower_into(
             );
         }
     }
+    Ok(())
 }
 
 /// Number of lowered axioms, conjectures and clauses. A formula that lowers
@@ -904,6 +947,25 @@ mod tests {
     fn parse_and_lower(input: &str) -> LoweredProblem {
         let problem = mrs_tptp::parse_tptp(input).expect("parse failed");
         lower_problem(&problem)
+    }
+
+    #[test]
+    fn expired_lowering_deadline_refuses_rather_than_lowering_partially() {
+        let problem =
+            mrs_tptp::parse_tptp("fof(a,axiom,p). fof(g,conjecture,p).").expect("parse failed");
+        assert!(matches!(
+            lower_problem_until(&problem, Some(Instant::now())),
+            Err(LoweringTimeout)
+        ));
+        let lowered = lower_problem_until(&problem, None).expect("unbounded lowering");
+        assert_eq!(lowered.axioms.len(), 1);
+        assert_eq!(lowered.conjectures.len(), 1);
+
+        let mut partial = lower_problem_until(&problem, None).expect("unbounded lowering");
+        assert!(matches!(
+            lower_into_until(&mut partial, &problem, None, Some(Instant::now())),
+            Err(LoweringTimeout)
+        ));
     }
 
     #[test]

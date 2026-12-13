@@ -120,6 +120,10 @@ Owners: runtime/search maintainers. Paths: `src/pipeline.rs`, `src/coordinator.r
   certification now share one allowance, including extended casc-sim budgets.
   CaDiCaL's CDCL terminator now observes portfolio stop flags during an AVATAR
   solve as well as the deadline, so sibling completion need not wait for expiry.
+  Lowering is deadline-checked per formula (`lower_problem_until` /
+  `lower_into_until`, used by preparation and include resolution; expiry
+  returns no partial problem). Remaining: single-formula lowering and
+  clausification internals, and inner search-setup traversals.
 - [x] Isolate strict candidate verification in a private same-binary subprocess;
   parent enforces the original deadline, kills/reaps stalled checkers, bounds
   response bytes and refuses crash/malformed/late responses. Request-file I/O,
