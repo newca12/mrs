@@ -118,9 +118,9 @@ Owners: runtime/search maintainers. Paths: `src/pipeline.rs`, `src/coordinator.r
   response bytes and refuses crash/malformed/late responses. Request-file I/O,
   global memory partitioning and OS process-launch latency remain separate limits.
 - [x] Bound candidate queues by bytes as well as count: eight queued candidates,
-  64 MiB queued proof text, nonblocking rejection with telemetry. One in-flight
-  proof and producer-owned payloads are additional memory; verification itself
-  still needs an interruptible budget boundary.
+  64 MiB queued proof text, nonblocking rejection with telemetry. Up to two
+  in-flight proofs and producer-owned payloads are additional memory; verification
+  itself still needs an interruptible budget boundary.
 - [ ] Add stage completion telemetry, phase costs and memory-by-subsystem accounting.
   CLI emits parse/preparation start/completion markers, shared-pipeline
   lowering/include/clausification costs, and search/verify stage completion
@@ -204,6 +204,13 @@ definitive answers. A SAT abstraction is not a first-order model certificate.
   casc-j12/j13/30 campaign per division estimated ~0.5% of strictly auditable
   solves lost to in-run deadline truncation (862–864 of 868 certified;
   892 raw). The reserve-worker allocation comparison below remains open.
+- Study branch `study/pathological-verification-casc` (2026-12-13): recomputation
+  over casc-30/j13 archives puts the pre-fix loss at 6/572 solves (1.05%,
+  ~1 point/division/campaign) including fixed-reserve rejections; the coordinator
+  now races 2 checkers (smallest-first, losers cancelled) with a size-scaled
+  admission reserve. Residual is kernel-time-bound (ALG049-class replay ~200 s).
+  See `docs/reports/benchmarks/pathological-verification-casc-2026-12-13.md`.
+  A paired `MRS_SELF_CHECK` campaign on 8 cores remains the promotion gate.
 - [ ] Optimize certified outcomes including proof size and checking latency.
 - [ ] FEQ MultiQueue / Strategy 15 retention: integrate Strategy 15's SymbolWeight
   heuristic into MultiQueue priority channels or a hybrid archetype (`casc_feq_mq_hybrid`)
