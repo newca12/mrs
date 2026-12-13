@@ -118,9 +118,9 @@ Owners: runtime/search maintainers. Paths: `src/pipeline.rs`, `src/coordinator.r
   response bytes and refuses crash/malformed/late responses. Request-file I/O,
   global memory partitioning and OS process-launch latency remain separate limits.
 - [x] Bound candidate queues by bytes as well as count: eight queued candidates,
-  64 MiB queued proof text, nonblocking rejection with telemetry. One in-flight
-  proof and producer-owned payloads are additional memory; verification itself
-  still needs an interruptible budget boundary.
+  64 MiB queued proof text, nonblocking rejection with telemetry. Up to two
+  in-flight proofs and producer-owned payloads are additional memory; verification
+  itself still needs an interruptible budget boundary.
 - [ ] Add stage completion telemetry, phase costs and memory-by-subsystem accounting.
   CLI emits parse/preparation start/completion markers, shared-pipeline
   lowering/include/clausification costs, and search/verify stage completion

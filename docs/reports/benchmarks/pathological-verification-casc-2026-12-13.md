@@ -241,16 +241,19 @@ Deliberate non-fixes:
   8-candidate/64 MiB waiting admission and only paid when ≥2 candidates
   exist; on a 128 GiB CASC allowance it is noise next to search RSS, but
   it is the reason the bound is 2 and not more.
-- Telemetry: `cert_workers=2` now reports the racing bound
-  (`src/main.rs`); `candidates=`/`rejections=`/`cert_idx=` semantics are
-  unchanged except that `cert_idx` is whichever candidate certified first.
+- Telemetry: `cert_workers=2` reports the default racing bound
+  (`src/main.rs`), while `--cert-reserve-worker` reports and enforces one
+  checker so the reserved core is genuine; `candidates=`/`rejections=`/
+  `cert_idx=` semantics are unchanged except that `cert_idx` is whichever
+  candidate certified first.
 
 Tests: new coordinator unit tests (scaled-reserve values, heap ordering,
 deterministic reserve rejection via a backdated run clock, cancelled-checker
 kill/reap, updated backpressure accounting); `async_certification_tests`
 and `cli_telemetry` updated for the two deliberate semantic changes
 (tight-budget small proofs now attempt and certify instead of
-reserve-rejecting; certified index is race-dependent). The
+reserve-rejecting; oversubscribed runs may race, while reserve-worker runs
+remain single-checker). The
 `self_check=Rejected` CLI demotion path formerly manufactured via the
 reserve is now covered at coordinator level (rejection telemetry) plus the
 isolated-checker forged-proof test (verdict rejection).
@@ -270,10 +273,11 @@ Live behaviour (this 4-core host, release binary):
   on the win, no orphans after exit). Certified, but with only ~24 s of
   margin on this 4-core host — on CASC hardware `ALG049+1` remains a coin
   flip that kernel work (§7), not coordinator policy, has to fix.
-- `socrates`, 15 repeated self-check runs with `--workers 2
-  --cert-reserve-worker`: 3 pre-pass candidates race for 2 slots;
-  `cert_idx=1` in 11 runs, `cert_idx=2` in 4 — racing is observable and
-  the winner is legitimately schedule-dependent.
+- `socrates`, 15 repeated self-check runs with `--workers 2`: 3 pre-pass
+  candidates race for 2 slots; `cert_idx=1` in 11 runs, `cert_idx=2` in 4 —
+  racing is observable and the winner is legitimately schedule-dependent.
+  A separate `--cert-reserve-worker` run correctly limits the coordinator to
+  one checker and reports `cert_workers=1`.
 
 ## 7. Residual risk and recommendations
 

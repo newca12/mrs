@@ -190,10 +190,9 @@ fn async_certified_flag_with_adequate_budget_certifies() {
     assert!(stdout.contains("% SZS output start Proof for socrates"));
     assert!(stdout.contains("% Candidate certification audit:"));
     assert!(stdout.contains("Candidates received:"));
-    // Several pre-pass candidates race for the two checker slots, so which
-    // one certifies first (and therefore the certified index) is legitimately
-    // nondeterministic — the old FIFO coordinator made it always 1.
-    assert!(stdout.contains("Certified candidate index: "));
+    // Reserve-worker mode has exactly one checker despite several pre-pass
+    // candidates, so the first candidate is certified before the queue moves on.
+    assert!(stdout.contains("Certified candidate index: 1"));
 
     assert!(
         stderr.contains("self_check=Certified"),
@@ -201,9 +200,8 @@ fn async_certified_flag_with_adequate_budget_certifies() {
     );
     assert!(stderr.contains("cert_oversubscribed=false"));
     assert!(stderr.contains("cert_search_workers=1"));
-    // Two checker slots may race; only one candidate exists here, so one runs.
-    assert!(stderr.contains("cert_workers=2"));
-    assert!(stderr.contains("cert_idx=") && !stderr.contains("cert_idx=0"));
+    assert!(stderr.contains("cert_workers=1"));
+    assert!(stderr.contains("cert_idx=1"));
 }
 
 #[test]
@@ -248,4 +246,5 @@ fn async_certified_tight_budget_attempts_small_proof_instead_of_reserve_rejectin
     assert!(stderr.contains("candidates="));
     assert!(stderr.contains("rejections=0"));
     assert!(stderr.contains("cert_oversubscribed=true"));
+    assert!(stderr.contains("cert_workers=2"));
 }

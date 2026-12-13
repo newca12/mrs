@@ -32,6 +32,10 @@ const MAX_QUEUED_PROOF_BYTES: usize = 64 * 1024 * 1024;
 /// single-candidate case the second slot is simply unused.
 pub const MAX_CONCURRENT_CERTIFIERS: usize = 2;
 
+fn certifier_worker_limit(configured: usize) -> usize {
+    configured.clamp(1, MAX_CONCURRENT_CERTIFIERS)
+}
+
 /// Time a candidate needs in hand before verification is worth starting, as a
 /// function of proof size. The old fixed 2 s reserve rejected candidates that
 /// would certainly have certified in time (e.g. a 48 ms replay discovered with
@@ -123,7 +127,7 @@ struct CheckerOutcome {
 
 /// Thread-safe coordinator running asynchronous candidate proof verification.
 pub struct AsyncCoordinator {
-    config: AsyncCoordinatorConfig,
+    config: Arc<AsyncCoordinatorConfig>,
     tx: mpsc::Sender<CoordinatorMessage>,
     /// Set when a winner is certified (or the coordinator exits) so in-flight
     /// isolated checkers are killed instead of running to the deadline.
@@ -139,14 +143,19 @@ pub struct AsyncCoordinator {
 
 impl AsyncCoordinator {
     /// Spawns the coordinator background thread and returns an `Arc<AsyncCoordinator>`.
-    pub fn new(config: AsyncCoordinatorConfig) -> Arc<Self> {
+    pub fn new(mut config: AsyncCoordinatorConfig) -> Arc<Self> {
+        // The public config is used by tests and future callers as well as the
+        // CLI; keep telemetry and the dispatcher bound to the same effective
+        // worker count rather than allowing a mismatched value to overstate it.
+        config.cert_workers = certifier_worker_limit(config.cert_workers);
+        let config = Arc::new(config);
         // Unbounded channel: admission (candidate count / proof bytes) is
         // enforced by atomic accounting in `submit_candidate`, and checker
         // results must never block a checker thread. The bounded FIFO channel
         // this replaces is what made one slow candidate delay every later one.
         let (tx, rx) = mpsc::channel();
         let coordinator = Arc::new(Self {
-            config: config.clone(),
+            config: Arc::clone(&config),
             tx,
             cancel_inflight: Arc::new(AtomicBool::new(false)),
             queued_candidates: AtomicUsize::new(0),
@@ -215,10 +224,11 @@ impl AsyncCoordinator {
         // threads only run an isolated verification and report back. Sharing
         // the config through an `Arc` avoids cloning the (potentially large)
         // problem text per candidate.
-        let checker_config = Arc::new(self.config.clone());
+        let checker_config = Arc::clone(&self.config);
         let mut waiting = WaitingCandidates::default();
         let mut next_seq: u64 = 0;
         let mut in_flight: usize = 0;
+        let certifier_limit = self.config.cert_workers;
         let mut checker_handles: Vec<std::thread::JoinHandle<()>> = Vec::new();
         let mut finishing = false;
 
@@ -303,7 +313,7 @@ impl AsyncCoordinator {
             // against the deadline), preserving the old behaviour of letting
             // an in-flight or queued certification complete in-budget after
             // the search workers have ended.
-            while in_flight < MAX_CONCURRENT_CERTIFIERS
+            while in_flight < certifier_limit
                 && let Some((seq, candidate)) = waiting.pop_smallest()
             {
                 self.queued_candidates.fetch_sub(1, Ordering::Relaxed);
@@ -341,19 +351,39 @@ impl AsyncCoordinator {
                     .name("mrs-cert-checker".to_string())
                     .stack_size(mrs_core::RECURSION_STACK_BYTES)
                     .spawn(move || {
-                        let elab_start = Instant::now();
-                        let proof_source = if config.problem_path == "-" {
-                            "input"
-                        } else {
-                            &config.problem_path
+                        let mut elaboration_time = Duration::ZERO;
+                        let mut kernel_time = Duration::ZERO;
+                        let verification =
+                            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                                let elab_start = Instant::now();
+                                let proof_source = if config.problem_path == "-" {
+                                    "input"
+                                } else {
+                                    &config.problem_path
+                                };
+                                let temp_proof_text =
+                                    format!("% Proof : {proof_source}\n{}", candidate.tstp_proof);
+                                elaboration_time = elab_start.elapsed();
+                                let kernel_start = Instant::now();
+                                let result =
+                                    verify_candidate_proof(&config, &temp_proof_text, &cancel);
+                                kernel_time = kernel_start.elapsed();
+                                result
+                            }));
+                        let (verdict, error) = match verification {
+                            Ok(result) => result,
+                            Err(panic) => {
+                                let detail = panic
+                                    .downcast_ref::<&str>()
+                                    .map(|message| (*message).to_owned())
+                                    .or_else(|| panic.downcast_ref::<String>().cloned())
+                                    .unwrap_or_else(|| "unknown panic".into());
+                                let reason = format!(
+                                    "isolated strict self-check checker thread panicked: {detail}"
+                                );
+                                (KernelVerdict::Inconclusive(reason.clone()), Some(reason))
+                            }
                         };
-                        let temp_proof_text =
-                            format!("% Proof : {proof_source}\n{}", candidate.tstp_proof);
-                        let elaboration_time = elab_start.elapsed();
-                        let kernel_start = Instant::now();
-                        let (verdict, error) =
-                            verify_candidate_proof(&config, &temp_proof_text, &cancel);
-                        let kernel_time = kernel_start.elapsed();
                         let _ = tx.send(CoordinatorMessage::CheckerDone(CheckerOutcome {
                             candidate_idx: seq,
                             candidate,
@@ -451,17 +481,24 @@ impl CandidateReceiver for AsyncCoordinator {
                     .push("candidate queue capacity exceeded".into());
             }
         }
-        // Return true if certified already, signaling the caller to stop immediately.
-        self.stop_flag
-            .read()
-            .unwrap()
-            .as_ref()
-            .map(|s| s.load(Ordering::Relaxed))
-            .unwrap_or(false)
+        // Return true if certified already, including the pre-pass window
+        // before the scheduler has registered its stop flag.
+        self.certified_winner.lock().unwrap().is_some()
+            || self
+                .stop_flag
+                .read()
+                .unwrap()
+                .as_ref()
+                .map(|s| s.load(Ordering::Relaxed))
+                .unwrap_or(false)
     }
 
     fn register_stop_flag(&self, stop_flag: Arc<AtomicBool>) {
-        *self.stop_flag.write().unwrap() = Some(stop_flag);
+        let mut registered = self.stop_flag.write().unwrap();
+        if self.certified_winner.lock().unwrap().is_some() {
+            stop_flag.store(true, Ordering::Relaxed);
+        }
+        *registered = Some(stop_flag);
     }
 
     fn certified_result(&self) -> Option<SearchResult> {
@@ -503,6 +540,7 @@ fn write_include_snapshot_files(
     directory: &Path,
     snapshots: &[mrs_proover::load::IncludeSourceSnapshot],
     deadline: Instant,
+    cancel: &AtomicBool,
 ) -> Result<Vec<IncludeSnapshotMetadata>, String> {
     if snapshots.is_empty() {
         return Ok(Vec::new());
@@ -511,6 +549,11 @@ fn write_include_snapshot_files(
     std::fs::create_dir(&snapshot_dir).map_err(|error| error.to_string())?;
     let mut metadata = Vec::with_capacity(snapshots.len());
     for (index, snapshot) in snapshots.iter().enumerate() {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(
+                "isolated strict self-check cancelled while staging include snapshots".into(),
+            );
+        }
         if Instant::now() >= deadline {
             return Err(
                 "strict self-check deadline expired while staging include snapshots".into(),
@@ -581,8 +624,15 @@ fn isolated_verification(
     std::fs::write(directory.path().join("problem.p"), &config.input_text)
         .map_err(|error| error.to_string())?;
     std::fs::write(directory.path().join("proof.p"), proof).map_err(|error| error.to_string())?;
-    let include_snapshots =
-        write_include_snapshot_files(directory.path(), &config.include_source_snapshots, deadline)?;
+    if cancel.load(Ordering::Relaxed) {
+        return Err("isolated strict self-check cancelled during request staging".into());
+    }
+    let include_snapshots = write_include_snapshot_files(
+        directory.path(),
+        &config.include_source_snapshots,
+        deadline,
+        cancel,
+    )?;
     let request = VerificationRequest {
         problem_path: config.problem_path.clone(),
         include_root: config.include_root.clone(),
@@ -598,11 +648,17 @@ fn isolated_verification(
         serde_json::to_vec(&request).map_err(|error| error.to_string())?,
     )
     .map_err(|error| error.to_string())?;
+    if cancel.load(Ordering::Relaxed) {
+        return Err("isolated strict self-check cancelled during request staging".into());
+    }
     if Instant::now() >= deadline {
         return Err("strict self-check deadline expired during request preparation".into());
     }
     let output_path = directory.path().join("response.json");
     let output = std::fs::File::create(&output_path).map_err(|error| error.to_string())?;
+    if cancel.load(Ordering::Relaxed) {
+        return Err("isolated strict self-check cancelled before launch".into());
+    }
     let mut child = Command::new(std::env::current_exe().map_err(|error| error.to_string())?)
         .arg("--internal-certify")
         .arg(directory.path())
@@ -821,6 +877,7 @@ mod tests {
             directory.path(),
             std::slice::from_ref(&snapshot),
             Instant::now() + Duration::from_secs(5),
+            &AtomicBool::new(false),
         )
         .unwrap();
         let restored = read_include_snapshot_files(directory.path(), &metadata).unwrap();
@@ -965,6 +1022,42 @@ mod tests {
     }
 
     #[test]
+    fn configured_certifier_workers_are_bounded_and_nonzero() {
+        assert_eq!(certifier_worker_limit(0), 1);
+        assert_eq!(certifier_worker_limit(1), 1);
+        assert_eq!(certifier_worker_limit(MAX_CONCURRENT_CERTIFIERS), 2);
+        assert_eq!(
+            certifier_worker_limit(usize::MAX),
+            MAX_CONCURRENT_CERTIFIERS
+        );
+    }
+
+    #[test]
+    fn a_winner_is_preserved_when_the_search_stop_flag_is_registered_late() {
+        let coordinator = AsyncCoordinator::new(AsyncCoordinatorConfig {
+            time_limit: Duration::from_secs(10),
+            self_check_reserve: Duration::ZERO,
+            problem_path: "input".into(),
+            input_text: String::new(),
+            include_root: None,
+            has_includes: false,
+            include_source_snapshots: Arc::new(Vec::new()),
+            cert_oversubscribed: true,
+            search_workers: 1,
+            cert_workers: 2,
+            start_time: Instant::now(),
+        });
+        *coordinator.certified_winner.lock().unwrap() = Some(SearchResult::Refutation(
+            mrs_core::clause::ClauseId(1),
+            "proof".into(),
+        ));
+        let stop = Arc::new(AtomicBool::new(false));
+        coordinator.register_stop_flag(Arc::clone(&stop));
+        assert!(stop.load(Ordering::Relaxed));
+        coordinator.finish();
+    }
+
+    #[test]
     fn admission_reserve_scales_with_proof_size_and_respects_the_cap() {
         let cap = Duration::from_secs(2);
         // A tiny proof discovered with well under the old fixed 2 s reserve
@@ -1062,7 +1155,7 @@ mod tests {
         // independent of verifier timing.
         let (tx, _rx) = mpsc::channel();
         let coordinator = AsyncCoordinator {
-            config: AsyncCoordinatorConfig {
+            config: Arc::new(AsyncCoordinatorConfig {
                 time_limit: Duration::from_secs(10),
                 self_check_reserve: Duration::ZERO,
                 problem_path: "input".into(),
@@ -1074,7 +1167,7 @@ mod tests {
                 search_workers: 1,
                 cert_workers: 1,
                 start_time: Instant::now(),
-            },
+            }),
             tx,
             cancel_inflight: Arc::new(AtomicBool::new(false)),
             queued_candidates: AtomicUsize::new(0),
