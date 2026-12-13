@@ -9,11 +9,16 @@
 //!   model *is* the certificate; soundness never depends on trusting the
 //!   solver, only on the fragment checks (shared with Tier 1) and the
 //!   [`verify_model`] re-check below.
-//! - `Unsat`, `Unknown`, trace/solver errors, and failed model re-checks all
-//!   fail closed as `GaveUp`. This tier deliberately certifies
-//!   satisfiability only: there is no FRAT-to-TSTP elaborator for UNSAT
-//!   proofs, so unsatisfiable large groundings stay `GaveUp` (Tier 1 still
-//!   refutes small ones with full TSTP proofs).
+//! - Ground equality atoms are encoded with a congruence encoding
+//!   (transitivity + predicate-congruence clauses over the equality
+//!   constants; see [`encode_sat_full`]). No unique-name assumption is
+//!   made: the solver chooses which constants denote the same element, and
+//!   the model certificate interprets each chosen class as one element.
+//! - `Unsat` on the predicate-only encoding emits a FRAT-backed TSTP
+//!   refutation (kernel-replayed); `Unsat` on a congruence encoding has no
+//!   emit­table ancestry (auxiliary clauses) and maps to `Tier2Unsat` for
+//!   Tier 1/Tier 3. `Unknown`, trace/solver errors, and failed model
+//!   re-checks all fail closed.
 //!
 //! Fragment and size gating happen in the Tier router
 //! (`certified::certify_ground_ordered_resolution`); ordering validation is
@@ -120,18 +125,14 @@ pub(crate) fn capture_and_check(
     })
 }
 
-/// Encode a grounded clause set as signed-integer SAT clauses under a
-/// deterministic atom ordering. Tautologies are skipped (valid in any
-/// model); an empty clause means the set is unsatisfiable, which this tier
-/// cannot certify — that fails closed via the SAT-only rule.
 /// Canonical sort key for a predicate ground atom: predicate name plus
 /// argument constant names. Equality atoms are deliberately rejected here;
-/// Tier 2 remains predicate-only until equality encoding and kernel replay are
-/// supported end to end. Name strings (not interning indices or `Debug` output)
-/// keep the var numbering stable across runs and checkable by the kernel,
-/// which re-derives the identical ordering from TSTP text alone. Ground
-/// atoms only (Tier-2 inputs are fully grounded); anything else fails the
-/// encoding loudly instead of silently misordering.
+/// the predicate-only encoder below remains the path for the kernel's
+/// FRAT-replay UNSAT emission, which re-derives this ordering from TSTP text
+/// alone. Name strings (not interning indices or `Debug` output) keep the
+/// var numbering stable across runs. Ground atoms only (Tier-2 inputs are
+/// fully grounded); anything else fails the encoding loudly instead of
+/// silently misordering.
 pub(crate) fn atom_sort_key(atom: &Atom, symbols: &SymbolTable) -> Option<(String, Vec<String>)> {
     match atom {
         Atom::Pred(predicate, args) => {
@@ -151,15 +152,15 @@ pub(crate) fn atom_sort_key(atom: &Atom, symbols: &SymbolTable) -> Option<(Strin
     }
 }
 
-pub(crate) fn encode_sat(
-    grounded: &[Clause],
-    atoms: &[Atom],
+/// Deterministic ordering of predicate atoms by sort key (see
+/// [`atom_sort_key`]). Shared by the predicate-only encoder and the
+/// congruence encoder so both number predicate variables identically.
+fn order_pred_atoms<'a>(
+    atoms: &[&'a Atom],
     symbols: &SymbolTable,
-    deadline: Instant,
-) -> Result<(Vec<EncodedSatClause>, Vec<Atom>), CertificationFailure> {
-    let mut ordered: Vec<&Atom> = atoms.iter().collect();
+) -> Result<Vec<&'a Atom>, CertificationFailure> {
     let mut keys: HashMap<&Atom, (String, Vec<String>)> = HashMap::new();
-    for atom in &ordered {
+    for atom in atoms {
         let Some(key) = atom_sort_key(atom, symbols) else {
             return Err(CertificationFailure::Unsupported(
                 "non-ground atom outside the sat-backed fragment",
@@ -167,7 +168,23 @@ pub(crate) fn encode_sat(
         };
         keys.insert(atom, key);
     }
+    let mut ordered: Vec<&Atom> = atoms.to_vec();
     ordered.sort_by_key(|atom| keys.get(atom).cloned());
+    Ok(ordered)
+}
+
+/// Encode a grounded clause set as signed-integer SAT clauses under a
+/// deterministic atom ordering. Tautologies are skipped (valid in any
+/// model); an empty clause means the set is unsatisfiable, which this tier
+/// cannot certify — that fails closed via the SAT-only rule.
+pub(crate) fn encode_sat(
+    grounded: &[Clause],
+    atoms: &[Atom],
+    symbols: &SymbolTable,
+    deadline: Instant,
+) -> Result<(Vec<EncodedSatClause>, Vec<Atom>), CertificationFailure> {
+    let atom_refs: Vec<&Atom> = atoms.iter().collect();
+    let ordered = order_pred_atoms(&atom_refs, symbols)?;
     let mut var_of: HashMap<&Atom, i32> = HashMap::with_capacity(ordered.len());
     for (index, atom) in ordered.iter().enumerate() {
         var_of.insert(atom, index as i32 + 1);
@@ -204,6 +221,298 @@ pub(crate) fn encode_sat(
         });
     }
     Ok((encoded, ordered.into_iter().cloned().collect()))
+}
+
+/// Maximum distinct constants in ground equality literals for the Tier-2
+/// congruence encoding. Transitivity is cubic in this count, so the cap is
+/// what keeps the auxiliary clause set bounded; beyond it the tier declines
+/// (`Unsupported`) and Tier-1/Tier-3 still run.
+pub(crate) const MAX_EQ_CONSTANTS: usize = 48;
+/// Bound on congruence-clause candidate lookups (atoms × arity × constants).
+const MAX_CONGRUENCE_LOOKUPS: usize = 8_000_000;
+
+/// Encoding outcome for [`encode_sat_full`]: the clauses, the ordered
+/// predicate atoms (variables `1..=P`, identical numbering to
+/// [`encode_sat`]), and the equality-constant index map for variables
+/// `P+1..` when a congruence encoding was used.
+pub(crate) struct SatEncoding {
+    pub encoded: Vec<EncodedSatClause>,
+    pub pred_atoms: Vec<Atom>,
+    /// Equality constants sorted by name; `eq_var[(i, j)]` (`i < j`) is the
+    /// SAT variable for `constants[i] = constants[j]`. Empty when no
+    /// equality atom occurred (predicate-only encoding).
+    pub eq_constants: Vec<Term>,
+    pub eq_var: HashMap<(usize, usize), i32>,
+}
+
+impl SatEncoding {
+    /// Constant -> representative pairs for the equality classes the SAT
+    /// assignment chose, in the shape `build_model_certificate` consumes:
+    /// every constant in a class maps to the class's least constant.
+    /// Constants the solver left unconstrained pair with themselves (no
+    /// entry), matching the unit-class convention.
+    pub(crate) fn equality_model_pairs(
+        &self,
+        value: &dyn Fn(i32) -> Option<bool>,
+    ) -> Vec<(Term, Term)> {
+        let n = self.eq_constants.len();
+        // Union-find over true equality variables.
+        let mut parent: Vec<usize> = (0..n).collect();
+        fn find(parent: &mut [usize], mut x: usize) -> usize {
+            while parent[x] != x {
+                parent[x] = parent[parent[x]];
+                x = parent[x];
+            }
+            x
+        }
+        for (&(i, j), &var) in &self.eq_var {
+            if value(var) == Some(true) {
+                let (ri, rj) = (find(&mut parent, i), find(&mut parent, j));
+                if ri != rj {
+                    parent[rj] = ri;
+                }
+            }
+        }
+        let mut pairs = Vec::new();
+        for i in 0..n {
+            let root = find(&mut parent, i);
+            // Least member of the class is the representative (constants are
+            // name-sorted, so the first member encountered is least).
+            let mut rep = root;
+            for k in 0..n {
+                if find(&mut parent, k) == root {
+                    rep = rep.min(k);
+                }
+            }
+            if rep != i {
+                pairs.push((self.eq_constants[i].clone(), self.eq_constants[rep].clone()));
+            }
+        }
+        pairs
+    }
+}
+
+/// Encode a grounded clause set containing ground equality atoms.
+///
+/// Predicate atoms keep [`encode_sat`]'s numbering. Each unordered pair of
+/// distinct equality constants gets one SAT variable, and the encoding adds
+/// the equality axioms as clauses: transitivity over all triples of
+/// equality constants, and predicate congruence (`a = b` forces every
+/// occurring predicate atom over `a` to match its `b` counterpart). No
+/// unique-name assumption is made — the solver chooses the partition, which
+/// is exactly what the reverted UNA relaxation got wrong for satisfiability
+/// verdicts (see `certified_eq`).
+///
+/// Auxiliary clauses carry the sentinel source `ClauseId(0)`; they are
+/// never emitted into a TSTP proof (UNSAT in congruence mode maps to
+/// `Tier2Unsat` in the caller), so the sentinel cannot leak into ancestry.
+/// Reflexive equality literals are simplified away (`Eq(x,x)` is valid,
+/// `~Eq(x,x)` is false) exactly as the expansion's fast paths do.
+pub(crate) fn encode_sat_full(
+    grounded: &[Clause],
+    atoms: &[Atom],
+    symbols: &SymbolTable,
+    deadline: Instant,
+) -> Result<SatEncoding, CertificationFailure> {
+    let pred_refs: Vec<&Atom> = atoms
+        .iter()
+        .filter(|atom| matches!(atom, Atom::Pred(_, _)))
+        .collect();
+    let ordered = order_pred_atoms(&pred_refs, symbols)?;
+    let pred_count = ordered.len();
+    let mut var_of: HashMap<&Atom, i32> = HashMap::with_capacity(pred_count);
+    for (index, atom) in ordered.iter().enumerate() {
+        var_of.insert(atom, index as i32 + 1);
+    }
+    // Equality constants: every side of every ground Eq atom, by term.
+    let mut eq_constants: Vec<Term> = Vec::new();
+    {
+        let mut seen: StdHashSet<Term> = StdHashSet::default();
+        for atom in atoms {
+            let Atom::Eq(left, right) = atom else {
+                continue;
+            };
+            for side in [left, right] {
+                match side {
+                    Term::App(_, args) if args.is_empty() => {
+                        if seen.insert(side.clone()) {
+                            eq_constants.push(side.clone());
+                        }
+                    }
+                    _ => {
+                        return Err(CertificationFailure::Unsupported(
+                            "equality side is not a ground constant in the sat-backed fragment",
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    eq_constants.sort_by_key(|term| match term {
+        Term::App(symbol, _) => symbols.resolve(*symbol).to_string(),
+        Term::Var(_) => String::new(),
+    });
+    if eq_constants.len() > MAX_EQ_CONSTANTS {
+        return Err(CertificationFailure::Unsupported(
+            "equality congruence constant cap exceeded",
+        ));
+    }
+    let const_index: HashMap<&Term, usize> = eq_constants
+        .iter()
+        .enumerate()
+        .map(|(index, term)| (term, index))
+        .collect();
+    let mut eq_var: HashMap<(usize, usize), i32> = HashMap::new();
+    for i in 0..eq_constants.len() {
+        for j in (i + 1)..eq_constants.len() {
+            let var = (pred_count + eq_var.len() + 1) as i32;
+            eq_var.insert((i, j), var);
+        }
+    }
+    let pair_var = |i: usize, j: usize, eq_var: &HashMap<(usize, usize), i32>| -> i32 {
+        if i < j {
+            eq_var[&(i, j)]
+        } else {
+            eq_var[&(j, i)]
+        }
+    };
+    let mut encoded: Vec<EncodedSatClause> = Vec::with_capacity(grounded.len());
+    for (index, clause) in grounded.iter().enumerate() {
+        if index & 0xFFF == 0 && Instant::now() >= deadline {
+            return Err(CertificationFailure::Limit(
+                "certification time limit exceeded",
+            ));
+        }
+        if clause.is_empty() {
+            return Err(CertificationFailure::Tier2Unsat);
+        }
+        if clause.is_tautology() {
+            continue;
+        }
+        let mut lits: Vec<i32> = Vec::with_capacity(clause.literals.len());
+        let mut satisfied = false;
+        for literal in &clause.literals {
+            match &literal.atom {
+                Atom::Pred(_, _) => {
+                    let Some(var) = var_of.get(&literal.atom) else {
+                        return Err(CertificationFailure::Unsupported(
+                            "ground atom missing from fragment atom set",
+                        ));
+                    };
+                    lits.push(if literal.positive { *var } else { -*var });
+                }
+                Atom::Eq(left, right) => {
+                    if left == right {
+                        if literal.positive {
+                            satisfied = true;
+                            break;
+                        }
+                        continue;
+                    }
+                    let (Some(&i), Some(&j)) = (const_index.get(left), const_index.get(right))
+                    else {
+                        return Err(CertificationFailure::Unsupported(
+                            "equality constant missing from fragment atom set",
+                        ));
+                    };
+                    let var = pair_var(i, j, &eq_var);
+                    lits.push(if literal.positive { var } else { -var });
+                }
+            }
+        }
+        if satisfied {
+            continue;
+        }
+        if lits.is_empty() {
+            return Err(CertificationFailure::Tier2Unsat);
+        }
+        encoded.push(EncodedSatClause {
+            source: clause.id,
+            lits,
+        });
+    }
+    if !eq_var.is_empty() {
+        // Transitivity over all ordered triples of distinct constants.
+        let aux_source = ClauseId(0);
+        let n = eq_constants.len();
+        for x in 0..n {
+            for y in 0..n {
+                if y == x {
+                    continue;
+                }
+                for z in 0..n {
+                    if z == x || z == y {
+                        continue;
+                    }
+                    encoded.push(EncodedSatClause {
+                        source: aux_source,
+                        lits: vec![
+                            -pair_var(x, y, &eq_var),
+                            -pair_var(y, z, &eq_var),
+                            pair_var(x, z, &eq_var),
+                        ],
+                    });
+                }
+            }
+        }
+        // Predicate congruence: for every ordered pair (x, y) of equality
+        // constants and every occurring atom with x at some position, the
+        // counterpart with y there must agree whenever E_xy holds.
+        let max_arity = ordered
+            .iter()
+            .map(|atom| match atom {
+                Atom::Pred(_, args) => args.len(),
+                Atom::Eq(_, _) => 0,
+            })
+            .max()
+            .unwrap_or(0);
+        let lookups = (ordered.len())
+            .checked_mul(max_arity.max(1))
+            .and_then(|count| count.checked_mul(n))
+            .unwrap_or(usize::MAX);
+        if lookups > MAX_CONGRUENCE_LOOKUPS {
+            return Err(CertificationFailure::Unsupported(
+                "equality congruence encoding estimate exceeds cap",
+            ));
+        }
+        // Content-keyed counterpart lookup: `var_of` borrows the caller's
+        // atoms, so index the owned atom for counterpart searches.
+        let owned_var: HashMap<Atom, i32> = ordered
+            .iter()
+            .map(|atom| ((*atom).clone(), var_of[atom]))
+            .collect();
+        for atom in &ordered {
+            let Atom::Pred(predicate, args) = atom else {
+                continue;
+            };
+            let atom_var = owned_var[*atom];
+            for (pos, arg) in args.iter().enumerate() {
+                let Some(&x) = const_index.get(arg) else {
+                    continue;
+                };
+                for (y, y_term) in eq_constants.iter().enumerate() {
+                    if y == x {
+                        continue;
+                    }
+                    let mut counterpart_args = args.clone();
+                    counterpart_args[pos] = y_term.clone();
+                    let counterpart = Atom::Pred(*predicate, counterpart_args);
+                    if let Some(&counterpart_var) = owned_var.get(&counterpart) {
+                        encoded.push(EncodedSatClause {
+                            source: aux_source,
+                            lits: vec![-pair_var(x, y, &eq_var), -atom_var, counterpart_var],
+                        });
+                    }
+                }
+            }
+        }
+    }
+    Ok(SatEncoding {
+        encoded,
+        pred_atoms: ordered.into_iter().cloned().collect(),
+        eq_constants,
+        eq_var,
+    })
 }
 
 /// Independently re-verify a solver model: every encoded clause must have a
@@ -244,8 +553,11 @@ pub(crate) fn certify_sat_backed(
     time_limit: Duration,
 ) -> Result<CertifiedGroundReport, CertificationFailure> {
     let deadline = Instant::now() + time_limit;
-    let (encoded, ordered_atoms) = encode_sat(grounded, atoms, symbols, deadline)?;
-    let var_count = ordered_atoms.len();
+    let encoding = encode_sat_full(grounded, atoms, symbols, deadline)?;
+    let encoded = &encoding.encoded;
+    let ordered_atoms = &encoding.pred_atoms;
+    let var_count = ordered_atoms.len() + encoding.eq_var.len();
+    let congruence_used = !encoding.eq_var.is_empty();
     trace_certify(format!(
         "sat_encoded vars={var_count} clauses={} skipped={} rss_mb={}",
         encoded.len(),
@@ -278,7 +590,7 @@ pub(crate) fn certify_sat_backed(
     {
         return Err(CertificationFailure::Limit("sat trace capture failed"));
     }
-    for clause in &encoded {
+    for clause in encoded {
         if Instant::now() >= deadline {
             trace_certify("sat_outcome=add_timeout".to_string());
             return Err(CertificationFailure::Limit(
@@ -292,7 +604,7 @@ pub(crate) fn certify_sat_backed(
             // The trace is unneeded on the SAT path (the verified model is
             // the certificate); disconnect errors are irrelevant here.
             let _ = solver.disconnect_trace();
-            let model_ok = verify_model(&encoded, &|literal| solver.value(literal));
+            let model_ok = verify_model(encoded, &|literal| solver.value(literal));
             trace_certify(format!(
                 "sat_outcome=sat vars={var_count} clauses={} model_ok={model_ok}",
                 encoded.len(),
@@ -307,10 +619,15 @@ pub(crate) fn certify_sat_backed(
             // competition, and the kernel already knows how to re-check one.
             // A model we cannot express completely is simply not reported —
             // the saturation verdict does not depend on it.
+            // Unit classes from the expansion plus the partition the solver
+            // chose for the remaining equality constants: the certificate
+            // interprets both as element identities.
+            let mut merged_pairs: Vec<(Term, Term)> = class_representatives.to_vec();
+            merged_pairs.extend(encoding.equality_model_pairs(&|variable| solver.value(variable)));
             let certificate = build_model_certificate(
-                &ordered_atoms,
+                ordered_atoms,
                 originals,
-                class_representatives,
+                &merged_pairs,
                 symbols,
                 &|variable| solver.value(variable),
             );
@@ -334,6 +651,15 @@ pub(crate) fn certify_sat_backed(
                 "sat_outcome=unsat vars={var_count} clauses={}",
                 encoded.len(),
             ));
+            if congruence_used {
+                // The encoding contains auxiliary congruence clauses with no
+                // TSTP source, so no FRAT emission can carry this refutation
+                // (the manifest mapping would fail closed anyway). Tier 1 /
+                // Tier 3 own refutations; this tier's gain is the model.
+                trace_certify("sat_outcome=unsat_congruence_no_emission".to_string());
+                let _ = solver.disconnect_trace();
+                return Err(CertificationFailure::Tier2Unsat);
+            }
             // Capture, re-check, and emit a FRAT-backed TSTP refutation.
             // Every failure below maps to Tier2Unsat (fail closed, Tier-3
             // may still find a small-core proof).
@@ -362,7 +688,7 @@ pub(crate) fn certify_sat_backed(
                 grounded,
                 originals,
                 provenance,
-                &encoded,
+                encoded,
                 &report.trace,
                 var_count as u32,
                 symbols,

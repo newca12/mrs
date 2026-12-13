@@ -361,11 +361,6 @@ pub(crate) fn certify_ground_ordered_resolution(
         // in the grounding size.
         let tier1 =
             atoms.len() <= MAX_ATOMS && expanded_inputs.clauses.len() <= MAX_GROUND_INSTANCES;
-        let has_equality = expanded_inputs
-            .clauses
-            .iter()
-            .flat_map(|clause| clause.literals.iter())
-            .any(|literal| matches!(literal.atom, Atom::Eq(..)));
         // `tier2_eligible` is the size/shape gate. The EPR fragment check is
         // applied where Tier 2 runs and only *skips* the tier — it must not
         // abort the router, because an input outside the SAT fragment is
@@ -373,11 +368,14 @@ pub(crate) fn certify_ground_ordered_resolution(
         //
         // The EPR check is `is_epr_input`, not the stricter
         // `is_epr_with_equality_input`: a mixed predicate/equality input is
-        // admissible here because every ground equality literal has already
-        // been resolved (unit classes plus unique names), so what reaches
-        // `encode_sat` is predicate-only. `!has_equality` above is the
-        // encoding-level requirement, and it is checked on the *expanded* set.
-        let tier2_eligible = !has_equality
+        // admissible here because the ground equality literals that survive
+        // unit-class expansion are encoded by the congruence encoding in
+        // `certified_sat` (transitivity + predicate congruence over the
+        // equality constants, no unique-name assumption), so what reaches
+        // the solver is a faithful propositional encoding either way.
+        // `tier2_equality_encodable` is the encoding-level requirement,
+        // checked on the *expanded* set.
+        let tier2_eligible = tier2_equality_encodable(&expanded_inputs.clauses)
             && atoms.len() <= TIER2_MAX_ATOMS
             && expanded_inputs.clauses.len() <= TIER2_MAX_GROUND_INSTANCES
             && is_epr_input(&expanded_inputs.originals);
@@ -406,12 +404,22 @@ pub(crate) fn certify_ground_ordered_resolution(
                     &mut *id_gen,
                     deadline.saturating_duration_since(Instant::now()),
                 ) {
+                    Ok(report) => return Ok(report),
                     Err(CertificationFailure::Tier2Unsat) => {
                         // Sound but proof-less: the refutation still needs a
                         // tier that can carry its ancestry.
                         trace_certify("sat_tier=2 unsat_without_proof".to_string());
                     }
-                    outcome => return outcome,
+                    Err(other) => {
+                        // A declined SAT tier (limit, unsupported encoding
+                        // estimate, solver unknown) must not block the tiers
+                        // that can still decide: Tier 1 below re-checks its
+                        // own caps and deadline, then Tier 3 runs. Returning
+                        // the error here previously skipped both.
+                        trace_certify(format!(
+                            "sat_tier=2 declined ({other:?}); falling through to tier1/tier3"
+                        ));
+                    }
                 }
             }
             if tier1 {
@@ -726,6 +734,33 @@ fn is_epr_input(clauses: &[Clause]) -> bool {
                 }
             })
         })
+}
+
+/// Whether every equality literal in an expanded grounding can go through
+/// the Tier-2 congruence encoding: both sides ground constants, and the
+/// distinct-constant count within the encoder's cap (transitivity is cubic
+/// in it). Predicate-only sets are trivially encodable.
+fn tier2_equality_encodable(clauses: &[Clause]) -> bool {
+    let mut constants = HashSet::default();
+    for clause in clauses {
+        for literal in &clause.literals {
+            let Atom::Eq(left, right) = &literal.atom else {
+                continue;
+            };
+            for side in [left, right] {
+                match side {
+                    Term::App(_, args) if args.is_empty() => {
+                        constants.insert(side.clone());
+                    }
+                    _ => return false,
+                }
+            }
+            if constants.len() > crate::certified_sat::MAX_EQ_CONSTANTS {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 fn term_is_epr_constant_or_var(term: &Term) -> bool {

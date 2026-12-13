@@ -17,11 +17,15 @@
 //! 3. **Reflexivity fast paths**: positive `Eq(r, r)` clauses are valid and
 //!    dropped silently (like subsumed clauses); a negative `Eq(r, r)`
 //!    elaborates to the empty clause with path ancestry (the UEQ killer).
-//! 4. Positive equality clauses must be unit clauses. This is a deliberate
-//!    certification boundary: unit equalities can be applied as a complete
-//!    congruence normalization before closure. A non-unit positive equality
-//!    may be derived later by resolution; supporting that case would require
-//!    predicate-congruence axioms throughout the closure, so it fails closed.
+//! 4. Non-unit positive equalities are admitted past this expansion (the
+//!    expansion itself only normalizes by *unit* classes, so such clauses
+//!    keep their equality literals). Completeness protection moves to the
+//!    tiers: Tier 2 encodes ground equality atoms with a congruence
+//!    encoding (equivalence + predicate-congruence clauses, no unique-name
+//!    assumption), and Tier 1's saturation verdict stays restricted to the
+//!    pure unit-equality / predicate-only fragment
+//!    (`is_epr_with_equality_input`), so an inconclusive mixed closure can
+//!    refute propositionally but can never claim saturation.
 //!
 //! Why this is complete: the supported expanded set is a finite ground
 //! equational problem with unit equality definitions — plain ground
@@ -350,34 +354,17 @@ pub(crate) fn expand_equality(
     id_gen: &mut ClauseIdGen,
     deadline: Instant,
 ) -> Result<ExpandedEq, CertificationFailure> {
-    // The closure does not generate predicate-congruence axioms for positive
-    // equality clauses derived later by resolution. Accepting a non-unit
-    // positive equality could therefore turn an equality-dependent
-    // contradiction into a false saturation claim.
-    //
-    // A 2026-09 attempt relaxed this to admit *ground* non-unit positive
-    // equalities, resolving them by the unique-name axiom (a ground disequality
-    // between distinct constants is valid, a ground equality between them is
-    // false). The equisatisfiability argument for that is sound, and it does
-    // decide the NLP division — but it turned a fail-closed `GaveUp` into a
-    // verdict on `EPS/HWV042-1`, whose reference answer is `Satisfiable` and
-    // whose ground set the SAT solver then called unsatisfiable. Whether the
-    // discrepancy is in the resolution or in MRS's lowering of that problem was
-    // not established, and a change that can move a run off `GaveUp` onto a
-    // reference-violating verdict is release-blocking whatever the cause. The
-    // strict guard stays; the reachable-input question belongs to a change that
-    // can be validated end to end.
-    if clauses.iter().any(|clause| {
-        clause.literals.len() != 1
-            && clause
-                .literals
-                .iter()
-                .any(|literal| literal.positive && matches!(literal.atom, Atom::Eq(_, _)))
-    }) {
-        return Err(CertificationFailure::Unsupported(
-            "non-unit positive equality is outside the certified fragment",
-        ));
-    }
+    // Non-unit positive equalities are no longer refused here. The 2026-09
+    // relaxation that was reverted decided ground equality literals by the
+    // unique-name axiom (distinct constants are unequal): that is *not*
+    // equisatisfiability-preserving for satisfiability verdicts — dropping
+    // a false-under-UNA `a = b` literal strengthens a clause, so a set that
+    // is satisfiable only by identifying `a` and `b` (the `EPS/HWV042-1`
+    // shape, reference `Satisfiable`) reads as unsatisfiable. The
+    // replacement is the Tier-2 congruence encoding in `certified_sat`,
+    // which leaves the identification to the solver, plus Tier-1's
+    // saturation fragment check, which still refuses mixed inputs. See
+    // `docs/reference/ordered-inference-certification.md`.
 
     // Seed every constant occurring in an equality literal so the
     // representative enumeration below covers the whole equational

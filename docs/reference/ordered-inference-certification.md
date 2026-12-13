@@ -399,9 +399,12 @@ as bridges) is a documented possible refinement if a converting case
 ever needs it — not implemented, per measure-first discipline.
 
 Boundary: Tier 3 fires only on size refusals and Tier-2 UNSAT, never on
-fragment errors (function terms, AC orderings, formula/AVATAR clauses, mixed
-predicate/equality congruence, or non-unit positive equality). Unit equality is
-expanded on each supported subset try. Vocabulary restriction could in
+fragment errors (function terms, AC orderings, or formula/AVATAR clauses).
+Mixed predicate/equality inputs reach Tier 3 through the same subset tries
+(Tier 1's saturation gate still refuses them there, so they can refute but
+not saturate-certify); non-unit positive equality is decided by Tier 2's
+congruence encoding when the grounding is encodable, and otherwise also
+falls through Tier 1/Tier 3. Unit equality is expanded on each supported subset try. Vocabulary restriction could in
 principle drop offending clauses and still refute soundly, but that
 would smuggle non-EPR reasoning into an EPR-only tier — explicitly out
 of scope; such inputs stay `GaveUp`.
@@ -613,37 +616,48 @@ legacy fragment observes no change. Design points:
   as parents — no closure needed.
 - **Certification boundary**: a *ground* positive equality between two
   distinct class representatives is false, and a *ground* negative one is
-  true. Although deciding these by the unique-name assumption could remove the
-  need for predicate congruence, that relaxation is **not in the current tree**.
-  `expand_equality` still fails closed on every *non-unit* positive equality,
-  ground or not, with `Unsupported("non-unit positive equality is outside the
-  certified fragment")`, pinned by
-  `non_unit_positive_equality_stays_outside_the_fragment`. A previous attempt
-  measured 48/100 on CASC-30 EPS with kernel-certified models, but was not kept:
-  on `EPS/HWV042-1` the SAT solver called a ground set unsatisfiable although
-  the reference answer is `Satisfiable`, and the source of that discrepancy was
-  not established. On the 2026-09-30 canonical-shape EPS campaign, this guard
-  refused 14 of 100 problems (10 NLP problems, three `HWV` problems, and
-  `MGT066-1`) before search. Function terms remain outside the fragment on
-  every path.
-- **Local Eq partner map**: equality remains a Tier-1-only unit-equality
-  path. Tier 2 is predicate-only — but only *after* the pass above has
-  resolved every ground Eq literal, so it receives a predicate-only set. What
-  it used to receive instead was a refusal that also aborted Tier 1 and
-  Tier 3, because the EPR gate was consulted on the *originals*; it now uses
-  `is_epr_input`, which is the honest input-side check.
+  true. Deciding these by the unique-name assumption is **unsound for
+  satisfiability verdicts**: dropping a false-under-UNA `a = b` literal
+  strengthens its clause, so a set satisfiable only by identifying `a` and
+  `b` reads as unsatisfiable. The 2026-09 UNA attempt measured 48/100 on
+  CASC-30 EPS with kernel-certified models but flipped `EPS/HWV042-1` off
+  its `Satisfiable` reference answer, and was reverted for exactly this
+  reason. The current tree instead encodes surviving ground equality atoms
+  in Tier 2 with a congruence encoding (one variable per unordered constant
+  pair, transitivity clauses, and predicate-congruence clauses for occurring
+  atoms; capped at 48 equality constants), so the solver chooses the
+  partition and the model certificate interprets each chosen class as one
+  element. `EPS/HWV042-1` itself is unaffected either way: its grounding
+  contains no equality literals, and it remains `GaveUp` via Tier-3
+  exhaustion on tier-size grounds. Function terms remain outside the
+  fragment on every path.
+- **Local Eq partner map**: unit equality is resolved by the expansion
+  above; any remaining ground equality literals go through Tier 2's
+  congruence encoding, whose chosen classes are merged into the model
+  certificate's constant interpretation alongside the unit classes. Tier 1
+  still treats surviving equality atoms propositionally (sound for
+  refutation), and its saturation verdict stays restricted to the
+  predicate-only / pure-unit-equality fragment, so mixed inputs saturate
+  only through Tier 2. A Tier-2 decline (limit, encoding cap, solver
+  unknown) falls through to Tier 1/Tier 3 instead of aborting the router.
 - **Vacuous saturation**: if expansion drops every clause (all
   reflexivity-valid), the empty set saturates without running a
   closure — still behind the EPR-with-equality gate, so non-EPR inputs
   cannot take this path.
 - **Fragment gates** (`collect_grounding_constants`,
   `collect_fragment_atoms`, saturation gate) accept ground Eq sides;
-  function terms and AC orderings still refuse as before. Non-unit positive
-  equality and predicate-congruence cases fail closed.
+  function terms and AC orderings still refuse as before. Non-unit equality
+  is encodable in Tier 2 up to the congruence caps (48 equality constants,
+  bounded congruence-clause estimate); beyond them Tier 2 declines and
+  Tier 1/Tier 3 proceed.
 
 Unit tests cover union-find merge/explain paths, canonical-orientation
-symmetry, reflexivity accept/drop, target-first normalization ancestry, and
-the updated fragment boundary (unit ground Eq accepted, non-unit positive Eq
-and predicate-congruence cases fail closed, functions still rejected). Full
-workspace gate green (check, clippy `-D warnings`, fmt, all tests). Open: F2
-Tier-4 InstGen wrapper and a canary re-measure.
+symmetry, reflexivity accept/drop, target-first normalization ancestry, the
+fragment boundary (congruence-only-unsatisfiable inputs certify nothing;
+functions still rejected), and Tier-2 congruence models for both forced
+identification and forced distinction of constants, each re-validated by
+the proof kernel (a tampered split-constants certificate is rejected).
+Full workspace gate green (check, clippy `-D warnings`, fmt, all tests).
+Open: F2 Tier-4 InstGen wrapper and a canary re-measure; congruence-needing
+*refutations* (UNSAT only via transitivity/congruence) still have no
+certified path — Tier 2 maps them to `Tier2Unsat` without emission.
