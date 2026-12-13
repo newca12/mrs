@@ -1692,6 +1692,35 @@ the current loop revision, and division coverage/resource impact remain
 unmeasured. Re-run the paired EPU arms at the 8-worker CASC shape before
 changing defaults or drawing coverage conclusions.
 
+### 2026-12-13: Tier-2 congruence encoding for conditional equalities
+
+The certified grounding tiers (separate from the InstGen pre-pass above)
+previously refused every non-unit positive equality in `expand_equality`
+and required a predicate-only set for Tier 2, so equality-bearing EPS
+inputs could not certify models at all. The 2026-09 unique-name relaxation
+remains rejected — it is unsound for satisfiability (dropping a
+false-under-UNA equality literal strengthens its clause; that is what
+flipped `HWV042-1`). Tier 2 now encodes surviving ground equality atoms
+by congruence (one variable per unordered constant pair, transitivity and
+predicate-congruence clauses, capped at 48 equality constants): the solver
+chooses the partition, and the model certificate interprets each chosen
+class as one element alongside the unit classes. Tier-2 declines
+(limit/cap/solver-unknown) now fall through to Tier 1/Tier 3 instead of
+aborting the router. Regression coverage: forced-identification and
+forced-distinction conditional-equality models are kernel-validated
+(`tier2_congruence_certifies_models_for_conditional_equalities`, including
+rejection of a tampered split-constants certificate), and the
+transitivity-only-unsatisfiable fixture still certifies nothing
+(`Tier2Unsat` → Tier-1 saturation fragment refusal → `Unsupported`).
+End-to-end, a conditional-equality EPS problem certifies `Satisfiable`
+with an identifying model; `EPS/HWV042-1` itself is unchanged (`GaveUp` —
+its grounding contains no equality literals and it exhausts Tier 3 on
+size grounds). Remaining gaps: congruence-needing *refutations* have no
+certified path (Tier-2 UNSAT in congruence mode emits no proof), equality
+counts above the caps decline, and no division-scale ablation has run
+yet — the certified-delta measurement is still owed before any EPS/EPU
+coverage claim.
+
 ## UI-6 — ICU: 44 rows lack a decisive reference, and `verdict = ok` does not mean certified
 
 | | |

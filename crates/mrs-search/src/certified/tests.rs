@@ -998,17 +998,18 @@ fn grounding_literal_budget_tracks_the_memory_allowance() {
     );
 }
 
-/// A non-unit positive equality stays outside the certified fragment.
-///
-/// This is the strict guard's regression test, and it is the boundary that
-/// a 2026-09 change moved and then restored. Resolving ground non-unit
-/// positive equalities by the unique-name axiom is equisatisfiability
-/// preserving and does decide the NLP division, but it also made
-/// `EPS/HWV042-1` reachable, and that problem's ground set then came out
-/// unsatisfiable against a `Satisfiable` reference answer. Whether the
-/// cause was the resolution or MRS's lowering was not established, so the
-/// input stays refused: a `GaveUp` that agrees with the reference is
-/// strictly better than a verdict that does not.
+/// This fixture (unsatisfiable only through equality transitivity:
+/// `a = b`, `b = c`, `a != c`) still certifies nothing, but by a different
+/// route than before: the Tier-2 congruence encoding proves it UNSAT with
+/// no emit­table ancestry (`Tier2Unsat`), Tier-1's closure saturates
+/// propositionally over the equality atoms, and Tier-1's saturation
+/// fragment check refuses mixed inputs — so the run ends `Unsupported`,
+/// never a false saturation. The 2026-09 unique-name relaxation this
+/// replaces was unsound for satisfiability verdicts (it flipped
+/// `EPS/HWV042-1` off a `Satisfiable` reference); the congruence encoding
+/// makes no unique-name assumption. Satisfiable non-unit-equality inputs
+/// are certified by Tier 2 — see
+/// `tier2_congruence_certifies_models_for_conditional_equalities`.
 #[test]
 fn non_unit_positive_equality_stays_outside_the_fragment() {
     let mut symbols = SymbolTable::new();
@@ -1061,6 +1062,153 @@ fn non_unit_positive_equality_stays_outside_the_fragment() {
             "a non-unit positive equality must stay outside the fragment under {ordering:?}"
         );
     }
+}
+
+/// Tier-2 congruence certification: conditional equalities that force the
+/// solver to *identify* two constants, and conditional disequalities that
+/// force it to *distinguish* them, both produce kernel-validated models.
+/// Neither outcome is reachable through Tier 1 (its saturation fragment
+/// check refuses mixed inputs) — this is the ablation delta of the
+/// congruence encoding over the previous guard. A tampered certificate
+/// (identification removed) is rejected by the kernel validator, pinning
+/// zero invalid models.
+#[test]
+fn tier2_congruence_certifies_models_for_conditional_equalities() {
+    use mrs_proof_kernel::ModelVerdict;
+    use mrs_proof_kernel::model::ModelEvaluation as _;
+
+    let mut symbols = SymbolTable::new();
+    let p = symbols.intern("p");
+    let s = symbols.intern("s");
+    let a = symbols.intern("a");
+    let b = symbols.intern("b");
+    let eq_lit = |positive: bool, l: SymbolId, r: SymbolId| {
+        if positive {
+            mrs_core::clause::Literal::pos(Atom::Eq(Term::constant(l), Term::constant(r)))
+        } else {
+            mrs_core::clause::Literal::neg(Atom::Eq(Term::constant(l), Term::constant(r)))
+        }
+    };
+    let pred_lit = |positive: bool, sym: SymbolId, constant: Option<SymbolId>| {
+        let atom = match constant {
+            Some(c) => Atom::pred(sym, vec![Term::constant(c)]),
+            None => Atom::pred(sym, vec![]),
+        };
+        if positive {
+            mrs_core::clause::Literal::pos(atom)
+        } else {
+            mrs_core::clause::Literal::neg(atom)
+        }
+    };
+    let certify = |clauses: &[mrs_core::clause::Clause]| {
+        let mut ids = ClauseIdGen::new();
+        // Re-id the fixture clauses so extracted ancestry cannot collide.
+        let clauses: Vec<_> = clauses
+            .iter()
+            .map(|clause| {
+                let mut clause = clause.clone();
+                clause.id = ids.next();
+                clause
+            })
+            .collect();
+        certify_ground_ordered_resolution(
+            &clauses,
+            &[],
+            &symbols,
+            &TermOrdering::KBO,
+            &mut ids,
+            crate::certified::CertifyBudget {
+                time_limit: Duration::from_secs(10),
+                workers: 1,
+                memory_mb: None,
+            },
+        )
+    };
+    let model_of = |report: &crate::certified::CertifiedGroundReport| match &report.result {
+        SearchResult::Saturated(witness) => {
+            assert_eq!(report.tier, crate::certified::CertifiedTier::Two);
+            witness
+                .model()
+                .expect("Tier-2 saturation must carry a model certificate")
+                .clone()
+        }
+        other => panic!("expected Tier-2 saturation, got {other:?}"),
+    };
+
+    // Identification: [a = b | s], [~s], [p(a)] is satisfiable only with
+    // a and b denoting the same element (s is false, so a = b must hold).
+    let mut ids = ClauseIdGen::new();
+    let identify = vec![
+        input_clause(&mut ids, vec![eq_lit(true, a, b), pred_lit(true, s, None)]),
+        input_clause(&mut ids, vec![pred_lit(false, s, None)]),
+        input_clause(&mut ids, vec![pred_lit(true, p, Some(a))]),
+    ];
+    let report = certify(&identify).expect("identification case certifies");
+    let mut model = model_of(&report);
+    assert_eq!(
+        model.constants.get("a"),
+        model.constants.get("b"),
+        "the model must identify a and b: {:?}",
+        model.constants
+    );
+    let problem =
+        mrs_tptp::parse_tptp("fof(c1,axiom,a = b | s).\nfof(c2,axiom,~s).\nfof(c3,axiom,p(a)).\n")
+            .unwrap();
+    assert!(
+        matches!(
+            model.validate(&problem, Some("Satisfiable")),
+            ModelVerdict::Certified { .. }
+        ),
+        "kernel must validate the identification model"
+    );
+    // Zero invalid models: splitting the identified constants (and
+    // recomputing the digest so only semantics speaks) is rejected.
+    let a_elem = model.constants["a"];
+    let own = (0..model.domain_size)
+        .find(|index| *index != a_elem)
+        .expect("domain has an element distinct from a's");
+    model.constants.insert("b".to_string(), own);
+    model.digest = String::new();
+    model.digest = model.compute_digest();
+    assert!(
+        !matches!(
+            model.validate(&problem, Some("Satisfiable")),
+            ModelVerdict::Certified { .. }
+        ),
+        "the split-constants tamper must not validate"
+    );
+
+    // Distinction (the HWV042 shape): [p(a)], [~p(b)], [a != b | p(b)] is
+    // satisfiable with a and b distinct — the UNA relaxation decided the
+    // equality literal by name and could flip exactly this shape.
+    let mut ids = ClauseIdGen::new();
+    let distinguish = vec![
+        input_clause(&mut ids, vec![pred_lit(true, p, Some(a))]),
+        input_clause(&mut ids, vec![pred_lit(false, p, Some(b))]),
+        input_clause(
+            &mut ids,
+            vec![eq_lit(false, a, b), pred_lit(true, p, Some(b))],
+        ),
+    ];
+    let report = certify(&distinguish).expect("distinction case certifies");
+    let model = model_of(&report);
+    assert_ne!(
+        model.constants.get("a"),
+        model.constants.get("b"),
+        "the model must distinguish a and b: {:?}",
+        model.constants
+    );
+    let problem = mrs_tptp::parse_tptp(
+        "fof(c1,axiom,p(a)).\nfof(c2,axiom,~p(b)).\nfof(c3,axiom,a != b | p(b)).\n",
+    )
+    .unwrap();
+    assert!(
+        matches!(
+            model.validate(&problem, Some("Satisfiable")),
+            ModelVerdict::Certified { .. }
+        ),
+        "kernel must validate the distinction model"
+    );
 }
 
 #[test]

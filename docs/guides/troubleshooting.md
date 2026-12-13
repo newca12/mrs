@@ -29,10 +29,11 @@ TRACE_CERTIFY=1 ./target/release/mrs --time 120 --workers 1 \
 - **No output** can mean the input was rejected before grounding. For example,
   `EPS/HWC004-1` is refused in about 1 ms because its equality sides contain
   function symbols.
-- **`phase=ground …` followed by silence** can indicate an unsupported
-  non-unit positive equality or an equality-expansion deadline. The current
-  implementation does not log those refusal reasons; the EPS campaign report
-  documents the measured cases and boundary.
+- **`phase=ground …` followed by silence** can indicate a tier-size refusal
+  (grounding/atom caps in the `refuse=` traces) or an equality-expansion
+  deadline. Non-unit equalities are no longer refused wholesale: Tier 2
+  encodes them by congruence up to its caps, and declines are traced as
+  `sat_tier=2 declined` before falling through to Tier 1/Tier 3.
 
 Other refusals may include explicit reasons such as `instance_count_overflow`,
 `tier_size`, `atom_limit`, or `closure_time`. Treat a refusal as a fail-closed
