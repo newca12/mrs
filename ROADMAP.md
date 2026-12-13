@@ -227,6 +227,14 @@ definitive answers. A SAT abstraction is not a first-order model certificate.
   eight-worker coverage (`s04`).
 - [ ] Compare sharing off/on with identical portfolios and budgets.
 - [ ] Measure seven-search-plus-one-checker versus other within-eight-core allocations.
+  Scaled 4-core paired screen (2026-12-13, `docs/reports/benchmarks/eight-core-allocation-2026-12-13.md`):
+  reserve (3+1) certified `CSR116+39` in 3/4 pairs vs oversubscribed 0/4 and
+  `ALG049+1` faster in 4/4 pairs (dedicated checker core: kernel 12.4 s vs
+  16.3 s mean); controls identical. Screen is biased against oversubscribed
+  (1.5× vs canonical 1.25× thread ratio) and single-problem, so the default
+  stays oversubscribed pending the canonical 8-core randomized paired
+  campaign specified in that report — which must precede per-division
+  portfolio re-optimization from cooperative campaigns.
 - [ ] Try bounded behavioral probes only where their full overhead is recovered.
 - [ ] Replace the global lemma vector with bounded ancestry-aware exchange only
   if controlled sharing experiments demonstrate value.
