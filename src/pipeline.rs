@@ -14,7 +14,9 @@ use mrs_core::Formula;
 use mrs_core::clause::{Clause, ClauseSource};
 use mrs_proover::load::IncludeSourceSnapshot;
 
-use crate::lowering::{LoweredProblem, lower_problem};
+use crate::lowering::LoweredProblem;
+#[cfg(test)]
+use crate::lowering::lower_problem;
 use mrs_prephase::MetaInput;
 use mrs_tptp::TPTPProblem;
 
@@ -62,8 +64,9 @@ pub fn prepare(
 }
 
 /// Cooperative preparation: never return a partial clause set on expiry.
-/// Checks occur between stages and source formulas; individual parser/lowering/
-/// clausification traversals still have their own resource-containment needs.
+/// Checks occur between stages, per lowering formula, and per clausified
+/// formula; a single formula's internal lowering/clausification traversal
+/// still has its own resource-containment needs.
 pub fn prepare_until(
     problem: &TPTPProblem<'_>,
     problem_path: Option<&str>,
@@ -85,7 +88,8 @@ pub fn prepare_until_with_include_snapshots(
 ) -> Result<Prepared, PreparationTimeout> {
     check_deadline(deadline)?;
     let stage = Instant::now();
-    let mut lowered = lower_problem(problem);
+    let mut lowered =
+        crate::lowering::lower_problem_until(problem, deadline).map_err(|_| PreparationTimeout)?;
     let lowering = stage.elapsed();
     check_deadline(deadline)?;
 

@@ -230,7 +230,8 @@ fn resolve_includes_recursive(
         let sel_refs: Option<&[&str]> = sel_strs.as_deref();
 
         // Lower included formulas into the existing LoweredProblem
-        lowering::lower_into(lowered, &inc_problem, sel_refs);
+        lowering::lower_into_until(lowered, &inc_problem, sel_refs, context.deadline)
+            .map_err(|_| IncludeError::DeadlineExceeded)?;
 
         // Recursively resolve any includes in the included file
         let inc_dir = path.parent().unwrap_or(Path::new("."));
