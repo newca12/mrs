@@ -81,6 +81,23 @@ fn status_for_rule(rule: &str) -> &'static str {
 /// [`Clause::formula`](mrs_core::clause::Clause::formula)) are non-clausal,
 /// FOF-level proof steps (e.g. NNF conversion or Skolemization results) and
 /// are printed as `fof(...)` annotated formulas instead of `cnf(...)`.
+/// Format with an optional serialized-byte ceiling: `Some(limit)` delegates
+/// to [`format_tstp_bounded`] and yields the empty string on overflow (the
+/// same failure channel [`format_tstp`] uses for a rejected proof DAG, so
+/// producers need no new error path); `None` is unbounded legacy behaviour.
+/// An overflowed proof therefore reaches the CLI as an omitted proof
+/// (`proof_nodes == 0`) instead of a retained proof-sized string.
+pub fn format_tstp_with_limit(
+    proof: &[Clause],
+    symbols: &SymbolTable,
+    limit: Option<usize>,
+) -> String {
+    match limit {
+        Some(limit) => format_tstp_bounded(proof, symbols, limit).unwrap_or_default(),
+        None => format_tstp(proof, symbols),
+    }
+}
+
 pub fn format_tstp(proof: &[Clause], symbols: &SymbolTable) -> String {
     let mut output = String::new();
     if write_tstp(proof, symbols, &mut output).is_err() {
@@ -543,6 +560,18 @@ mod tests {
         );
         assert!(super::format_tstp_bounded(&proof, &symbols, expected.len() - 1).is_err());
         assert!(super::format_tstp_bounded(&proof, &symbols, 0).is_err());
+        assert_eq!(
+            super::format_tstp_with_limit(&proof, &symbols, None),
+            expected
+        );
+        assert_eq!(
+            super::format_tstp_with_limit(&proof, &symbols, Some(expected.len())),
+            expected
+        );
+        assert_eq!(
+            super::format_tstp_with_limit(&proof, &symbols, Some(expected.len() - 1)),
+            ""
+        );
         let mut streamed = String::new();
         super::write_tstp(&proof, &symbols, &mut streamed).unwrap();
         assert_eq!(streamed, expected);
