@@ -52,8 +52,13 @@ and the [LCL-202 campaign report](../reports/benchmarks/lcl-202-condensed-detach
   nodes, with a minimum ceiling of 36; `MRS_CD_MAX_WEIGHT` can override it.
 - Disabled as a global override unless `MRS_CONDENSED_DETACHMENT=1` is set, but
   requested by the default pre-phase route for the compact structural signature above.
-- Skipped when strict asynchronous self-checking is active, so it cannot consume
-  the verifier's reserved wall-clock budget outside candidate coordination.
+- Receiver-aware under strict asynchronous self-check (like the combinator
+  and InstGen pre-passes): a CD refutation is submitted to the certification
+  coordinator, and the portfolio keeps racing if the coordinator does not
+  stop the schedule. (It previously did not run at all when a coordinator
+  was active, which — since strict self-check became the default — silently
+  disabled the pass; the probe harness therefore still passes
+  `--no-self-check` to measure the pre-pass alone.)
 - A bounded no-result outcome is inconclusive; the regular schedule still runs.
 
 The wall budgets and structural bounds are overridable —
@@ -336,6 +341,65 @@ SHA-256 `68d23d3a521524f4987a30b48ba46e704054b195f5c8e51ed78c8be2c4f8c8b1` and r
 provenance and caveats.
 
 Full details are documented in [LCL-202 campaign report](../reports/benchmarks/lcl-202-condensed-detachment-2026-11-27.md).
+
+## Measurement 4 — FNE cluster recount, dead pre-pass gate, paired screens (2026-12-13)
+
+Routing recount (`--pre-phase-only`, casc-30 FNE, current main) reproduces the
+December telemetry exactly: 26 `compact-condensed-detachment`, 67
+`fne-resolution`, 4 `epr-refutation`, 3 `far-goal`. The 37 LCL problems split
+26 compact + 11 relational (`LCL640+1.005` … `LCL688+1.005`, the same 11
+`no_fragment` problems as Measurement 2 — a direct quantified `r1`/`p1`
+encoding the CD recognition correctly declines; they are not a missed CD
+shape).
+
+**The pre-pass did not engage at all under the default configuration.** The CD
+block in `run_schedule` was gated on `candidate_receiver.is_none()`, a
+leftover from the asynchronous-certification coordinator's introduction
+(`e74a58b`); the later combinator pre-pass (`adad2aa`) adopted the
+receiver-aware submit pattern but CD was never migrated. Since strict
+self-check became the default (`ed2000e`), every routed compact problem
+silently skipped the pre-pass: verified directly, `MRS_CONDENSED_DETACHMENT=1`
+on `LCL062+1` prints no `condensed_detachment=` line under the default
+self-check and prints `shape=matched stop=deadline facts=16144` with
+`--no-self-check`. The December active-route campaigns therefore measured
+the s16 specialist worker only. Fixed by making CD receiver-aware like the
+combinator/InstGen pre-passes (submit the candidate; continue the portfolio
+unless the coordinator stops the schedule), with a regression test
+(`condensed_detachment_submits_through_candidate_receiver`). The probe
+harness now passes `--no-self-check` explicitly, since under the coordinator
+a CD refutation is a racing candidate whose attribution is admission-timing
+dependent (proof strictness is still checked by `mrs-proover --strict`).
+
+Re-probing the 26 compact problems at production bounds (3 s / 20,000 facts /
+500,000 inferences, CD-only) with the current engine: **0 refutations** —
+23 `deadline`, 2 `max_facts` (`LCL109+1`, `LCL876+1`), 1 `facts_exhausted`
+(`LCL982+1`, 2 facts). A wide arm (20 s / 100,000 facts / 2,000,000
+inferences) on six representatives refuted only `LCL368+1` (16.9 s, 65,395
+facts, `VerifiedGood`); the other five were still deadline-bound at
+43,000–82,000 facts. So on this cluster the limiter at production bounds is
+closure convergence (the goal is not reached as facts accumulate roughly
+linearly), not engagement — the same direction as Measurement 2, now with
+the weight-guided engine. Raising the production budget to close `LCL368+1`
+would need ~17 s and ~66k facts for a problem the portfolio already solves
+at CASC limits, so no budget change is justified by this measurement.
+
+**Paired validation attempts (screening evidence only).** `mrs-tools
+paired-campaign` (forced 8 workers / CASC times) on a filtered 4-problem
+compact corpus was invalid on this 4-core/15 GB host: every arm died at
+~7.2 GB peak (`SIGKILL` cause-unconfirmed) or timed out, zero certified
+outcomes in either arm. Manual randomized paired screens with frozen
+baseline/candidate binaries (pre-/post-fix, the only code delta being the
+receiver gate), 4 workers, `MRS_MAX_MEMORY_MB=6000`: at 45 s, six compact
+representatives × 2 pairs all `Timeout` in both arms (CD stop lines present
+in candidate arms, absent in baseline — engagement confirmed, outcomes
+identical); at 180 s on `LCL368+1/+2` (both solved by the portfolio in the
+December 8-core campaigns) all runs hit the memory cap (`ResourceOut` at
+82–99 s) in both arms. Pair deltas 0/+0 with no flips, but no arm solved
+anything, so the screens are **no-signal for portfolio outcomes** on this
+host: they establish engagement and the absence of an observable regression
+at these budgets, not a certified delta. The rule therefore stays an
+uncalibrated prior; calibration requires the 8-core randomized paired
+campaign on a host that can reproduce the December solves.
 
 <a id="conclusion"></a>
 

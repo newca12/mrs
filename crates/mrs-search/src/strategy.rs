@@ -1320,8 +1320,11 @@ pub fn run_schedule_with_candidate_receiver(
     // LCL's compact `is_a_theorem` condensed-detachment basis is a narrow
     // fragment with a proof-producing, bounded closure. Keep it opt-in until
     // full-division measurements justify spending pre-pass time by default.
-    // The strict self-check coordinator owns its own wall-clock reserve; leave
-    // candidate verification to it via the ordinary schedule.
+    // Like the combinator and InstGen pre-passes above, a CD refutation is
+    // submitted to the strict self-check coordinator when one is active
+    // (and the portfolio keeps racing if it does not stop the schedule);
+    // gating the pass itself on the absence of a receiver silently disabled
+    // it under the default strict self-check.
     // A process-wide ceiling ensures concurrent benchmark jobs do not
     // repeatedly pay this diagnostic cap for every input problem.
     //
@@ -1341,7 +1344,6 @@ pub fn run_schedule_with_candidate_receiver(
         .any(|config| config.enable_condensed_detachment_prepass);
     if condensed_detachment_enabled(cd_enabled.as_deref(), cd_requested_by_prephase)
         && condensed_detachment_process_elapsed() < cd_process_ceiling
-        && candidate_receiver.is_none()
     {
         let mut cd_id_gen = id_gen.clone();
         let cd_budget = schedule_total_budget
@@ -1429,19 +1431,46 @@ pub fn run_schedule_with_candidate_receiver(
         if let Some(result) = cd_result
             && matches!(result, SearchResult::Refutation(..))
         {
-            let report = crate::ScheduleReport {
-                workers: workers.unwrap_or_else(|| num_cpus::get_physical().max(1)),
-                elapsed_ms: schedule_start.elapsed().as_millis() as u64,
-                strategies: vec![crate::StrategyReport {
+            // Receiver-aware like the combinator pre-pass: under strict
+            // self-check the candidate goes through the coordinator; only a
+            // coordinator stop ends the schedule here, otherwise the
+            // portfolio below keeps searching while certification races.
+            let submit_and_stop = candidate_receiver.as_ref().is_some_and(|receiver| {
+                let SearchResult::Refutation(id, tstp) = &result else {
+                    return false;
+                };
+                receiver.submit_candidate(CandidateRefutation {
                     strategy_idx: 0,
                     strategy_id: 0,
-                    result: result.clone(),
-                    stats: crate::SearchStats::default(),
+                    clause_id: *id,
+                    tstp_proof: tstp.clone(),
                     elapsed_ms: schedule_start.elapsed().as_millis() as u64,
-                }],
-                ..crate::ScheduleReport::default()
-            };
-            return (result, report);
+                    time_remaining: total_budget.saturating_sub(schedule_start.elapsed()),
+                })
+            });
+            if candidate_receiver.is_none() || submit_and_stop {
+                let final_result = if submit_and_stop {
+                    candidate_receiver
+                        .as_ref()
+                        .and_then(|r| r.certified_result())
+                        .unwrap_or(SearchResult::GaveUp)
+                } else {
+                    result.clone()
+                };
+                let report = crate::ScheduleReport {
+                    workers: workers.unwrap_or_else(|| num_cpus::get_physical().max(1)),
+                    elapsed_ms: schedule_start.elapsed().as_millis() as u64,
+                    strategies: vec![crate::StrategyReport {
+                        strategy_idx: 0,
+                        strategy_id: 0,
+                        result: result.clone(),
+                        stats: crate::SearchStats::default(),
+                        elapsed_ms: schedule_start.elapsed().as_millis() as u64,
+                    }],
+                    ..crate::ScheduleReport::default()
+                };
+                return (final_result, report);
+            }
         }
     }
 

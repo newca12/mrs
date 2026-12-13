@@ -803,7 +803,7 @@ pub fn rules() -> &'static [Rule] {
             order: &[16, 13, 4, 8, 15, 7, 3, 1, 10, 12, 6, 2, 9, 14, 5, 11],
             pre_passes: &[CondensedDetachment],
             calibrated: false,
-            evidence: "uncalibrated structural prior: a compact monadic Horn FNE signature routes the tested Mai Code-2 profile first; LCL002-1 was strict-verified on teenf9901 in 151.6 s, but no paired portfolio/corpus validation exists. The profile keeps the broad SR-width effect of MRS_EXP_NO_GEN_SR=1",
+            evidence: "uncalibrated structural prior: a compact monadic Horn FNE signature routes the tested Mai Code-2 profile first; LCL002-1 was strict-verified on teenf9901 in 151.6 s. Paired screens on a 4-core/15 GB host were no-signal (zero solves in any arm at 45-180 s; see docs/research/condensed-detachment.md Measurement 4), so calibration still needs an 8-core paired campaign. The profile keeps the broad SR-width effect of MRS_EXP_NO_GEN_SR=1",
         },
         Rule {
             name: "combinator-ground",
