@@ -176,8 +176,15 @@ pub fn apply_pre_passes(schedule: &mut [SearchConfig], plan: &Plan) {
     });
     let algorithm = plan.algorithm;
     let condensed_detachment = plan.pre_passes.contains(&PrePass::CondensedDetachment);
+    let shared_pool_interval = plan.pre_passes.iter().find_map(|p| match p {
+        PrePass::SharedPool { interval } => Some(*interval),
+        _ => None,
+    });
     for (slot, config) in schedule.iter_mut().enumerate() {
         config.enable_condensed_detachment_prepass = condensed_detachment;
+        if let Some(interval) = shared_pool_interval {
+            config.shared_pool_poll_interval = interval;
+        }
         match sine {
             Some((tolerance, depth_limit)) => {
                 // Signature-based axiom filtering removes premises the

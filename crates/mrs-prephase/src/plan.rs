@@ -246,6 +246,9 @@ pub enum PrePass {
     PropositionalSkeleton,
     /// Condensed detachment, for the compact modal-logic fragment.
     CondensedDetachment,
+    /// Cross-strategy sharing of derived unit equalities every `interval`
+    /// given-clause iterations.
+    SharedPool { interval: u64 },
 }
 
 /// The coarse algorithm family a problem is best attacked with.
@@ -540,6 +543,7 @@ pub enum Feature {
     DefiniteRatio,
     DualHornRatio,
     GoalReachableRatio,
+    GoalNegativeEquality,
     GroundRatio,
     HornRatio,
     UnitRatio,
@@ -684,6 +688,7 @@ fn feature_name(feature: Feature) -> &'static str {
         Feature::DefiniteRatio => "definite_ratio",
         Feature::DualHornRatio => "dual_horn_ratio",
         Feature::GoalReachableRatio => "goal_reachable_ratio",
+        Feature::GoalNegativeEquality => "goal_negative_equality",
         Feature::GroundRatio => "ground_ratio",
         Feature::HornRatio => "horn_ratio",
         Feature::UnitRatio => "unit_ratio",
@@ -874,6 +879,29 @@ pub fn rules() -> &'static [Rule] {
             evidence: "prior: casc_fne",
         },
         Rule {
+            name: "disequality-goal-horn",
+            // A unit disequality goal over a tiny Horn FEQ set is the
+            // Henkin inversion/commutativity shape: the proof is a chain of
+            // derived unit equalities, but no single strategy reaches it in
+            // budget. Solo sweeps on the TPTP HEN010 inversion variants are
+            // won by s15 (SymbolWeight), which the generic horn order omits;
+            // the HEN011 commutativity variants are won only when workers
+            // share derived unit equalities (HEN011-2/HEN011-3 in 12-15 s
+            // with sharing, timeouts solo at 60 s). The order therefore
+            // leads with two s15 slots and enables bounded sharing.
+            when: &[
+                Condition::Class(L, "FEQ"),
+                Condition::Class(H, "HORN"),
+                Condition::Numeric(Feature::GoalNegativeEquality, Test::Ge(1.0)),
+                Condition::Numeric(Feature::Clauses, Test::Le(32.0)),
+            ],
+            algorithm: Superposition,
+            order: &[15, 15, 12, 1, 4, 6, 11, 2],
+            pre_passes: &[SharedPool { interval: 250 }],
+            calibrated: false,
+            evidence: "prior from the HEN010/HEN011 cluster (Codex tptp-v10.0.0 rating-0 FEQ PureHorn timeouts with unit disequality goals): s15 solo refutes HEN010-2/3/4/6 (0.7-4.2 s local) where s12 timeouts; shared-pool portfolio refutes HEN011-2 (15 s) and HEN011-3 (12 s, strict VerifiedGood) where every solo strategy times out at 60 s. HEN010-1/011-1/011-4/011-5 remain open at 60-120 s; needs paired validation before calibration",
+        },
+        Rule {
             name: "horn",
             when: &[(Condition::Class(H, "HORN"))],
             algorithm: Superposition,
@@ -1007,6 +1035,7 @@ impl Feature {
             Self::DefiniteRatio => analysis.definite_ratio,
             Self::DualHornRatio => analysis.dual_horn_ratio,
             Self::GoalReachableRatio => analysis.goal_reachable_ratio,
+            Self::GoalNegativeEquality => f64::from(analysis.goal_negative_equality),
             Self::GroundRatio => analysis.ground_ratio,
             Self::HornRatio => analysis.horn_ratio,
             Self::UnitRatio => analysis.unit_ratio,
@@ -1074,6 +1103,7 @@ pub fn pre_pass_slug(pre_pass: &PrePass) -> String {
         PrePass::Componentwise => "componentwise".to_string(),
         PrePass::PropositionalSkeleton => "propositional_skeleton".to_string(),
         PrePass::CondensedDetachment => "condensed_detachment".to_string(),
+        PrePass::SharedPool { interval } => format!("shared_pool({interval})"),
     }
 }
 
@@ -1271,6 +1301,35 @@ mod tests {
             plan.strategy_order.iter().map(|s| s.id).collect::<Vec<_>>(),
             vec![2, 14, 4, 5, 12, 8, 10]
         );
+    }
+
+    #[test]
+    fn disequality_goal_horn_routes_to_symbolweight_and_sharing() {
+        let plan = route(&Analysis {
+            n_clauses: 13,
+            logic_class: LogicClass::Equational,
+            shape_class: ShapeClass::Horn,
+            goal_negative_equality: true,
+            label: "FEQ/HORN/TINY/TIGHT/CONNECTED".to_string(),
+            ..Analysis::default()
+        });
+
+        assert!(plan.rationale.contains("rule `disequality-goal-horn`"));
+        assert_eq!(
+            plan.strategy_order.iter().map(|s| s.id).collect::<Vec<_>>(),
+            vec![15, 15, 12, 1, 4, 6, 11, 2]
+        );
+        assert_eq!(plan.pre_passes, vec![PrePass::SharedPool { interval: 250 }]);
+
+        // Without the disequality goal the generic horn rule still applies.
+        let plan = route(&Analysis {
+            n_clauses: 13,
+            logic_class: LogicClass::Equational,
+            shape_class: ShapeClass::Horn,
+            label: "FEQ/HORN/TINY/TIGHT/CONNECTED".to_string(),
+            ..Analysis::default()
+        });
+        assert!(plan.rationale.contains("rule `horn`"));
     }
 
     #[test]

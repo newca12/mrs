@@ -119,6 +119,43 @@ Results on the fixed candidate binary, one worker, strategy 12,
   HEN011-1, and HEN011-3. They need a separate full-budget
   investigation.
 
+### Follow-up: the disequality-goal Horn cluster
+
+The four goals above are not one pre-phase label — every FEQ HEN problem
+shares `FEQ/HORN/TINY/TIGHT/CONNECTED`. Their distinguishing syntactic
+shape is a unit negative-equality goal (`s != t`): HEN010 asks for the
+inversion identity `X' = X'/(identity/X')`, HEN011 for commutativity of
+the defined operation. External Prover9 proofs (SEETPTP) are short
+(43–131 steps) chains of derived `divide` lemmas:
+`divide(A,A)=zero`, `divide(A,zero)=A`, an associativity-like rewrite,
+and inversion instances — but mrs's solo strategies either lose those
+lemmas in term explosion (12.5M retained terms in 60 s on HEN011-3) or
+prune them with LRS.
+
+A Codex scan sizes the cluster beyond HEN: of the 690 rating-0.0
+`mrs-0.3.0` Timeout/GaveUp rows, 187 are FEQ PureHorn, and 44 of those
+have a unit disequality goal (HEN, RNG, BOO, CAT, ROB, LCL, GRP, LAT,
+SWX). Solo strategy 15 refutes 10 of the 44 within 15 s (HEN004-3/6,
+HEN005-5, HEN007-5, HEN009-4, HEN010-2/3/4/6, CAT001-4). The remaining
+HEN011 commutativity variants need lemma sharing: with
+`MRS_SHARED_POOL_INTERVAL=500` and a mixed portfolio led by s15,
+HEN011-3 refutes in 11.8 s (strict `VerifiedGood`), HEN011-2 in 15 s,
+and HEN010-7 in 0.5 s — all timeouts for every solo strategy at 60 s.
+With the normalization disabled (`MRS_FUNCTIONAL_RELATIONS=0`),
+HEN004-1 still times out, so the two fixes compose rather than overlap.
+
+Pre-phase now routes this shape explicitly (rule
+`disequality-goal-horn`, uncalibrated prior): FEQ + Horn + unit
+negative-equality goal + ≤32 clauses → two s15 slots, diverse
+followers, and `shared_pool(250)`. End-to-end default runs:
+HEN010-3 `Unsatisfiable` in 9.652 s and HEN011-3 in 18.847 s, both
+strict `VerifiedGood`; HEN004-1 and HEN001-1 controls still solve
+immediately, and RNG004-1 (a cluster member outside HEN) solves routed
+in 6.0 s. Still open at 60–120 s budgets: HEN010-1, HEN011-1,
+HEN011-4, HEN011-5 (HEN010-5 refutes under solo s15 at ~52 s). No
+paired campaign has validated the rule cluster-wide, so it stays
+marked prior rather than calibrated.
+
 ## Fixes
 
 So this failure mode cannot silently recur in repo campaigns:
@@ -152,5 +189,6 @@ So this failure mode cannot silently recur in repo campaigns:
 - No campaign numbers in existing reports change: CASC edition runs
   extract `Axioms/` beside `Problems/` via `setup.sh` and set `TPTP`
   accordingly, and the one HEN problem in the CASC rosters
-  (HEN010-10) is include-free. The five remaining post-fix timeouts need
-  full-budget paired reruns before any coverage claim.
+  (HEN010-10) is include-free. The four remaining post-fix timeouts
+  (HEN010-1, HEN011-1, HEN011-4, HEN011-5) need full-budget paired
+  reruns before any coverage claim.
