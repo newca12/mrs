@@ -1186,11 +1186,22 @@ fn run() {
             eprintln!("Error: --certify-ordered requires --strategy N");
             process::exit(1);
         }
-        let (search_workers, cert_oversubscribed) = if self_check && cert_reserve_worker {
-            ((actual_workers.saturating_sub(1)).max(1), false)
-        } else {
-            (actual_workers, true)
-        };
+        let (search_workers, cert_workers, cert_oversubscribed) =
+            if self_check && cert_reserve_worker {
+                let search_workers = actual_workers.saturating_sub(1).max(1);
+                let cert_workers = 1;
+                (
+                    search_workers,
+                    cert_workers,
+                    search_workers + cert_workers > actual_workers,
+                )
+            } else {
+                (
+                    actual_workers,
+                    coordinator::MAX_CONCURRENT_CERTIFIERS,
+                    self_check,
+                )
+            };
 
         let search_budget = total_budget - elapsed;
         if exact_strategy.is_some() && portfolio.is_some() {
@@ -1413,7 +1424,10 @@ fn run() {
                     include_source_snapshots: std::sync::Arc::clone(&include_source_snapshots),
                     cert_oversubscribed,
                     search_workers,
-                    cert_workers: 1,
+                    // Default runs race up to two isolated checkers (see
+                    // coordinator docs); --cert-reserve-worker keeps the one
+                    // core it reserved to a single checker instead.
+                    cert_workers,
                     start_time: start,
                 });
             let (res, rep) = mrs_search::strategy::run_schedule_with_candidate_receiver(

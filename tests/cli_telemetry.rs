@@ -22,13 +22,22 @@ fn preparation_stages_are_visible_before_search() {
 }
 
 #[test]
-fn self_check_rejection_preserves_search_result_in_telemetry() {
+fn self_check_tight_budget_attempts_small_proof_and_certifies() {
+    // Regression for the pathological-verification study: with a two-second
+    // budget the old fixed 2s admission reserve rejected the candidate
+    // sight-unseen (SZS GaveUp despite a refutation found in milliseconds).
+    // Admission is now scaled to proof size (100ms floor here), so the
+    // candidate is attempted and certifies; telemetry still preserves the
+    // underlying search result (`result=Refutation`). The fail-closed path
+    // for a candidate discovered inside even the scaled reserve, and for
+    // kernel rejections, is pinned in the coordinator unit tests and the
+    // isolated-checker forged-proof test.
     let problem = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("problems/socrates.p");
     let output = Command::new(env!("CARGO_BIN_EXE_mrs"))
         .args([
             "--self-check",
             "--time",
-            "1",
+            "2",
             "--workers",
             "1",
             "--schedule",
@@ -48,12 +57,9 @@ fn self_check_rejection_preserves_search_result_in_telemetry() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
 
-    // The search found a refutation, but the one-second budget deliberately
-    // leaves less than the two-second self-check reserve. The public SZS
-    // result is therefore GaveUp while telemetry preserves both facts.
-    assert!(stdout.contains("% SZS status GaveUp for socrates"));
+    assert!(stdout.contains("% SZS status Theorem for socrates"));
     assert!(stderr.contains("result=Refutation"));
-    assert!(stderr.contains("self_check=Rejected"));
+    assert!(stderr.contains("self_check=Certified"));
 }
 
 #[test]
