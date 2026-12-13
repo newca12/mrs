@@ -294,6 +294,13 @@ ARGS=(--time "${SOFT_TIME}" --workers "${MRS_WORKERS:-8}")
 if [[ "${MRS_SELF_CHECK:-1}" == "0" ]]; then
     ARGS+=(--no-self-check)
 fi
+# Reserve one of the requested workers for strict certification instead of
+# oversubscribing checker children on top of all search workers. This is the
+# allocation arm of the eight-core paired comparison (see
+# docs/reports/benchmarks/eight-core-allocation-2026-12-13.md).
+if [[ "${MRS_CERT_RESERVE_WORKER:-0}" == "1" ]]; then
+    ARGS+=(--cert-reserve-worker)
+fi
 # An explicit schedule remains authoritative. Otherwise, when the experimental
 # pre-phase router is enabled, omit the division schedule so mrs can replace it
 # with the structurally routed plan. Passing the inferred division schedule

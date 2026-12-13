@@ -114,6 +114,18 @@ outcomes. `mrs-tools paired-campaign` compares *binaries* under one shared
 environment, so allocation arms of one binary need the manual paired
 screen used here (or a tool extension to vary one flag per arm).
 
+**Tooling follow-up (2026-12-14):** the extension now exists —
+`systems/mrs/invoke.sh` honors `MRS_CERT_RESERVE_WORKER=1`, and
+`mrs-tools paired-campaign` accepts repeatable per-arm `--baseline-env` /
+`--candidate-env` `KEY=VALUE` overlays (same binary in both arms, overlays
+recorded in the manifest's `arm_environment`; see
+[benchmarking.md](../../guides/benchmarking.md)). Verified on a control
+problem through `invoke.sh`: reserve arm reports
+`cert_oversubscribed=false` with a 3+1 worker split, control
+`cert_oversubscribed=true`. The canonical campaign itself remains owed —
+it needs an 8-physical-core host and is a measurement run, not further
+tooling.
+
 ## Strategy re-optimization (cooperative, not solo)
 
 Which 8 strategies per division should be re-optimized only from
