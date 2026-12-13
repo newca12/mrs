@@ -151,10 +151,13 @@ followers, and `shared_pool(250)`. End-to-end default runs:
 HEN010-3 `Unsatisfiable` in 9.652 s and HEN011-3 in 18.847 s, both
 strict `VerifiedGood`; HEN004-1 and HEN001-1 controls still solve
 immediately, and RNG004-1 (a cluster member outside HEN) solves routed
-in 6.0 s. Still open at 60–120 s budgets: HEN010-1, HEN011-1,
-HEN011-4, HEN011-5 (HEN010-5 refutes under solo s15 at ~52 s). No
-paired campaign has validated the rule cluster-wide, so it stays
-marked prior rather than calibrated.
+in 6.0 s. At the full CASC budget (240 s, 8 workers, `--hardware
+casc`, sequential runs on this 4-physical-core host — pessimistic
+versus 8 physical CASC cores), HEN010-1 refutes in 210.574 s and
+HEN011-4 in 227.960 s, both strict `VerifiedGood`; HEN011-1 and
+HEN011-5 still timeout at 240 s (HEN010-5 refutes under solo s15 at
+~52 s). No paired campaign has validated the rule cluster-wide, so it
+stays marked prior rather than calibrated.
 
 ## Fixes
 
@@ -189,6 +192,7 @@ So this failure mode cannot silently recur in repo campaigns:
 - No campaign numbers in existing reports change: CASC edition runs
   extract `Axioms/` beside `Problems/` via `setup.sh` and set `TPTP`
   accordingly, and the one HEN problem in the CASC rosters
-  (HEN010-10) is include-free. The four remaining post-fix timeouts
-  (HEN010-1, HEN011-1, HEN011-4, HEN011-5) need full-budget paired
-  reruns before any coverage claim.
+  (HEN010-10) is include-free. At 240 s on this host HEN010-1 and
+  HEN011-4 also refute (strict `VerifiedGood`); HEN011-1 and HEN011-5
+  remain open and need full-budget paired reruns on a true 8-core host
+  before any coverage claim.

@@ -899,7 +899,7 @@ pub fn rules() -> &'static [Rule] {
             order: &[15, 15, 12, 1, 4, 6, 11, 2],
             pre_passes: &[SharedPool { interval: 250 }],
             calibrated: false,
-            evidence: "prior from the HEN010/HEN011 cluster (Codex tptp-v10.0.0 rating-0 FEQ PureHorn timeouts with unit disequality goals): s15 solo refutes HEN010-2/3/4/6 (0.7-4.2 s local) where s12 timeouts; shared-pool portfolio refutes HEN011-2 (15 s) and HEN011-3 (12 s, strict VerifiedGood) where every solo strategy times out at 60 s. HEN010-1/011-1/011-4/011-5 remain open at 60-120 s; needs paired validation before calibration",
+            evidence: "prior from the HEN010/HEN011 cluster (Codex tptp-v10.0.0 rating-0 FEQ PureHorn timeouts with unit disequality goals): s15 solo refutes HEN010-2/3/4/6 (0.7-4.2 s local) where s12 timeouts; shared-pool portfolio refutes HEN011-2 (15 s) and HEN011-3 (12 s, strict VerifiedGood) where every solo strategy times out at 60 s; at 240 s HEN010-1 (211 s) and HEN011-4 (228 s) also refute on a 4-physical-core host. HEN011-1/011-5 remain open at 240 s; needs paired validation before calibration",
         },
         Rule {
             name: "horn",
