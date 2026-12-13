@@ -161,6 +161,26 @@ overrides are recorded: review the manifest and hardware lines before
 interpreting the result. The reported range is descriptive, not a confidence
 interval or a division-wide noise estimate.
 
+The same driver also compares **configurations of one binary**: pass the same
+binary as `--baseline` and `--candidate` and vary one harness environment
+variable per arm with the repeatable `--baseline-env`/`--candidate-env`
+`KEY=VALUE` options (recorded in the manifest's `arm_environment`). The
+eight-core allocation comparison runs this way — oversubscribed checkers
+versus `--cert-reserve-worker`
+([report](../reports/benchmarks/eight-core-allocation-2026-12-13.md)):
+
+```bash
+target/release/mrs_tools paired-campaign \
+  --baseline /path/to/mrs --candidate /path/to/mrs \
+  --candidate-env MRS_CERT_RESERVE_WORKER=1 \
+  --problems-dir /path/to/casc-30 --edition casc-30 \
+  --divisions fne,feq,ueq --reps 2 --output /path/to/allocation-experiment
+```
+
+`MRS_CERT_RESERVE_WORKER=1` is honored by `systems/mrs/invoke.sh`; confirm the
+arm took effect from `cert_oversubscribed=` in the per-problem detail lines
+before interpreting deltas.
+
 ```bash
 MRS_WORKERS=8 MRS_SHARED_POOL_INTERVAL=500 \
   crates/mrs-bench/certification_campaign.sh \

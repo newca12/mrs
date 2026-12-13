@@ -23,6 +23,15 @@ pub struct PairedCampaignArgs {
     baseline: PathBuf,
     #[arg(long)]
     candidate: PathBuf,
+    /// Extra environment for the baseline arm only, as repeatable
+    /// `KEY=VALUE` entries layered over the shared campaign environment.
+    /// Use with the same binary in both arms to compare configurations
+    /// (for example `MRS_CERT_RESERVE_WORKER=1`) rather than binaries.
+    #[arg(long = "baseline-env")]
+    baseline_env: Vec<String>,
+    /// Extra environment for the candidate arm only; see `--baseline-env`.
+    #[arg(long = "candidate-env")]
+    candidate_env: Vec<String>,
     #[arg(long)]
     problems_dir: PathBuf,
     #[arg(long, value_parser = ["casc-30", "casc-j13"])]
@@ -313,10 +322,34 @@ pub fn paired_delta(
     }))
 }
 
+/// Parse repeatable `--baseline-env`/`--candidate-env` `KEY=VALUE` entries
+/// into one environment overlay per arm. Later entries win on duplicate
+/// keys; an empty key is an error rather than a silently ignored entry.
+pub fn parse_arm_env(entries: &[String], arm: &str) -> ToolResult<BTreeMap<String, String>> {
+    let mut parsed = BTreeMap::new();
+    for entry in entries {
+        let (key, value) = entry
+            .split_once('=')
+            .ok_or_else(|| format!("{arm} environment entry {entry:?} is not KEY=VALUE"))?;
+        if key.is_empty() {
+            return Err(format!("{arm} environment entry {entry:?} has an empty key").into());
+        }
+        parsed.insert(key.to_owned(), value.to_owned());
+    }
+    Ok(parsed)
+}
+
 pub fn paired_campaign(args: PairedCampaignArgs) -> ToolResult<()> {
     if args.reps < 2 || args.strict_time == 0 {
         return Err("require reps >= 2 and strict-time > 0".into());
     }
+    let arm_envs = BTreeMap::from([
+        ("baseline", parse_arm_env(&args.baseline_env, "baseline")?),
+        (
+            "candidate",
+            parse_arm_env(&args.candidate_env, "candidate")?,
+        ),
+    ]);
     let root = repo_root();
     let baseline = verify_executable(&args.baseline, "baseline binary")?;
     let candidate = verify_executable(&args.candidate, "candidate binary")?;
@@ -397,6 +430,8 @@ pub fn paired_campaign(args: PairedCampaignArgs) -> ToolResult<()> {
         "arguments": {
             "baseline": baseline,
             "candidate": candidate,
+            "baseline_env": args.baseline_env,
+            "candidate_env": args.candidate_env,
             "problems_dir": corpus,
             "edition": args.edition,
             "divisions": args.divisions,
@@ -410,6 +445,7 @@ pub fn paired_campaign(args: PairedCampaignArgs) -> ToolResult<()> {
             "proover": proover,
         },
         "binary_sha256": hashes,
+        "arm_environment": arm_envs,
         "pair_orders": orders,
         "auditor_sha256": sha256_file(&auditor)?,
         "proover_sha256": sha256_file(&proover)?,
@@ -436,6 +472,11 @@ pub fn paired_campaign(args: PairedCampaignArgs) -> ToolResult<()> {
             }
             let run = output.join(format!("pair-{}/{arm}", index + 1));
             let mut env = environment.clone();
+            // Per-arm configuration overlays (the variable under test for
+            // same-binary allocation arms) layer over the shared campaign
+            // environment; the arm's binary identity is set last and cannot
+            // be overridden by an overlay entry.
+            env.extend(arm_envs[arm.as_str()].clone());
             env.insert("MRS_BINARY".into(), binary.display().to_string());
             let status = Command::new("bash")
                 .arg(root.join("crates/mrs-bench/casc.sh"))
@@ -1727,6 +1768,24 @@ mod tests {
                 .to_string()
                 .contains("duplicate audit row")
         );
+    }
+
+    #[test]
+    fn arm_env_entries_parse_and_validate() {
+        let parsed = parse_arm_env(
+            &[
+                "MRS_CERT_RESERVE_WORKER=1".to_owned(),
+                "MRS_EQUATION=a=b".to_owned(),
+                "MRS_CERT_RESERVE_WORKER=0".to_owned(),
+            ],
+            "candidate",
+        )
+        .unwrap();
+        assert_eq!(parsed["MRS_CERT_RESERVE_WORKER"], "0");
+        assert_eq!(parsed["MRS_EQUATION"], "a=b");
+        assert!(parse_arm_env(&[], "candidate").unwrap().is_empty());
+        assert!(parse_arm_env(&["NO_EQUALS".to_owned()], "baseline").is_err());
+        assert!(parse_arm_env(&["=value".to_owned()], "baseline").is_err());
     }
 
     #[test]

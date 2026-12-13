@@ -245,7 +245,11 @@ definitive answers. A SAT abstraction is not a first-order model certificate.
   (1.5× vs canonical 1.25× thread ratio) and single-problem, so the default
   stays oversubscribed pending the canonical 8-core randomized paired
   campaign specified in that report — which must precede per-division
-  portfolio re-optimization from cooperative campaigns.
+  portfolio re-optimization from cooperative campaigns. Tooling for that
+  campaign now exists: `invoke.sh` honors `MRS_CERT_RESERVE_WORKER=1` and
+  `mrs-tools paired-campaign` accepts per-arm `--baseline-env`/`--candidate-env`
+  overlays (same binary in both arms, recorded in the manifest), so the
+  canonical campaign is a measurement run, not a tooling project.
 - [ ] Try bounded behavioral probes only where their full overhead is recovered.
 - [ ] Replace the global lemma vector with bounded ancestry-aware exchange only
   if controlled sharing experiments demonstrate value.
