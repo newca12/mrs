@@ -1062,6 +1062,13 @@ pub struct SearchConfig {
     pub symbol_weight_scheme: SymbolWeightScheme,
     /// Resource containment limits (clause ceilings, term bank ceiling, memory watchdog).
     pub resource_limits: ResourceLimits,
+    /// Ceiling on serialized TSTP proof bytes for refutations produced by
+    /// this strategy. `Some(n)` formats the proof through the bounded
+    /// writer, so an over-ceiling proof is omitted (empty text) rather
+    /// than retained as a proof-sized string; `None` (default) keeps the
+    /// unbounded legacy behaviour for library callers. The CLI sets this
+    /// from `--proof-bytes-limit` on every schedule config.
+    pub proof_bytes_limit: Option<usize>,
     /// The CASC wall clock, when simulating it. `casc-sim` searches past this
     /// point so a resource-bound failure surfaces instead of being recorded as a
     /// timeout; the search records where it stood here so the two verdicts can
@@ -1171,6 +1178,7 @@ impl Default for SearchConfig {
             symbol_weight_scheme: SymbolWeightScheme::Uniform,
             resource_limits: ResourceLimits::default(),
             casc_reference_limit: None,
+            proof_bytes_limit: None,
         }
     }
 }

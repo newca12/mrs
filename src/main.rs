@@ -1406,6 +1406,12 @@ fn run() {
         // earlier, stale budget snapshot.
         let search_budget = total_budget.saturating_sub(start.elapsed());
         schedule.rescale_to_budget(search_budget);
+        // Bound proof formatting at the producer: an over-ceiling proof is
+        // omitted as empty text instead of being retained as a
+        // proof-sized string and only dropped at print time.
+        for (config, _) in &mut schedule.strategies {
+            config.proof_bytes_limit = Some(proof_bytes_limit);
+        }
 
         info!(
             "% Stage start: search elapsed_ms={}",
@@ -1903,7 +1909,10 @@ fn print_statistics(
             reason.describe()
         );
     }
-    if proof_bytes > 0 {
+    // A producer-bounded over-limit proof arrives as empty text
+    // (proof_bytes == 0); still emit the fields so the harness can tell
+    // "proof omitted over the limit" from "no proof was produced".
+    if proof_bytes > 0 || matches!(final_result, SearchResult::Refutation(..)) {
         detail_str = format!(
             "{detail_str} proof_nodes={proof_nodes} proof_bytes={proof_bytes} proof_emitted={}",
             !proof_omitted

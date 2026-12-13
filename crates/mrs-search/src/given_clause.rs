@@ -237,6 +237,7 @@ const SHARED_POOL_CAP: usize = 4096;
 fn extract_and_format_proof(
     empty_id: mrs_core::clause::ClauseId,
     state: &crate::state::SearchState,
+    proof_bytes_limit: Option<usize>,
 ) -> String {
     if state.symbols.is_empty() {
         return String::new();
@@ -258,7 +259,7 @@ fn extract_and_format_proof(
     }
     let proof =
         mrs_proof::extract::extract_interned_proof(empty_id, &state.clause_store, &state.term_bank);
-    mrs_proof::tstp::format_tstp(&proof, &state.symbols)
+    mrs_proof::tstp::format_tstp_with_limit(&proof, &state.symbols, proof_bytes_limit)
 }
 
 pub fn search(state: &mut SearchState, config: &SearchConfig) -> SearchResult {
@@ -285,13 +286,16 @@ pub fn search(state: &mut SearchState, config: &SearchConfig) -> SearchResult {
                     .get(&empty_id)
                     .is_some_and(|c| c.avatar.is_empty());
                 if is_pure_fol {
-                    (empty_id, extract_and_format_proof(empty_id, state))
+                    (
+                        empty_id,
+                        extract_and_format_proof(empty_id, state, config.proof_bytes_limit),
+                    )
                 } else {
                     let parents = avatar_certificate_parents(state);
                     if parents.is_empty() {
                         return SearchResult::Refutation(
                             empty_id,
-                            extract_and_format_proof(empty_id, state),
+                            extract_and_format_proof(empty_id, state, config.proof_bytes_limit),
                         );
                     }
                     let final_id = state.id_gen.next();
@@ -325,12 +329,19 @@ pub fn search(state: &mut SearchState, config: &SearchConfig) -> SearchResult {
                     let tstp = if state.symbols.is_empty() {
                         String::new()
                     } else {
-                        mrs_proof::tstp::format_tstp(&final_proof, &state.symbols)
+                        mrs_proof::tstp::format_tstp_with_limit(
+                            &final_proof,
+                            &state.symbols,
+                            config.proof_bytes_limit,
+                        )
                     };
                     (final_id, tstp)
                 }
             } else {
-                (empty_id, extract_and_format_proof(empty_id, state))
+                (
+                    empty_id,
+                    extract_and_format_proof(empty_id, state, config.proof_bytes_limit),
+                )
             };
 
             if std::env::var("TRACE_SEARCH").is_ok() {
@@ -384,7 +395,11 @@ pub fn search(state: &mut SearchState, config: &SearchConfig) -> SearchResult {
             let tstp_proof = if state.symbols.is_empty() {
                 String::new()
             } else {
-                mrs_proof::tstp::format_tstp(&final_proof, &state.symbols)
+                mrs_proof::tstp::format_tstp_with_limit(
+                    &final_proof,
+                    &state.symbols,
+                    config.proof_bytes_limit,
+                )
             };
             SearchResult::Refutation(final_id, tstp_proof)
         }

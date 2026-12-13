@@ -93,8 +93,15 @@ Owners: core/search/proof maintainers. Paths: `mrs-core`, `mrs-search`, `mrs-pro
 - [ ] Add bounded streaming output and measure proof-finalization latency/peak memory.
   `write_tstp` now serializes to a caller-owned sink without a proof-sized line
   vector; `format_tstp_bounded` enforces an exact byte ceiling and returns no
-  partial proof. Elaboration/per-node allocations and CLI cap integration remain
-  open, as do production latency/memory measurements.
+  partial proof. CLI cap integration landed for the given-clause prover:
+  `SearchConfig.proof_bytes_limit` (set from `--proof-bytes-limit` on every
+  schedule config in `main`) bounds formatting in the given-clause finish
+  paths and the strategy shared finish, so an over-ceiling proof is omitted
+  as empty text instead of retained proof-sized and dropped at print time
+  (telemetry still reports `proof_emitted=false`). Elaboration/per-node
+  allocations, the certified/pre-pass producers (certified, EPR, InstGen,
+  condensed detachment, combinator, FVO, CWA), and production
+  latency/memory measurements remain open.
 - [x] Make incomplete-search reasons explicit without discarding valid refutations.
   `SearchStats::incompleteness_reason` records the explicit completeness audit
   failure or pruning condition (LRS, weight, selection, guidance) on GaveUp

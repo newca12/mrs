@@ -129,7 +129,7 @@ use std::time::{Duration, Instant};
 use mrs_core::SymbolTable;
 use mrs_core::clause::{Clause, ClauseIdGen};
 use mrs_core::display::DisplayWithSymbols;
-use mrs_proof::tstp::format_tstp;
+use mrs_proof::tstp::format_tstp_with_limit;
 
 use crate::combinator_reduction::try_refutation as try_combinator_reduction_refutation;
 use crate::condensed_detachment::{
@@ -2131,7 +2131,11 @@ pub fn run_schedule_with_candidate_receiver(
                                 let proof = mrs_proof::extract::extract_interned_proof(
                                     id, &state.clause_store, &state.term_bank,
                                 );
-                                format_tstp(&proof, state.symbols.as_ref())
+                                format_tstp_with_limit(
+                                    &proof,
+                                    state.symbols.as_ref(),
+                                    sc.proof_bytes_limit,
+                                )
                             } else {
                                 tstp_proof
                             };
