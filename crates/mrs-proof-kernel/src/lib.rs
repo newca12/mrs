@@ -707,6 +707,34 @@ fn verify_strict_with_source_internal(
             .iter()
             .map(|parent| *dag.by_name.get(parent.name).expect("validated parent"))
             .collect::<Vec<_>>();
+        // Exact AC witness, when the producer recorded one: translated from
+        // producer variable names into this kernel's standardized-apart
+        // frame (first parent as-is, second shifted exactly as the search
+        // replay shifts it). Translation failure simply means "no witness":
+        // the search replay below is unchanged.
+        let ac_witness = if matches!(rule, "superposition" | "ac_superposition" | "ac_resolution")
+            && parent_indices.len() >= 2
+        {
+            node.formula
+                .annotations()
+                .and_then(|annotations| annotations.ac_witness())
+                .and_then(|info| {
+                    let first_var_names = proof_var_names.get(&parent_indices[0])?;
+                    let second_var_names = proof_var_names.get(&parent_indices[1])?;
+                    let second_shift = clause_from_formula(&parents[0], limits)
+                        .map_or(0, |clause| max_var_clause(&clause).saturating_add(1));
+                    translate_ac_witness(
+                        &info,
+                        first_var_names,
+                        second_var_names,
+                        second_shift,
+                        &mut symbols,
+                        limits,
+                    )
+                })
+        } else {
+            None
+        };
         let outcome = match rule {
             "negated_conjecture" | "assume_negation" => {
                 verify_negated_conjecture(node, &parents, parent_role, conclusion, limits)
@@ -802,6 +830,7 @@ fn verify_strict_with_source_internal(
                 limits,
                 &background_commutative,
                 &background_associative,
+                ac_witness.as_ref(),
             ),
             "subsumption_resolution" => verify_subsumption_resolution(&parents, conclusion, limits),
             "factoring" | "factor" => verify_factoring(&parents, conclusion, limits),
@@ -854,19 +883,21 @@ fn verify_strict_with_source_internal(
                 }
             }
             "goal_transformation" => verify_goal_transformation(&parents, conclusion, limits),
-            "superposition" => verify_superposition(
+            "superposition" => verify_superposition_with_witness(
                 &parents,
                 conclusion,
                 limits,
                 &background_commutative,
                 &background_associative,
+                ac_witness.as_ref(),
             ),
-            "ac_superposition" => verify_ac_superposition(
+            "ac_superposition" => verify_ac_superposition_with_witness(
                 &parents,
                 conclusion,
                 limits,
                 &background_commutative,
                 &background_associative,
+                ac_witness.as_ref(),
             ),
             "paramodulation" | "paramodulate" | "paramod" => verify_paramodulation(
                 &parents,

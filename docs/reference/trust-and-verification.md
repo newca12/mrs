@@ -243,7 +243,17 @@ The first strict kernel implementation certifies only:
   candidate substitution must genuinely unify the selected terms, is applied
   to both parents, and must reconstruct the exact resolvent. Target-variable
   binding alone is not grounds for rejection. AC matching remains bounded and
-  unsupported or exhausted cases fail closed.
+  unsupported or exhausted cases fail closed. When the producer records an
+  exact match (`ac_witness(...)`: kind, consumed flattened operands, and the
+  substitution σ, for `superposition`/`ac_superposition`/`ac_resolution`
+  steps), the kernel first recomputes that one match deterministically —
+  validating σ against the selected terms modulo the cited AC axioms and
+  requiring the recomputed resolvent to reproduce the conclusion — and only
+  falls back to the budgeted search when the record does not validate. The
+  record is evidence, never trust: a forged or stale witness can only lose
+  the fast path, not manufacture a certification. Suppressed by
+  `MRS_AC_WITNESS=0` (the ablation off-arm); proofs predating the annotation
+  replay through the search path unchanged.
 
 As of the ordinary-superposition recovery, syntactic replay admits whole-parent
 instances; the theory-specific AC and associative fallback paths retain their

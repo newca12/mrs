@@ -109,8 +109,23 @@ pub(super) fn remap_shared_clause_symbols(clause: &mut LegacyClause, mapping: &[
             ProofWitness::Resolution { unifier, .. }
             | ProofWitness::Factoring { unifier, .. }
             | ProofWitness::EqualityResolution { unifier, .. }
-            | ProofWitness::EqualityFactoring { unifier, .. }
-            | ProofWitness::Superposition { unifier, .. } => substitution(unifier),
+            | ProofWitness::EqualityFactoring { unifier, .. } => substitution(unifier),
+            ProofWitness::Superposition {
+                unifier, ac_match, ..
+            } => {
+                substitution(unifier);
+                if let Some(ac_match) = ac_match {
+                    let bindings = ac_match
+                        .substitution
+                        .iter()
+                        .map(|(&var, term)| (var, term.clone()))
+                        .collect::<Vec<_>>();
+                    for (var, mut term) in bindings {
+                        valid &= remap_term(&mut term, mapping);
+                        ac_match.substitution.bind(var, term);
+                    }
+                }
+            }
             ProofWitness::Demodulation { steps, .. } => {
                 for step in steps {
                     substitution(&mut step.substitution);

@@ -80,6 +80,13 @@ pub enum ProofWitness {
         term_path: Vec<usize>,
         orientation_left: bool,
         unifier: Option<Substitution>,
+        /// Exact AC/associative match, present only when the inference was
+        /// produced by a theory-aware matcher (whole-subterm AC unification,
+        /// AC subset matching, or ordered associative segment matching).
+        /// Syntactic superposition leaves this `None`: the kernel re-derives
+        /// those steps deterministically, whereas AC replay otherwise has to
+        /// search a budgeted permutation/segment space.
+        ac_match: Option<AcMatchWitness>,
     },
     /// Multi-step demodulation (deterministic unit rewriting).
     Demodulation {
@@ -266,6 +273,44 @@ impl ProofWitness {
             Self::SharedLemma { original_node, .. } => vec![*original_node],
         }
     }
+}
+
+/// Shape of a theory-aware (AC/associative) superposition match.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AcMatchKind {
+    /// `σ(from) ≡ subterm` modulo the cited AC axioms (whole subterm).
+    Whole,
+    /// `σ(from) ≡ f(consumed operands)` for a non-empty sub-multiset of the
+    /// target subterm's flattened AC operands; requires commutativity.
+    Subset,
+    /// `σ(from) ≡ f(consumed operands)` where the consumed operands form a
+    /// contiguous segment; justified by associativity alone.
+    AssocSegment,
+}
+
+/// Exact operand matching and substitution used by one AC/associative
+/// superposition step.
+///
+/// This is evidence, not trust: a verifier recomputes the resolvent from the
+/// cited parents, `substitution`, and `consumed`, and accepts only when the
+/// recomputation reproduces the recorded conclusion. Recording the match
+/// lets replay be deterministic instead of re-running the producer's
+/// budgeted permutation/segment search, which is what turned valid FEQ/UEQ
+/// steps into `Unknown` once the search budget ran out.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AcMatchWitness {
+    pub kind: AcMatchKind,
+    /// Full path to the rewritten subterm: an argument index for a predicate
+    /// atom, `0`/`1` for the left/right side of an equality atom, followed by
+    /// the subterm path inside that argument.
+    pub term_path: Vec<usize>,
+    /// Indices into the flattened target-subterm operand list that the match
+    /// consumed, in ascending order. Empty for [`AcMatchKind::Whole`].
+    pub consumed: Vec<usize>,
+    /// The substitution σ the producer's matcher found, in the
+    /// standardized-apart frame (equation variables as in the equation
+    /// parent, target variables shifted by the producer's renaming offset).
+    pub substitution: Substitution,
 }
 
 /// Witness for a single demodulation rewrite step.

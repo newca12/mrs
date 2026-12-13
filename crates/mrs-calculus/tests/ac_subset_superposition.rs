@@ -842,3 +842,67 @@ fn a_tiny_budget_on_a_wide_target_is_refused() {
         "a stingy budget must refuse rather than return a partial match"
     );
 }
+
+/// The exact-match record: a subset superposition derived through the
+/// interned path carries an `AcMatchWitness` naming the kind, the flattened
+/// operands consumed, and σ — the record a verifier replays instead of
+/// re-running the pairing search. Syntactic superposition carries none.
+#[test]
+fn subset_superposition_records_exact_ac_witness() {
+    use mrs_core::witness::{AcMatchKind, ProofWitness};
+
+    let mut fx = Fixture::new(&["f", "p", "a", "b", "c", "d"]);
+    let a = fx.constant("a");
+    let b = fx.constant("b");
+    let c = fx.constant("c");
+    let x0 = fx.var(0);
+    let eq_side = fx.app("f", vec![a, x0]);
+    let eq = unit_eq(eq_side, fx.constant("d"), "axiom");
+    let inner = fx.app("f", vec![a, b]);
+    let outer = fx.app("f", vec![inner, c]);
+    let target = negated_pred(fx.r("p"), vec![outer]);
+    let ac = AcSets::new(&fx, &[("f", true)]);
+
+    let mut id_gen = ClauseIdGen::new();
+    let derived: Vec<IdClause> = superpose_selected_id_until(
+        &eq,
+        &target,
+        &mut fx.bank,
+        &TermOrdering::KBO,
+        &mut id_gen,
+        None,
+        &ac.comm,
+        &ac.assoc,
+        None,
+    )
+    .into_iter()
+    .filter(|clause| fx.render_clause(clause).contains("p(f(c(), d()))"))
+    .collect();
+    assert_eq!(derived.len(), 1, "expected the subset resolvent");
+    let Some(ProofWitness::Superposition {
+        lhs_lit_idx,
+        rhs_lit_idx,
+        orientation_left,
+        ac_match: Some(ac_match),
+        ..
+    }) = &derived[0].witness
+    else {
+        panic!(
+            "subset step must carry an exact AC witness: {:?}",
+            derived[0].witness
+        );
+    };
+    assert_eq!(*lhs_lit_idx, 0);
+    assert_eq!(*rhs_lit_idx, 0);
+    assert!(*orientation_left);
+    assert_eq!(ac_match.kind, AcMatchKind::Subset);
+    assert_eq!(ac_match.term_path, vec![0]);
+    assert_eq!(ac_match.consumed, vec![0, 1]);
+    // σ = {X0 ↦ b}, materialized in legacy terms for proof export. The
+    // symbol id for `b` in the fixture's table identifies the binding.
+    let b_id = fx.r("b");
+    assert_eq!(
+        ac_match.substitution.lookup(0),
+        Some(&mrs_core::term::Term::App(b_id, Vec::new()))
+    );
+}

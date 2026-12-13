@@ -121,6 +121,68 @@ pub struct DemodStepRef {
     pub term_path: Vec<usize>,
 }
 
+/// One recorded exact AC/associative match of a `superposition` /
+/// `ac_superposition` / `ac_resolution` step, parsed from an
+/// `ac_witness(...)` inference-info entry:
+///
+/// - superposition: `ac_witness(whole|subset|assoc_segment, <eq_lit>,
+///   <orientation 1=left-to-right>, <target_lit>, [<term_path>],
+///   [<consumed>], [bind(Var, Term), ...])`
+/// - resolution: `ac_witness(resolution, <left_lit>, <right_lit>,
+///   [bind(Var, Term), ...])` (the remaining fields are unused)
+///
+/// `term_path` selects the rewritten subterm (argument index or equality
+/// side, then the sub-path inside it); `consumed` lists the flattened
+/// target-subterm operand indices the match consumed. The bindings record
+/// the producer's substitution σ. This is evidence for deterministic
+/// replay, never a substitute for validation: a verifier recomputes the
+/// resolvent and accepts only when it reproduces the recorded conclusion.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AcWitnessInfo<'a> {
+    pub kind: &'a str,
+    pub eq_lit: usize,
+    pub orientation_left: bool,
+    pub target_lit: usize,
+    pub term_path: Vec<usize>,
+    pub consumed: Vec<usize>,
+    pub bindings: Vec<(&'a str, AcWitnessTerm<'a>)>,
+}
+
+/// A term recorded in an `ac_witness(...)` binding, converted from the
+/// annotation's general-term tree into application form. Other general-term
+/// shapes (infix, lists, colon pairs) have no term reading and make the
+/// whole witness malformed.
+#[derive(Debug, Clone, PartialEq)]
+pub enum AcWitnessTerm<'a> {
+    Var(&'a str),
+    Const(&'a str),
+    App(&'a str, Vec<AcWitnessTerm<'a>>),
+}
+
+fn ac_witness_term<'a>(term: &GeneralTerm<'a>, depth: usize) -> Option<AcWitnessTerm<'a>> {
+    if depth > 512 {
+        return None;
+    }
+    match term {
+        GeneralTerm::Variable(name) => Some(AcWitnessTerm::Var(name)),
+        GeneralTerm::Word(AtomicWord::Lower(name))
+        | GeneralTerm::Word(AtomicWord::SingleQuoted(name)) => Some(AcWitnessTerm::Const(name)),
+        GeneralTerm::Number(number) => Some(AcWitnessTerm::Const(number.as_str())),
+        GeneralTerm::Function(name, args) => {
+            let name = match name {
+                AtomicWord::Lower(name) | AtomicWord::SingleQuoted(name) => *name,
+                _ => return None,
+            };
+            let mut converted = Vec::with_capacity(args.len());
+            for arg in args {
+                converted.push(ac_witness_term(arg, depth + 1)?);
+            }
+            Some(AcWitnessTerm::App(name, converted))
+        }
+        _ => None,
+    }
+}
+
 impl<'a> Annotations<'a> {
     /// Extract the inference rule name from `inference(rule, …, …)` source.
     pub fn inference_rule(&self) -> Option<&'a str> {
@@ -473,6 +535,74 @@ impl<'a> Annotations<'a> {
                 })
             })
             .collect()
+    }
+
+    /// Parse `ac_witness(...)` (see [`AcWitnessInfo`]).
+    ///
+    /// Returns `None` when the annotation is absent or malformed. Absence is
+    /// not a failure: a verifier without an exact witness falls back to
+    /// searching for a match itself.
+    pub fn ac_witness(&self) -> Option<AcWitnessInfo<'a>> {
+        let args = self.info_function("ac_witness")?;
+        let kind = word_value(args.first()?)?;
+        let parse_bindings = |term: &GeneralTerm<'a>| -> Option<Vec<(&'a str, AcWitnessTerm<'a>)>> {
+            let GeneralTerm::List(items) = term else {
+                return None;
+            };
+            items
+                .iter()
+                .map(|item| {
+                    let GeneralTerm::Function(name, bind_args) = item else {
+                        return None;
+                    };
+                    if !word_is(name, "bind") || bind_args.len() != 2 {
+                        return None;
+                    }
+                    let var = match bind_args.first()? {
+                        GeneralTerm::Variable(name) => *name,
+                        GeneralTerm::Word(AtomicWord::Lower(name))
+                        | GeneralTerm::Word(AtomicWord::SingleQuoted(name)) => *name,
+                        _ => return None,
+                    };
+                    Some((var, ac_witness_term(bind_args.get(1)?, 0)?))
+                })
+                .collect()
+        };
+        match kind {
+            "whole" | "subset" | "assoc_segment" => {
+                if args.len() != 7 {
+                    return None;
+                }
+                Some(AcWitnessInfo {
+                    kind,
+                    eq_lit: number_value(args.get(1)?)?,
+                    orientation_left: match number_value(args.get(2)?)? {
+                        0 => false,
+                        1 => true,
+                        _ => return None,
+                    },
+                    target_lit: number_value(args.get(3)?)?,
+                    term_path: number_list(args.get(4)?)?,
+                    consumed: number_list(args.get(5)?)?,
+                    bindings: parse_bindings(args.get(6)?)?,
+                })
+            }
+            "resolution" => {
+                if args.len() != 4 {
+                    return None;
+                }
+                Some(AcWitnessInfo {
+                    kind,
+                    eq_lit: number_value(args.get(1)?)?,
+                    orientation_left: true,
+                    target_lit: number_value(args.get(2)?)?,
+                    term_path: Vec::new(),
+                    consumed: Vec::new(),
+                    bindings: parse_bindings(args.get(3)?)?,
+                })
+            }
+            _ => None,
+        }
     }
 
     /// Extract `skolemize(Var, sk(args…))` if present.
@@ -830,6 +960,43 @@ mod tests {
         assert_eq!(split.components.len(), 2);
         assert_eq!(split.components[1].branch_index, 1);
         assert_eq!(split.components[1].literal_indices, vec![1]);
+    }
+
+    #[test]
+    fn ac_witness_metadata_is_parsed() {
+        let ann = parse_single(
+            "fof(c21, plain, prod(b, c) != prod(c, b), \
+             inference(ac_superposition, [status(thm), \
+               ac_witness(subset, 0, 1, 0, [1, 0], [0, 1], [bind(X0, b), bind(X2, prod(c, X1))])], [c18, c20, c3, c7])).",
+        );
+        let witness = ann.ac_witness().expect("ac witness metadata");
+        assert_eq!(witness.kind, "subset");
+        assert_eq!(witness.eq_lit, 0);
+        assert!(witness.orientation_left);
+        assert_eq!(witness.target_lit, 0);
+        assert_eq!(witness.term_path, vec![1, 0]);
+        assert_eq!(witness.consumed, vec![0, 1]);
+        assert_eq!(witness.bindings.len(), 2);
+        assert_eq!(witness.bindings[0].0, "X0");
+        assert_eq!(witness.bindings[1].0, "X2");
+
+        let ann = parse_single(
+            "fof(c9, plain, $false, \
+             inference(ac_resolution, [status(thm), ac_witness(resolution, 0, 0, [bind(X1, a)])], [c1, c2, c3])).",
+        );
+        let witness = ann.ac_witness().expect("ac resolution witness metadata");
+        assert_eq!(witness.kind, "resolution");
+        assert_eq!(witness.eq_lit, 0);
+        assert_eq!(witness.target_lit, 0);
+        assert_eq!(witness.bindings.len(), 1);
+
+        // A malformed kind or shape yields no witness (verifiers fall back
+        // to search), never a partially trusted one.
+        let ann = parse_single(
+            "fof(c9, plain, $false, \
+             inference(ac_resolution, [status(thm), ac_witness(bogus, 0)], [c1, c2, c3])).",
+        );
+        assert!(ann.ac_witness().is_none());
     }
 
     #[test]

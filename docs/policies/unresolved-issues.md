@@ -100,6 +100,27 @@ run; it is not a new solve campaign or a canonical CASC score, and it does not
 establish coverage of every AC shape. See the [J12 UEQ campaign
 report](../reports/benchmarks/cert-j12-ueq-2026-11-17.md).
 
+Exact AC witnesses (2026-12-13): the producer now records the match it
+actually used for theory-aware superposition/resolution steps —
+`ProofWitness::Superposition.ac_match` (kind `Whole`/`Subset`/`AssocSegment`,
+full term path, consumed flattened operand indices, σ materialized) and the
+AC-resolution σ in `ProofWitness::Resolution.unifier` — emitted as the TSTP
+info entry `ac_witness(...)`, mirroring `demodulation_steps(...)`. The kernel
+translates the recorded variable names into its standardized-apart frame and
+recomputes that one match (rigidity, σ-equality modulo the cited AC axioms,
+shape constraints, resolvent reconstruction); a record that does not validate
+falls back to the budgeted search, so acceptance semantics are unchanged and
+archived proofs replay exactly as before. Kernel regressions
+(`ac_witness_*_certifies_with_exhausted_search_budget`) certify subset,
+whole-permutation, associative-segment and AC-resolution steps at a zero
+AC-unifier budget where the search path is `Inconclusive`, and reject forged
+records (wrong consumed set, non-contiguous segment) whose recomputation
+misses the conclusion. `MRS_AC_WITNESS=0` suppresses emission for the
+witness on/off ablation. Remaining: the Verus checker does not consume
+`ac_witness` yet, and no fresh FEQ/UEQ campaign has measured the certified
+delta — until one runs, this is a replay-completeness fix with unit evidence,
+not a coverage claim.
+
 The November 3 full CASC-J13 campaign emitted 143 UEQ refutations, all 143
 `VerifiedGood`, and 253 strictly verified refutations across FEQ/FNE/UEQ. It
 retained all 141 UEQ proofs from the October 30 campaign and added

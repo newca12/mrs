@@ -184,8 +184,17 @@ certified coverage plus proof audits; throughput alone cannot promote a default.
 
 ## P4 — Algorithmic power (months 4–8)
 
-- [ ] FEQ/UEQ: exact AC/associative witnesses, ordering/rewrite ablations and
-  proof-aware algebraic search. Re-audit affected archived rule shapes.
+- [x] FEQ/UEQ: exact AC/associative witnesses (2026-12-13). Theory-aware
+  superposition records kind/consumed operands/σ in
+  `ProofWitness::Superposition.ac_match` and AC resolution records σ;
+  `mrs-proof` emits `ac_witness(...)` (suppressed by `MRS_AC_WITNESS=0` for
+  ablation) and the strict kernel recomputes that one match before falling
+  back to its budgeted search. Forged-record and zero-budget regressions
+  pin both directions.
+- [ ] FEQ/UEQ: ordering/rewrite ablations and proof-aware algebraic search.
+  Re-audit affected archived rule shapes and run a fresh witness on/off
+  FEQ+UEQ campaign (certified delta, zero new `VerifiedBad`) before claiming
+  a coverage gain; the Verus checker does not consume `ac_witness` yet.
 - [ ] FNE: develop existing condensed-detachment search from current failure
   clusters; evaluate multi-queue complementarity against the shipped schedule.
 - [ ] EPS/EPU: counterexample-guided instances, equality-aware grounding,
