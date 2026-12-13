@@ -484,6 +484,8 @@ pub struct Analysis {
     pub n_goal_literals: usize,
     /// Maximum term depth inside a goal clause.
     pub goal_max_depth: usize,
+    /// A goal clause is a single negative equality literal (`s != t`).
+    pub goal_negative_equality: bool,
     /// Fraction of conjecture symbols that also occur in non-goal clauses.
     pub goal_symbol_overlap: f64,
     /// Conjecture symbols occurring in no non-goal clause.
@@ -626,6 +628,7 @@ pub fn analyze(
         (0usize, 0usize, 0usize, 0usize);
     let (mut n_rewrite_rules, mut n_tautologies) = (0usize, 0usize);
     let (mut n_goal_clauses, mut n_goal_literals, mut goal_max_depth) = (0usize, 0usize, 0usize);
+    let mut goal_negative_equality = false;
     let mut all_unit_eq = true;
     let mut all_eq_only = true;
     let mut any_eq = false;
@@ -783,6 +786,9 @@ pub fn analyze(
         }
         if is_goal {
             goal_max_depth = goal_max_depth.max(clause_max_depth);
+            goal_negative_equality |= width == 1
+                && !clause.literals[0].positive
+                && matches!(clause.literals[0].atom, Atom::Eq(_, _));
         }
         sum_vars += clause_vars.len();
         max_vars = max_vars.max(clause_vars.len());
@@ -901,6 +907,7 @@ pub fn analyze(
     out.n_goal_clauses = n_goal_clauses;
     out.n_goal_literals = n_goal_literals;
     out.goal_max_depth = goal_max_depth;
+    out.goal_negative_equality = goal_negative_equality;
     if goal_symbols.is_empty() {
         out.goal_symbol_overlap = 1.0;
     } else {
@@ -1615,6 +1622,7 @@ impl Analysis {
             "n_goal_clauses" => self.n_goal_clauses.to_string(),
             "n_goal_literals" => self.n_goal_literals.to_string(),
             "goal_max_depth" => self.goal_max_depth.to_string(),
+            "goal_negative_equality" => self.goal_negative_equality.to_string(),
             "goal_symbol_overlap" => num(self.goal_symbol_overlap),
             "n_conjecture_only_symbols" => self.n_conjecture_only_symbols.to_string(),
             "goal_reachable_ratio" => num(self.goal_reachable_ratio),
@@ -1715,6 +1723,7 @@ impl Analysis {
         "n_goal_clauses",
         "n_goal_literals",
         "goal_max_depth",
+        "goal_negative_equality",
         "goal_symbol_overlap",
         "n_conjecture_only_symbols",
         "goal_reachable_ratio",
@@ -1818,6 +1827,36 @@ mod tests {
         let analysis = analyze("TEST", &MetaInput::default(), &[c], &symbols);
         assert_eq!(analysis.logic_class, LogicClass::UnitEquality);
         assert_eq!(analysis.shape_class, ShapeClass::Horn);
+    }
+
+    #[test]
+    fn negative_equality_goal_is_detected() {
+        let mut symbols = table();
+        let a = symbols.intern("a");
+        let b = symbols.intern("b");
+        let clauses = vec![
+            clause(
+                1,
+                vec![Literal::pos(Atom::eq(Term::constant(a), Term::constant(b)))],
+                100,
+            ),
+            clause(
+                2,
+                vec![Literal::neg(Atom::eq(Term::constant(a), Term::constant(b)))],
+                0,
+            ),
+        ];
+        let analysis = analyze("TEST", &MetaInput::default(), &clauses, &symbols);
+        assert!(analysis.goal_negative_equality);
+
+        // A positive equality goal does not count.
+        let clauses = vec![clause(
+            1,
+            vec![Literal::pos(Atom::eq(Term::constant(a), Term::constant(b)))],
+            0,
+        )];
+        let analysis = analyze("TEST", &MetaInput::default(), &clauses, &symbols);
+        assert!(!analysis.goal_negative_equality);
     }
 
     #[test]

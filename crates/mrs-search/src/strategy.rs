@@ -880,6 +880,11 @@ pub fn run_schedule_with_candidate_receiver(
         {
             actual_config.shared_pool_poll_interval = interval;
         }
+        if let Ok(value) = std::env::var("MRS_MAX_TERM_WEIGHT")
+            && let Ok(cap) = value.parse::<u32>()
+        {
+            actual_config.max_term_weight = Some(cap);
+        }
         if apply_max_neg
             && matches!(
                 actual_config.literal_selection,
