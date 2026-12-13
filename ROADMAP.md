@@ -129,8 +129,11 @@ Owners: runtime/search maintainers. Paths: `src/pipeline.rs`, `src/coordinator.r
   solve as well as the deadline, so sibling completion need not wait for expiry.
   Lowering is deadline-checked per formula (`lower_problem_until` /
   `lower_into_until`, used by preparation and include resolution; expiry
-  returns no partial problem). Remaining: single-formula lowering and
-  clausification internals, and inner search-setup traversals.
+  returns no partial problem). Clausification is deadline-checked between
+  pipeline stages and per definition/clause (`clausify_with_provenance_until`,
+  used by the shared pipeline). Remaining: single-stage internals
+  (equivalence renaming, NNF, skolemization, distributive CNF, single-formula
+  lowering) and inner search-setup traversals.
 - [x] Isolate strict candidate verification in a private same-binary subprocess;
   parent enforces the original deadline, kills/reaps stalled checkers, bounds
   response bytes and refuses crash/malformed/late responses. Request-file I/O,

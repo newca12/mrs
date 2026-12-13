@@ -243,14 +243,16 @@ pub fn clausify_until(
             name: formula.name.clone(),
             role: formula.role.clone(),
         };
-        let (steps, clauses) = mrs_cnf::clausify_with_provenance(
+        let (steps, clauses) = mrs_cnf::clausify_with_provenance_until(
             &formula.formula,
             &mut lowered.symbols,
             &mut id_gen,
             &formula.name,
             leaf_source,
             None,
-        );
+            deadline,
+        )
+        .map_err(|_| PreparationTimeout)?;
         provenance.extend(steps);
         all_clauses.extend(clauses.into_iter().map(|c| c.with_distance(100)));
     }
@@ -267,7 +269,7 @@ pub fn clausify_until(
             },
         ));
         let negated = Formula::neg(formula.formula.clone());
-        let (steps, clauses) = mrs_cnf::clausify_with_provenance(
+        let (steps, clauses) = mrs_cnf::clausify_with_provenance_until(
             &negated,
             &mut lowered.symbols,
             &mut id_gen,
@@ -277,7 +279,9 @@ pub fn clausify_until(
                 parents: vec![conjecture_leaf].into(),
             },
             None,
-        );
+            deadline,
+        )
+        .map_err(|_| PreparationTimeout)?;
         provenance.extend(steps);
         all_clauses.extend(clauses.into_iter().map(|c| c.with_distance(0)));
     }

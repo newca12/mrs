@@ -46,8 +46,24 @@ pub mod skolem;
 
 pub use goal_transform::{GoalTransformMode, GoalTransformResult, transform_goal_clauses};
 
+use std::time::Instant;
+
 use mrs_core::clause::{Clause, ClauseId, ClauseIdGen, ClauseSource};
 use mrs_core::{Formula, SymbolTable};
+
+/// Cooperative clausification expiry: the deadline was reached between
+/// pipeline stages (or between definitions/clauses within a stage).
+/// Callers must not use the partial clause set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ClausifyTimeout;
+
+fn check_clausify_deadline(deadline: Option<Instant>) -> Result<(), ClausifyTimeout> {
+    if deadline.is_some_and(|limit| Instant::now() >= limit) {
+        Err(ClausifyTimeout)
+    } else {
+        Ok(())
+    }
+}
 
 /// Clausifies a formula through the full pipeline.
 ///
@@ -110,6 +126,34 @@ pub fn clausify_with_provenance(
     leaf_source: ClauseSource,
     leaf_id_override: Option<ClauseId>,
 ) -> (Vec<Clause>, Vec<Clause>) {
+    clausify_with_provenance_until(
+        formula,
+        symbols,
+        id_gen,
+        name,
+        leaf_source,
+        leaf_id_override,
+        None,
+    )
+    .expect("unbounded clausification cannot exhaust a deadline")
+}
+
+/// Like [`clausify_with_provenance`], but refuses to return a partial
+/// clause set once `deadline` passes. Checks run between pipeline stages
+/// and per definition/clause in the definitional loops; a single stage's
+/// internal recursion (renaming, NNF, skolemization, distributive CNF)
+/// remains unbounded.
+#[allow(clippy::too_many_arguments)]
+pub fn clausify_with_provenance_until(
+    formula: &Formula,
+    symbols: &mut SymbolTable,
+    id_gen: &mut ClauseIdGen,
+    name: &str,
+    leaf_source: ClauseSource,
+    leaf_id_override: Option<ClauseId>,
+    deadline: Option<Instant>,
+) -> Result<(Vec<Clause>, Vec<Clause>), ClausifyTimeout> {
+    check_clausify_deadline(deadline)?;
     let leaf_id = leaf_id_override.unwrap_or_else(|| id_gen.next());
     let leaf_step = Clause::new_formula_step(leaf_id, formula.clone(), leaf_source);
 
@@ -192,6 +236,7 @@ pub fn clausify_with_provenance(
     };
 
     // Step 1: Convert to NNF
+    check_clausify_deadline(deadline)?;
     let nnf_formula = nnf::to_nnf(&preprocessed_formula);
     let nnf_id = id_gen.next();
     let nnf_step = Clause::new_formula_step(
@@ -209,6 +254,7 @@ pub fn clausify_with_provenance(
     let mini_formula = nnf_formula.clone();
 
     // Step 3: Skolemize (eliminate existential quantifiers)
+    check_clausify_deadline(deadline)?;
     let skolem_formula = skolem::skolemize(&mini_formula, symbols, name);
     let skolem_id = id_gen.next();
     let skolem_step = Clause::new_formula_step(
@@ -227,6 +273,7 @@ pub fn clausify_with_provenance(
     // Step 5: Convert to CNF
     // Use definitional CNF if the formula has And-under-Or (blowup risk),
     // otherwise use simple distributive CNF (no extra definition symbols).
+    check_clausify_deadline(deadline)?;
     let (cnf_formula, mut definitions) = if has_and_under_or(&stripped) {
         definitional::to_cnf_definitional_with_defs(&stripped, symbols, name)
     } else {
@@ -267,6 +314,7 @@ pub fn clausify_with_provenance(
     // formula-level introductions above document why the fresh predicates
     // may be used.
     for (i, def) in bicond_defs.iter().enumerate() {
+        check_clausify_deadline(deadline)?;
         let def_sym = match &def.head {
             mrs_core::Atom::Pred(sym, _) => *sym,
             mrs_core::Atom::Eq(..) => unreachable!(),
@@ -350,6 +398,7 @@ pub fn clausify_with_provenance(
     // Pass 2 for Tseitin definitions: build each definition's biconditional
     // and record dependencies.
     for (def_atom, conjuncts) in &definitions {
+        check_clausify_deadline(deadline)?;
         let def_sym = match def_atom {
             mrs_core::Atom::Pred(sym, _) => *sym,
             mrs_core::Atom::Eq(..) => {
@@ -421,6 +470,7 @@ pub fn clausify_with_provenance(
     // reference the immediately-visible definition.
     if !def_id_by_symbol.is_empty() {
         for clause in &mut clauses {
+            check_clausify_deadline(deadline)?;
             let mut extra_parents: Vec<ClauseId> = Vec::new();
             let mut seen_syms: std::collections::HashSet<mrs_core::SymbolId> =
                 std::collections::HashSet::new();
@@ -462,13 +512,14 @@ pub fn clausify_with_provenance(
 
     // Step 7: Simplify (only the real clauses; provenance steps are exact
     // transformation records and are not simplified).
+    check_clausify_deadline(deadline)?;
     let clauses = simplify::simplify_clauses(clauses);
 
     provenance.push(nnf_step);
     provenance.push(skolem_step);
     provenance.extend(def_provenance);
 
-    (provenance, clauses)
+    Ok((provenance, clauses))
 }
 
 /// Collects every predicate symbol (from `Atom::Pred`) appearing anywhere in
@@ -536,6 +587,42 @@ fn contains_and(formula: &Formula) -> bool {
 mod provenance_tests {
     use super::*;
     use mrs_core::{Atom, Term};
+
+    #[test]
+    fn expired_clausification_deadline_returns_no_partial_clauses() {
+        let mut syms = SymbolTable::new();
+        let p = syms.intern("p");
+        let formula = Formula::atom(Atom::pred(p, vec![]));
+        let mut id_gen = ClauseIdGen::new();
+        let leaf_source = ClauseSource::Input {
+            name: "ax".to_string(),
+            role: "axiom".to_string(),
+        };
+        assert!(matches!(
+            clausify_with_provenance_until(
+                &formula,
+                &mut syms,
+                &mut id_gen,
+                "ax",
+                leaf_source.clone(),
+                None,
+                Some(Instant::now()),
+            ),
+            Err(ClausifyTimeout)
+        ));
+        let (provenance, clauses) = clausify_with_provenance_until(
+            &formula,
+            &mut syms,
+            &mut id_gen,
+            "ax",
+            leaf_source,
+            None,
+            None,
+        )
+        .expect("unbounded clausification");
+        assert!(!provenance.is_empty());
+        assert_eq!(clauses.len(), 1);
+    }
 
     #[test]
     fn provenance_chain_has_three_steps_with_correct_rules_and_parents() {
