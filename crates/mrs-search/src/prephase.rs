@@ -176,12 +176,14 @@ pub fn apply_pre_passes(schedule: &mut [SearchConfig], plan: &Plan) {
     });
     let algorithm = plan.algorithm;
     let condensed_detachment = plan.pre_passes.contains(&PrePass::CondensedDetachment);
+    let combinator_reduction = plan.pre_passes.contains(&PrePass::CombinatorReduction);
     let shared_pool_interval = plan.pre_passes.iter().find_map(|p| match p {
         PrePass::SharedPool { interval } => Some(*interval),
         _ => None,
     });
     for (slot, config) in schedule.iter_mut().enumerate() {
         config.enable_condensed_detachment_prepass = condensed_detachment;
+        config.enable_combinator_reduction_prepass = combinator_reduction;
         if let Some(interval) = shared_pool_interval {
             config.shared_pool_poll_interval = interval;
         }
@@ -614,6 +616,33 @@ mod tests {
             schedule
                 .iter()
                 .all(|config| config.enable_condensed_detachment_prepass)
+        );
+    }
+
+    #[test]
+    fn combinator_and_shared_pool_markers_reach_the_schedule() {
+        let plan = Plan {
+            label: "FEQ/HORN/TINY/TIGHT/CONNECTED".into(),
+            division: "FEQ".into(),
+            algorithm: Algorithm::Superposition,
+            strategy_order: vec![catalogue::s15_symbolweight_kbo()],
+            pre_passes: vec![
+                PrePass::CombinatorReduction,
+                PrePass::SharedPool { interval: 250 },
+            ],
+            rationale: "test route".into(),
+        };
+        let mut schedule = schedule_from_plan(&plan, Duration::from_secs(8), 2);
+        apply_pre_passes(&mut schedule, &plan);
+        assert!(
+            schedule
+                .iter()
+                .all(|config| config.enable_combinator_reduction_prepass)
+        );
+        assert!(
+            schedule
+                .iter()
+                .all(|config| config.shared_pool_poll_interval == 250)
         );
     }
 
