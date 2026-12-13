@@ -73,7 +73,14 @@ Owners: core/search/proof maintainers. Paths: `mrs-core`, `mrs-search`, `mrs-pro
   citation-cardinality mismatches for unary and binary inference rules;
   shared derivation imports remap typed witness references (including nested
   rewrite steps). Demodulation annotations resolve actual citation identities,
-  not deduplicated-list offsets. Full rule/metadata validation remains open.
+  not deduplicated-list offsets. Rule/metadata validation is complete at
+  export: `validate_witness_against_source` in `mrs-proof` refuses typed
+  witnesses incompatible with their source rule (producer-verified pairing,
+  `Legacy` only when it restates the cited rule/parents exactly), input and
+  definition witness/source mismatches, demodulation witnesses whose target
+  is not the first cited parent or whose steps name uncited rule parents,
+  AC-normalization witnesses whose axioms differ from the cited axioms, and
+  avatar split/component witness shapes that do not match their parents.
   Goal-term definitions now depend on the original goal clause for proof order,
   preserving Skolem freshness before introduced definitions in shared proofs.
   The two-worker sharing-on `group.p` regression certifies through isolated replay.

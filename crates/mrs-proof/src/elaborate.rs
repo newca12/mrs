@@ -633,6 +633,200 @@ fn single_rewrite_witness(
     }
 }
 
+/// Fail-closed validation of a clause's typed witness against its source.
+///
+/// The generic check in [`topological_sort`] (every witness parent must be
+/// cited) plus the binary/unary cardinality checks there cover parent
+/// closure, but not rule/metadata agreement: a `resolution` node carrying a
+/// `Factoring` witness, a demodulation witness whose target is not the
+/// first cited parent, or an AC-normalization witness naming axioms the
+/// source does not cite all passed export validation before this check.
+/// Each rule below is the producer-verified pairing (search/calculus
+/// construction sites and `single_rewrite_witness` for elaborated steps);
+/// `None` witnesses are not validated here (legacy producers emit none),
+/// and `Legacy` is accepted only when it restates the cited rule and
+/// parent list exactly, which is how the registration synthesis builds it.
+fn validate_witness_against_source(
+    clause: &Clause,
+    source_parents: &[ClauseId],
+    witness: &ProofWitness,
+) -> Result<(), ElaborationError> {
+    let refuse = |reason: String| Err(ElaborationError::Inconclusive(reason));
+    match (&clause.source, witness) {
+        (
+            ClauseSource::Input { name, role },
+            ProofWitness::Input {
+                name: w_name,
+                role: w_role,
+            },
+        ) => {
+            if name != w_name || role != w_role {
+                return refuse(format!(
+                    "clause c{} input witness {}:{} does not match its source {}:{}",
+                    clause.id.0, w_name, w_role, name, role
+                ));
+            }
+        }
+        (ClauseSource::Input { .. }, _) => {
+            return refuse(format!(
+                "clause c{} input leaf carries a non-input witness",
+                clause.id.0
+            ));
+        }
+        (ClauseSource::Introduced { .. }, ProofWitness::Definition { .. }) => {}
+        (ClauseSource::Introduced { .. }, ProofWitness::Legacy { .. }) => {}
+        (ClauseSource::Introduced { .. }, _) => {
+            return refuse(format!(
+                "clause c{} introduced definition carries an incompatible witness",
+                clause.id.0
+            ));
+        }
+        (
+            ClauseSource::Inference { .. },
+            ProofWitness::Input { .. } | ProofWitness::Definition { .. },
+        ) => {
+            return refuse(format!(
+                "clause c{} inference carries an input/definition witness",
+                clause.id.0
+            ));
+        }
+        _ => {}
+    }
+
+    let rule = match &clause.source {
+        ClauseSource::Inference { rule, .. } => *rule,
+        _ => return Ok(()),
+    };
+    if let ProofWitness::Legacy {
+        rule: witness_rule,
+        parents,
+    } = witness
+    {
+        let cited: Vec<ProofNodeId> = source_parents.iter().map(|p| ProofNodeId(p.0)).collect();
+        if *witness_rule != rule || parents.as_slice() != cited.as_slice() {
+            return refuse(format!(
+                "clause c{} legacy witness does not restate its cited rule and parents",
+                clause.id.0
+            ));
+        }
+        return Ok(());
+    }
+    let compatible = matches!(
+        (rule, witness),
+        ("resolution" | "resolve", ProofWitness::Resolution { .. })
+            | (
+                "superposition" | "ac_superposition",
+                ProofWitness::Superposition { .. }
+            )
+            | ("ac_resolution", ProofWitness::Resolution { .. })
+            | ("factoring", ProofWitness::Factoring { .. })
+            | (
+                "equality_resolution",
+                ProofWitness::EqualityResolution { .. }
+            )
+            | ("equality_factoring", ProofWitness::EqualityFactoring { .. })
+            | ("condensation", ProofWitness::Condensation { .. })
+            | (
+                "subsumption_resolution",
+                ProofWitness::SubsumptionResolution { .. }
+            )
+            | ("demodulation", ProofWitness::Demodulation { .. })
+            | ("ac_normalization", ProofWitness::AcNormalization { .. })
+            | (
+                "avatar_split_clause" | "avatar_component_clause",
+                ProofWitness::Avatar { .. }
+            )
+    );
+    if !compatible {
+        return refuse(format!(
+            "clause c{} rule {rule} carries an incompatible typed witness",
+            clause.id.0
+        ));
+    }
+
+    match witness {
+        ProofWitness::Demodulation {
+            target,
+            rule_parents,
+            steps,
+        } => {
+            // Producers cite [target, ...used units]: the target is the
+            // first parent, and every recorded rewrite step must name one
+            // of the cited rule parents.
+            if source_parents.first() != Some(&ClauseId(target.0)) {
+                return refuse(format!(
+                    "clause c{} demodulation target is not its first cited parent",
+                    clause.id.0
+                ));
+            }
+            if steps
+                .iter()
+                .any(|step| !rule_parents.contains(&step.rule_parent))
+            {
+                return refuse(format!(
+                    "clause c{} demodulation step names a rule parent the witness does not cite",
+                    clause.id.0
+                ));
+            }
+        }
+        ProofWitness::AcNormalization {
+            parent,
+            source_axioms,
+            ..
+        } => {
+            // Producers cite [normalized, ...ac axioms] and record exactly
+            // those axioms in the witness.
+            if source_parents.first() != Some(&ClauseId(parent.0)) {
+                return refuse(format!(
+                    "clause c{} ac_normalization parent is not its first cited parent",
+                    clause.id.0
+                ));
+            }
+            let cited_axioms: std::collections::HashSet<ProofNodeId> = source_parents[1..]
+                .iter()
+                .map(|p| ProofNodeId(p.0))
+                .collect();
+            let witness_axioms: std::collections::HashSet<ProofNodeId> =
+                source_axioms.iter().copied().collect();
+            if cited_axioms != witness_axioms {
+                return refuse(format!(
+                    "clause c{} ac_normalization witness axioms do not match its cited axioms",
+                    clause.id.0
+                ));
+            }
+        }
+        ProofWitness::Avatar {
+            split_parent,
+            branch_roots,
+            ..
+        } => {
+            // Split clauses cite their origin and record no branch roots;
+            // component clauses cite the split clause as both parents and
+            // sole branch root.
+            let shape_ok = match rule {
+                "avatar_split_clause" => {
+                    *split_parent == source_parents.first().map(|p| ProofNodeId(p.0))
+                        && branch_roots.is_empty()
+                }
+                "avatar_component_clause" => {
+                    *split_parent == source_parents.first().map(|p| ProofNodeId(p.0))
+                        && branch_roots.len() == 1
+                        && Some(branch_roots[0]) == *split_parent
+                }
+                _ => true,
+            };
+            if !shape_ok {
+                return refuse(format!(
+                    "clause c{} avatar witness shape does not match its cited parents",
+                    clause.id.0
+                ));
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
 /// Topologically sorts clauses by actual parent dependency edges.
 /// Does not rely on numeric clause IDs.
 pub fn topological_sort(clauses: &[Clause]) -> Result<Vec<Clause>, ElaborationError> {
@@ -723,6 +917,7 @@ pub fn topological_sort(clauses: &[Clause]) -> Result<Vec<Clause>, ElaborationEr
                     )));
                 }
             }
+            validate_witness_against_source(c, source_parents, witness)?;
             for reference in witness.parent_ids() {
                 if !source_parents.contains(&ClauseId(reference.0)) {
                     return Err(ElaborationError::Inconclusive(format!(
@@ -994,6 +1189,132 @@ mod tests {
             unifier: None,
         });
         assert!(topological_sort(&[input, certificate_parent, certificate_laundered]).is_err());
+    }
+
+    #[test]
+    fn export_refuses_witnesses_incompatible_with_their_rule() {
+        let left = dummy_input_clause(10, vec![]);
+        let right = dummy_input_clause(11, vec![]);
+        let axiom = dummy_input_clause(12, vec![]);
+
+        // A typed witness that is not the witness its rule produces.
+        let mut wrong_kind = Clause::new(
+            ClauseId(20),
+            vec![],
+            ClauseSource::Inference {
+                rule: "resolution",
+                parents: vec![ClauseId(10), ClauseId(11)].into(),
+            },
+        );
+        wrong_kind.witness = Some(ProofWitness::Factoring {
+            parent: ProofNodeId(10),
+            retained_lit_idx: 0,
+            removed_lit_idx: 1,
+            unifier: None,
+        });
+        assert!(topological_sort(&[left.clone(), right.clone(), wrong_kind]).is_err());
+
+        // Demodulation: the target must be the first cited parent, and
+        // every recorded step must name a cited rule parent.
+        let demod = |target: u64, rule_parents: Vec<u64>, step_parents: Vec<u64>| {
+            let mut clause = Clause::new(
+                ClauseId(21),
+                vec![],
+                ClauseSource::Inference {
+                    rule: "demodulation",
+                    parents: vec![ClauseId(10), ClauseId(11), ClauseId(12)].into(),
+                },
+            );
+            clause.witness = Some(ProofWitness::Demodulation {
+                target: ProofNodeId(target),
+                rule_parents: rule_parents.into_iter().map(ProofNodeId).collect(),
+                steps: step_parents
+                    .into_iter()
+                    .map(|rule_parent| DemodStepWitness {
+                        rule_parent: ProofNodeId(rule_parent),
+                        lit_idx: 0,
+                        term_path: vec![0],
+                        substitution: None,
+                    })
+                    .collect(),
+            });
+            clause
+        };
+        assert!(
+            topological_sort(&[
+                left.clone(),
+                right.clone(),
+                axiom.clone(),
+                demod(10, vec![11, 12], vec![12])
+            ])
+            .is_ok()
+        );
+        assert!(
+            topological_sort(&[
+                left.clone(),
+                right.clone(),
+                axiom.clone(),
+                demod(11, vec![11, 12], vec![12])
+            ])
+            .is_err()
+        );
+        assert!(
+            topological_sort(&[
+                left.clone(),
+                right.clone(),
+                axiom.clone(),
+                demod(10, vec![11], vec![12])
+            ])
+            .is_err()
+        );
+
+        // AC normalization: the witness axioms must be exactly the cited
+        // axioms after the normalized parent.
+        let mut ac_norm = Clause::new(
+            ClauseId(22),
+            vec![],
+            ClauseSource::Inference {
+                rule: "ac_normalization",
+                parents: vec![ClauseId(10), ClauseId(11)].into(),
+            },
+        );
+        ac_norm.witness = Some(ProofWitness::AcNormalization {
+            parent: ProofNodeId(10),
+            ac_symbols: Vec::new(),
+            source_axioms: vec![ProofNodeId(12)],
+        });
+        assert!(topological_sort(&[left.clone(), right.clone(), axiom.clone(), ac_norm]).is_err());
+
+        // Avatar split/component shapes.
+        let mut split = Clause::new(
+            ClauseId(23),
+            vec![],
+            ClauseSource::Inference {
+                rule: "avatar_component_clause",
+                parents: vec![ClauseId(10)].into(),
+            },
+        );
+        split.witness = Some(ProofWitness::Avatar {
+            split_parent: Some(ProofNodeId(10)),
+            branch_roots: Vec::new(),
+            context: Vec::new(),
+        });
+        assert!(topological_sort(&[left.clone(), split]).is_err());
+
+        // Legacy must restate the cited rule and parents exactly.
+        let mut legacy = Clause::new(
+            ClauseId(24),
+            vec![],
+            ClauseSource::Inference {
+                rule: "instantiation",
+                parents: vec![ClauseId(10)].into(),
+            },
+        );
+        legacy.witness = Some(ProofWitness::Legacy {
+            rule: "instantiation",
+            parents: smallvec::smallvec![ProofNodeId(11)],
+        });
+        assert!(topological_sort(&[left.clone(), right.clone(), legacy]).is_err());
     }
 
     #[test]
