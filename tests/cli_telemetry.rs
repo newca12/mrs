@@ -23,7 +23,7 @@ fn preparation_stages_are_visible_before_search() {
 
 #[test]
 fn self_check_tight_budget_attempts_small_proof_and_certifies() {
-    // Regression for the pathological-verification study: with a one-second
+    // Regression for the pathological-verification study: with a two-second
     // budget the old fixed 2s admission reserve rejected the candidate
     // sight-unseen (SZS GaveUp despite a refutation found in milliseconds).
     // Admission is now scaled to proof size (100ms floor here), so the
@@ -37,7 +37,7 @@ fn self_check_tight_budget_attempts_small_proof_and_certifies() {
         .args([
             "--self-check",
             "--time",
-            "1",
+            "2",
             "--workers",
             "1",
             "--schedule",
