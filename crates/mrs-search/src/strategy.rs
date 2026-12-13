@@ -1214,14 +1214,20 @@ pub fn run_schedule_with_candidate_receiver(
     }
 
     // Bounded applicative reduction for combinator-shaped unit-equality
-    // fragments. This is diagnostic and opt-in: duplicating reduction rules
-    // such as W are deliberately oriented as written because KBO/LPO may make
-    // both directions incomparable. Every derived step remains an ordinary,
-    // replayable equality proof node.
-    let combinator_enabled = std::env::var("MRS_COMBINATOR_REDUCTION")
-        .ok()
-        .is_some_and(|value| value != "0");
-    if combinator_enabled && candidate_receiver.is_none() {
+    // fragments: selected by the pre-phase signature or the
+    // MRS_COMBINATOR_REDUCTION opt-in (env "0" always disables).
+    // Duplicating reduction rules such as W are deliberately oriented as
+    // written because KBO/LPO may make both directions incomparable.
+    // Every derived step remains an ordinary, replayable equality proof node.
+    let combinator_requested_by_prephase = actual_configs
+        .iter()
+        .any(|config| config.enable_combinator_reduction_prepass);
+    let combinator_enabled = match std::env::var("MRS_COMBINATOR_REDUCTION").ok().as_deref() {
+        Some("0") => false,
+        Some(_) => true,
+        None => combinator_requested_by_prephase,
+    };
+    if combinator_enabled {
         let budget = Duration::from_millis(condensed_detachment_env_bound(
             "MRS_COMBINATOR_BUDGET_MS",
             crate::combinator_reduction::DEFAULT_BUDGET_MS,
@@ -1267,19 +1273,47 @@ pub fn run_schedule_with_candidate_receiver(
             budget.as_millis(),
         );
         if let Some(result) = result {
-            let report = crate::ScheduleReport {
-                workers: workers.unwrap_or_else(|| num_cpus::get_physical().max(1)),
-                elapsed_ms: schedule_start.elapsed().as_millis() as u64,
-                strategies: vec![crate::StrategyReport {
-                    strategy_idx: 0,
-                    strategy_id: 0,
-                    result: result.clone(),
-                    stats: crate::SearchStats::default(),
+            // Receiver-aware like the EPR pre-pass: under strict self-check
+            // the candidate goes through the coordinator instead of being
+            // returned uncertified; if it does not stop the schedule yet,
+            // the portfolio keeps searching while certification races.
+            let submit_and_stop = matches!(result, SearchResult::Refutation(..))
+                && candidate_receiver.as_ref().is_some_and(|receiver| {
+                    let SearchResult::Refutation(id, tstp) = &result else {
+                        return false;
+                    };
+                    receiver.submit_candidate(CandidateRefutation {
+                        strategy_idx: 0,
+                        strategy_id: 0,
+                        clause_id: *id,
+                        tstp_proof: tstp.clone(),
+                        elapsed_ms: schedule_start.elapsed().as_millis() as u64,
+                        time_remaining: total_budget.saturating_sub(schedule_start.elapsed()),
+                    })
+                });
+            if candidate_receiver.is_none() || submit_and_stop {
+                let final_result = if submit_and_stop {
+                    candidate_receiver
+                        .as_ref()
+                        .and_then(|r| r.certified_result())
+                        .unwrap_or(SearchResult::GaveUp)
+                } else {
+                    result.clone()
+                };
+                let report = crate::ScheduleReport {
+                    workers: workers.unwrap_or_else(|| num_cpus::get_physical().max(1)),
                     elapsed_ms: schedule_start.elapsed().as_millis() as u64,
-                }],
-                ..crate::ScheduleReport::default()
-            };
-            return (result, report);
+                    strategies: vec![crate::StrategyReport {
+                        strategy_idx: 0,
+                        strategy_id: 0,
+                        result: result.clone(),
+                        stats: crate::SearchStats::default(),
+                        elapsed_ms: schedule_start.elapsed().as_millis() as u64,
+                    }],
+                    ..crate::ScheduleReport::default()
+                };
+                return (final_result, report);
+            }
         }
     }
 

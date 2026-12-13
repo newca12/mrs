@@ -205,6 +205,11 @@ pub enum Signature {
     /// Compact monadic Horn FNE input with the small unary/binary operator
     /// vocabulary used by the condensed-detachment encodings.
     CompactCondensedDetachment,
+    /// Tiny equational Horn input whose goal term is deeply nested — the
+    /// applicative/combinator shape (COL003/COL042/COL044 strong fixed
+    /// points) where ordinary literal selection starves the definition
+    /// clause and duplicating rules are incomparable in KBO/LPO.
+    CombinatorGround,
 }
 
 impl Signature {
@@ -222,6 +227,15 @@ impl Signature {
                     && analysis.n_width_1 >= 2
                     && analysis.n_width_3 >= 1
                     && analysis.max_clause_len <= 3
+            }
+            Self::CombinatorGround => {
+                analysis.logic_class == LogicClass::Equational
+                    && analysis.shape_class == crate::ShapeClass::Horn
+                    && analysis.n_clauses <= 8
+                    && analysis.n_goal_clauses == 1
+                    && analysis.n_width_1 >= 3
+                    && analysis.max_term_depth >= 4
+                    && analysis.max_fun_arity == 2
             }
         }
     }
@@ -249,6 +263,8 @@ pub enum PrePass {
     /// Cross-strategy sharing of derived unit equalities every `interval`
     /// given-clause iterations.
     SharedPool { interval: u64 },
+    /// Bounded combinator ground congruence closure over goal terms.
+    CombinatorReduction,
 }
 
 /// The coarse algorithm family a problem is best attacked with.
@@ -789,6 +805,15 @@ pub fn rules() -> &'static [Rule] {
             calibrated: false,
             evidence: "uncalibrated structural prior: a compact monadic Horn FNE signature routes the tested Mai Code-2 profile first; LCL002-1 was strict-verified on teenf9901 in 151.6 s, but no paired portfolio/corpus validation exists. The profile keeps the broad SR-width effect of MRS_EXP_NO_GEN_SR=1",
         },
+        Rule {
+            name: "combinator-ground",
+            when: &[Condition::Signature(CombinatorGround)],
+            algorithm: Superposition,
+            order: &[1, 12, 5, 15, 2, 6, 11, 4],
+            pre_passes: &[CombinatorReduction],
+            calibrated: false,
+            evidence: "prior from the COL003/COL042/COL044 strong-fixed-point cluster (rating-0.0, 4 clauses, goal term depth >=4): ordinary literal selection starves the fixed_point definition clause and the duplicating W rule is KBO/LPO-incomparable, so it never enters demodulation. The bounded combinator ground-congruence pre-pass refutes COL003-2 in 0.016 s (17-node proof) when enabled; needs paired validation before calibration",
+        },
         // A definite clause set — every clause has exactly one positive literal
         // — is a forward-chaining problem, and a dual-Horn set is a
         // hyper-resolution problem. Both measured at a materially above-base
@@ -1014,6 +1039,9 @@ fn describe_condition(condition: &Condition) -> String {
         Condition::Signature(Signature::CompactCondensedDetachment) => {
             "signature == compact-condensed-detachment".to_string()
         }
+        Condition::Signature(Signature::CombinatorGround) => {
+            "signature == combinator-ground".to_string()
+        }
         Condition::Numeric(feature, test) => {
             let name = feature_name(*feature);
             match test {
@@ -1104,6 +1132,7 @@ pub fn pre_pass_slug(pre_pass: &PrePass) -> String {
         PrePass::PropositionalSkeleton => "propositional_skeleton".to_string(),
         PrePass::CondensedDetachment => "condensed_detachment".to_string(),
         PrePass::SharedPool { interval } => format!("shared_pool({interval})"),
+        PrePass::CombinatorReduction => "combinator_reduction".to_string(),
     }
 }
 
@@ -1330,6 +1359,32 @@ mod tests {
             ..Analysis::default()
         });
         assert!(plan.rationale.contains("rule `horn`"));
+    }
+
+    #[test]
+    fn combinator_ground_signature_routes_to_the_reduction_prepass() {
+        let analysis = Analysis {
+            n_clauses: 4,
+            n_goal_clauses: 1,
+            n_width_1: 3,
+            max_term_depth: 5,
+            max_fun_arity: 2,
+            logic_class: LogicClass::Equational,
+            shape_class: ShapeClass::Horn,
+            label: "FEQ/HORN/TINY/TIGHT/CONNECTED".to_string(),
+            ..Analysis::default()
+        };
+        assert!(Signature::CombinatorGround.matches(&analysis));
+        let plan = route(&analysis);
+        assert!(plan.rationale.contains("rule `combinator-ground`"));
+        assert_eq!(plan.pre_passes, vec![PrePass::CombinatorReduction]);
+
+        // A shallow goal term is not the applicative shape.
+        let shallow = Analysis {
+            max_term_depth: 2,
+            ..analysis.clone()
+        };
+        assert!(!Signature::CombinatorGround.matches(&shallow));
     }
 
     #[test]
