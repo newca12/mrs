@@ -19,6 +19,10 @@ fn epr_ground_prepass_enabled(value: Option<&str>) -> bool {
     value != Some("0")
 }
 
+fn functional_relations_enabled(value: Option<&str>) -> bool {
+    value != Some("0")
+}
+
 fn epr_ground_prepass_should_run(is_epr: bool, enabled: bool, model_enabled: bool) -> bool {
     is_epr && (enabled || model_enabled)
 }
@@ -1830,6 +1834,35 @@ pub fn run_schedule_with_candidate_receiver(
                             combined_provenance.extend(res.provenance);
                             thread_provenance = Cow::Owned(combined_provenance);
                         }
+                    }
+
+                    let relation_normalization = functional_relations_enabled(
+                        std::env::var("MRS_FUNCTIONAL_RELATIONS")
+                            .ok()
+                            .as_deref(),
+                    )
+                    .then(|| {
+                        crate::functional_relations::normalize_functional_relations(
+                            thread_clauses.as_ref(),
+                            &mut thread_id_gen,
+                        )
+                    });
+                    if let Some(relation_normalization) = relation_normalization
+                        && relation_normalization.transformed
+                    {
+                        if std::env::var("TRACE_FUNCTIONAL_RELATIONS").is_ok() {
+                            eprintln!(
+                                "[FUNCTIONAL_RELATIONS] relations={} normalized_clauses={} active={} provenance={}",
+                                relation_normalization.relations,
+                                relation_normalization.normalized_clauses,
+                                relation_normalization.clauses.len(),
+                                relation_normalization.provenance.len(),
+                            );
+                        }
+                        let mut combined_provenance = thread_provenance.to_vec();
+                        combined_provenance.extend(relation_normalization.provenance);
+                        thread_provenance = Cow::Owned(combined_provenance);
+                        thread_clauses = Cow::Owned(relation_normalization.clauses);
                     }
 
                     let thread_sym_config = match &sc.ordering {
