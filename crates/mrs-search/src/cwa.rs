@@ -40,7 +40,7 @@ use mrs_core::SymbolTable;
 use mrs_core::clause::{Clause, ClauseId, ClauseIdGen, ClauseSource};
 use mrs_core::formula::Atom;
 use mrs_proof::extract::extract_proof;
-use mrs_proof::tstp::format_tstp;
+use mrs_proof::tstp::format_tstp_with_limit;
 
 use crate::given_clause::search;
 use crate::state::SearchState;
@@ -302,7 +302,7 @@ pub fn try_componentwise_refute(
     symbols: std::sync::Arc<SymbolTable>,
     sym_config: Arc<SymbolConfig>,
 ) -> Option<SearchResult> {
-    try_componentwise_refute_until(clauses, provenance, id_gen, symbols, sym_config, None)
+    try_componentwise_refute_until(clauses, provenance, id_gen, symbols, sym_config, None, None)
 }
 
 /// Scheduler variant that caps the sum of branch searches at a shared wall
@@ -314,6 +314,7 @@ pub(crate) fn try_componentwise_refute_until(
     symbols: std::sync::Arc<SymbolTable>,
     sym_config: Arc<SymbolConfig>,
     deadline: Option<std::time::Instant>,
+    proof_bytes_limit: Option<usize>,
 ) -> Option<SearchResult> {
     let fixed_budget_deadline =
         std::time::Instant::now() + PER_BRANCH_TIME.saturating_mul(MIN_BRANCHES as u32);
@@ -450,7 +451,7 @@ pub(crate) fn try_componentwise_refute_until(
 
     final_proof.sort_unstable_by_key(|c| c.id.0);
 
-    let tstp = format_tstp(&final_proof, &symbols);
+    let tstp = format_tstp_with_limit(&final_proof, &symbols, proof_bytes_limit);
     Some(SearchResult::Refutation(final_id, tstp))
 }
 

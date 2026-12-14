@@ -24,7 +24,7 @@ use mrs_core::clause::{Clause, ClauseId, ClauseIdGen, Literal};
 use mrs_core::formula::Atom;
 use mrs_core::symbol::{SymbolId, SymbolTable};
 use mrs_core::term::{Term, VarId};
-use mrs_proof::tstp::format_tstp;
+use mrs_proof::tstp::format_tstp_with_limit;
 
 pub const MAX_FACTS: usize = 20_000;
 pub const MAX_INFERENCES: u64 = 500_000;
@@ -975,6 +975,36 @@ pub fn try_refutation_with_lemma_handoff(
     handoff: &mut LemmaHandoff,
     telemetry: &mut Telemetry,
 ) -> Option<SearchResult> {
+    try_refutation_with_lemma_handoff_and_proof_limit(
+        clauses,
+        provenance,
+        id_gen,
+        symbols,
+        budget,
+        limits,
+        handoff_config,
+        handoff,
+        telemetry,
+        None,
+    )
+}
+
+/// As [`try_refutation_with_lemma_handoff`], with an optional
+/// serialized-proof ceiling: an over-ceiling proof is emitted as empty
+/// text instead of a retained proof-sized string.
+#[allow(clippy::too_many_arguments)]
+pub fn try_refutation_with_lemma_handoff_and_proof_limit(
+    clauses: &[Clause],
+    provenance: &[Clause],
+    id_gen: &mut ClauseIdGen,
+    symbols: &SymbolTable,
+    budget: Duration,
+    limits: Limits,
+    handoff_config: LemmaHandoffConfig,
+    handoff: &mut LemmaHandoff,
+    telemetry: &mut Telemetry,
+    proof_bytes_limit: Option<usize>,
+) -> Option<SearchResult> {
     handoff.clauses.clear();
     handoff.provenance.clear();
     handoff.goal_subterm_scores.clear();
@@ -1295,7 +1325,7 @@ pub fn try_refutation_with_lemma_handoff(
                     if empty.is_empty() {
                         by_id.insert(empty.id, empty.clone());
                         let proof = collect_proof_dag(&empty, &by_id)?;
-                        let tstp = format_tstp(&proof, symbols);
+                        let tstp = format_tstp_with_limit(&proof, symbols, proof_bytes_limit);
                         if Instant::now() >= deadline {
                             stop_attempt(
                                 telemetry,
@@ -1416,7 +1446,7 @@ pub fn try_refutation_with_lemma_handoff(
                     if empty.is_empty() {
                         by_id.insert(empty.id, empty.clone());
                         let proof = collect_proof_dag(&empty, &by_id)?;
-                        let tstp = format_tstp(&proof, symbols);
+                        let tstp = format_tstp_with_limit(&proof, symbols, proof_bytes_limit);
                         if Instant::now() >= deadline {
                             stop_attempt(
                                 telemetry,
@@ -1737,7 +1767,8 @@ pub fn try_refutation_with_lemma_handoff(
                                 if empty.is_empty() {
                                     by_id.insert(empty.id, empty.clone());
                                     let proof = collect_proof_dag(&empty, &by_id)?;
-                                    let tstp = format_tstp(&proof, symbols);
+                                    let tstp =
+                                        format_tstp_with_limit(&proof, symbols, proof_bytes_limit);
                                     if Instant::now() >= deadline {
                                         stop_attempt(
                                             telemetry,
@@ -1836,6 +1867,7 @@ mod tests {
     use super::*;
     use mrs_core::clause::ClauseSource;
     use mrs_core::term::Term;
+    use mrs_proof::tstp::format_tstp;
     use mrs_proof_kernel::{KernelVerdict, VerificationLimits, verify_strict};
     use mrs_tptp::parse_tptp;
 

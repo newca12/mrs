@@ -220,6 +220,7 @@ pub(crate) struct CertifyBudget {
 }
 
 /// Certify and run ordered resolution for the bounded ground fragment.
+#[allow(dead_code)] // exercised by the certified test suite; production uses the proof-limited variant below
 pub(crate) fn certify_ground_ordered_resolution(
     clauses: &[Clause],
     provenance: &[Clause],
@@ -227,6 +228,25 @@ pub(crate) fn certify_ground_ordered_resolution(
     ordering: &TermOrdering,
     id_gen: &mut ClauseIdGen,
     budget: CertifyBudget,
+) -> Result<CertifiedGroundReport, CertificationFailure> {
+    certify_ground_ordered_resolution_with_proof_limit(
+        clauses, provenance, symbols, ordering, id_gen, budget, None,
+    )
+}
+
+/// As [`certify_ground_ordered_resolution`], with an optional
+/// serialized-proof ceiling applied to every tier's refutation emission:
+/// an over-ceiling proof is emitted as empty text instead of a retained
+/// proof-sized string.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn certify_ground_ordered_resolution_with_proof_limit(
+    clauses: &[Clause],
+    provenance: &[Clause],
+    symbols: &SymbolTable,
+    ordering: &TermOrdering,
+    id_gen: &mut ClauseIdGen,
+    budget: CertifyBudget,
+    proof_bytes_limit: Option<usize>,
 ) -> Result<CertifiedGroundReport, CertificationFailure> {
     let CertifyBudget {
         time_limit,
@@ -329,6 +349,7 @@ pub(crate) fn certify_ground_ordered_resolution(
                 provenance,
                 &proof_symbols,
                 expanded_inputs.clauses.len() as u64,
+                proof_bytes_limit,
             ));
         }
         // Expansion may delete every clause (all reflexivity-valid
@@ -403,6 +424,7 @@ pub(crate) fn certify_ground_ordered_resolution(
                     &proof_symbols,
                     &mut *id_gen,
                     deadline.saturating_duration_since(Instant::now()),
+                    proof_bytes_limit,
                 ) {
                     Ok(report) => return Ok(report),
                     Err(CertificationFailure::Tier2Unsat) => {
@@ -432,6 +454,7 @@ pub(crate) fn certify_ground_ordered_resolution(
                     deadline,
                     "tier1",
                     workers,
+                    proof_bytes_limit,
                 ) {
                     Ok(report) => return Ok(report),
                     // A closure that ran out of time or hit a cap is not a
@@ -468,6 +491,7 @@ pub(crate) fn certify_ground_ordered_resolution(
         id_gen,
         deadline,
         literal_budget,
+        proof_bytes_limit,
     )
 }
 
@@ -524,6 +548,7 @@ fn refute_from_ancestry(
     provenance: &[Clause],
     proof_symbols: &SymbolTable,
     processed: u64,
+    proof_bytes_limit: Option<usize>,
 ) -> CertifiedGroundReport {
     let mut store: StdHashMap<ClauseId, Clause> = StdHashMap::new();
     for clause in provenance {
@@ -534,7 +559,7 @@ fn refute_from_ancestry(
     }
     store.insert(empty.id, empty.clone());
     let proof = mrs_proof::extract::extract_proof(empty.id, &store);
-    let tstp = mrs_proof::tstp::format_tstp(&proof, proof_symbols);
+    let tstp = mrs_proof::tstp::format_tstp_with_limit(&proof, proof_symbols, proof_bytes_limit);
     CertifiedGroundReport {
         result: SearchResult::Refutation(empty.id, tstp),
         stats: SearchStats {
@@ -566,6 +591,7 @@ fn run_tier1(
     deadline: Instant,
     context: &'static str,
     workers: usize,
+    proof_bytes_limit: Option<usize>,
 ) -> Result<CertifiedGroundReport, CertificationFailure> {
     let atoms = collect_fragment_atoms(&grounded.clauses)?;
     validate_ordering_kind(ordering)?;
@@ -637,7 +663,8 @@ fn run_tier1(
                 store.insert(clause.id, clause.clone());
             }
             let proof = mrs_proof::extract::extract_proof(empty.id, &store);
-            let tstp = mrs_proof::tstp::format_tstp(&proof, proof_symbols);
+            let tstp =
+                mrs_proof::tstp::format_tstp_with_limit(&proof, proof_symbols, proof_bytes_limit);
             Ok(CertifiedGroundReport {
                 result: SearchResult::Refutation(empty.id, tstp),
                 stats,
@@ -900,6 +927,7 @@ fn tier3_try_grounded(
     id_gen: &mut ClauseIdGen,
     deadline: Instant,
     context: &'static str,
+    proof_bytes_limit: Option<usize>,
 ) -> Tier3Try {
     let (expanded_inputs, contradiction) =
         match expand_for_certification(subset_grounded, ordering, id_gen, deadline) {
@@ -913,6 +941,7 @@ fn tier3_try_grounded(
             provenance,
             proof_symbols,
             expanded_inputs.clauses.len() as u64,
+            proof_bytes_limit,
         );
         return Tier3Try::Refuted(Box::new(report));
     }
@@ -929,6 +958,7 @@ fn tier3_try_grounded(
         // setup than the work, and would make the tier's failure accounting
         // order-dependent.
         1,
+        proof_bytes_limit,
     ) {
         Ok(report) if matches!(report.result, SearchResult::Refutation(..)) => {
             Tier3Try::Refuted(Box::new(report))
@@ -966,6 +996,7 @@ fn tier3_subset_unsat(
     id_gen: &mut ClauseIdGen,
     deadline: Instant,
     literal_budget: usize,
+    proof_bytes_limit: Option<usize>,
 ) -> Result<CertifiedGroundReport, CertificationFailure> {
     // Tier 3 has a smaller static working-set cap than the full grounding, but
     // it must still fit the run's resolved memory allowance.
@@ -1039,6 +1070,7 @@ fn tier3_subset_unsat(
             id_gen,
             deadline,
             "tier3b-sub",
+            proof_bytes_limit,
         ) {
             Tier3Try::Refuted(boxed) => {
                 let mut report = *boxed;
@@ -1167,6 +1199,7 @@ fn tier3_subset_unsat(
             id_gen,
             deadline,
             "tier3-sub",
+            proof_bytes_limit,
         ) {
             trace_certify(format!(
                 "tier3_found subset_size={} tries={tries}",

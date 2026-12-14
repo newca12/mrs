@@ -32,7 +32,7 @@ use mrs_core::formula::Atom;
 use mrs_core::symbol::SymbolId;
 use mrs_core::term::Term;
 use mrs_core::witness::{DemodStepWitness, ProofNodeId, ProofWitness};
-use mrs_proof::tstp::format_tstp;
+use mrs_proof::tstp::format_tstp_with_limit;
 use mrs_unify::matching::match_term;
 
 use crate::{HashMap, HashSet, SearchResult};
@@ -111,6 +111,25 @@ pub fn try_refutation(
     limits: Limits,
     telemetry: &mut Telemetry,
 ) -> Option<SearchResult> {
+    try_refutation_with_proof_limit(
+        clauses, provenance, id_gen, symbols, budget, limits, telemetry, None,
+    )
+}
+
+/// As [`try_refutation`], with an optional serialized-proof ceiling: an
+/// over-ceiling proof is emitted as empty text instead of a retained
+/// proof-sized string.
+#[allow(clippy::too_many_arguments)]
+pub fn try_refutation_with_proof_limit(
+    clauses: &[Clause],
+    provenance: &[Clause],
+    id_gen: &mut ClauseIdGen,
+    symbols: &mrs_core::SymbolTable,
+    budget: Duration,
+    limits: Limits,
+    telemetry: &mut Telemetry,
+    proof_bytes_limit: Option<usize>,
+) -> Option<SearchResult> {
     let started = Instant::now();
     let deadline = started + budget;
     if budget.is_zero() {
@@ -170,7 +189,15 @@ pub fn try_refutation(
 
     for candidate in &candidates {
         if let Some(result) = ground_closure(
-            candidate, &rules, &mut by_id, id_gen, symbols, deadline, &limits, telemetry,
+            candidate,
+            &rules,
+            &mut by_id,
+            id_gen,
+            symbols,
+            deadline,
+            &limits,
+            telemetry,
+            proof_bytes_limit,
         ) {
             telemetry.elapsed_ms = started.elapsed().as_millis() as u64;
             telemetry.stop_reason = StopReason::Refutation;
@@ -435,6 +462,7 @@ fn ground_closure(
     deadline: Instant,
     limits: &Limits,
     telemetry: &mut Telemetry,
+    proof_bytes_limit: Option<usize>,
 ) -> Option<SearchResult> {
     let (left, right) = unit_disequality(candidate)?;
     // Variables in the goal are rigid parameters: they are atoms of the
@@ -454,7 +482,17 @@ fn ground_closure(
     telemetry.terms = eg.terms.len();
     if left_id == right_id {
         return emit_refutation(
-            candidate, &eg, left_id, right_id, rules, by_id, id_gen, symbols, deadline, telemetry,
+            candidate,
+            &eg,
+            left_id,
+            right_id,
+            rules,
+            by_id,
+            id_gen,
+            symbols,
+            deadline,
+            telemetry,
+            proof_bytes_limit,
         );
     }
 
@@ -537,8 +575,17 @@ fn ground_closure(
                         );
                         if eg.find(left_id) == eg.find(right_id) {
                             return emit_refutation(
-                                candidate, &eg, left_id, right_id, rules, by_id, id_gen, symbols,
-                                deadline, telemetry,
+                                candidate,
+                                &eg,
+                                left_id,
+                                right_id,
+                                rules,
+                                by_id,
+                                id_gen,
+                                symbols,
+                                deadline,
+                                telemetry,
+                                proof_bytes_limit,
                             );
                         }
                     }
@@ -586,8 +633,17 @@ fn ground_closure(
                 eg.add_edge(a, b, EdgeJust::Congruence, EdgeJust::Congruence);
                 if eg.find(left_id) == eg.find(right_id) {
                     return emit_refutation(
-                        candidate, &eg, left_id, right_id, rules, by_id, id_gen, symbols, deadline,
+                        candidate,
+                        &eg,
+                        left_id,
+                        right_id,
+                        rules,
+                        by_id,
+                        id_gen,
+                        symbols,
+                        deadline,
                         telemetry,
+                        proof_bytes_limit,
                     );
                 }
             }
@@ -678,6 +734,7 @@ fn emit_refutation(
     symbols: &mrs_core::SymbolTable,
     deadline: Instant,
     telemetry: &mut Telemetry,
+    proof_bytes_limit: Option<usize>,
 ) -> Option<SearchResult> {
     let path = eg.find_path(left_id, right_id)?;
     let mut current = candidate.clone();
@@ -708,7 +765,7 @@ fn emit_refutation(
         if std::env::var("MRS_COMBINATOR_TRACE").is_ok_and(|value| value != "0") {
             eprintln!("% combinator emission dag collected nodes={}", proof.len());
         }
-        let tstp = format_tstp(&proof, symbols);
+        let tstp = format_tstp_with_limit(&proof, symbols, proof_bytes_limit);
         if std::env::var("MRS_COMBINATOR_TRACE").is_ok_and(|value| value != "0") {
             eprintln!("% combinator emission formatted bytes={}", tstp.len());
         }

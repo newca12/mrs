@@ -1425,7 +1425,7 @@ fn a_lifted_proof_cites_only_clauses_it_contains() {
     let pcs: Vec<Pc> = ground.clauses.iter().map(|g| g.pc.clone()).collect();
     let far = Instant::now() + Duration::from_secs(30);
     let found = prop_bfs_refute(&pcs, PROP_BFS_CLAUSE_CAP, far).expect("the unit pair refutes");
-    let (result, nodes) = lift_bfs_refutation(&ground, &mut id_gen, &symbols, found);
+    let (result, nodes) = lift_bfs_refutation(&ground, &mut id_gen, &symbols, found, None);
     let Some(SearchResult::Refutation(_, tstp)) = result else {
         panic!("expected the unit pair to lift, got {result:?}");
     };
@@ -1487,7 +1487,7 @@ fn an_ambiguous_clause_id_cannot_produce_a_certified_refutation() {
     // A generator that was *not* reserved past the input ids: the first
     // `next()` returns ClauseId(0), which the input already owns.
     let mut colliding = ClauseIdGen::new();
-    let (result, nodes) = lift_bfs_refutation(&ground, &mut colliding, &symbols, found);
+    let (result, nodes) = lift_bfs_refutation(&ground, &mut colliding, &symbols, found, None);
     assert!(
         result.is_none(),
         "an ambiguous id must not produce a proof, got {result:?} with {nodes} nodes"
