@@ -103,6 +103,14 @@ outcome does not qualify them as full CASC-30/ICU campaigns for this inventory.
 > signatures before treating this inventory as current for that campaign. The
 > local audit used corpus digest `9a9cabd1…77570a`; the producer's exact corpus
 > identity is unavailable. See the [full campaign report](../reports/benchmarks/cert-30-2026-11-07.md).
+>
+> **2026-12-11 reference refresh pending:** `campaign-casc-j12-20261211`,
+> `campaign-casc-j13-20261211`, and `campaign-casc-30-20261211` are now the
+> reference artifacts for producer commit `0dc4c46721e39fa73e872a63b4d1c55f9287872c`,
+> but their row-level signatures are not yet recomputed into this older inventory.
+> J13's 8 MGT `$distinct` rows are `VerifiedBad` in the bundled audit and must
+> not be counted as strict solves. See the
+> [reference report](../reports/benchmarks/casc-2026-12-11-reference.md).
 
 This inventory is an **observed run-to-run difference list**, not a claim that
 the prover is nondeterministic under a fixed binary and configuration. Included

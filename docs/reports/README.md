@@ -34,6 +34,10 @@ the current commit and has been rerun under current controls.
   solves, 1,944 strict `VerifiedGood`, zero `VerifiedBad`, and 88 gains / 39
   losses versus the retained 0.2.3 rows; one unpaired cross-configuration
   observation, not a causal code comparison.
+- [CASC 2026-12-11 full-campaign reference](benchmarks/casc-2026-12-11-reference.md):
+  the producer-commit reference matrix for CASC-J12, CASC-J13, and CASC-30,
+  with exact raw/strict counts, provenance hashes, residual verifier outcomes,
+  and explicit host/corpus caveats.
 - [LCL-202 condensed detachment campaign](benchmarks/lcl-202-condensed-detachment-2026-11-27.md):
   weight-guided given-clause search, generalized shape recognition, and fast
   subsumption on 202 logic-calculus problems; one dirty-tree run observed two
