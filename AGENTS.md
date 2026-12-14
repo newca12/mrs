@@ -392,6 +392,20 @@ The question is whether those division schedules are optimal for 8 cores.
 > `docs/reports/benchmarks/eps-2026-09.md` and
 > `docs/reports/benchmarks/cert-30-eps-2026-11-23.md`.
 
+> **December 11, 2026 benchmark reference point:** the complete
+> `campaign-casc-j12-20261211`, `campaign-casc-j13-20261211`, and
+> `campaign-casc-30-20261211` archives use dirty worktrees at producer commit
+> `0dc4c46721e39fa73e872a63b4d1c55f9287872c`; they are not clean-HEAD or official
+> CASC scores. Use them as the reference artifact set for raw/strict comparisons:
+> J12 has 307 raw / 304 strict refutations (FEQ 109/112, FNE 48/48, UEQ 143/143,
+> ICU 4/4), J13 has 252 raw / 243 strict (FEQ 62/70, FNE 37/38, UEQ 144/144;
+> 8 FEQ MGT `$distinct` proofs are `VerifiedBad` and `KRS234+1` is omitted), and
+> C30 has 336 raw decisive answers / 333 strict refutations (FEQ 111/112, FNE
+> 48/48, EPU 17/17, UEQ 153/153, ICU 4/4; EPS has 2 raw satisfiable answers,
+> neither with a certified model). J12/J13 ran on 8 physical cores; C30 ran
+> 8 workers on a 16-physical-core host. See
+> `docs/reports/benchmarks/casc-2026-12-11-reference.md`.
+>
 > **UEQ historical numbers — do not quote superseded/unsound runs as current scores.**
 > Historical unverified snapshots in `codex.db` (such as 257/400 for CASC-J13
 > and 222/300 for CASC-30) were derived from an older engine whose AC fallback

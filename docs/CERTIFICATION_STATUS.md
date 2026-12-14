@@ -1,6 +1,6 @@
 # Certification status
 
-## Current assurance versus historical scores (2026-11-21)
+## Current assurance versus historical scores (2026-12-14)
 
 The [formal guarantee inventory](reference/formal-guarantees.md) is the current
 source-derived assurance contract; the [formal roadmap](research/formal-assurance-roadmap.md)
@@ -38,6 +38,39 @@ This page records historical `mrs-proover` scores and what fraction of
 was measured on. Older status notes are kept for history but are not
 authoritative. Current source and scope contracts take precedence; only exact
 artifact re-audits can supersede a historical verdict.
+
+## 2026-12-11 full-CASC reference point
+
+The producer commit `0dc4c46721e39fa73e872a63b4d1c55f9287872c` is the new
+benchmark reference point for the three campaigns archived on 2026-12-11:
+
+| Campaign | Rows | Raw decisive answers | Strict `VerifiedGood` refutations | Residual strict outcomes |
+|:---|---:|---:|---:|:---|
+| CASC-J12 | 880 | 307 | 304 | 3 `Unknown`, 0 `VerifiedBad` |
+| CASC-J13 | 800 | 252 | 243 | 8 `VerifiedBad`, 1 proof omitted |
+| CASC-30 | 1,101 | 336 | 333 | 1 `Unknown`, 0 `VerifiedBad`, 2 uncertified EPS models |
+
+Across these three campaigns there are **880 strictly verified refutations**.
+CASC-J12 also contains 4 ICU solves; CASC-J13 EPU/EPS/ICU directories are absent
+from that edition in the local corpus; CASC-30 is complete across all divisions.
+
+Division details:
+
+- **CASC-J12:** FEQ 109/112 raw strict, FNE 48/48, UEQ 143/143, ICU 4/4.
+  The 800-problem FEQ/FNE/UEQ core is 300 strict; including ICU is 304 strict.
+- **CASC-J13:** FEQ 62/70, FNE 37/38, UEQ 144/144. The 8 FEQ `VerifiedBad`
+  rows are MGT `$distinct` leaf mismatches; `KRS234+1` is a proof omission.
+- **CASC-30:** FEQ 111/112, FNE 48/48, EPU 17/17, UEQ 153/153, ICU 4/4.
+  EPS emitted 2 raw satisfiable answers but no certified model. The remaining
+  FEQ `Unknown` is `LCL894+1`.
+
+These runs are historical benchmark observations at the named commit and host,
+not official CASC scores or evidence of a clean-source/paired improvement. The
+CASC-J12 and CASC-J13 hosts have 8 physical cores; the CASC-30 campaign ran
+8 workers on a 16-physical-core host and reports 108,816 MB effective memory.
+All producer worktrees were dirty. The exact archives, binary hashes, audit
+corpus hashes, and residual problem names are recorded in
+[`reports/benchmarks/casc-2026-12-11-reference.md`](reports/benchmarks/casc-2026-12-11-reference.md).
 
 Two questions, kept separate on purpose:
 
