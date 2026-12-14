@@ -18,6 +18,16 @@ solve count rose by 49 (+2.58 percentage points) and the strictly verified count
 rose by 47. These are observational results, not a paired or randomized
 code-only estimate.
 
+> **2026-12-14 update:** A later rerun at producer commit
+> `999ae4dd5f7d43ba2b4d0259f6fe5e07a4a89c8b` was recorded as
+> `mrs-0.3.0-g999ae4d`. It returned **2,022 raw decisive answers** and
+> **2,020 `VerifiedGood`** rows on the same 2,641-problem subset, versus
+> 1,951 raw and 1,944 `VerifiedGood` for this report's `g0dc4c46` run: **+71
+> raw solves, +76 strict solves, 85 gross gains / 14 gross losses**. It is a
+> major absolute coverage improvement, but the comparison remains unpaired and
+> configuration-changing. See the
+> [2026-12-14 30-second rerun report](codex-tptp-v10-rating0-30s-2026-12-14.md).
+
 ## Method
 
 The source database was the external

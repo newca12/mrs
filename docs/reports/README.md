@@ -34,6 +34,10 @@ the current commit and has been rerun under current controls.
   solves, 1,944 strict `VerifiedGood`, zero `VerifiedBad`, and 88 gains / 39
   losses versus the retained 0.2.3 rows; one unpaired cross-configuration
   observation, not a causal code comparison.
+- [TPTP v10.0.0 rating-0.0 30-second rerun](benchmarks/codex-tptp-v10-rating0-30s-2026-12-14.md):
+  producer-commit `999ae4d` returned 2,022 raw decisive answers and 2,020 strict
+  `VerifiedGood` rows, a major **+71 net / 85 gains / 14 losses** result against
+  the preceding `g0dc4c46` 30-second run; unpaired and not a CASC-score claim.
 - [CASC 2026-12-11 full-campaign reference](benchmarks/casc-2026-12-11-reference.md):
   the producer-commit reference matrix for CASC-J12, CASC-J13, and CASC-30,
   with exact raw/strict counts, provenance hashes, residual verifier outcomes,
