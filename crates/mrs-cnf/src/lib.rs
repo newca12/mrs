@@ -277,7 +277,7 @@ pub fn clausify_with_provenance_until(
     let (cnf_formula, mut definitions) = if has_and_under_or(&stripped) {
         definitional::to_cnf_definitional_with_defs(&stripped, symbols, name)
     } else {
-        (cnf::to_cnf(&stripped), Vec::new())
+        (cnf::to_cnf_until(&stripped, deadline)?, Vec::new())
     };
 
     // Step 5b: for each fresh definitional predicate Tseitin introduced,
@@ -361,7 +361,7 @@ pub fn clausify_with_provenance_until(
                 definitional::DEFAULT_RENAMING_THRESHOLD,
             )
         } else {
-            (cnf::to_cnf(&def_stripped), Vec::new())
+            (cnf::to_cnf_until(&def_stripped, deadline)?, Vec::new())
         };
         for (inner_atom, _) in &def_inner_defs {
             let inner_sym = match inner_atom {
@@ -452,6 +452,7 @@ pub fn clausify_with_provenance_until(
     }
 
     // Step 6: Extract clauses, citing the Skolemization step as parent.
+    check_clausify_deadline(deadline)?;
     let cnf_source = ClauseSource::Inference {
         rule: "cnf_transformation",
         parents: vec![skolem_id].into(),
