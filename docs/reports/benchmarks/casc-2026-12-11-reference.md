@@ -59,6 +59,29 @@ leaf `cNN` does not match problem formula `distinct`: the source formula uses
 `$distinct(...)`, while the proof leaves the expanded pairwise-inequality
 conjunction. `KRS234+1` in FNE is a proof omission.
 
+**Follow-up (2026-12-14).** The 8 rejections were a kernel/prover lowering
+divergence, not unsound proofs. Commit `2ad7b2b0` (2026-11-25) made the
+prover expand symbolic `$distinct(...)` to the pairwise-disequality conjunction
+(`src/lowering.rs`) and exempted it from arithmetic interpretation
+(`mrs-arithmetic`), but did not update the proof kernel, which kept lowering
+`$distinct` to an opaque `$distinct` predicate atom
+(`crates/mrs-proof-kernel/src/lowering.rs`). The expanded leaf therefore never
+matched the cited problem formula. The kernel now expands FOF `$distinct` the
+same way, charging each generated conjunct against `max_formula_nodes`.
+Re-auditing the 8 archived proofs with the fixed strict checker
+(`--strict --time 240`, the campaign audit budget) gives `VerifiedGood` for
+all 8, including `MGT079+1` (~9 s); the two MGT controls that never cited
+`distinct` (`MGT076+1`, `MGT088+1`) are unchanged. The November 23 campaign's
+11 MGT proofs, classified `Unknown` then because the kernel refused to lower
+the `$distinct` problem formula at all, also re-audit `VerifiedGood`. The
+bundled `audit.csv` counts above are historical and unchanged; the post-fix
+combined tally for this campaign is 251 `VerifiedGood` (243 + 8), with
+`KRS234+1` still a proof omission. A fresh default-self-check run on
+`MGT078+1` reports `self_check=Certified` and its proof re-audits
+`VerifiedGood`. Regression tests: `symbolic_distinct_matches_its_pairwise_expansion`,
+`certifies_symbolic_distinct_leaf_expansion`, and
+`rejects_distinct_leaf_missing_a_pair` (UI-13).
+
 Three FNE preparation jobs (`NLP260+1`, `NLP261+1`, `NLP262+1`) exited 124 at
 prepare stage; they are not counted as strict proof failures.
 

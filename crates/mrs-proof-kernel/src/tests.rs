@@ -2316,6 +2316,43 @@ fn certifies_direct_resolution() {
 }
 
 #[test]
+fn certifies_symbolic_distinct_leaf_expansion() {
+    // Shape of the 8 MGT FEQ proofs of `campaign-casc-j13-20261211`:
+    // the leaf citing `distinct` is the pairwise-disequality
+    // conjunction the prover expands `$distinct` to, and a
+    // `cnf_transformation` step extracts one conjunct as a clause.
+    let problem = "fof(distinct, axiom, $distinct(a, b, c)).\n\
+                   fof(goal, conjecture, ~(a = b)).";
+    let proof = "fof(d, axiom, (~(a = b) & ~(a = c) & ~(b = c)), file('problem.p', distinct)).\n\
+                     fof(goal, conjecture, ~(a = b), file('problem.p', goal)).\n\
+                     fof(neg, negated_conjecture, ~(~(a = b)), inference(negated_conjecture, [status(cth)], [goal])).\n\
+                     cnf(ab, plain, a != b, inference(cnf_transformation, [status(thm)], [d])).\n\
+                     cnf(eq, plain, a = b, inference(cnf_transformation, [status(thm)], [neg])).\n\
+                     cnf(bot, plain, $false, inference(resolution, [status(thm)], [ab,eq])).";
+    assert_eq!(check(problem, proof), KernelVerdict::Certified);
+}
+
+#[test]
+fn rejects_distinct_leaf_missing_a_pair() {
+    // Accepting the expansion must not widen into accepting any
+    // sub-conjunction of it: a leaf that drops a pair does not match
+    // the cited `$distinct` formula.
+    let problem = "fof(distinct, axiom, $distinct(a, b, c)).\n\
+                   fof(goal, conjecture, ~(a = b)).";
+    let proof = "fof(d, axiom, (~(a = b) & ~(a = c)), file('problem.p', distinct)).\n\
+                     fof(goal, conjecture, ~(a = b), file('problem.p', goal)).\n\
+                     fof(neg, negated_conjecture, ~(~(a = b)), inference(negated_conjecture, [status(cth)], [goal])).\n\
+                     cnf(ab, plain, a != b, inference(cnf_transformation, [status(thm)], [d])).\n\
+                     cnf(eq, plain, a = b, inference(cnf_transformation, [status(thm)], [neg])).\n\
+                     cnf(bot, plain, $false, inference(resolution, [status(thm)], [ab,eq])).";
+    let verdict = check(problem, proof);
+    assert!(
+        matches!(&verdict, KernelVerdict::Rejected(reason) if reason.contains("does not match problem formula `distinct`")),
+        "a leaf missing a pair must be rejected: {verdict}"
+    );
+}
+
+#[test]
 fn certifies_bounded_formula_equivalence() {
     let problem = "fof(a, axiom, (p & q & p)).\nfof(n, axiom, ~p).";
     let proof = "fof(a, axiom, (p & q & p), file('problem.p', a)).\

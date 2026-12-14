@@ -60,6 +60,9 @@ Division details:
   The 800-problem FEQ/FNE/UEQ core is 300 strict; including ICU is 304 strict.
 - **CASC-J13:** FEQ 62/70, FNE 37/38, UEQ 144/144. The 8 FEQ `VerifiedBad`
   rows are MGT `$distinct` leaf mismatches; `KRS234+1` is a proof omission.
+  A post-fix kernel re-audit certifies all 8 archived proofs `VerifiedGood`
+  (2026-12-14; see the follow-up in
+  [`reports/benchmarks/casc-2026-12-11-reference.md`](reports/benchmarks/casc-2026-12-11-reference.md)).
 - **CASC-30:** FEQ 111/112, FNE 48/48, EPU 17/17, UEQ 153/153, ICU 4/4.
   EPS emitted 2 raw satisfiable answers but no certified model. The remaining
   FEQ `Unknown` is `LCL894+1`.

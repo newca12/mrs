@@ -399,7 +399,9 @@ The question is whether those division schedules are optimal for 8 cores.
 > CASC scores. Use them as the reference artifact set for raw/strict comparisons:
 > J12 has 307 raw / 304 strict refutations (FEQ 109/112, FNE 48/48, UEQ 143/143,
 > ICU 4/4), J13 has 252 raw / 243 strict (FEQ 62/70, FNE 37/38, UEQ 144/144;
-> 8 FEQ MGT `$distinct` proofs are `VerifiedBad` and `KRS234+1` is omitted), and
+> 8 FEQ MGT `$distinct` proofs are `VerifiedBad` and `KRS234+1` is omitted; a
+> 2026-12-14 kernel lowering fix re-audits all 8 archived proofs as
+> `VerifiedGood`, see the reference report follow-up), and
 > C30 has 336 raw decisive answers / 333 strict refutations (FEQ 111/112, FNE
 > 48/48, EPU 17/17, UEQ 153/153, ICU 4/4; EPS has 2 raw satisfiable answers,
 > neither with a certified model). J12/J13 ran on 8 physical cores; C30 ran
