@@ -1907,6 +1907,16 @@ pub fn run_schedule_with_candidate_receiver(
                     // Shared proof chains already remap into this local space.
                     let mut thread_id_gen = id_gen_thread.fork();
 
+                    // SInE and premise pruning are sequential setup over the
+                    // whole clause set; do not spend the remaining budget
+                    // establishing them past the schedule deadline.
+                    let Some(_) = remaining_schedule_budget(
+                        total_budget,
+                        schedule_start.elapsed(),
+                    ) else {
+                        break;
+                    };
+
                     if let Some(mode) = sc.goal_transformation {
                         let res = mrs_cnf::goal_transform::transform_goal_clauses(
                             thread_clauses.as_ref(),
@@ -1950,6 +1960,15 @@ pub fn run_schedule_with_candidate_receiver(
                         thread_provenance = Cow::Owned(combined_provenance);
                         thread_clauses = Cow::Owned(relation_normalization.clauses);
                     }
+
+                    // Goal transformation and functional-relation
+                    // normalization are likewise whole-set setup stages.
+                    let Some(_) = remaining_schedule_budget(
+                        total_budget,
+                        schedule_start.elapsed(),
+                    ) else {
+                        break;
+                    };
 
                     let thread_sym_config = match &sc.ordering {
                         TermOrdering::CustomKBO(cfg) | TermOrdering::CustomLPO(cfg) => cfg.clone(),
