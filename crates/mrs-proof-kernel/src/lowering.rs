@@ -203,6 +203,32 @@ pub(super) fn lower_fof_atom(
             ctx.symbol(name.as_str()),
             lower_terms(ctx, args)?,
         )),
+        FOFAtomicFormula::Defined(name, args) if name.0 == "distinct" => {
+            // `$distinct(t1, …, tn)` is defined as the conjunction of the
+            // pairwise disequalities `ti ≠ tj` for `i < j` (vacuously true
+            // for `n ≤ 1`). This mirrors the prover's lowering
+            // (`src/lowering.rs`): numeric arguments never reach here
+            // because `lower_annotated_with_var_names` evaluates
+            // interpreted formulas first. Each generated conjunct is
+            // charged against the formula-node budget, since the
+            // expansion is quadratic in the argument count.
+            if args.len() <= 1 {
+                Formula::True
+            } else {
+                let terms = lower_terms(ctx, args)?;
+                let mut ineqs = Vec::with_capacity(terms.len() * (terms.len() - 1) / 2);
+                for i in 0..terms.len() {
+                    for j in (i + 1)..terms.len() {
+                        ctx.step()?;
+                        ineqs.push(Formula::neg(Formula::atom(Atom::Eq(
+                            terms[i].clone(),
+                            terms[j].clone(),
+                        ))));
+                    }
+                }
+                Formula::and(ineqs)
+            }
+        }
         FOFAtomicFormula::Defined(name, args) => Formula::atom(Atom::Pred(
             ctx.symbol(&format!("${}", name.0)),
             lower_terms(ctx, args)?,

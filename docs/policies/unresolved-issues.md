@@ -2666,3 +2666,85 @@ complete failure chain:
    26,161-byte proof for the same problem, also `VerifiedGood` under the
    archived strict audit (see
    [`cert-j13-2026-11-03.md`](../reports/benchmarks/cert-j13-2026-11-03.md)).
+
+## UI-13 — Kernel did not expand symbolic `$distinct`, rejecting 8 MGT FEQ proofs
+
+| | |
+|---|---|
+| Status | **Resolved.** Kernel FOF lowering now expands `$distinct` exactly as the prover does; all 8 archived proofs re-audit `VerifiedGood`. |
+| Severity | 8 `VerifiedBad` among 252 raw refutations in `campaign-casc-j13-20261211` (FEQ 62/70 strict); the same gap made 11 MGT proofs `Unknown` in the November 23 J13 campaign. |
+| Soundness | **Was a completeness bug in the checker, not an unsound prover.** The expanded leaves are valid instances of the cited `$distinct` axioms under the TPTP definition of `$distinct`. |
+
+### Observation
+
+`campaign-casc-j13-20261211` FEQ strict audit: 70 `Theorem`, 62
+`VerifiedGood`, 8 `VerifiedBad`, 0 `Unknown`. The 8 are `MGT077+1`,
+`MGT078+1`, `MGT079+1`, `MGT080+1`, `MGT082+1`, `MGT085+1`, `MGT086+1`, and
+`MGT090+1`, each rejected with `leaf cNN does not match problem formula
+distinct`. In every archived proof the leaf citing `distinct` is the pairwise
+disequality conjunction, e.g. for `MGT078+1`:
+
+```text
+fof(c112, axiom, (~(v0 = v8) & ~(v0 = v32) & … & ~(v800 = v1200)),
+    file('Problems/MGT078+1.p', 'distinct')).
+```
+
+against the problem formula `fof(distinct, axiom, $distinct(v0,v8,…))`.
+
+### Root cause
+
+Commit `2ad7b2b0` (2026-11-25, "expand symbolic distinct") changed two of the
+three places that interpret `$distinct`:
+
+1. `src/lowering.rs` (prover): FOF/TFF `$distinct` now lowers to
+   `∧_{i<j} ti ≠ tj` (`Formula::True` for ≤1 argument). Proof leaves therefore
+   cite the expanded conjunction.
+2. `crates/mrs-arithmetic/src/interpreted.rs`: symbolic `$distinct` no longer
+   counts as requiring interpretation, so it reaches lowering instead of
+   ground arithmetic evaluation.
+
+It did not change the third place, the proof kernel's own lowering
+(`crates/mrs-proof-kernel/src/lowering.rs`), which kept turning
+`FOFAtomicFormula::Defined("distinct", args)` into an ordinary predicate atom
+`$distinct(args)`. Lowering is also applied to every problem formula up front
+during verification, and before `2ad7b2b0` the interpreted-formula gate
+rejected `$distinct` problem formulas outright — which is why the November 23
+campaign's 11 MGT proofs read `Unknown` ("unsupported interpreted formula
+`distinct`") rather than `VerifiedBad`. After `2ad7b2b0` the gate let the
+formula through to the opaque-atom lowering, converting `Unknown` into a
+leaf-mismatch `VerifiedBad`. The December 11 campaign predates strict
+self-check becoming the binary default (`ed2000e`, 2026-12-12), so nothing
+in-prover caught the divergence at emission time.
+
+CNF `$distinct` is deliberately not expanded: a conjunction of disequalities
+is not a single clausable literal, the prover's CNF lowering already fails
+closed on it (`src/lowering.rs`, `lower_cnf_atomic`), and the kernel only
+supports FOF/CNF proof dialects.
+
+### Resolution
+
+1. `crates/mrs-proof-kernel/src/lowering.rs`: `lower_fof_atom` expands
+   `Defined("distinct", args)` to the pairwise disequality conjunction,
+   mirroring the prover (vacuous `True` for ≤1 argument). Each generated
+   conjunct is charged against `max_formula_nodes` via `ctx.step()`, since
+   the expansion is quadratic in the argument count. Numeric `$distinct`
+   never reaches this code: `lower_annotated_with_var_names` evaluates
+   interpreted formulas before lowering, on both the prover and kernel
+   paths.
+2. Regression tests: `symbolic_distinct_matches_its_pairwise_expansion` and
+   `symbolic_distinct_expansion_charges_the_formula_node_budget`
+   (`leaf_matching_tests.rs`, including dropped-pair and wrong-argument
+   negatives), `certifies_symbolic_distinct_leaf_expansion` and
+   `rejects_distinct_leaf_missing_a_pair` (`tests.rs`, end to end through
+   `cnf_transformation`).
+3. Re-audited the archived proofs with the fixed
+   `mrs-proover --strict --time 240`: all 8 December 11 proofs are
+   `VerifiedGood` (`MGT079+1`, 96,548 nodes, in ~9 s), as are the 11
+   November 23 MGT proofs; controls `MGT076+1`/`MGT088+1` are unchanged. A
+   fresh default-self-check `mrs` run on `MGT078+1` reports
+   `self_check=Certified` and its proof re-audits `VerifiedGood`.
+
+The bundled December 11 audit counts remain the historical record; the
+post-fix combined tally is 251 `VerifiedGood` for CASC-J13 (FEQ 70/70),
+with `KRS234+1` still a proof omission. See the follow-up in
+[`casc-2026-12-11-reference.md`](../reports/benchmarks/casc-2026-12-11-reference.md).

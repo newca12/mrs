@@ -493,3 +493,90 @@ fn a_leaf_is_still_rejected_when_it_differs_from_its_axiom() {
         "a leaf that is not an AC-permutation of its axiom must be rejected: {verdict}"
     );
 }
+
+#[test]
+fn symbolic_distinct_matches_its_pairwise_expansion() {
+    // The prover lowers `$distinct(t1, …, tn)` to the conjunction of
+    // pairwise disequalities and emits that as the leaf citing the
+    // problem formula. The kernel must lower the cited formula the
+    // same way; otherwise every such leaf is rejected as a mismatch.
+    // The 8 FEQ `VerifiedBad` rows of `campaign-casc-j13-20261211`
+    // (`MGT077+1` … `MGT090+1`) were exactly this divergence.
+    for (name, a, b) in [
+        (
+            "three arguments, prover order",
+            "$distinct(a, b, c).",
+            "(~(a = b) & ~(a = c) & ~(b = c)).",
+        ),
+        (
+            "three arguments, conjuncts reordered",
+            "$distinct(a, b, c).",
+            "(~(b = c) & ~(a = b) & ~(a = c)).",
+        ),
+        ("two arguments", "$distinct(a, b).", "~(a = b)."),
+        (
+            "two arguments, equality flipped",
+            "$distinct(a, b).",
+            "~(b = a).",
+        ),
+        ("one argument is vacuously true", "$distinct(a).", "$true."),
+        (
+            "under negation",
+            "~$distinct(a, b, c).",
+            "~(~(a = b) & ~(a = c) & ~(b = c)).",
+        ),
+        (
+            "under a binder",
+            "![X]: $distinct(X, a, b).",
+            "![Y]: (~(Y = a) & ~(Y = b) & ~(a = b)).",
+        ),
+    ] {
+        assert_eq!(ac_pair(a, b), MatchOutcome::Match, "expected match: {name}");
+    }
+    for (name, a, b) in [
+        (
+            "a dropped pair is not the expansion",
+            "$distinct(a, b, c).",
+            "(~(a = b) & ~(a = c)).",
+        ),
+        (
+            "an extra pair is not the expansion",
+            "$distinct(a, b).",
+            "(~(a = b) & ~(a = c)).",
+        ),
+        (
+            "a different argument is not the expansion",
+            "$distinct(a, b).",
+            "~(a = c).",
+        ),
+        (
+            "one argument is not a disequality",
+            "$distinct(a).",
+            "~(a = a).",
+        ),
+    ] {
+        assert_eq!(
+            ac_pair(a, b),
+            MatchOutcome::Differ,
+            "expected difference: {name}"
+        );
+    }
+}
+
+#[test]
+fn symbolic_distinct_expansion_charges_the_formula_node_budget() {
+    // The expansion is quadratic in the argument count, so it must not
+    // be able to mint formula nodes past `max_formula_nodes`.
+    let problem =
+        parse_tptp("fof(d, axiom, $distinct(a, b, c, d, e, f, g, h)).").expect("problem parses");
+    let mut symbols = SymbolTable::new();
+    let limits = VerificationLimits {
+        max_formula_nodes: 10,
+        ..VerificationLimits::default()
+    };
+    let lowered = lower_annotated(&mut symbols, &problem.formulas[0], limits);
+    assert!(
+        matches!(lowered, Err(KernelVerdict::Inconclusive(_))),
+        "an expansion past the node budget must be inconclusive: {lowered:?}"
+    );
+}
