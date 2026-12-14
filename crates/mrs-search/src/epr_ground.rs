@@ -87,7 +87,7 @@ use mrs_core::model::{EqualitySemantics, ModelCertificate, PredicateTable};
 use mrs_core::subst::Substitution;
 use mrs_core::symbol::{SymbolId, SymbolTable};
 use mrs_core::term::{Term, VarId};
-use mrs_proof::tstp::format_tstp;
+use mrs_proof::tstp::format_tstp_with_limit;
 
 use crate::{HashMap, HashSet, SearchResult};
 
@@ -1202,7 +1202,29 @@ pub fn try_epr_ground_refutation(
     symbols: &SymbolTable,
     budget: EprBudget,
 ) -> (Option<SearchResult>, EprTelemetry) {
-    try_epr_ground_with_model(clauses, None, provenance, id_gen, symbols, budget)
+    try_epr_ground_with_model(clauses, None, provenance, id_gen, symbols, budget, None)
+}
+
+/// As [`try_epr_ground_refutation`], with an optional serialized-proof
+/// ceiling: an over-ceiling proof is emitted as empty text instead of a
+/// retained proof-sized string.
+pub fn try_epr_ground_refutation_with_proof_limit(
+    clauses: &[Clause],
+    provenance: &[Clause],
+    id_gen: &mut ClauseIdGen,
+    symbols: &SymbolTable,
+    budget: EprBudget,
+    proof_bytes_limit: Option<usize>,
+) -> (Option<SearchResult>, EprTelemetry) {
+    try_epr_ground_with_model(
+        clauses,
+        None,
+        provenance,
+        id_gen,
+        symbols,
+        budget,
+        proof_bytes_limit,
+    )
 }
 
 /// As [`try_epr_ground_refutation`], while checking any candidate model against
@@ -1217,6 +1239,29 @@ pub fn try_epr_ground_with_originals(
     symbols: &SymbolTable,
     budget: EprBudget,
 ) -> (Option<SearchResult>, EprTelemetry) {
+    try_epr_ground_with_originals_and_proof_limit(
+        clauses,
+        model_clauses,
+        provenance,
+        id_gen,
+        symbols,
+        budget,
+        None,
+    )
+}
+
+/// As [`try_epr_ground_with_originals`], with an optional serialized-proof
+/// ceiling: an over-ceiling proof is emitted as empty text instead of a
+/// retained proof-sized string.
+pub fn try_epr_ground_with_originals_and_proof_limit(
+    clauses: &[Clause],
+    model_clauses: &[Clause],
+    provenance: &[Clause],
+    id_gen: &mut ClauseIdGen,
+    symbols: &SymbolTable,
+    budget: EprBudget,
+    proof_bytes_limit: Option<usize>,
+) -> (Option<SearchResult>, EprTelemetry) {
     try_epr_ground_with_model(
         clauses,
         Some(model_clauses),
@@ -1224,6 +1269,7 @@ pub fn try_epr_ground_with_originals(
         id_gen,
         symbols,
         budget,
+        proof_bytes_limit,
     )
 }
 
@@ -1234,6 +1280,7 @@ fn try_epr_ground_with_model(
     id_gen: &mut ClauseIdGen,
     symbols: &SymbolTable,
     budget: EprBudget,
+    proof_bytes_limit: Option<usize>,
 ) -> (Option<SearchResult>, EprTelemetry) {
     // Count classification and size estimation against the pre-pass wall cap;
     // these run before any SAT or instance-generation work but still consume
@@ -1503,6 +1550,7 @@ fn try_epr_ground_with_model(
                     &local_symbols,
                     start,
                     budget,
+                    proof_bytes_limit,
                 );
                 // The SAT verdict is `elapsed_ms`; the derivation is separate.
                 // They used to share one number, which under-reported the
@@ -1559,6 +1607,7 @@ fn try_epr_ground_with_model(
                         id_gen,
                         &local_symbols,
                         budget.timeout.saturating_sub(start.elapsed()),
+                        proof_bytes_limit,
                     );
                     return match result {
                         Some(r) => {
@@ -1680,6 +1729,7 @@ fn try_epr_ground_with_model(
                         id_gen,
                         &local_symbols,
                         budget.timeout.saturating_sub(start.elapsed()),
+                        proof_bytes_limit,
                     );
                     if let Some(result) = result {
                         tele.elapsed_ms = start.elapsed().as_millis() as u64;
@@ -3085,6 +3135,7 @@ fn lrat_refute(ground: &GroundSet, trace: &ProofTrace) -> Option<(Vec<Pc>, Vec<P
     Some((clauses, sources, empty_idx?))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn extract_refutation(
     ground: &GroundSet,
     inputs: &[Clause],
@@ -3093,6 +3144,7 @@ fn extract_refutation(
     symbols: &SymbolTable,
     start: Instant,
     budget: EprBudget,
+    proof_bytes_limit: Option<usize>,
 ) -> Extraction {
     if let Some(trace) = &ground.trace
         && let Some(found) = lrat_refute(ground, trace)
@@ -3100,7 +3152,8 @@ fn extract_refutation(
         if std::env::var("TRACE_EPR").is_ok() {
             eprintln!("[EPR] LRAT dependency cone reconstructed");
         }
-        let (result, nodes) = lift_bfs_refutation(ground, id_gen, symbols, found);
+        let (result, nodes) =
+            lift_bfs_refutation(ground, id_gen, symbols, found, proof_bytes_limit);
         if result.is_some() {
             return Extraction {
                 result,
@@ -3124,7 +3177,8 @@ fn extract_refutation(
     let pcs: Vec<Pc> = ground.clauses.iter().map(|g| g.pc.clone()).collect();
     match prop_bfs_refute(&pcs, PROP_BFS_CLAUSE_CAP, start + bfs_budget) {
         Ok(found) => {
-            let (result, nodes) = lift_bfs_refutation(ground, id_gen, symbols, found);
+            let (result, nodes) =
+                lift_bfs_refutation(ground, id_gen, symbols, found, proof_bytes_limit);
             // A BFS that found the empty clause but could not lift it is not a
             // refutation either, and must not be reported as one.
             let route = if result.is_some() {
@@ -3147,8 +3201,15 @@ fn extract_refutation(
             } else {
                 "derivation_loop"
             };
-            let (result, nodes) =
-                ground_refutation_fallback(ground, inputs, provenance, id_gen, symbols, remaining);
+            let (result, nodes) = ground_refutation_fallback(
+                ground,
+                inputs,
+                provenance,
+                id_gen,
+                symbols,
+                remaining,
+                proof_bytes_limit,
+            );
             Extraction {
                 result,
                 nodes,
@@ -3173,6 +3234,7 @@ fn lift_bfs_refutation(
     id_gen: &mut ClauseIdGen,
     symbols: &SymbolTable,
     found: (Vec<Pc>, Vec<PSrc>, usize),
+    proof_bytes_limit: Option<usize>,
 ) -> (Option<SearchResult>, usize) {
     let (clauses, sources, _empty_idx) = found;
 
@@ -3322,7 +3384,7 @@ fn lift_bfs_refutation(
     }
 
     let nodes = complete.len();
-    let tstp = format_tstp(&complete, symbols);
+    let tstp = format_tstp_with_limit(&complete, symbols, proof_bytes_limit);
     // An empty rendering means the step graph did not topologically sort: the
     // proof exists in memory but is not emittable, and an unemitted proof cannot
     // be certified. Report nothing rather than a blank one.
@@ -3448,6 +3510,7 @@ fn ground_refutation_fallback(
     id_gen: &mut ClauseIdGen,
     symbols: &SymbolTable,
     remaining: Duration,
+    proof_bytes_limit: Option<usize>,
 ) -> (Option<SearchResult>, usize) {
     if remaining.is_zero() {
         return (None, 0);
@@ -3492,6 +3555,7 @@ fn ground_refutation_fallback(
         // The one place in the tree where LRS is off by construction rather
         // than by tuning; see `epr_fallback_lrs_policy` for the measurement.
         lrs_policy: epr_fallback_lrs_policy(),
+        proof_bytes_limit,
         ..crate::SearchConfig::default()
     };
     match crate::given_clause::search(&mut state, &config) {

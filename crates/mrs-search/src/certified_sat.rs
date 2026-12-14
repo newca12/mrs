@@ -551,6 +551,7 @@ pub(crate) fn certify_sat_backed(
     symbols: &SymbolTable,
     id_gen: &mut ClauseIdGen,
     time_limit: Duration,
+    proof_bytes_limit: Option<usize>,
 ) -> Result<CertifiedGroundReport, CertificationFailure> {
     let deadline = Instant::now() + time_limit;
     let encoding = encode_sat_full(grounded, atoms, symbols, deadline)?;
@@ -694,6 +695,7 @@ pub(crate) fn certify_sat_backed(
                 symbols,
                 id_gen,
                 deadline,
+                proof_bytes_limit,
             ) {
                 Ok(emitted) => emitted,
                 Err(_) => return Err(CertificationFailure::Tier2Unsat),
@@ -741,6 +743,7 @@ fn emit_sat_refutation(
     symbols: &SymbolTable,
     id_gen: &mut ClauseIdGen,
     deadline: Instant,
+    proof_bytes_limit: Option<usize>,
 ) -> Result<(ClauseId, String), CertificationFailure> {
     use std::collections::HashMap as Map;
     // Every step below is linear in the number of trace originals, which for a
@@ -877,7 +880,7 @@ fn emit_sat_refutation(
             "certification time limit exceeded",
         ));
     }
-    let tstp = mrs_proof::tstp::format_tstp(&proof, symbols);
+    let tstp = mrs_proof::tstp::format_tstp_with_limit(&proof, symbols, proof_bytes_limit);
     if tstp.is_empty() {
         trace_certify("sat_emit=fail:empty_tstp".to_string());
         return Err(CertificationFailure::Tier2Unsat);
@@ -1468,6 +1471,7 @@ mod tests {
             &symbols,
             &mut ClauseIdGen::new(),
             Duration::from_secs(5),
+            None,
         )
         .expect("tiny SAT grounding must certify");
         assert!(matches!(
@@ -1525,6 +1529,7 @@ mod tests {
             &symbols,
             &mut ids,
             Duration::from_secs(5),
+            None,
         )
         .expect("tiny UNSAT grounding must emit a refutation");
         match report.result {
@@ -1567,6 +1572,7 @@ mod tests {
             &symbols,
             &mut ClauseIdGen::new(),
             Duration::from_secs(5),
+            None,
         )
         .expect("tier 2 must decide tiny SAT");
         assert!(matches!(tier2.result, SearchResult::Saturated(_)));
@@ -1600,6 +1606,7 @@ mod tests {
             &symbols,
             &mut ids,
             Duration::from_secs(5),
+            None,
         )
         .expect("tier 2 must decide tiny UNSAT");
         assert!(matches!(tier2.result, SearchResult::Refutation(..)));

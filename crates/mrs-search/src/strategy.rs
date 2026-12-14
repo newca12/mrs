@@ -131,11 +131,12 @@ use mrs_core::clause::{Clause, ClauseIdGen};
 use mrs_core::display::DisplayWithSymbols;
 use mrs_proof::tstp::format_tstp_with_limit;
 
-use crate::combinator_reduction::try_refutation as try_combinator_reduction_refutation;
+use crate::combinator_reduction::try_refutation_with_proof_limit as try_combinator_reduction_refutation;
 use crate::condensed_detachment::{
-    LemmaHandoff, try_refutation_with_lemma_handoff as try_condensed_detachment_refutation,
+    LemmaHandoff,
+    try_refutation_with_lemma_handoff_and_proof_limit as try_condensed_detachment_refutation,
 };
-use crate::fvo::try_fvo_refutation;
+use crate::fvo::try_fvo_refutation_with_proof_limit;
 use crate::given_clause::search;
 use crate::instgen::{InstGenTelemetry, is_epr};
 use crate::state::SearchState;
@@ -790,6 +791,14 @@ pub fn run_schedule_with_candidate_receiver(
     // of the schedule slices, rescaled by the CLI to the caller's remaining
     // wall time at the point search starts.
     let schedule_start = Instant::now();
+    // Schedule-level pre-passes format proofs outside any single worker;
+    // bound them by the first strategy config's ceiling (the CLI sets the
+    // same limit on every config).
+    let proof_bytes_limit = schedule
+        .strategies
+        .first()
+        .map(|(config, _)| config.proof_bytes_limit)
+        .unwrap_or(None);
 
     if let Some(cert_config) = schedule
         .strategies
@@ -1024,14 +1033,16 @@ pub fn run_schedule_with_candidate_receiver(
                 let remaining = remaining_schedule_budget(total_budget, schedule_start.elapsed());
                 let model_result = run_epr_prepass(budget, remaining, |pass_budget| {
                     let mut model_id_gen = id_gen.clone();
-                    let (result, telemetry) = crate::epr_ground::try_epr_ground_with_originals(
-                        &clauses_owned,
-                        &original_clauses,
-                        provenance,
-                        &mut model_id_gen,
-                        symbols,
-                        pass_budget,
-                    );
+                    let (result, telemetry) =
+                        crate::epr_ground::try_epr_ground_with_originals_and_proof_limit(
+                            &clauses_owned,
+                            &original_clauses,
+                            provenance,
+                            &mut model_id_gen,
+                            symbols,
+                            pass_budget,
+                            proof_bytes_limit,
+                        );
                     epr_telemetry = Some(telemetry);
                     result
                 })
@@ -1084,13 +1095,15 @@ pub fn run_schedule_with_candidate_receiver(
             let remaining =
                 remaining_schedule_budget(schedule_total_budget, schedule_start.elapsed());
             let epr_result = run_epr_prepass(budget, remaining, |pass_budget| {
-                let (result, telemetry) = crate::try_epr_ground_refutation(
-                    &clauses_owned,
-                    provenance,
-                    &mut epr_id_gen,
-                    symbols,
-                    pass_budget,
-                );
+                let (result, telemetry) =
+                    crate::epr_ground::try_epr_ground_refutation_with_proof_limit(
+                        &clauses_owned,
+                        provenance,
+                        &mut epr_id_gen,
+                        symbols,
+                        pass_budget,
+                        proof_bytes_limit,
+                    );
                 epr_telemetry = Some(telemetry);
                 result
             })
@@ -1165,12 +1178,13 @@ pub fn run_schedule_with_candidate_receiver(
             remaining_schedule_budget(schedule_total_budget, schedule_start.elapsed())
                 .unwrap_or_default(),
         );
-        if let Some(result) = try_fvo_refutation(
+        if let Some(result) = try_fvo_refutation_with_proof_limit(
             &clauses_owned,
             provenance,
             &mut fvo_id_gen,
             symbols,
             fvo_budget,
+            proof_bytes_limit,
         ) {
             if let SearchResult::Refutation(id, ref tstp) = result {
                 if let Some(ref r) = candidate_receiver {
@@ -1256,6 +1270,7 @@ pub fn run_schedule_with_candidate_receiver(
             budget,
             limits,
             &mut telemetry,
+            proof_bytes_limit,
         );
         eprintln!(
             "% SZS detail combinator_reduction=ran shape={} stop={} rules={} goals={} rewrites={} terms={} elapsed_ms={} budget_ms={}",
@@ -1378,6 +1393,7 @@ pub fn run_schedule_with_candidate_receiver(
             cd_lemma_config,
             &mut cd_lemma_handoff,
             &mut cd_telemetry,
+            proof_bytes_limit,
         );
         eprintln!(
             "% SZS detail condensed_detachment=ran shape={} stop={} facts={} inferences={} \
@@ -1530,6 +1546,7 @@ pub fn run_schedule_with_candidate_receiver(
             &mut instgen_id_gen,
             symbols,
             Some(remaining),
+            proof_bytes_limit,
         );
         instgen_telemetry = Some(tele.clone());
         // A variable-bearing SAT abstraction deliberately returns GaveUp:
@@ -1621,6 +1638,7 @@ pub fn run_schedule_with_candidate_receiver(
                 symbols_arc.clone(),
                 default_config.clone(),
                 Some(schedule_deadline),
+                proof_bytes_limit,
             )
         {
             if let SearchResult::Refutation(id, ref tstp) = result {
@@ -2270,30 +2288,32 @@ fn run_certified_ordered_fragment(
     // budget the CLI already passes down; the certified fragment was ignoring
     // it and saturating on a single thread.
     let cert_workers = workers.unwrap_or(1).max(1);
-    let (result, stats, cert_tier) = match crate::certified::certify_ground_ordered_resolution(
-        clauses,
-        provenance,
-        symbols,
-        &config.ordering,
-        &mut id_gen,
-        crate::certified::CertifyBudget {
-            time_limit: config.time_limit,
-            workers: cert_workers,
-            memory_mb: config.resource_limits.max_memory_mb,
-        },
-    ) {
-        Ok(report) => (
-            report.result,
-            report.stats,
-            Some(report.tier.as_str().to_string()),
-        ),
-        Err(reason) => {
-            if std::env::var("TRACE_SEARCH").is_ok() {
-                eprintln!("[TRACE] ordered certifier refused input: {reason:?}");
+    let (result, stats, cert_tier) =
+        match crate::certified::certify_ground_ordered_resolution_with_proof_limit(
+            clauses,
+            provenance,
+            symbols,
+            &config.ordering,
+            &mut id_gen,
+            crate::certified::CertifyBudget {
+                time_limit: config.time_limit,
+                workers: cert_workers,
+                memory_mb: config.resource_limits.max_memory_mb,
+            },
+            config.proof_bytes_limit,
+        ) {
+            Ok(report) => (
+                report.result,
+                report.stats,
+                Some(report.tier.as_str().to_string()),
+            ),
+            Err(reason) => {
+                if std::env::var("TRACE_SEARCH").is_ok() {
+                    eprintln!("[TRACE] ordered certifier refused input: {reason:?}");
+                }
+                (SearchResult::GaveUp, crate::SearchStats::default(), None)
             }
-            (SearchResult::GaveUp, crate::SearchStats::default(), None)
-        }
-    };
+        };
     let cert_ordering = match &config.ordering {
         crate::TermOrdering::KBO | crate::TermOrdering::CustomKBO(_) => Some("kbo".to_string()),
         crate::TermOrdering::LPO | crate::TermOrdering::CustomLPO(_) => Some("lpo".to_string()),

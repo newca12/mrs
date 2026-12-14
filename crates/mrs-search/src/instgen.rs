@@ -28,7 +28,7 @@ use mrs_core::clause::{Clause, ClauseId, ClauseIdGen, ClauseSource, Literal};
 use mrs_core::formula::Atom;
 use mrs_core::symbol::{SymbolId, SymbolTable};
 use mrs_core::term::{Term, VarId};
-use mrs_proof::tstp::format_tstp;
+use mrs_proof::tstp::format_tstp_with_limit;
 
 /// Maximum total number of ground instances we are willing to generate.
 /// If expanding the clause set would exceed this, we fall back to the
@@ -700,7 +700,7 @@ pub fn try_instgen_epr_with_telemetry(
     id_gen: &mut ClauseIdGen,
     symbols: &SymbolTable,
 ) -> (Option<SearchResult>, InstGenTelemetry) {
-    try_instgen_epr_with_telemetry_and_timeout(clauses, provenance, id_gen, symbols, None)
+    try_instgen_epr_with_telemetry_and_timeout(clauses, provenance, id_gen, symbols, None, None)
 }
 
 /// As [`try_instgen_epr_with_telemetry`], with an optional caller deadline cap.
@@ -712,6 +712,7 @@ pub(crate) fn try_instgen_epr_with_telemetry_and_timeout(
     id_gen: &mut ClauseIdGen,
     symbols: &SymbolTable,
     timeout_cap: Option<Duration>,
+    proof_bytes_limit: Option<usize>,
 ) -> (Option<SearchResult>, InstGenTelemetry) {
     let start_time = Instant::now();
     let route = classify_epr_profile(clauses);
@@ -942,7 +943,11 @@ pub(crate) fn try_instgen_epr_with_telemetry_and_timeout(
                             }
                         }
 
-                        let tstp = format_tstp(&complete_proof, &symbols_local);
+                        let tstp = format_tstp_with_limit(
+                            &complete_proof,
+                            &symbols_local,
+                            proof_bytes_limit,
+                        );
                         tele.elapsed_ms = start_time.elapsed().as_millis() as u64;
                         tele.proof_extracted = true;
                         tele.return_reason = Some("refutation");
@@ -1271,6 +1276,7 @@ mod tests {
             &mut id_gen,
             &symbols,
             Some(Duration::ZERO),
+            None,
         );
         assert!(result.is_none());
         assert_eq!(telemetry.budget_ms, 0);

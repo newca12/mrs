@@ -130,7 +130,7 @@ use mrs_core::clause::{Clause, ClauseIdGen, Literal};
 use mrs_core::formula::Atom;
 use mrs_core::symbol::SymbolId;
 use mrs_core::term::Term;
-use mrs_proof::tstp::format_tstp;
+use mrs_proof::tstp::format_tstp_with_limit;
 
 use crate::SearchResult;
 use mrs_cadical::Solver;
@@ -578,6 +578,20 @@ pub fn try_fvo_refutation(
     symbols: &SymbolTable,
     budget: Duration,
 ) -> Option<SearchResult> {
+    try_fvo_refutation_with_proof_limit(clauses, provenance, id_gen, symbols, budget, None)
+}
+
+/// As [`try_fvo_refutation`], with an optional serialized-proof ceiling:
+/// an over-ceiling proof is returned as empty text (omitted) instead of
+/// a retained proof-sized string.
+pub fn try_fvo_refutation_with_proof_limit(
+    clauses: &[Clause],
+    provenance: &[Clause],
+    id_gen: &mut ClauseIdGen,
+    symbols: &SymbolTable,
+    budget: Duration,
+    proof_bytes_limit: Option<usize>,
+) -> Option<SearchResult> {
     let deadline = Instant::now() + budget;
     if Instant::now() >= deadline {
         return None;
@@ -652,7 +666,7 @@ pub fn try_fvo_refutation(
     if Instant::now() >= deadline {
         return None;
     }
-    let tstp = format_tstp(&fof_proof, symbols);
+    let tstp = format_tstp_with_limit(&fof_proof, symbols, proof_bytes_limit);
 
     Some(SearchResult::Refutation(last.id, tstp))
 }
