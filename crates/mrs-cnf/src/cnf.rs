@@ -9,15 +9,40 @@
 //! This can cause exponential blowup in the worst case.
 //! A future improvement would add definitional (Tseitin) CNF.
 
+use std::time::Instant;
+
 use mrs_core::Formula;
+
+use crate::ClausifyTimeout;
+
+fn check_distribute_deadline(deadline: Option<Instant>) -> Result<(), ClausifyTimeout> {
+    if deadline.is_some_and(|limit| Instant::now() >= limit) {
+        Err(ClausifyTimeout)
+    } else {
+        Ok(())
+    }
+}
 
 /// Converts a quantifier-free NNF formula to Conjunctive Normal Form.
 ///
 /// The result is a formula where AND is at the top level and OR is nested inside.
 /// That is: `∧ᵢ (∨ⱼ Lᵢⱼ)` where each `Lᵢⱼ` is a literal.
 pub fn to_cnf(formula: &Formula) -> Formula {
+    to_cnf_until(formula, None).expect("unbounded distributive CNF cannot exhaust a deadline")
+}
+
+/// Like [`to_cnf`], but refuses once `deadline` passes. Distribution is the
+/// exponential-blowup stage of clausification, so the check runs per
+/// conjunct/disjunct expansion step: an over-deadline formula returns no
+/// partial CNF instead of running the cross-product to completion (the
+/// flattening pass before it is linear and remains unchecked).
+pub fn to_cnf_until(
+    formula: &Formula,
+    deadline: Option<Instant>,
+) -> Result<Formula, ClausifyTimeout> {
+    check_distribute_deadline(deadline)?;
     let flat = flatten_connectives(formula);
-    distribute(&flat)
+    distribute_until(&flat, deadline)
 }
 
 /// Flattens nested AND/OR:
@@ -54,11 +79,18 @@ fn flatten_connectives(formula: &Formula) -> Formula {
 }
 
 /// Distributes OR over AND to produce CNF.
-fn distribute(formula: &Formula) -> Formula {
+fn distribute_until(
+    formula: &Formula,
+    deadline: Option<Instant>,
+) -> Result<Formula, ClausifyTimeout> {
     match formula {
         Formula::And(cs) => {
             // Recursively distribute each conjunct, then collect
-            let cnf_parts: Vec<Formula> = cs.iter().map(distribute).collect();
+            let mut cnf_parts = Vec::with_capacity(cs.len());
+            for c in cs {
+                check_distribute_deadline(deadline)?;
+                cnf_parts.push(distribute_until(c, deadline)?);
+            }
             // Flatten nested ANDs
             let mut result = Vec::new();
             for part in cnf_parts {
@@ -68,49 +100,62 @@ fn distribute(formula: &Formula) -> Formula {
                     result.push(part);
                 }
             }
-            Formula::And(result)
+            Ok(Formula::And(result))
         }
 
         Formula::Or(ds) => {
             // First distribute each disjunct
-            let distributed: Vec<Formula> = ds.iter().map(distribute).collect();
+            let mut distributed = Vec::with_capacity(ds.len());
+            for d in ds {
+                check_distribute_deadline(deadline)?;
+                distributed.push(distribute_until(d, deadline)?);
+            }
 
             // Find all conjuncts within this disjunction
             // e.g. (A ∧ B) ∨ C → (A ∨ C) ∧ (B ∨ C)
-            distribute_or_list(&distributed)
+            distribute_or_list_until(&distributed, deadline)
         }
 
         // Atoms and negated atoms are already in CNF
-        other => other.clone(),
+        other => Ok(other.clone()),
     }
 }
 
 /// Distributes across a list of disjuncts.
 /// If any disjunct is a conjunction, we need to expand.
-fn distribute_or_list(disjuncts: &[Formula]) -> Formula {
+fn distribute_or_list_until(
+    disjuncts: &[Formula],
+    deadline: Option<Instant>,
+) -> Result<Formula, ClausifyTimeout> {
+    check_distribute_deadline(deadline)?;
     if disjuncts.is_empty() {
-        return Formula::False;
+        return Ok(Formula::False);
     }
     if disjuncts.len() == 1 {
-        return disjuncts[0].clone();
+        return Ok(disjuncts[0].clone());
     }
 
     // Split into first element and rest, distribute recursively
     let first = &disjuncts[0];
-    let rest = distribute_or_list(&disjuncts[1..]);
+    let rest = distribute_or_list_until(&disjuncts[1..], deadline)?;
 
-    distribute_or_pair(first, &rest)
+    distribute_or_pair_until(first, &rest, deadline)
 }
 
 /// Distributes OR over a pair: `A ∨ B`
 /// If A = (A1 ∧ A2), result is (A1 ∨ B) ∧ (A2 ∨ B)
 /// If B = (B1 ∧ B2), result is (A ∨ B1) ∧ (A ∨ B2)
-fn distribute_or_pair(a: &Formula, b: &Formula) -> Formula {
+fn distribute_or_pair_until(
+    a: &Formula,
+    b: &Formula,
+    deadline: Option<Instant>,
+) -> Result<Formula, ClausifyTimeout> {
     match (a, b) {
         (Formula::And(cs), _) => {
             let mut parts = Vec::new();
             for c in cs {
-                let r = distribute_or_pair(c, b);
+                check_distribute_deadline(deadline)?;
+                let r = distribute_or_pair_until(c, b, deadline)?;
                 // Flatten nested ANDs
                 if let Formula::And(inner) = r {
                     parts.extend(inner);
@@ -118,19 +163,20 @@ fn distribute_or_pair(a: &Formula, b: &Formula) -> Formula {
                     parts.push(r);
                 }
             }
-            Formula::And(parts)
+            Ok(Formula::And(parts))
         }
         (_, Formula::And(cs)) => {
             let mut parts = Vec::new();
             for c in cs {
-                let r = distribute_or_pair(a, c);
+                check_distribute_deadline(deadline)?;
+                let r = distribute_or_pair_until(a, c, deadline)?;
                 if let Formula::And(inner) = r {
                     parts.extend(inner);
                 } else {
                     parts.push(r);
                 }
             }
-            Formula::And(parts)
+            Ok(Formula::And(parts))
         }
         _ => {
             // Neither is a conjunction: just form the disjunction
@@ -145,7 +191,7 @@ fn distribute_or_pair(a: &Formula, b: &Formula) -> Formula {
             } else {
                 ds.push(b.clone());
             }
-            Formula::Or(ds)
+            Ok(Formula::Or(ds))
         }
     }
 }
@@ -163,6 +209,23 @@ mod tests {
     fn atom(syms: &mut SymbolTable, name: &str) -> Formula {
         let s = syms.intern(name);
         Formula::atom(Atom::prop(s))
+    }
+
+    #[test]
+    fn expired_distribution_deadline_returns_no_partial_cnf() {
+        let mut syms = SymbolTable::new();
+        let f = Formula::or(vec![
+            atom(&mut syms, "p"),
+            Formula::and(vec![atom(&mut syms, "q"), atom(&mut syms, "r")]),
+        ]);
+        assert!(matches!(
+            to_cnf_until(&f, Some(Instant::now())),
+            Err(ClausifyTimeout)
+        ));
+        assert_eq!(
+            to_cnf_until(&f, None).expect("unbounded distribution"),
+            to_cnf(&f)
+        );
     }
 
     #[test]
