@@ -11,7 +11,7 @@ use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
@@ -1235,6 +1235,70 @@ fn timeout_failure_detail(timeout: u64) -> String {
     format!("timeout_after={timeout}s")
 }
 
+/// Output captured from a child process whose stdout/stderr pipes are
+/// drained on reader threads for the whole wait.
+///
+/// Waiting first and reading afterwards (`wait_timeout` followed by
+/// `wait_with_output`) deadlocks once the child writes more than the
+/// OS pipe capacity (~64 KiB on Linux): the child blocks in `write`
+/// while the parent waits for it to exit before ever reading. MRS
+/// proofs routinely exceed that, so the drain must run concurrently
+/// with the wait (and with the timeout kill). `status` is `None` iff
+/// the timeout fired and the child was killed.
+struct DrainedChildOutput {
+    status: Option<ExitStatus>,
+    stdout: Vec<u8>,
+    stderr: Vec<u8>,
+}
+
+fn wait_with_drained_pipes(
+    mut child: Child,
+    timeout: Duration,
+) -> std::io::Result<DrainedChildOutput> {
+    fn drain<R: Read + Send + 'static>(mut pipe: R) -> thread::JoinHandle<Vec<u8>> {
+        thread::spawn(move || {
+            let mut buf = Vec::new();
+            let _ = pipe.read_to_end(&mut buf);
+            buf
+        })
+    }
+
+    let stdout_thread = child.stdout.take().map(drain);
+    let stderr_thread = child.stderr.take().map(drain);
+
+    let status = match child.wait_timeout(timeout) {
+        Ok(Some(status)) => Some(status),
+        Ok(None) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            None
+        }
+        Err(e) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            if let Some(handle) = stdout_thread {
+                let _ = handle.join();
+            }
+            if let Some(handle) = stderr_thread {
+                let _ = handle.join();
+            }
+            return Err(e);
+        }
+    };
+
+    let stdout = stdout_thread
+        .map(|handle| handle.join().unwrap_or_default())
+        .unwrap_or_default();
+    let stderr = stderr_thread
+        .map(|handle| handle.join().unwrap_or_default())
+        .unwrap_or_default();
+    Ok(DrainedChildOutput {
+        status,
+        stdout,
+        stderr,
+    })
+}
+
 /// Verifies a TSTP proof (given as `stdout` from a prover run) using
 /// `mrs-proover --only-mrs`, restricted to the `mrs` ATP fallback.
 /// Returns "VerifiedGood", "VerifiedBad", or "Unknown".
@@ -1262,24 +1326,19 @@ fn verify_proof_with_proover(stdout: &str) -> String {
         proover_cmd.arg("10");
         proover_cmd.arg(temp_file.path());
 
-        let mut proover_child = proover_cmd.stdout(Stdio::piped()).spawn().ok()?;
+        let proover_child = proover_cmd.stdout(Stdio::piped()).spawn().ok()?;
 
         // We give the verifier at most 60 seconds to verify.
-        match proover_child.wait_timeout(Duration::from_secs(60)) {
-            Ok(Some(_)) => {
-                let p_output = proover_child.wait_with_output().ok()?;
-                let p_stdout = String::from_utf8_lossy(&p_output.stdout);
+        match wait_with_drained_pipes(proover_child, Duration::from_secs(60)) {
+            Ok(drained) if drained.status.is_some() => {
+                let p_stdout = String::from_utf8_lossy(&drained.stdout);
                 match extract_szs_status(&p_stdout).as_deref() {
                     Some("VerifiedGood") => Some("VerifiedGood".to_string()),
                     Some("VerifiedBad") => Some("VerifiedBad".to_string()),
                     _ => Some("Unknown".to_string()),
                 }
             }
-            _ => {
-                let _ = proover_child.kill();
-                let _ = proover_child.wait();
-                Some("Unknown".to_string())
-            }
+            _ => Some("Unknown".to_string()),
         }
     };
     run().unwrap_or_else(|| "Unknown".to_string())
@@ -1298,27 +1357,22 @@ fn verify_proof_with_kernel(stdout: &str) -> String {
             .join("mrs-proover");
         let mut command = Command::new(proover_exe);
         command.args(["--strict", "--workers", "1", "--time", "10"]);
-        let mut child = command
+        let child = command
             .arg(temp_file.path())
             .stdout(Stdio::piped())
             .spawn()
             .ok()?;
 
-        match child.wait_timeout(Duration::from_secs(60)) {
-            Ok(Some(_)) => {
-                let output = child.wait_with_output().ok()?;
-                let stdout = String::from_utf8_lossy(&output.stdout);
+        match wait_with_drained_pipes(child, Duration::from_secs(60)) {
+            Ok(drained) if drained.status.is_some() => {
+                let stdout = String::from_utf8_lossy(&drained.stdout);
                 match extract_szs_status(&stdout).as_deref() {
                     Some("VerifiedGood") => Some("VerifiedGood".to_string()),
                     Some("VerifiedBad") => Some("VerifiedBad".to_string()),
                     _ => Some("Unknown".to_string()),
                 }
             }
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                Some("Unknown".to_string())
-            }
+            _ => Some("Unknown".to_string()),
         }
     };
     run().unwrap_or_else(|| "Unknown".to_string())
@@ -1346,13 +1400,12 @@ fn verify_proof_with_starexec(stdout: &str) -> (String, f64) {
         cmd.arg(temp_file.path());
 
         let start_time = Instant::now();
-        let mut child = cmd.stdout(Stdio::piped()).spawn().ok()?;
+        let child = cmd.stdout(Stdio::piped()).spawn().ok()?;
 
-        match child.wait_timeout(Duration::from_secs(310)) {
-            Ok(Some(_)) => {
+        match wait_with_drained_pipes(child, Duration::from_secs(310)) {
+            Ok(drained) if drained.status.is_some() => {
                 let duration = start_time.elapsed().as_secs_f64();
-                let p_output = child.wait_with_output().ok()?;
-                let p_stdout = String::from_utf8_lossy(&p_output.stdout);
+                let p_stdout = String::from_utf8_lossy(&drained.stdout);
                 let status = match extract_szs_status(&p_stdout).as_deref() {
                     Some("VerifiedGood") => "VerifiedGood".to_string(),
                     Some("VerifiedBad") => "VerifiedBad".to_string(),
@@ -1361,8 +1414,6 @@ fn verify_proof_with_starexec(stdout: &str) -> (String, f64) {
                 Some((status, duration))
             }
             _ => {
-                let _ = child.kill();
-                let _ = child.wait();
                 let duration = start_time.elapsed().as_secs_f64();
                 Some(("Unknown".to_string(), duration))
             }
@@ -2506,7 +2557,7 @@ fn main() {
                 let start_time = Instant::now();
 
                 let mut status_str = "Error".to_string();
-                let mut failure_detail: Option<String> = None;
+                let failure_detail: Option<String>;
                 let mut time_to_solve = None;
                 let mut proover_validated: Option<String> = None;
                 let mut starexec_validated: Option<String> = None;
@@ -2521,81 +2572,73 @@ fn main() {
                 let mut external_atp_time: Option<f64> = None;
 
                 match command.spawn() {
-                    Ok(mut child) => {
+                    Ok(child) => {
                         let timeout_duration = Duration::from_secs(args.timeout);
-                        match child.wait_timeout(timeout_duration) {
-                            Ok(Some(_status)) => {
-                                // Process exited before timeout
+                        match wait_with_drained_pipes(child, timeout_duration) {
+                            Ok(drained) if drained.status.is_some() => {
+                                // Process exited before timeout; stdout/stderr
+                                // were drained concurrently while waiting, so a
+                                // proof larger than the pipe capacity cannot
+                                // deadlock the run (see wait_with_drained_pipes).
                                 let elapsed = start_time.elapsed().as_secs_f64();
                                 time_to_solve = Some(elapsed);
 
-                                // Try to read stdout and stderr
-                                if let Ok(output) = child.wait_with_output() {
-                                    let stdout = String::from_utf8_lossy(&output.stdout);
-                                    let stderr = String::from_utf8_lossy(&output.stderr);
+                                let exit_status = drained.status.unwrap();
+                                let stdout = String::from_utf8_lossy(&drained.stdout);
+                                let stderr = String::from_utf8_lossy(&drained.stderr);
 
-                                    failure_detail = extract_failure_detail(
-                                        &stdout,
-                                        &stderr,
-                                        &output.status,
-                                        false,
-                                    );
+                                failure_detail =
+                                    extract_failure_detail(&stdout, &stderr, &exit_status, false);
 
-                                    if let Some(szs) = extract_szs_status(&stdout)
-                                        .or_else(|| extract_szs_status(&stderr))
-                                    {
-                                        status_str = szs.clone();
+                                if let Some(szs) = extract_szs_status(&stdout)
+                                    .or_else(|| extract_szs_status(&stderr))
+                                {
+                                    status_str = szs.clone();
 
-                                        // Verify proof output according to the explicit policy.
-                                        if szs == "Theorem" || szs == "Unsatisfiable" {
-                                            match args.verify_mode {
-                                                VerifyMode::Kernel => {
-                                                    let verify_start = Instant::now();
-                                                    let verdict = verify_proof_with_kernel(&stdout);
-                                                    let elapsed =
-                                                        verify_start.elapsed().as_secs_f64();
-                                                    kernel_validated = Some(verdict.clone());
-                                                    kernel_time = Some(elapsed);
-                                                    proover_validated = Some(verdict);
-                                                    time_to_verify = Some(elapsed);
-                                                }
-                                                VerifyMode::Competition => {
-                                                    let mrs_start = Instant::now();
-                                                    let mrs_verdict =
-                                                        verify_proof_with_proover(&stdout);
-                                                    mrs_verify_time =
-                                                        Some(mrs_start.elapsed().as_secs_f64());
-                                                    mrs_validated = Some(mrs_verdict.clone());
-                                                    proover_validated = Some(mrs_verdict);
-                                                    let competition_start = Instant::now();
-                                                    let (st_val, st_time) =
-                                                        verify_proof_with_starexec(&stdout);
-                                                    starexec_validated = Some(st_val);
-                                                    competition_time = Some(
-                                                        competition_start.elapsed().as_secs_f64(),
-                                                    );
-                                                    competition_validated =
-                                                        starexec_validated.clone();
-                                                    external_atp_validated =
-                                                        competition_validated.clone();
-                                                    external_atp_time = Some(st_time);
-                                                    time_to_verify = competition_time;
-                                                }
-                                                VerifyMode::None => {}
+                                    // Verify proof output according to the explicit policy.
+                                    if szs == "Theorem" || szs == "Unsatisfiable" {
+                                        match args.verify_mode {
+                                            VerifyMode::Kernel => {
+                                                let verify_start = Instant::now();
+                                                let verdict = verify_proof_with_kernel(&stdout);
+                                                let elapsed = verify_start.elapsed().as_secs_f64();
+                                                kernel_validated = Some(verdict.clone());
+                                                kernel_time = Some(elapsed);
+                                                proover_validated = Some(verdict);
+                                                time_to_verify = Some(elapsed);
                                             }
+                                            VerifyMode::Competition => {
+                                                let mrs_start = Instant::now();
+                                                let mrs_verdict =
+                                                    verify_proof_with_proover(&stdout);
+                                                mrs_verify_time =
+                                                    Some(mrs_start.elapsed().as_secs_f64());
+                                                mrs_validated = Some(mrs_verdict.clone());
+                                                proover_validated = Some(mrs_verdict);
+                                                let competition_start = Instant::now();
+                                                let (st_val, st_time) =
+                                                    verify_proof_with_starexec(&stdout);
+                                                starexec_validated = Some(st_val);
+                                                competition_time =
+                                                    Some(competition_start.elapsed().as_secs_f64());
+                                                competition_validated = starexec_validated.clone();
+                                                external_atp_validated =
+                                                    competition_validated.clone();
+                                                external_atp_time = Some(st_time);
+                                                time_to_verify = competition_time;
+                                            }
+                                            VerifyMode::None => {}
                                         }
-                                    } else if output.status.success() {
-                                        status_str = "SuccessNoSZS".to_string();
-                                    } else {
-                                        status_str = "Error".to_string();
                                     }
+                                } else if exit_status.success() {
+                                    status_str = "SuccessNoSZS".to_string();
+                                } else {
+                                    status_str = "Error".to_string();
                                 }
                             }
-                            Ok(None) => {
-                                // Process timed out
-                                let _ = child.kill();
-                                // Wait for the child to actually terminate
-                                let _ = child.wait();
+                            Ok(_) => {
+                                // Process timed out and was killed by the
+                                // helper; partial output is discarded.
                                 status_str = "Timeout".to_string();
                                 time_to_solve = Some(args.timeout as f64);
                                 failure_detail = Some(timeout_failure_detail(args.timeout));
@@ -3325,5 +3368,46 @@ casc-30,UEQ,GRP001-1.p,mrs,240,{},{},{},{},{},{},refutation,,VerifiedGood,1.5,,V
     #[test]
     fn timeout_detail_is_stable() {
         assert_eq!(timeout_failure_detail(30), "timeout_after=30s");
+    }
+
+    // Regression test for the pipe deadlock: 200_000 stdout bytes and
+    // 100_000 stderr bytes both exceed the ~64 KiB pipe capacity, so a
+    // wait-then-read parent blocks forever while the child blocks in
+    // `write`. The drained wait must collect everything and return the
+    // exit status.
+    #[cfg(unix)]
+    #[test]
+    fn drained_wait_collects_output_beyond_pipe_capacity() {
+        let child = Command::new("sh")
+            .args([
+                "-c",
+                "head -c 200000 /dev/zero; head -c 100000 /dev/zero >&2; exit 3",
+            ])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("spawn sh");
+        let drained =
+            wait_with_drained_pipes(child, Duration::from_secs(30)).expect("drained wait");
+        let status = drained.status.expect("child exited before timeout");
+        assert_eq!(status.code(), Some(3));
+        assert_eq!(drained.stdout.len(), 200_000);
+        assert_eq!(drained.stderr.len(), 100_000);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn drained_wait_kills_child_at_timeout() {
+        let child = Command::new("sh")
+            .args(["-c", "sleep 30"])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("spawn sh");
+        let started = Instant::now();
+        let drained =
+            wait_with_drained_pipes(child, Duration::from_millis(200)).expect("drained wait");
+        assert!(drained.status.is_none());
+        assert!(started.elapsed() < Duration::from_secs(10));
     }
 }
