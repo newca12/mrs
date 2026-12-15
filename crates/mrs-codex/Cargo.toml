@@ -19,6 +19,7 @@ rusqlite = { workspace = true }
 walkdir = { workspace = true }
 rayon = { workspace = true }
 wait-timeout = { workspace = true }
+libc = { workspace = true }
 regex = { workspace = true }
 crossbeam-channel = { workspace = true }
 shlex = { workspace = true }

@@ -12,8 +12,8 @@ use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 use sysinfo::System;
@@ -1251,47 +1251,160 @@ struct DrainedChildOutput {
     stderr: Vec<u8>,
 }
 
+/// How long to wait, once the child has exited or been killed, for the
+/// drain threads to reach EOF before killing the child's process group
+/// (and, if the pipes still have not closed, detaching them).
+const DRAIN_GRACE: Duration = Duration::from_secs(1);
+
+/// Spawn `command` in its own process group on Unix (`process_group(0)`
+/// makes the child's pid its process-group id), so a timeout can SIGKILL
+/// the whole tree. Killing only the direct child is not enough: a
+/// grandchild (e.g. the `sleep` forked by `sh -c`, or a prover spawned
+/// by a wrapper script) inherits the piped stdout/stderr, keeping the
+/// drain threads blocked in `read` long after the direct child died.
+fn spawn_child_in_process_group(command: &mut Command) -> std::io::Result<Child> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
+    command.spawn()
+}
+
+#[cfg(unix)]
+fn kill_process_group(child_id: u32) {
+    // SAFETY: plain integer arguments; `-child_id` targets the process
+    // group assigned to the child at spawn. On the timeout path the
+    // child is still unwaited, so its pid cannot have been reused; on
+    // the post-exit path reuse would require pid wraparound within the
+    // grace window. ESRCH is harmlessly ignored if the group is gone.
+    unsafe {
+        libc::kill(-(child_id as libc::pid_t), libc::SIGKILL);
+    }
+}
+
+#[cfg(not(unix))]
+fn kill_process_group(_child_id: u32) {}
+
+/// Kill the child's whole process group, falling back to killing the
+/// direct child (covers races where group setup was unavailable or the
+/// group was already reaped).
+fn terminate_child(child: &mut Child) {
+    kill_process_group(child.id());
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+/// A pipe drained on a reader thread into a shared buffer. The buffer
+/// lives outside the thread so already-read output can be snapshotted
+/// even if the thread must be detached (a descendant that escaped the
+/// process group and still holds the pipe open).
+struct PipeDrain {
+    handle: thread::JoinHandle<()>,
+    buffer: Arc<Mutex<Vec<u8>>>,
+}
+
+impl PipeDrain {
+    fn spawn<R: Read + Send + 'static>(mut pipe: R) -> Self {
+        let buffer = Arc::new(Mutex::new(Vec::new()));
+        let thread_buffer = Arc::clone(&buffer);
+        let handle = thread::spawn(move || {
+            let mut chunk = [0u8; 8192];
+            loop {
+                match pipe.read(&mut chunk) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => {
+                        if let Ok(mut guard) = thread_buffer.lock() {
+                            guard.extend_from_slice(&chunk[..n]);
+                        }
+                    }
+                }
+            }
+        });
+        Self { handle, buffer }
+    }
+
+    fn finished(&self) -> bool {
+        self.handle.is_finished()
+    }
+
+    /// Join the reader if it has finished; otherwise drop its handle,
+    /// detaching it. Either way, return what was read so far.
+    fn finish(self) -> Vec<u8> {
+        if self.handle.is_finished() {
+            let _ = self.handle.join();
+        }
+        self.buffer
+            .lock()
+            .map(|mut guard| std::mem::take(&mut *guard))
+            .unwrap_or_default()
+    }
+}
+
+/// Wait (bounded) for both drain threads to reach EOF after the child
+/// exited or was killed. EOF normally arrives immediately; if a
+/// descendant is still holding a pipe open, kill the process group and
+/// wait once more, then detach any thread that is still blocked rather
+/// than hanging past the child's exit forever (mirrors the bounded
+/// pipe handling in `mrs-proof-kernel`).
+fn settle_drains(
+    stdout_drain: Option<PipeDrain>,
+    stderr_drain: Option<PipeDrain>,
+    child_id: u32,
+) -> (Vec<u8>, Vec<u8>) {
+    fn both_finished(stdout: &Option<PipeDrain>, stderr: &Option<PipeDrain>) -> bool {
+        stdout.as_ref().is_none_or(PipeDrain::finished)
+            && stderr.as_ref().is_none_or(PipeDrain::finished)
+    }
+
+    fn wait_until_finished(
+        stdout: &Option<PipeDrain>,
+        stderr: &Option<PipeDrain>,
+        deadline: Instant,
+    ) {
+        while !both_finished(stdout, stderr) && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    wait_until_finished(&stdout_drain, &stderr_drain, Instant::now() + DRAIN_GRACE);
+    if !both_finished(&stdout_drain, &stderr_drain) {
+        kill_process_group(child_id);
+        wait_until_finished(&stdout_drain, &stderr_drain, Instant::now() + DRAIN_GRACE);
+    }
+
+    let stdout = stdout_drain.map_or_else(Vec::new, PipeDrain::finish);
+    let stderr = stderr_drain.map_or_else(Vec::new, PipeDrain::finish);
+    (stdout, stderr)
+}
+
 fn wait_with_drained_pipes(
     mut child: Child,
     timeout: Duration,
 ) -> std::io::Result<DrainedChildOutput> {
-    fn drain<R: Read + Send + 'static>(mut pipe: R) -> thread::JoinHandle<Vec<u8>> {
-        thread::spawn(move || {
-            let mut buf = Vec::new();
-            let _ = pipe.read_to_end(&mut buf);
-            buf
-        })
-    }
+    let child_id = child.id();
+    let stdout_drain = child.stdout.take().map(PipeDrain::spawn);
+    let stderr_drain = child.stderr.take().map(PipeDrain::spawn);
 
-    let stdout_thread = child.stdout.take().map(drain);
-    let stderr_thread = child.stderr.take().map(drain);
-
+    let mut wait_error: Option<std::io::Error> = None;
     let status = match child.wait_timeout(timeout) {
         Ok(Some(status)) => Some(status),
         Ok(None) => {
-            let _ = child.kill();
-            let _ = child.wait();
+            terminate_child(&mut child);
             None
         }
         Err(e) => {
-            let _ = child.kill();
-            let _ = child.wait();
-            if let Some(handle) = stdout_thread {
-                let _ = handle.join();
-            }
-            if let Some(handle) = stderr_thread {
-                let _ = handle.join();
-            }
-            return Err(e);
+            terminate_child(&mut child);
+            wait_error = Some(e);
+            None
         }
     };
 
-    let stdout = stdout_thread
-        .map(|handle| handle.join().unwrap_or_default())
-        .unwrap_or_default();
-    let stderr = stderr_thread
-        .map(|handle| handle.join().unwrap_or_default())
-        .unwrap_or_default();
+    let (stdout, stderr) = settle_drains(stdout_drain, stderr_drain, child_id);
+
+    if let Some(e) = wait_error {
+        return Err(e);
+    }
     Ok(DrainedChildOutput {
         status,
         stdout,
@@ -1326,7 +1439,8 @@ fn verify_proof_with_proover(stdout: &str) -> String {
         proover_cmd.arg("10");
         proover_cmd.arg(temp_file.path());
 
-        let proover_child = proover_cmd.stdout(Stdio::piped()).spawn().ok()?;
+        proover_cmd.stdout(Stdio::piped());
+        let proover_child = spawn_child_in_process_group(&mut proover_cmd).ok()?;
 
         // We give the verifier at most 60 seconds to verify.
         match wait_with_drained_pipes(proover_child, Duration::from_secs(60)) {
@@ -1357,11 +1471,9 @@ fn verify_proof_with_kernel(stdout: &str) -> String {
             .join("mrs-proover");
         let mut command = Command::new(proover_exe);
         command.args(["--strict", "--workers", "1", "--time", "10"]);
-        let child = command
-            .arg(temp_file.path())
-            .stdout(Stdio::piped())
-            .spawn()
-            .ok()?;
+        command.arg(temp_file.path());
+        command.stdout(Stdio::piped());
+        let child = spawn_child_in_process_group(&mut command).ok()?;
 
         match wait_with_drained_pipes(child, Duration::from_secs(60)) {
             Ok(drained) if drained.status.is_some() => {
@@ -1400,7 +1512,8 @@ fn verify_proof_with_starexec(stdout: &str) -> (String, f64) {
         cmd.arg(temp_file.path());
 
         let start_time = Instant::now();
-        let child = cmd.stdout(Stdio::piped()).spawn().ok()?;
+        cmd.stdout(Stdio::piped());
+        let child = spawn_child_in_process_group(&mut cmd).ok()?;
 
         match wait_with_drained_pipes(child, Duration::from_secs(310)) {
             Ok(drained) if drained.status.is_some() => {
@@ -2571,7 +2684,7 @@ fn main() {
                 let mut external_atp_validated: Option<String> = None;
                 let mut external_atp_time: Option<f64> = None;
 
-                match command.spawn() {
+                match spawn_child_in_process_group(&mut command) {
                     Ok(child) => {
                         let timeout_duration = Duration::from_secs(args.timeout);
                         match wait_with_drained_pipes(child, timeout_duration) {
@@ -3378,15 +3491,15 @@ casc-30,UEQ,GRP001-1.p,mrs,240,{},{},{},{},{},{},refutation,,VerifiedGood,1.5,,V
     #[cfg(unix)]
     #[test]
     fn drained_wait_collects_output_beyond_pipe_capacity() {
-        let child = Command::new("sh")
+        let mut command = Command::new("sh");
+        command
             .args([
                 "-c",
                 "head -c 200000 /dev/zero; head -c 100000 /dev/zero >&2; exit 3",
             ])
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .expect("spawn sh");
+            .stderr(Stdio::piped());
+        let child = spawn_child_in_process_group(&mut command).expect("spawn sh");
         let drained =
             wait_with_drained_pipes(child, Duration::from_secs(30)).expect("drained wait");
         let status = drained.status.expect("child exited before timeout");
@@ -3398,16 +3511,48 @@ casc-30,UEQ,GRP001-1.p,mrs,240,{},{},{},{},{},{},refutation,,VerifiedGood,1.5,,V
     #[cfg(unix)]
     #[test]
     fn drained_wait_kills_child_at_timeout() {
-        let child = Command::new("sh")
-            .args(["-c", "sleep 30"])
+        // `sleep 30 & wait` forks the sleeper as a grandchild holding the
+        // pipes on every shell (a bare `sleep 30` is exec-optimized away
+        // by bash, but not by dash): killing only the direct child used
+        // to leave the drain threads blocked until the sleeper exited.
+        let mut command = Command::new("sh");
+        command
+            .args(["-c", "sleep 30 & wait"])
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .expect("spawn sh");
+            .stderr(Stdio::piped());
+        let child = spawn_child_in_process_group(&mut command).expect("spawn sh");
         let started = Instant::now();
         let drained =
             wait_with_drained_pipes(child, Duration::from_millis(200)).expect("drained wait");
         assert!(drained.status.is_none());
-        assert!(started.elapsed() < Duration::from_secs(10));
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "timeout kill took {:?}",
+            started.elapsed()
+        );
+    }
+
+    // The child exits immediately, but a backgrounded descendant keeps
+    // the pipes open. The drained wait must still return promptly with
+    // the child's exit status instead of blocking on the descendant.
+    #[cfg(unix)]
+    #[test]
+    fn drained_wait_returns_after_child_exits_despite_pipe_holding_descendant() {
+        let mut command = Command::new("sh");
+        command
+            .args(["-c", "sleep 30 & exit 3"])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let child = spawn_child_in_process_group(&mut command).expect("spawn sh");
+        let started = Instant::now();
+        let drained =
+            wait_with_drained_pipes(child, Duration::from_secs(30)).expect("drained wait");
+        let status = drained.status.expect("child exited before timeout");
+        assert_eq!(status.code(), Some(3));
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "drained wait took {:?}",
+            started.elapsed()
+        );
     }
 }
