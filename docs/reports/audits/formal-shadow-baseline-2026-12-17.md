@@ -1,0 +1,166 @@
+# Formal shadow baseline over the December 11 campaigns (2026-12-17)
+
+Step 0 of the proved-and-competitive strict-checker plan: replay every
+retained refutation proof from the 2026-12-11 CASC campaigns through
+`mrs-proover --verus-shadow` and record, per proof, the strict-kernel
+verdict, the formal shadow verdict/reason, checked nodes, wall time, and
+proof size. This replaces speculation about where the formal path loses
+proofs with a first-failure funnel over the full current corpus.
+
+## Method and identities
+
+- Corpus: all 892 emitted refutation proofs in
+  `~/campaign-casc-{30,j12,j13}-20261211/certification/proofs/mrs-starexec/`
+  (CASC-30 334, CASC-J12 307, CASC-J13 251). The one omitted proof
+  (`KRS234+1`) and the two uncertified EPS model answers have no `.s`
+  refutation artifact and are out of scope.
+- Checker binary: `target/release/mrs-proover` at HEAD
+  `c2fde5e025bf4de65166043dd3854d0f619c7d73`,
+  SHA-256 `e83a1a9b76e94f91bb8acd06e97c4ba045395befaa6a00f2f97341896a736f8a`
+  (rebuilt and confirmed current before the run).
+- Formal runtime: built 2026-12-17 by
+  `formal/superposition-checker/build-runtime.sh` under the pinned
+  Verus `0.2026.12.06.d8ac11a` / Rust `1.100.1` manifest; the gate
+  re-verified the core (727 verified, 0 errors). Artifact SHA-256
+  `4942a00737933792c1e6cfc1aa6df08f12b83eb8e15d4bfdc129e41a8dcd5ff0`,
+  sidecar adjacent (`verus-runtime.json`).
+- Invocation per proof:
+  `mrs-proover --verus-shadow <runtime> --verus-sha256 <hash>
+   --problems-dir crates/mrs-bench/problems/<edition> --time 120 <proof>.s`,
+  outer `timeout 200`, 3-way parallel on a 4-vCPU host. Total wall
+  5m10s for 892 proofs.
+- CASC-J12 load fix: the edition corpus nests `Axioms/` under
+  `Problems/`, which the CLI include resolver cannot reach from the
+  corpus root (166 load failures, 0 timed-out proofs). Those 166 were
+  re-run with `TPTP=/home/hack/TPTP-v10.0.0` additionally set (edition
+  corpus candidates still take precedence for the problem file; Axioms
+  fall back to the v10 tree). All other rows are from the first pass.
+
+Raw per-proof results: `docs/results/formal-shadow-baseline-20261217/audit.tsv`
+(columns: edition, division, problem, strict verdict, formal kind,
+formal detail, checked nodes, elapsed ms, proof nodes, proof bytes).
+
+## Strict-kernel replication check
+
+The paired strict rerun reproduces the archived December 11 audit:
+887 `VerifiedGood`, 5 `Unknown`, 0 `VerifiedBad` in the parallel pass.
+The 5 Unknowns are the four archived ones (`GEO271+1`, `GEO275+1`,
+`NUM842+2`, `LCL894+1`) plus `ALG049+1` (J12), the known slow-verifier
+outlier, which exceeded the 120 s kernel deadline under 3-way
+contention on this host. A solo rerun with a 1200 s budget certified it
+strict-`VerifiedGood` with formal verdict `DAG node ceiling`
+(5,976 proof nodes); that superseding row is not in the raw TSV (which
+preserves the contended attempt) but is included in the counts below.
+Eligibility is therefore the 888 strict-`VerifiedGood` proofs
+(887 in-rerun + solo `ALG049+1`); size/elapsed statistics are over the
+887 in-rerun rows.
+
+## Headline result
+
+**Formal certification: 3 of 888 eligible proofs (0.3%).** All three are
+small UEQ proofs (10–15 nodes, 2–5 KB, 197–225 ms total invocation):
+
+| edition | problem | checked nodes | proof nodes | bytes |
+|---|---|---:|---:|---:|
+| casc-30 | COL063-1 | 19 | 12 | 4761 |
+| casc-j12 | COL042-6 | 20 | 15 | 3040 |
+| casc-j13 | COL002-5 | 11 | 10 | 2110 |
+
+Only these 3 proofs reached the Verus runtime (`checked_nodes > 0`); the
+other 885 fail closed in the host bridge *before* encoding, and **zero**
+strict-`VerifiedGood` proofs were formally *rejected* (`rejected_ir`:
+none). The bottleneck today is entirely bridge eligibility and ceilings,
+not the verified core and not concurrent formal/strict disagreement.
+
+Proof-size context for the eligible set: median 109 proof nodes (p90
+3319, max 120550), median 21.8 KB (p90 701 KB, max 29.5 MB); 732 of 887
+fit the 512-node cap on proof nodes alone and 855 fit 4 MiB, though the
+node ceiling also counts problem formulas (see funnel).
+
+Invocation elapsed (strict replay + bridge, formal runtime only on the
+3 above): median 45 ms, p90 1.5 s, p99 15.5 s, max 92.6 s. No formal
+performance conclusion is possible yet — the runtime is almost never
+reached — only that bridge rejection is fast.
+
+## First-failure funnel (888 strict-Good proofs)
+
+Reasons are the bridge's first-failure strings, normalized only by
+collapsing node ids. Order is pipeline order, not importance: fixing an
+early gate exposes the next layer underneath for the same proofs.
+
+| count | % | first-failure reason | source |
+|---:|---:|---|---|
+| 190 | 21.4 | `Inconclusive: leaf has no file provenance` | `leaf_matching.rs:18` (`verify_leaf_impl` requires a `file(...)` source annotation) |
+| 170 | 19.1 | `DAG node ceiling` | `verus.rs:3611` (`MAX_NODES = 512`, `verus.rs:19`; counts problem *and* proof formulas; includes solo `ALG049+1`) |
+| 122 | 13.8 | `unsupported problem role or conjecture transformation` | `verus.rs:3626` (only premise roles / `negated_conjecture` problem clauses) |
+| 117 | 13.2 | `only CNF problem clauses are supported by the Verus bridge` | `verus.rs:3630` |
+| 91 | 10.3 | `unsupported interpreted, distinct-object, numeric or larger-arity term` | `verus.rs:2448` (term fragment gate) |
+| 78 | 8.8 | `node X: no supported superposition/paramodulation certificate` | bridge certificate discovery/elaboration |
+| 50 | 5.6 | `unsupported parent count` | `verus.rs:4490` (multi-parent steps) |
+| 31 | 3.5 | `proof snapshot byte ceiling` | `verus.rs:4711` (4 MiB request cap) |
+| 24 | 2.7 | `resolved problem snapshot byte ceiling` | `verus.rs:4662` |
+| 9 | 1.0 | `predicate arity ceiling` | `verus.rs:2483` |
+| 1 | 0.1 | `no supported subsumption resolution certificate` | bridge certificate discovery |
+| 1 | 0.1 | `node X conclusion requires an unsupported or unverified transport` | bridge transport |
+| 1 | 0.1 | `duplicate formula name in resolved problem closure` | loader |
+| 3 | 0.3 | **certified_dag_ir** | reached and passed the Verus runtime |
+
+By division, the dominant first failure differs (counts ≥10 across
+editions): UEQ — leaf provenance 190, term fragment 91, superposition
+certificate 78, parent count 50; FEQ — CNF-only 103, problem role 86,
+DAG ceiling 71; FNE — DAG ceiling 76, problem role 36. These numbers
+are first-failure only; e.g. UEQ proofs passing leaf binding will next
+hit term-fragment and certificate-discovery gates at unknown rates.
+
+## Interpretation and recommended slice order
+
+1. **Leaf binding (190).** The bridge reuses `verify_leaf_impl`, which
+   requires the proof leaf itself to carry `file(...)` provenance, while
+   the production strict path certifies these same proofs through its
+   clausify/copy ancestry. Next slice: make the bridge consume the
+   strict-matched premise position for such leaves (the mechanism
+   behind kind-21 indexed inputs) instead of re-demanding annotation
+   presence, guarded by the existing forged-leaf mutations. This is
+   adapter work, no new Verus theorem.
+2. **Scale ceilings (170 + 55).** `MAX_NODES = 512` in both the adapter
+   (`verus.rs:19`) and the wire manifest, plus 4 MiB snapshot caps.
+   Lifting requires wire-format work (streaming/chunked certification
+   or higher caps) with the cumulative work meter re-verified — the
+   formal runtime, not the adapter, must remain the authority. This
+   slice also unlocks the first meaningful formal-vs-strict timing
+   comparison at scale.
+3. **Problem-form eligibility (122 + 117).** The bridge accepts only
+   CNF premise-form problems (`verus.rs:3625-3631`); FOF problems with a
+   `conjecture` role fail before CNF-ness is even tested. This is the
+   FEQ/FNE gate and is the F2/F4-lite slice: lower FOF problem premises
+   and the negated conjecture in the adapter, elaborating
+   clausification steps to verified nodes where the ancestry is
+   asserted (full F4 conservative-extension proofs remain the deeper
+   version of this slice).
+4. **Term fragment (91 + 9).** Arity >2 and interpreted/distinct-object
+   symbols dominate UEQ losses after leaf binding. Generalizing the
+   core term constructors beyond unary/binary is a Verus-core change
+   with retiring-wire-version consequences; sequence it after 1–2 have
+   re-measured how many proofs actually remain blocked here.
+5. **Certificate discovery (78 + 50 + 2).** Superposition/paramodulation
+   elaboration failures and multi-parent steps. The registered
+   `ac_witness` annotations (2026-12-13) are not yet consumed by the
+   Verus bridge; consuming them is the obvious first sub-slice, with
+   the budgeted search as fallback exactly as in the strict kernel.
+
+Re-run this audit after each slice: the funnel moving down one layer
+at a time — and certified count rising — is the progress metric. Only
+when the eligible-set certification rate approaches the strict rate
+(~99%) does the paired-campaign competitiveness gate (roadmap F8)
+become meaningful.
+
+## Caveats
+
+- First-failure attribution understates later gates; counts are a
+  lower bound per layer, not independent populations.
+- Strict verdicts here are a same-binary rerun on a slower, shared
+  host; eligibility matches the archived audit exactly once the solo
+  `ALG049+1` rerun is included (see replication check above).
+- Shadow mode only: formal `Unknown` never suppresses a strict verdict
+  in this measurement, and no production-certification claim is made
+  for any row (`production_certification=false` throughout).
