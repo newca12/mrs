@@ -137,6 +137,61 @@ fn reverse_paramodulation_replays_explicit_source_symmetry() {
     }
 }
 
+#[test]
+#[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
+fn equational_definition_eliminates_and_certifies() {
+    let cfg = config();
+    let limits = VerificationLimits::default();
+    let problem = mrs_tptp::parse_tptp(
+        "cnf(ax,axiom,p(f(a))). cnf(fe,axiom,f(a)=b). cnf(nc,negated_conjecture,~p(b)).",
+    )
+    .unwrap();
+    // `d1` is a fresh-symbol equational definition with no file
+    // provenance. The bridge eliminates `d` by substitution: `d1`
+    // becomes the reflexivity `f(a)=f(a)`, `s1` collapses to an
+    // identity transport of `ax`, and `s2` replays as demodulation by
+    // `fe` alone (the cited definition parent is no longer needed).
+    let text = "cnf(ax,axiom,p(f(a)),file('input',ax)).
+        cnf(fe,axiom,f(a)=b,file('input',fe)).
+        cnf(nc,negated_conjecture,~p(b),file('input',nc)).
+        cnf(d1,definition,d=f(a),introduced(definition,[new_symbols(definition,[d])])).
+        cnf(s1,plain,p(d),inference(demodulation,[status(thm)],[ax,d1])).
+        cnf(s2,plain,p(b),inference(demodulation,[status(thm)],[s1,fe,d1])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[s2,nc])).";
+    let proof = mrs_tptp::parse_tptp(text).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr);
+    // 7 proof nodes minus the definition node, pruned once elimination
+    // disconnects it from the root.
+    assert_eq!(report.checked_nodes, 6, "{report:?}");
+
+    // Recursive definitions are rejected by the kernel's own freshness
+    // checks and must not certify through the bridge either.
+    let recursive = text.replace("d=f(a)", "d=g(d)");
+    let proof = mrs_tptp::parse_tptp(&recursive).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert!(
+        matches!(report.verdict, ShadowVerdict::Unknown(_)),
+        "{report:?}"
+    );
+
+    // A "definition" of a symbol the problem already uses is not fresh.
+    let reused_problem = mrs_tptp::parse_tptp(
+        "cnf(ax,axiom,p(f(a))). cnf(fe,axiom,f(a)=b). cnf(nc,negated_conjecture,~p(b)). cnf(extra,axiom,q(d)).",
+    )
+    .unwrap();
+    let proof = mrs_tptp::parse_tptp(text).unwrap();
+    let (strict, report) =
+        verify_with_verus_gate(&reused_problem, &proof, Some("input"), limits, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert!(
+        matches!(report.verdict, ShadowVerdict::Unknown(_)),
+        "{report:?}"
+    );
+}
+
 fn first_input_name(tptp: &str) -> Option<&str> {
     tptp.lines().find_map(|line| {
         let declaration = line

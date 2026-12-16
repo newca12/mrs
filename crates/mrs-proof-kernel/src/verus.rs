@@ -3215,6 +3215,92 @@ fn is_tautology_clause(clause: &[Literal]) -> bool {
     false
 }
 
+/// Fresh-symbol equational definitions accepted by the strict kernel's
+/// `verify_definition` are eliminated during bridge lowering by
+/// substitution: the defined symbol is replaced by its definition in
+/// every subsequently lowered clause, so the decoded DAG derives the
+/// empty clause from the problem inputs alone (the definition node
+/// itself becomes the reflexivity `rhs = rhs`). The map stores
+/// `(head variables, already-substituted right-hand side)` per defined
+/// symbol; freshness (enforced by `verify_definition`) makes expansion
+/// terminating, and the fuel counter bounds term growth fail-closed.
+type DefinedSubstitutions = BTreeMap<mrs_core::symbol::SymbolId, (Vec<VarId>, Term)>;
+
+fn instantiate_head_vars(
+    term: &Term,
+    vars: &[VarId],
+    args: &[Term],
+    fuel: &mut usize,
+) -> Result<Term, String> {
+    *fuel = fuel.checked_sub(1).ok_or("definition expansion ceiling")?;
+    match term {
+        Term::Var(v) => Ok(match vars.iter().position(|head| head == v) {
+            Some(index) => args[index].clone(),
+            None => Term::Var(*v),
+        }),
+        Term::App(id, inner) => Ok(Term::App(
+            *id,
+            inner
+                .iter()
+                .map(|arg| instantiate_head_vars(arg, vars, args, fuel))
+                .collect::<Result<_, _>>()?,
+        )),
+    }
+}
+
+fn substitute_defined_term(
+    term: &Term,
+    defined: &DefinedSubstitutions,
+    fuel: &mut usize,
+) -> Result<Term, String> {
+    *fuel = fuel.checked_sub(1).ok_or("definition expansion ceiling")?;
+    match term {
+        Term::Var(v) => Ok(Term::Var(*v)),
+        Term::App(id, args) => {
+            let args: Vec<Term> = args
+                .iter()
+                .map(|arg| substitute_defined_term(arg, defined, fuel))
+                .collect::<Result<_, _>>()?;
+            if let Some((vars, rhs)) = defined.get(id)
+                && vars.len() == args.len()
+            {
+                let expanded = instantiate_head_vars(rhs, vars, &args, fuel)?;
+                substitute_defined_term(&expanded, defined, fuel)
+            } else {
+                Ok(Term::App(*id, args))
+            }
+        }
+    }
+}
+
+fn substitute_defined_clause(
+    clause: &[Literal],
+    defined: &DefinedSubstitutions,
+    fuel: &mut usize,
+) -> Result<Vec<Literal>, String> {
+    clause
+        .iter()
+        .map(|literal| {
+            let atom = match &literal.atom {
+                Atom::Pred(id, args) => Atom::Pred(
+                    *id,
+                    args.iter()
+                        .map(|arg| substitute_defined_term(arg, defined, fuel))
+                        .collect::<Result<_, _>>()?,
+                ),
+                Atom::Eq(left, right) => Atom::Eq(
+                    substitute_defined_term(left, defined, fuel)?,
+                    substitute_defined_term(right, defined, fuel)?,
+                ),
+            };
+            Ok(Literal {
+                positive: literal.positive,
+                atom,
+            })
+        })
+        .collect()
+}
+
 fn is_valid_transitivity_step(
     s1: &Term,
     s2: &Term,
@@ -3635,6 +3721,20 @@ fn dag_request(
         }
         inputs.push(clause);
     }
+    // Mirror the strict kernel's definition-introduction bookkeeping:
+    // `known_symbols` starts from the problem formulas and grows with
+    // every processed proof node, so `verify_definition` sees exactly
+    // the freshness context the kernel verdict was based on.
+    let mut known_symbols: HashSet<String> = HashSet::new();
+    for f in &problem.formulas {
+        collect_all_symbols(f, &mut known_symbols);
+    }
+    let mut defined_symbols: HashSet<String> = HashSet::new();
+    let mut defined: DefinedSubstitutions = BTreeMap::new();
+    // Wire indices of definition nodes eliminated to reflexivity nodes.
+    // A demodulation chain may cite such a parent without using it: its
+    // rewrite is already applied syntactically after substitution.
+    let mut definition_nodes: HashSet<usize> = HashSet::new();
     let mut nodes: Vec<WireNode> = Vec::new();
     let mut indices = HashMap::new();
     for index in &dag.topo {
@@ -3664,7 +3764,87 @@ fn dag_request(
                 return Err("nested/annotated inference parents require explicit replay".into());
             }
         }
+        // Parentless equational definitions are verified exactly as in
+        // the strict kernel, then eliminated by substitution (see
+        // `DefinedSubstitutions`); every other definition shape fails
+        // closed here instead of falling through to leaf matching.
+        let mut is_definition = false;
+        if node.parents.is_empty()
+            && node
+                .formula
+                .annotations()
+                .is_some_and(is_introduced_definition)
+        {
+            let annotations = node_formula
+                .annotations()
+                .ok_or("definition node lacks annotations")?;
+            match verify_definition(node, annotations, &known_symbols, &mut defined_symbols) {
+                KernelVerdict::Certified => is_definition = true,
+                verdict => return Err(verdict.to_string()),
+            }
+        }
         let raw = supported_clause(&mut symbols, node_formula, limits)?;
+        for l in &raw {
+            register_signatures(&Formula::Atom(l.atom.clone()), &mut signatures)?;
+        }
+        if is_definition {
+            let annotations = node_formula
+                .annotations()
+                .ok_or("definition node lacks annotations")?;
+            let declared_name = declared_definition_symbol(annotations)
+                .ok_or("definition lacks a single new_symbols declaration")?;
+            let declared_id = symbols
+                .resolve_name(declared_name)
+                .ok_or("definition symbol was not interned")?;
+            let (head_args, rhs) = match raw.as_slice() {
+                [
+                    Literal {
+                        positive: true,
+                        atom: Atom::Eq(left, right),
+                    },
+                ] => {
+                    if let Term::App(id, args) = left
+                        && *id == declared_id
+                    {
+                        (args.clone(), right.clone())
+                    } else if let Term::App(id, args) = right
+                        && *id == declared_id
+                    {
+                        (args.clone(), left.clone())
+                    } else {
+                        return Err("unsupported definition form in Verus bridge".into());
+                    }
+                }
+                _ => return Err("unsupported definition form in Verus bridge".into()),
+            };
+            let mut head_vars: Vec<VarId> = Vec::new();
+            for arg in &head_args {
+                match arg {
+                    Term::Var(v) if !head_vars.contains(v) => head_vars.push(*v),
+                    _ => return Err("unsupported definition form in Verus bridge".into()),
+                }
+            }
+            fn term_mentions(term: &Term, id: mrs_core::symbol::SymbolId) -> bool {
+                match term {
+                    Term::Var(_) => false,
+                    Term::App(found, args) => {
+                        *found == id || args.iter().any(|arg| term_mentions(arg, id))
+                    }
+                }
+            }
+            if term_mentions(&rhs, declared_id) {
+                return Err("recursive definition in Verus bridge".into());
+            }
+            let mut fuel = limits.max_formula_nodes;
+            let rhs = substitute_defined_term(&rhs, &defined, &mut fuel)?;
+            defined.insert(declared_id, (head_vars, rhs));
+        }
+        let raw = if defined.is_empty() {
+            raw
+        } else {
+            let mut fuel = limits.max_formula_nodes;
+            substitute_defined_clause(&raw, &defined, &mut fuel)?
+        };
         let raw_conclusion = raw.clone();
         for l in &raw {
             register_signatures(&Formula::Atom(l.atom.clone()), &mut signatures)?;
@@ -3682,8 +3862,50 @@ fn dag_request(
                     .ok_or_else(|| "missing/forward parent".into())
             })
             .collect::<Result<_, String>>()?;
+        // After definition elimination, steps that used a definition
+        // equality as a rewrite collapse to identities: the substituted
+        // conclusion is already one of the substituted parents (modulo
+        // literal permutation). Emit the checked kind-19 transport for
+        // exactly those nodes; all other nodes keep their existing
+        // dispatch untouched.
+        let identity_parent: Option<(usize, Vec<usize>, Vec<usize>)> =
+            if parents.is_empty() || defined.is_empty() {
+                None
+            } else {
+                let mut fuel = limits.max_comparison_steps;
+                let mut found = None;
+                for &parent_idx in &parents {
+                    match literal_permutation_witness_with_fuel(
+                        &nodes[parent_idx].clause,
+                        &raw,
+                        &mut fuel,
+                    ) {
+                        Ok(Some((order, inverse))) => {
+                            found = Some((parent_idx, order, inverse));
+                            break;
+                        }
+                        Ok(None) => {}
+                        Err(_) => break,
+                    }
+                }
+                found
+            };
         let (kind, clause, parents) = if parents.is_empty() {
-            if node.rule == Some("reflexivity") && raw.len() == 1 && raw[0].positive {
+            if is_definition {
+                // Self-substitution turns `d = rhs` (either orientation)
+                // into the reflexivity `rhs = rhs`.
+                match raw.as_slice() {
+                    [
+                        Literal {
+                            positive: true,
+                            atom: Atom::Eq(left, right),
+                        },
+                    ] if left == right => (Kind::Reflexivity, raw, parents),
+                    _ => {
+                        return Err("definition node did not eliminate to a reflexivity".into());
+                    }
+                }
+            } else if node.rule == Some("reflexivity") && raw.len() == 1 && raw[0].positive {
                 if let Atom::Eq(s, t) = &raw[0].atom
                     && s == t
                 {
@@ -3710,6 +3932,13 @@ fn dag_request(
                 let input = inputs.get(premise).ok_or("missing lowered premise")?;
                 (Kind::IndexedInput(premise), input.clone(), parents)
             }
+        } else if identity_parent.is_some() {
+            let (parent_idx, order, inverse) = identity_parent.unwrap();
+            (
+                Kind::LiteralPermutation { order, inverse },
+                raw.clone(),
+                vec![parent_idx],
+            )
         } else if (matches!(
             node.rule,
             Some("demodulation") | Some("equality_normalization")
@@ -3730,14 +3959,19 @@ fn dag_request(
                     .iter()
                     .enumerate()
                     .filter(|(i, _)| *i != target_cand_idx)
+                    // Definition-node parents are already applied by
+                    // substitution; `find_demod_chain` requires every
+                    // equality it is given to be used, so exclude them.
+                    .filter(|(_, (idx, _))| !definition_nodes.contains(idx))
                     .map(|(_, (idx, c))| (*idx, *c))
                     .collect();
                 if let Some((chain, eq_res_certs)) =
                     find_demod_chain(target_clause, &equalities, &raw, limits)
                     && !chain.is_empty()
-                    && equalities
-                        .iter()
-                        .all(|(idx, _)| chain.iter().any(|s| s.eq_parent_idx == *idx))
+                    && equalities.iter().all(|(idx, _)| {
+                        chain.iter().any(|s| s.eq_parent_idx == *idx)
+                            || definition_nodes.contains(idx)
+                    })
                 {
                     resolved = Some((target_idx, target_clause.to_vec(), chain, eq_res_certs));
                     break;
@@ -3847,10 +4081,16 @@ fn dag_request(
                         vec![parents[1], parents[0]],
                     )
                 } else {
-                    return Err("no supported demodulation certificate".into());
+                    return Err(format!(
+                        "node `{}`: no supported demodulation certificate",
+                        node.name
+                    ));
                 }
             } else {
-                return Err("no supported demodulation chain".into());
+                return Err(format!(
+                    "node `{}`: no supported demodulation chain",
+                    node.name
+                ));
             }
         } else if parents.len() == 2 {
             let (left, right) = (&nodes[parents[0]].clause, &nodes[parents[1]].clause);
@@ -4537,6 +4777,16 @@ fn dag_request(
             inference_index
         };
         indices.insert(node.name, output_index);
+        if is_definition {
+            definition_nodes.insert(output_index);
+            // Mirror the kernel: a definition node's own symbols do not
+            // enter `known_symbols` (only its declared symbol is
+            // registered, via `defined_symbols` in `verify_definition`),
+            // so chained definitions may mention later-defined symbols
+            // in their right-hand sides.
+        } else {
+            collect_all_symbols(node_formula, &mut known_symbols);
+        }
     }
     let roots: Vec<_> = nodes
         .iter()
@@ -4547,9 +4797,56 @@ fn dag_request(
     if roots.len() != 1 {
         return Err("expected exactly one empty root".into());
     }
+    // Definition elimination can disconnect the definition node itself
+    // (identity/demodulation shortcuts no longer cite it). The verified
+    // DAG contract requires every supplied node to lie in the root's
+    // ancestor closure, so prune exactly those unused definition
+    // nodes and remap indices; any other disconnected node still
+    // reaches the checker and fails closed there.
+    let mut root = roots[0];
+    let mut ancestors: HashSet<usize> = HashSet::new();
+    let mut stack = vec![root];
+    while let Some(idx) = stack.pop() {
+        if ancestors.insert(idx) {
+            stack.extend(nodes[idx].parents.iter().copied());
+        }
+    }
+    let referenced: HashSet<usize> = nodes
+        .iter()
+        .flat_map(|node| node.parents.iter().copied())
+        .collect();
+    let prunable: HashSet<usize> = definition_nodes
+        .iter()
+        .copied()
+        .filter(|idx| !ancestors.contains(idx) && !referenced.contains(idx))
+        .collect();
+    if !prunable.is_empty() {
+        let mut remap: HashMap<usize, usize> = HashMap::new();
+        let mut kept: Vec<WireNode> = Vec::new();
+        for (idx, node) in nodes.into_iter().enumerate() {
+            if prunable.contains(&idx) {
+                continue;
+            }
+            remap.insert(idx, kept.len());
+            kept.push(node);
+        }
+        for node in &mut kept {
+            for parent in &mut node.parents {
+                *parent = remap
+                    .get(parent)
+                    .copied()
+                    .ok_or("pruned definition parent")?;
+            }
+        }
+        root = remap
+            .get(&root)
+            .copied()
+            .ok_or("pruned definition parent")?;
+        nodes = kept;
+    }
     let mut wire = Wire::new(2);
     wire.n(nodes.len())?;
-    wire.n(roots[0])?;
+    wire.n(root)?;
     wire.n(inputs.len())?;
     for clause in &inputs {
         wire.clause(clause)?;
