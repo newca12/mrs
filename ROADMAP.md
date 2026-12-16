@@ -220,10 +220,15 @@ certified coverage plus proof audits; throughput alone cannot promote a default.
   ablation) and the strict kernel recomputes that one match before falling
   back to its budgeted search. Forged-record and zero-budget regressions
   pin both directions.
+- [x] FEQ/UEQ: exact AC-witness on/off campaign (2026-12-16; see
+  [paired A/B summary](docs/reports/benchmarks/paired-ab-summary-2026-12-16.md)).
+  Broad run +1, 0 on 30 problems (pair 1 gained `GRP776+1`, inconclusive);
+  focused follow-up 0, 0 on 6 problems and did not reproduce that gain. No
+  repeatable coverage benefit; unit-level AC-witness replay tests still pass
+  and strict audits of completed refutations reported no `VerifiedBad` or
+  `Unknown`. The Verus checker does not consume `ac_witness` yet.
 - [ ] FEQ/UEQ: ordering/rewrite ablations and proof-aware algebraic search.
-  Re-audit affected archived rule shapes and run a fresh witness on/off
-  FEQ+UEQ campaign (certified delta, zero new `VerifiedBad`) before claiming
-  a coverage gain; the Verus checker does not consume `ac_witness` yet.
+  Re-audit affected archived rule shapes before claiming a coverage gain.
 - [ ] FNE: develop existing condensed-detachment search from current failure
   clusters; evaluate multi-queue complementarity against the shipped schedule.
 - [ ] EPS/EPU: counterexample-guided instances, equality-aware grounding,
@@ -241,33 +246,36 @@ definitive answers. A SAT abstraction is not a first-order model certificate.
   became the binary default. Archive simulation over the latest complete
   casc-j12/j13/30 campaign per division estimated ~0.5% of strictly auditable
   solves lost to in-run deadline truncation (862–864 of 868 certified;
-  892 raw). The reserve-worker allocation comparison below remains open.
+  892 raw). The canonical 8-core paired comparison below is now run and
+  retains this default (2026-12-16).
 - Study branch `study/pathological-verification-casc` (2026-12-13): recomputation
   over casc-30/j13 archives puts the pre-fix loss at 6/572 solves (1.05%,
   ~1 point/division/campaign) including fixed-reserve rejections; the coordinator
   now races 2 checkers (smallest-first, losers cancelled) with a size-scaled
   admission reserve. Residual is kernel-time-bound (ALG049-class replay ~200 s).
   See `docs/reports/benchmarks/pathological-verification-casc-2026-12-13.md`.
-  A paired `MRS_SELF_CHECK` campaign on 8 cores remains the promotion gate.
+  The paired 8-core screen found no solve or certification gain from reserving
+  a worker (see [paired A/B summary](docs/reports/benchmarks/paired-ab-summary-2026-12-16.md)).
 - [ ] Optimize certified outcomes including proof size and checking latency.
 - [ ] FEQ MultiQueue / Strategy 15 retention: integrate Strategy 15's SymbolWeight
   heuristic into MultiQueue priority channels or a hybrid archetype (`casc_feq_mq_hybrid`)
   to capture dense geometry refutations (`GEO641+1` class) without displacing core
   eight-worker coverage (`s04`).
 - [ ] Compare sharing off/on with identical portfolios and budgets.
-- [ ] Measure seven-search-plus-one-checker versus other within-eight-core allocations.
-  Scaled 4-core paired screen (2026-12-13, `docs/reports/benchmarks/eight-core-allocation-2026-12-13.md`):
+- [x] Measure seven-search-plus-one-checker versus other within-eight-core
+  allocations (canonical 8-core paired screen, 2026-12-16: deltas 0, 0 on 7
+  problems, no flips; no solve or certification gain from reserving a worker,
+  so the oversubscribed default is retained — see
+  [paired A/B summary](docs/reports/benchmarks/paired-ab-summary-2026-12-16.md)).
+  This discharges the earlier scaled 4-core screen (2026-12-13,
+  `docs/reports/benchmarks/eight-core-allocation-2026-12-13.md`), where
   reserve (3+1) certified `CSR116+39` in 3/4 pairs vs oversubscribed 0/4 and
-  `ALG049+1` faster in 4/4 pairs (dedicated checker core: kernel 12.4 s vs
-  16.3 s mean); controls identical. Screen is biased against oversubscribed
-  (1.5× vs canonical 1.25× thread ratio) and single-problem, so the default
-  stays oversubscribed pending the canonical 8-core randomized paired
-  campaign specified in that report — which must precede per-division
-  portfolio re-optimization from cooperative campaigns. Tooling for that
-  campaign now exists: `invoke.sh` honors `MRS_CERT_RESERVE_WORKER=1` and
-  `mrs-tools paired-campaign` accepts per-arm `--baseline-env`/`--candidate-env`
-  overlays (same binary in both arms, recorded in the manifest), so the
-  canonical campaign is a measurement run, not a tooling project.
+  `ALG049+1` was faster in 4/4 pairs (dedicated checker core: kernel 12.4 s vs
+  16.3 s mean) but the screen was biased against oversubscribed (1.5× vs
+  canonical 1.25× thread ratio) and single-problem. Tooling used:
+  `invoke.sh` honors `MRS_CERT_RESERVE_WORKER=1` and `mrs-tools
+  paired-campaign` accepts per-arm `--baseline-env`/`--candidate-env`
+  overlays (same binary in both arms, recorded in the manifest).
 - [ ] Try bounded behavioral probes only where their full overhead is recovered.
 - [ ] Replace the global lemma vector with bounded ancestry-aware exchange only
   if controlled sharing experiments demonstrate value.

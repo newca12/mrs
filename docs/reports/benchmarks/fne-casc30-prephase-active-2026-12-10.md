@@ -100,6 +100,21 @@ This comparison supports retaining the FNE guard for the next paired benchmark:
 - active compact-CD routing remained stable on all 26 matched cases;
 - the 46/100 total is a supplemental observation, not a new canonical score.
 
-Before promotion, run the required randomized paired blocks with the same binary
-controls, report pair deltas and flips, and use held-out problems/families where
-appropriate.
+Promotion would have required the randomized paired blocks with the same binary
+controls, reported pair deltas and flips, and held-out problems/families where
+appropriate. (Those paired and held-out screens have now been run; see the
+follow-up below.)
+
+## Follow-up: targeted paired routing and held-out check (2026-12-16)
+
+See the [paired A/B summary](paired-ab-summary-2026-12-16.md). The targeted
+paired screen gave deltas +1, +1 on 6 problems with no losses: routed gain
+`LCL368+2` in 2/2 pairs (static timed out twice; routed solved at ~178 s
+both times), and `LCL368+1` routed ~36–39 seconds faster. The 3-second
+condensed-detachment pre-pass emitted no lemmas in these runs; the gain
+came from the routed portfolio, not the pre-pass.
+
+The held-out compact check did not reproduce that gain: pair 1 was 0 on 6
+problems with no flips, and pair 2 was incomplete — no generalization
+demonstrated. Promotion therefore remains blocked, and no experiment so far
+justifies a division-wide schedule promotion.

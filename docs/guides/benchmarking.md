@@ -179,7 +179,11 @@ target/release/mrs_tools paired-campaign \
 
 `MRS_CERT_RESERVE_WORKER=1` is honored by `systems/mrs/invoke.sh`; confirm the
 arm took effect from `cert_oversubscribed=` in the per-problem detail lines
-before interpreting deltas.
+before interpreting deltas. The canonical 8-core run of this comparison
+(2026-12-16) gave deltas 0, 0 on 7 problems with no flips and no solve or
+certification gain from reserving a worker, so the oversubscribed default is
+retained — see the [paired A/B summary](../reports/benchmarks/paired-ab-summary-2026-12-16.md);
+the example above remains the reproduction shape.
 
 ```bash
 MRS_WORKERS=8 MRS_SHARED_POOL_INTERVAL=500 \
