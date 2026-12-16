@@ -164,3 +164,61 @@ become meaningful.
 - Shadow mode only: formal `Unknown` never suppresses a strict verdict
   in this measurement, and no production-certification claim is made
   for any row (`production_certification=false` throughout).
+
+## Addendum 2026-12-17 — equational-definition elimination (slice 1)
+
+The bridge now eliminates kernel-verified equational definitions
+(`introduced(definition, [new_symbols(...)])` nodes of the form
+`d = rhs` / `f(vars) = rhs`) by substitution during lowering:
+`verify_definition` is reused verbatim (including its
+`known_symbols` bookkeeping, mirrored exactly), the defined symbol is
+substituted in every subsequent clause, the definition node itself
+becomes the reflexivity `rhs = rhs`, demodulation chains may cite the
+(now trivial) definition parent without using it, steps collapsing to
+a parent identity emit a checked kind-19 transport, and definition
+nodes disconnected by those shortcuts are pruned (only definition
+nodes; other disconnected nodes still fail closed in the checker).
+Two defects found by the subset rerun were fixed before the full
+rerun: chained goal definitions falsely rejected as symbol reuse
+(kernel does not add a definition node's symbols to `known_symbols`),
+and a remap panic when a disconnected non-definition node cited a
+pruned definition node.
+
+Evidence: new ignored bridge test
+`equational_definition_eliminates_and_certifies` (positive elimination
+plus recursive/reused-symbol negatives) passes against the pinned
+artifact; all 9 ignored `verus_bridge` tests pass (including the
+14-case corpus at exact node counts); 360 `mrs-proof-kernel` unit
+tests pass; `cargo clippy -p mrs-proof-kernel --all-targets --
+-D warnings` and `cargo fmt --all --check` clean. Full rerun binary:
+`mrs-proover` SHA-256 `cdb17ca3711524de8db731eae93e88efd212e597a30a932ca2f7486ad4f7b53c`
+(the 190-proof subset was measured with the pre-`cargo fmt` binary
+`56aa1fc23b8d72e13e96090e25cbc27fbee7f0f779b2991ca066695ca2b02bc8`;
+same code). Raw v2 results:
+`docs/results/formal-shadow-baseline-20261217/audit-v2.tsv`.
+
+Updated funnel (888 eligible incl. solo `ALG049+1`; in-rerun strict
+replication unchanged): **certified 4**, rejected_ir 2, unknown 882.
+
+| count | first-failure reason |
+|---:|---|
+| 170 | `DAG node ceiling` |
+| 148 | `unsupported parent count` |
+| 144 | `node X: no supported superposition/paramodulation certificate` |
+| 122 | `unsupported problem role or conjecture transformation` |
+| 117 | `only CNF problem clauses are supported by the Verus bridge` |
+| 91 | `unsupported interpreted, distinct-object, numeric or larger-arity term` |
+| 31 + 24 | snapshot byte ceilings |
+| 21 | `node X: no supported demodulation certificate` |
+| 9 + 3 | predicate arity ceiling; subsumption certificate |
+| 2 | misc transport / duplicate formula name |
+
+The leaf-provenance layer (190) is fully cleared: those proofs moved
+down to parent-count (+98), superposition-certificate (+66), and
+demodulation-certificate (+21) failures. The one newly certified proof
+is `COL002-5` (casc-j12, 16 checked nodes); the two `rejected_ir` rows
+are `COL006-6` (casc-30 and casc-j12 copies, 29 checked nodes) —
+encoded DAGs the verified checker itself rejects, fail-closed, root
+cause not yet isolated. Next slice by funnel weight is scale ceilings
+(170), followed by multi-parent AC-superposition elaboration (148)
+and superposition certificate discovery (144), which dominate UEQ.

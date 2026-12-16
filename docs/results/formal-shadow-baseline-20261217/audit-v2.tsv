@@ -1,0 +1,892 @@
+casc-30	fne	CSR052+3	VerifiedGood	unknown	DAG node ceiling	0	236	56	7860
+casc-30	fne	CSR039+2	VerifiedGood	unknown	DAG node ceiling	0	37	177	22710
+casc-30	fne	NUN060+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	33	49	7476
+casc-30	fne	LCL390+2	VerifiedGood	unknown	DAG node ceiling	0	530	1715	364123
+casc-30	fne	CSR057+2	VerifiedGood	unknown	DAG node ceiling	0	119	631	98696
+casc-30	fne	LCL390+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	37	65	10461
+casc-30	fne	CSR034+2	VerifiedGood	unknown	DAG node ceiling	0	110	835	131557
+casc-30	fne	LCL982+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	13	22	6040
+casc-30	fne	CSR056+3	VerifiedGood	unknown	DAG node ceiling	0	1782	9662	1708787
+casc-30	fne	NUN081+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	19	25	4504
+casc-30	fne	SYN353+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	59	183	44952
+casc-30	fne	CSR115+6	VerifiedGood	unknown	DAG node ceiling	0	237	37	33489
+casc-30	fne	CSR115+31	VerifiedGood	unknown	DAG node ceiling	0	3460	15954	3145816
+casc-30	fne	LCL640+1.005	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	86	133	33456
+casc-30	fne	SYO606+1	VerifiedGood	unknown	DAG node ceiling	0	2892	9963	2192474
+casc-30	fne	KRS260+1	VerifiedGood	unknown	DAG node ceiling	0	4348	14165	2369322
+casc-30	fne	KRS234+1	VerifiedGood	unknown	proof snapshot byte ceiling	0	5689	35032	6190734
+casc-30	fne	KRS258+1	VerifiedGood	unknown	DAG node ceiling	0	1414	4783	782173
+casc-30	fne	LCL642+1.015	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	1985	379	129093
+casc-30	fne	LCL403+2	VerifiedGood	unknown	DAG node ceiling	0	441	1722	365356
+casc-30	fne	MGT067+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	92	251	64685
+casc-30	fne	CSR040+3	VerifiedGood	unknown	DAG node ceiling	0	241	105	13687
+casc-30	fne	LCL368+2	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	24	97	18799
+casc-30	fne	CSR026+3	VerifiedGood	unknown	DAG node ceiling	0	1311	7014	1209659
+casc-30	fne	CSR061+2	VerifiedGood	unknown	DAG node ceiling	0	38	116	15098
+casc-30	fne	CSR036+2	VerifiedGood	unknown	DAG node ceiling	0	64	194	24397
+casc-30	fne	CSR060+2	VerifiedGood	unknown	DAG node ceiling	0	312	1363	215514
+casc-30	fne	CSR116+39	VerifiedGood	unknown	proof snapshot byte ceiling	0	6972	38771	10161369
+casc-30	fne	LCL660+1.015	VerifiedGood	unknown	proof snapshot byte ceiling	0	15215	18424	4240538
+casc-30	fne	CSR062+2	VerifiedGood	unknown	DAG node ceiling	0	118	609	95745
+casc-30	fne	LCL373+2	VerifiedGood	unknown	DAG node ceiling	0	413	1633	350344
+casc-30	fne	CSR073+3	VerifiedGood	unknown	DAG node ceiling	0	234	30	4542
+casc-30	fne	NUN066+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	42	102	14916
+casc-30	fne	CSR115+91	VerifiedGood	unknown	DAG node ceiling	0	2008	9056	1538551
+casc-30	fne	MED009+1	VerifiedGood	unknown	proof snapshot byte ceiling	0	12222	70761	16883122
+casc-30	fne	LCL642+1.010	VerifiedGood	unknown	DAG node ceiling	0	7448	10357	2822234
+casc-30	fne	KRS203+1	VerifiedGood	unknown	proof snapshot byte ceiling	0	7872	51627	9785277
+casc-30	fne	SYN938+1	VerifiedGood	unknown	DAG node ceiling	0	1071	1702	264353
+casc-30	fne	LCL368+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	50	113	18674
+casc-30	fne	CSR033+3	VerifiedGood	unknown	DAG node ceiling	0	1864	9856	1637445
+casc-30	fne	CSR062+3	VerifiedGood	unknown	DAG node ceiling	0	1412	6978	1236786
+casc-30	fne	CSR115+98	VerifiedGood	unknown	DAG node ceiling	0	248	41	28440
+casc-30	fne	LCL370+2	VerifiedGood	unknown	DAG node ceiling	0	420	1626	347874
+casc-30	fne	CSR073+2	VerifiedGood	unknown	DAG node ceiling	0	163	799	121758
+casc-30	fne	CSR116+6	VerifiedGood	unknown	proof snapshot byte ceiling	0	6633	41732	10105091
+casc-30	fne	GEO259+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	52	46	8584
+casc-30	fne	MED007+1	VerifiedGood	unknown	proof snapshot byte ceiling	0	17090	104859	26451468
+casc-30	feq	CSR047+4	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	621	17	2875
+casc-30	feq	CSR058+4	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	4908	8303	1616458
+casc-30	feq	COM125+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	40	19	5072
+casc-30	feq	SWV487+1	VerifiedGood	unknown	DAG node ceiling	0	4724	12377	2885813
+casc-30	feq	SWV053+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	31	73	19727
+casc-30	feq	LCL894+1	Unknown	unknown	proof snapshot byte ceiling	0	10735	99050	18380241
+casc-30	feq	ALG104+1	VerifiedGood	unknown	DAG node ceiling	0	927	5005	796264
+casc-30	feq	NUM835+1	VerifiedGood	unknown	DAG node ceiling	0	1297	4937	1004361
+casc-30	feq	SWV034+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	31	115	24730
+casc-30	feq	GEO127+1	VerifiedGood	unknown	DAG node ceiling	0	166	521	130085
+casc-30	feq	SWV468+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	155	106	32019
+casc-30	feq	ALG102+1	VerifiedGood	unknown	DAG node ceiling	0	1371	3803	667157
+casc-30	feq	SET090+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	21	42	7656
+casc-30	feq	KLE113+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	54	82	10151
+casc-30	feq	GEO605+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	49	131	23388
+casc-30	feq	MSC010+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	146	182	40374
+casc-30	feq	GRA002+2	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	31	125	30905
+casc-30	feq	REL021+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	78	367	62231
+casc-30	feq	NUM852+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	20	45	6515
+casc-30	feq	COM130+1	VerifiedGood	unknown	DAG node ceiling	0	267	953	195297
+casc-30	feq	LCL901+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	42	147	19054
+casc-30	feq	ALG107+1	VerifiedGood	unknown	DAG node ceiling	0	513	2334	380387
+casc-30	feq	KLE071+1	VerifiedGood	unknown	DAG node ceiling	0	554	1737	322591
+casc-30	feq	SWV055+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	32	108	17530
+casc-30	feq	SWB073+1	VerifiedGood	unknown	DAG node ceiling	0	76	47	8099
+casc-30	feq	COM135+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	68	159	35557
+casc-30	feq	SWV408+2	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	42	37	7743
+casc-30	feq	SWV198+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	205	469	89189
+casc-30	feq	MGT061+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	52	130	25355
+casc-30	feq	ITP013+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	42	27	18562
+casc-30	feq	ITP006+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	46	39	27060
+casc-30	feq	SWV476+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	178	76	30206
+casc-30	fne	LCL660+1.020	VerifiedGood	unknown	DAG node ceiling	0	46642	16678	3788747
+casc-30	feq	SWW963+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	89	328	46454
+casc-30	feq	GEO593+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	59	148	25168
+casc-30	feq	AGT005+1	VerifiedGood	unknown	proof snapshot byte ceiling	0	9737	45571	13857919
+casc-30	feq	SWV449+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	44	47	13792
+casc-30	feq	REL035+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	84	285	46376
+casc-30	feq	GEO125+1	VerifiedGood	unknown	DAG node ceiling	0	358	1715	513794
+casc-30	feq	SWV453+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	70	41	13077
+casc-30	feq	SEU025+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	15	53	11733
+casc-30	feq	CSR015+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	63	50	10166
+casc-30	feq	SET668+3	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	91	127	24964
+casc-30	feq	SWW102+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	42	165	21001
+casc-30	feq	PRO018+2	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	73	95	18729
+casc-30	feq	KLE170+1.002	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	25	168	25557
+casc-30	feq	GEO610+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	59	122	30772
+casc-30	feq	LCL896+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	23	88	11847
+casc-30	feq	GEO299+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	53	53	18265
+casc-30	feq	SET637+3	VerifiedGood	unknown	proof snapshot byte ceiling	0	5891	37728	9147330
+casc-30	feq	NUM293+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	53	20	2891
+casc-30	feq	GRA007+2	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	52	146	29548
+casc-30	feq	SWV452+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	44	41	13026
+casc-30	feq	SWV471+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	45	64	20788
+casc-30	feq	SET649+3	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	30	127	24508
+casc-30	feq	LCL518+1	VerifiedGood	unknown	duplicate formula name in resolved problem closure	0	47	162	21433
+casc-30	feq	SWV462+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	162	149	37613
+casc-30	feq	ITP019+5	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	3186	40	8856
+casc-30	feq	KRS133+1	VerifiedGood	unknown	DAG node ceiling	0	431	1320	177734
+casc-30	feq	SWV473+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	85	55	19120
+casc-30	feq	GEO300+1	VerifiedGood	unknown	DAG node ceiling	0	1997	3559	1185453
+casc-30	feq	GEO331+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	62	106	18123
+casc-30	feq	NUM926+2	VerifiedGood	unknown	proof snapshot byte ceiling	0	3908	19483	5247391
+casc-30	feq	GRP776+1	VerifiedGood	unknown	proof snapshot byte ceiling	0	7051	47467	9700666
+casc-30	feq	GEO111+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	115	399	97278
+casc-30	feq	NUM853+2	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	40	61	7824
+casc-30	feq	GEO504+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	48	34	5223
+casc-30	feq	BIO006+1	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	3774	59	167524
+casc-30	feq	SWV486+2	VerifiedGood	unknown	proof snapshot byte ceiling	0	6570	42456	10950397
+casc-30	feq	SWV455+1	VerifiedGood	unknown	DAG node ceiling	0	785	1913	434421
+casc-30	feq	ALG127+1	VerifiedGood	unknown	DAG node ceiling	0	480	3020	533686
+casc-30	feq	PRO010+3	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	37	245	39671
+casc-30	feq	NUM839+2	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	13	54	6870
+casc-30	feq	MGT039+2	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	20	167	38830
+casc-30	feq	MGT054+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	17	95	17903
+casc-30	feq	SWV466+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	185	129	33514
+casc-30	feq	SWV486+1	VerifiedGood	unknown	proof snapshot byte ceiling	0	18891	120550	29518335
+casc-30	feq	CSR040+4	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	743	105	13846
+casc-30	feq	SWV374+1	VerifiedGood	unknown	DAG node ceiling	0	1030	3282	725477
+casc-30	feq	SWV458+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	129	92	28505
+casc-30	feq	GEO499+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	22	19	3345
+casc-30	feq	PUZ078+1	VerifiedGood	unknown	DAG node ceiling	0	9494	13515	3541516
+casc-30	feq	SWW967+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	40	147	24823
+casc-30	feq	NUM587+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	22	36	6086
+casc-30	feq	SWV460+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	74	79	22407
+casc-30	feq	REL020+2	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	118	480	83065
+casc-30	feq	SWV472+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	77	71	21916
+casc-30	feq	COM149+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	89	233	46811
+casc-30	feq	SWC386+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	46	77	10743
+casc-30	feq	COM133+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	42	113	28341
+casc-30	feq	GEO625+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	32	115	22028
+casc-30	feq	SET082+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	22	56	9543
+casc-30	feq	LCL895+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	37	144	20517
+casc-30	feq	PRO012+1	VerifiedGood	unknown	proof snapshot byte ceiling	0	3070	17059	4613955
+casc-30	feq	SWW342+1	VerifiedGood	unknown	DAG node ceiling	0	446	14	2419
+casc-30	feq	ALG210+2	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	18	68	12864
+casc-30	feq	SWV480+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	293	85	30911
+casc-30	feq	SWV199+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	107	344	66264
+casc-30	feq	SWW314+1	VerifiedGood	unknown	DAG node ceiling	0	509	20	3388
+casc-30	feq	SWW470+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	40	181	35635
+casc-30	feq	COM141+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	39	84	20671
+casc-30	feq	SWV457+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	142	113	28861
+casc-30	feq	SWV451+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	45	54	15086
+casc-30	feq	CSR117+1	VerifiedGood	unknown	DAG node ceiling	0	179	1023	147945
+casc-30	feq	SWV479+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	295	85	31078
+casc-30	feq	GEO087+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	22	45	8416
+casc-30	feq	GEO524+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	36	36	6244
+casc-30	feq	SWV092+1	VerifiedGood	unknown	DAG node ceiling	0	617	1796	335927
+casc-30	feq	BIO005+1	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	3299	49	454913
+casc-30	feq	GEO274+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	35	78	12496
+casc-30	feq	GEO126+1	VerifiedGood	unknown	DAG node ceiling	0	92	523	109973
+casc-30	feq	CSR069+4	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	716	12	2216
+casc-30	ueq	REL050-3	VerifiedGood	unknown	unsupported parent count	0	47	241	39305
+casc-30	ueq	SYN708-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	51	49	7924
+casc-30	ueq	REL034-2	VerifiedGood	unknown	unsupported parent count	0	70	309	55692
+casc-30	ueq	GRP183-4	VerifiedGood	unknown	unsupported parent count	0	50	220	44735
+casc-30	ueq	COL064-1	VerifiedGood	unknown	node `c10`: no supported superposition/paramodulation certificate	0	102	14	6366
+casc-30	ueq	ALG245-1	VerifiedGood	unknown	node `c36`: no supported superposition/paramodulation certificate	0	40	23	4342
+casc-30	ueq	GRP205-1	VerifiedGood	unknown	node `c221`: no supported superposition/paramodulation certificate	0	18	48	7659
+casc-30	ueq	COL063-1	VerifiedGood	certified_dag_ir		19	362	12	4761
+casc-30	ueq	GRP766-1	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	28	46	6735
+casc-30	ueq	GRP442-1	VerifiedGood	unknown	node `c13`: no supported superposition/paramodulation certificate	0	43	82	17800
+casc-30	ueq	GRP423-1	VerifiedGood	unknown	node `c333`: no supported superposition/paramodulation certificate	0	105	84	22119
+casc-30	ueq	REL020-2	VerifiedGood	unknown	unsupported parent count	0	178	456	84086
+casc-30	ueq	COL009-1	VerifiedGood	unknown	node `c182`: no supported superposition/paramodulation certificate	0	18	13	2502
+casc-30	ueq	RNG006-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	24	57	9119
+casc-30	ueq	LCL109-6	VerifiedGood	unknown	unsupported parent count	0	45	174	27079
+casc-30	ueq	GRP654-12	VerifiedGood	unknown	node `c11962`: no supported superposition/paramodulation certificate	0	24	125	18886
+casc-30	ueq	LCL026-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	70	109	21123
+casc-30	ueq	GRP179-1	VerifiedGood	unknown	unsupported parent count	0	38	155	28234
+casc-30	ueq	LAT393-1	VerifiedGood	unknown	node `c4883`: no supported superposition/paramodulation certificate	0	95	239	37368
+casc-30	ueq	COL006-6	VerifiedGood	rejected_ir		29	231	24	5356
+casc-30	ueq	SYN598-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	15	26	4996
+casc-30	ueq	RNG009-5	VerifiedGood	unknown	unsupported parent count	0	42	136	23473
+casc-30	ueq	GRP179-2	VerifiedGood	unknown	unsupported parent count	0	38	153	26040
+casc-30	ueq	REL019-2	VerifiedGood	unknown	unsupported parent count	0	63	298	49747
+casc-30	ueq	GRP185-2	VerifiedGood	unknown	unsupported parent count	0	30	116	21416
+casc-30	ueq	GRP655-13	VerifiedGood	unknown	node `c64`: no supported superposition/paramodulation certificate	0	40	175	26514
+casc-30	ueq	COL042-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	20	32	4929
+casc-30	ueq	LCL400-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	33	112	21631
+casc-30	ueq	GRP767-1	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	23	56	7480
+casc-30	ueq	NUN134-1	VerifiedGood	unknown	unsupported parent count	0	20	34	4566
+casc-30	ueq	LAT241-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	75	154	25518
+casc-30	ueq	LAT081-1	VerifiedGood	unknown	node `c58836`: no supported demodulation certificate	0	561	168	144388
+casc-30	ueq	GRP754-1	VerifiedGood	unknown	node `c96`: no supported superposition/paramodulation certificate	0	21	75	10582
+casc-30	ueq	REL044-2	VerifiedGood	unknown	unsupported parent count	0	32	212	33542
+casc-30	ueq	LAT097-1	VerifiedGood	unknown	node `c34`: no supported superposition/paramodulation certificate	0	599	232	315801
+casc-30	ueq	GRP201-1	VerifiedGood	unknown	node `c30`: no supported superposition/paramodulation certificate	0	23	62	9325
+casc-30	ueq	REL036-1	VerifiedGood	unknown	unsupported parent count	0	67	272	45595
+casc-30	ueq	REL027-3	VerifiedGood	unknown	unsupported parent count	0	129	503	90988
+casc-30	ueq	KLE151-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	20	51	7872
+casc-30	ueq	REL005-1	VerifiedGood	unknown	unsupported parent count	0	64	260	42987
+casc-30	ueq	LAT080-1	VerifiedGood	unknown	node `c9`: no supported superposition/paramodulation certificate	0	1460	75	35721
+casc-30	ueq	PUZ131-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	13	26	4513
+casc-30	ueq	REL027-1	VerifiedGood	unknown	unsupported parent count	0	58	398	67913
+casc-30	ueq	GRP667-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	44	104	16397
+casc-30	ueq	LCL024-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	17	63	14357
+casc-30	ueq	LCL042-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	16	57	9224
+casc-30	ueq	LAT092-1	VerifiedGood	unknown	node `c8`: no supported superposition/paramodulation certificate	0	1166	83	120297
+casc-30	ueq	LAT084-1	VerifiedGood	unknown	node `c11`: no supported superposition/paramodulation certificate	0	1933	171	140080
+casc-30	ueq	LAT174-1	VerifiedGood	unknown	unsupported parent count	0	33	172	27279
+casc-30	ueq	RNG009-7	VerifiedGood	unknown	unsupported parent count	0	63	233	43206
+casc-30	ueq	GRP404-1	VerifiedGood	unknown	node `c9`: no supported superposition/paramodulation certificate	0	22	31	7406
+casc-30	ueq	REL032-2	VerifiedGood	unknown	unsupported parent count	0	69	298	48850
+casc-30	ueq	LCL203-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	28	58	9048
+casc-30	ueq	BOO014-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	61	286	53724
+casc-30	ueq	LAT023-1	VerifiedGood	unknown	unsupported parent count	0	25	48	7756
+casc-30	ueq	LAT022-1	VerifiedGood	unknown	unsupported parent count	0	68	246	43015
+casc-30	ueq	REL012-2	VerifiedGood	unknown	unsupported parent count	0	37	141	21581
+casc-30	ueq	GRP048-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	24	75	12087
+casc-30	ueq	REL032-1	VerifiedGood	unknown	unsupported parent count	0	74	286	46840
+casc-30	ueq	SYN563-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	29	75	11991
+casc-30	ueq	REL045-2	VerifiedGood	unknown	unsupported parent count	0	49	169	27590
+casc-30	ueq	REL031-1	VerifiedGood	unknown	unsupported parent count	0	59	240	38895
+casc-30	ueq	REL012-1	VerifiedGood	unknown	unsupported parent count	0	37	140	21491
+casc-30	ueq	CSR055-10	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	672	24	4075
+casc-30	ueq	GRP508-1	VerifiedGood	unknown	node `c807`: no supported superposition/paramodulation certificate	0	92	160	47541
+casc-30	ueq	LCL109-2	VerifiedGood	unknown	node `c126`: no supported superposition/paramodulation certificate	0	47	83	13934
+casc-30	ueq	REL037-2	VerifiedGood	unknown	unsupported parent count	0	64	298	53531
+casc-30	ueq	LAT171-1	VerifiedGood	unknown	unsupported parent count	0	41	186	29039
+casc-30	ueq	KLE152-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	28	86	14628
+casc-30	ueq	BOO017-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	23	63	11413
+casc-30	ueq	MVA008-1	VerifiedGood	unknown	unsupported parent count	0	39	158	23973
+casc-30	ueq	GRP667-3	VerifiedGood	unknown	node `c141`: no supported superposition/paramodulation certificate	0	32	86	13123
+casc-30	ueq	GRP751-1	VerifiedGood	unknown	node `c50`: no supported superposition/paramodulation certificate	0	22	29	4908
+casc-30	ueq	COL002-5	VerifiedGood	unknown	no supported subsumption resolution certificate	0	19	17	3003
+casc-30	ueq	MVA009-1	VerifiedGood	unknown	unsupported parent count	0	46	192	28673
+casc-30	ueq	REL034-1	VerifiedGood	unknown	unsupported parent count	0	71	289	48834
+casc-30	ueq	COL042-9	VerifiedGood	unknown	node `c13`: no supported superposition/paramodulation certificate	0	19	15	3063
+casc-30	ueq	GRP203-1	VerifiedGood	unknown	node `c23`: no supported superposition/paramodulation certificate	0	27	57	10332
+casc-30	ueq	GRP416-1	VerifiedGood	unknown	node `c7`: no supported superposition/paramodulation certificate	0	29	29	6819
+casc-30	ueq	GRP419-1	VerifiedGood	unknown	node `c10`: no supported superposition/paramodulation certificate	0	111	159	48404
+casc-30	ueq	GRP185-3	VerifiedGood	unknown	unsupported parent count	0	31	111	19608
+casc-30	ueq	COL003-19	VerifiedGood	unknown	node `c42`: no supported superposition/paramodulation certificate	0	20	17	3570
+casc-30	ueq	CSR051-10	VerifiedGood	unknown	DAG node ceiling	0	246	11	1726
+casc-30	ueq	GRP696-1	VerifiedGood	unknown	node `c176`: no supported superposition/paramodulation certificate	0	21	46	5928
+casc-30	ueq	GRP750-1	VerifiedGood	unknown	node `c59`: no supported superposition/paramodulation certificate	0	20	38	5604
+casc-30	ueq	REL028-2	VerifiedGood	unknown	unsupported parent count	0	76	323	54100
+casc-30	ueq	CSR059-10	VerifiedGood	unknown	DAG node ceiling	0	238	19	3071
+casc-30	ueq	LAT394-1	VerifiedGood	unknown	node `c11`: no supported superposition/paramodulation certificate	0	30	75	10970
+casc-30	ueq	LAT072-1	VerifiedGood	unknown	node `c45`: no supported demodulation certificate	0	71	78	12107
+casc-30	ueq	GRP477-1	VerifiedGood	unknown	node `c6`: no supported superposition/paramodulation certificate	0	37	69	14337
+casc-30	ueq	GRP167-4	VerifiedGood	unknown	unsupported parent count	0	33	123	21817
+casc-30	ueq	GRP655-14	VerifiedGood	unknown	node `c66`: no supported superposition/paramodulation certificate	0	59	234	38112
+casc-30	ueq	REL026-3	VerifiedGood	unknown	unsupported parent count	0	96	364	62123
+casc-30	ueq	COL042-6	VerifiedGood	unknown	node `c25`: no supported superposition/paramodulation certificate	0	21	18	3212
+casc-30	ueq	LCL890-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	30	88	14017
+casc-30	ueq	KLE145-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	42	156	29423
+casc-30	ueq	GRP185-4	VerifiedGood	unknown	unsupported parent count	0	32	107	19135
+casc-30	ueq	LAT096-1	VerifiedGood	unknown	node `c14`: no supported superposition/paramodulation certificate	0	4257	142	89269
+casc-30	ueq	CSR044-10	VerifiedGood	unknown	DAG node ceiling	0	208	40	7940
+casc-30	ueq	COL042-7	VerifiedGood	unknown	node `c11`: no supported superposition/paramodulation certificate	0	21	12	2410
+casc-30	ueq	CSR034-10	VerifiedGood	unknown	DAG node ceiling	0	231	21	3361
+casc-30	ueq	LAT177-1	VerifiedGood	unknown	unsupported parent count	0	87	384	66803
+casc-30	ueq	LAT393-2	VerifiedGood	unknown	node `c1164`: no supported demodulation certificate	0	65	74	11169
+casc-30	feq	ALG049+1	VerifiedGood	unknown	DAG node ceiling	0	27183	894	335049
+casc-30	ueq	GRP186-2	VerifiedGood	unknown	unsupported parent count	0	64	322	58238
+casc-30	ueq	GRP475-1	VerifiedGood	unknown	node `c8`: no supported superposition/paramodulation certificate	0	27	63	12261
+casc-30	ueq	GRP655-11	VerifiedGood	unknown	node `c68`: no supported superposition/paramodulation certificate	0	53	237	37781
+casc-30	ueq	LAT017-1	VerifiedGood	unknown	unsupported parent count	0	41	97	14298
+casc-30	ueq	GRP753-1	VerifiedGood	unknown	node `c89`: no supported superposition/paramodulation certificate	0	25	107	16381
+casc-30	ueq	GRP422-1	VerifiedGood	unknown	node `c39`: no supported superposition/paramodulation certificate	0	106	92	28307
+casc-30	ueq	GRP655-12	VerifiedGood	unknown	node `c66`: no supported superposition/paramodulation certificate	0	67	269	44470
+casc-30	ueq	REL005-3	VerifiedGood	unknown	unsupported parent count	0	25	104	15640
+casc-30	ueq	GRP688-1	VerifiedGood	unknown	node `c91`: no supported superposition/paramodulation certificate	0	61	119	17119
+casc-30	ueq	REL021-1	VerifiedGood	unknown	unsupported parent count	0	67	318	52342
+casc-30	ueq	GRP167-3	VerifiedGood	unknown	unsupported parent count	0	39	160	29262
+casc-30	ueq	REL036-2	VerifiedGood	unknown	unsupported parent count	0	74	328	59617
+casc-30	ueq	GRP659-10	VerifiedGood	unknown	node `c129`: no supported superposition/paramodulation certificate	0	46	31	4530
+casc-30	ueq	REL010-2	VerifiedGood	unknown	unsupported parent count	0	43	118	18238
+casc-30	ueq	GRP478-1	VerifiedGood	unknown	node `c67`: no supported superposition/paramodulation certificate	0	20	24	4631
+casc-30	ueq	LCL218-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	16	36	5626
+casc-30	ueq	COL060-1	VerifiedGood	unknown	node `c31`: no supported superposition/paramodulation certificate	0	50	10	3301
+casc-30	ueq	REL035-1	VerifiedGood	unknown	unsupported parent count	0	64	272	45691
+casc-30	ueq	REL008-3	VerifiedGood	unknown	unsupported parent count	0	16	25	4522
+casc-30	ueq	MVA011-1	VerifiedGood	unknown	unsupported parent count	0	79	355	58110
+casc-30	ueq	GRP184-1	VerifiedGood	unknown	unsupported parent count	0	33	167	30045
+casc-30	ueq	REL024-1	VerifiedGood	unknown	unsupported parent count	0	23	72	11782
+casc-30	ueq	REL031-2	VerifiedGood	unknown	unsupported parent count	0	20	98	14617
+casc-30	ueq	GRP183-3	VerifiedGood	unknown	unsupported parent count	0	48	209	42956
+casc-30	ueq	GRP181-3	VerifiedGood	unknown	unsupported parent count	0	17	51	8832
+casc-30	ueq	GRP420-1	VerifiedGood	unknown	node `c3`: no supported superposition/paramodulation certificate	0	69	87	23974
+casc-30	ueq	GRP167-1	VerifiedGood	unknown	unsupported parent count	0	30	111	19944
+casc-30	ueq	GRP660-10	VerifiedGood	unknown	node `c13`: no supported superposition/paramodulation certificate	0	31	88	13437
+casc-30	ueq	LCL265-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	29	94	15510
+casc-30	ueq	GRP179-3	VerifiedGood	unknown	unsupported parent count	0	37	153	26692
+casc-30	ueq	KLE169-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	23	70	10949
+casc-30	ueq	TOP052-1	VerifiedGood	unknown	DAG node ceiling	0	677	2904	544508
+casc-30	ueq	GRP752-1	VerifiedGood	unknown	node `c35`: no supported superposition/paramodulation certificate	0	23	49	7567
+casc-30	ueq	GRP167-2	VerifiedGood	unknown	unsupported parent count	0	25	100	17529
+casc-30	ueq	GRP202-1	VerifiedGood	unknown	node `c1261`: no supported superposition/paramodulation certificate	0	20	42	6666
+casc-30	ueq	RNG001-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	19	21	4028
+casc-30	ueq	BOO023-1	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	66	272	44489
+casc-30	ueq	GRP705-1	VerifiedGood	unknown	node `c107`: no supported superposition/paramodulation certificate	0	39	89	14212
+casc-30	ueq	ALG240-1	VerifiedGood	unknown	node `c12`: no supported superposition/paramodulation certificate	0	37	40	8345
+casc-30	ueq	GRP183-2	VerifiedGood	unknown	unsupported parent count	0	39	170	32495
+casc-30	ueq	GRP472-1	VerifiedGood	unknown	node `c11`: no supported superposition/paramodulation certificate	0	30	41	8217
+casc-30	ueq	GRP667-5	VerifiedGood	unknown	node `c21`: no supported superposition/paramodulation certificate	0	97	107	16396
+casc-30	ueq	GRP681-1	VerifiedGood	unknown	node `c140`: no supported superposition/paramodulation certificate	0	37	145	20585
+casc-30	ueq	LAT168-1	VerifiedGood	unknown	unsupported parent count	0	50	232	34984
+casc-30	ueq	GRP660-11	VerifiedGood	unknown	node `c57`: no supported superposition/paramodulation certificate	0	24	70	10025
+casc-30	ueq	CSR073-10	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	701	20	3184
+casc-30	ueq	LAT044-1	VerifiedGood	unknown	unsupported parent count	0	25	69	10208
+casc-30	ueq	CSR072-10	VerifiedGood	unknown	DAG node ceiling	0	241	17	2617
+casc-30	ueq	KLE084-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	37	160	30843
+casc-30	icu	CSI007+1	VerifiedGood	unknown	DAG node ceiling	0	156	216	48654
+casc-30	icu	EEE009+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	84	316	48130
+casc-30	ueq	LAT085-1	VerifiedGood	unknown	node `c21`: no supported superposition/paramodulation certificate	0	1485	145	48418
+casc-30	icu	EEE001+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	596	506	733737
+casc-30	epu	HWV107-1	VerifiedGood	unknown	DAG node ceiling	0	1749	1091	447115
+casc-30	epu	LAT261-2	VerifiedGood	unknown	predicate arity ceiling	0	30	3	855
+casc-30	epu	LAT260-2	VerifiedGood	unknown	predicate arity ceiling	0	15	3	846
+casc-30	epu	PUZ037-2	VerifiedGood	unknown	predicate arity ceiling	0	22	16	6174
+casc-30	icu	CSE007+1	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	2354	49	454913
+casc-30	epu	SET856-2	VerifiedGood	unknown	predicate arity ceiling	0	15	3	768
+casc-30	epu	HWV090-1	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	2321	4	684
+casc-30	epu	LAT264-2	VerifiedGood	unknown	predicate arity ceiling	0	15	3	846
+casc-30	epu	PUZ037-3	VerifiedGood	unknown	predicate arity ceiling	0	23	12	4506
+casc-30	epu	PUZ008-2	VerifiedGood	unknown	predicate arity ceiling	0	33	109	18113
+casc-30	epu	LAT265-2	VerifiedGood	unknown	predicate arity ceiling	0	11	3	855
+casc-30	epu	MSC024-1	VerifiedGood	unknown	proof snapshot byte ceiling	0	2024	26189	8024122
+casc-30	epu	PUZ036-1.005	VerifiedGood	unknown	predicate arity ceiling	0	16	15	3529
+casc-30	epu	HWV092-1	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	6655	4	687
+casc-30	epu	HWV094-1	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	4720	4	685
+casc-30	epu	HWV089-1	VerifiedGood	unknown	DAG node ceiling	0	313	4	676
+casc-j12	fne	CSR044+2	VerifiedGood	unknown	DAG node ceiling	0	223	1860	283818
+casc-30	epu	SYN837-1	VerifiedGood	unknown	DAG node ceiling	0	1161	1862	2761261
+casc-j12	fne	KRS193+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	15	45	7081
+casc-j12	fne	KRS262+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	15	47	7502
+casc-j12	fne	KRS190+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	15	42	7001
+casc-j12	fne	CSR064+3	VerifiedGood	unknown	DAG node ceiling	0	129	20	3259
+casc-j12	fne	CSR039+2	VerifiedGood	unknown	DAG node ceiling	0	31	177	22687
+casc-j12	fne	NUN062+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	15	73	9862
+casc-j12	fne	CSR048+3	VerifiedGood	unknown	DAG node ceiling	0	1499	9819	1635215
+casc-j12	fne	CSR074+3	VerifiedGood	unknown	DAG node ceiling	0	1128	10678	1813678
+casc-j12	fne	KRS259+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	14	47	7449
+casc-j12	fne	CSR034+2	VerifiedGood	unknown	DAG node ceiling	0	91	821	129408
+casc-j12	fne	GRP012+5	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	16	39	9115
+casc-j12	fne	CSR048+2	VerifiedGood	unknown	DAG node ceiling	0	84	712	110718
+casc-j12	fne	NUN080+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	14	41	6046
+casc-j12	fne	CSR057+3	VerifiedGood	unknown	DAG node ceiling	0	1015	9855	1635682
+casc-j12	fne	CSR116+4	VerifiedGood	unknown	DAG node ceiling	0	1808	8647	1695397
+casc-j12	fne	CSR029+3	VerifiedGood	unknown	DAG node ceiling	0	1105	10678	1813661
+casc-j12	fne	GEO230+1	VerifiedGood	unknown	DAG node ceiling	0	6059	16859	3825285
+casc-j12	fne	NUN070+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	19	21	3705
+casc-30	epu	HWV078-1	VerifiedGood	unknown	proof snapshot byte ceiling	0	16866	52857	13363842
+casc-j12	fne	SYN353+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	59	207	49437
+casc-j12	fne	KRS258+1	VerifiedGood	unknown	DAG node ceiling	0	798	2967	472809
+casc-j12	fne	CSR056+2	VerifiedGood	unknown	DAG node ceiling	0	137	725	112879
+casc-j12	fne	LCL660+1.005	VerifiedGood	unknown	DAG node ceiling	0	3079	8333	1926477
+casc-j12	fne	MGT067+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	45	161	36236
+casc-j12	fne	CSR115+3	VerifiedGood	unknown	DAG node ceiling	0	148	40	24548
+casc-j12	fne	LCL660+1.010	VerifiedGood	unknown	DAG node ceiling	0	3981	6203	1352964
+casc-j12	fne	CSR040+3	VerifiedGood	unknown	DAG node ceiling	0	204	105	13643
+casc-j12	fne	CSR113+5	VerifiedGood	unknown	DAG node ceiling	0	208	37	23436
+casc-j12	fne	KRS159+1	VerifiedGood	unknown	DAG node ceiling	0	1231	7956	1325716
+casc-j12	fne	CSR036+2	VerifiedGood	unknown	DAG node ceiling	0	33	194	24407
+casc-j12	fne	CSR060+2	VerifiedGood	unknown	DAG node ceiling	0	147	1331	210045
+casc-j12	fne	CSR070+3	VerifiedGood	unknown	DAG node ceiling	0	1749	10636	1807848
+casc-j12	fne	CSR115+7	VerifiedGood	unknown	DAG node ceiling	0	509	646	142361
+casc-j12	fne	CSR116+13	VerifiedGood	unknown	proof snapshot byte ceiling	0	4244	19194	5224174
+casc-j12	fne	KRS263+1	VerifiedGood	unknown	DAG node ceiling	0	2532	8512	1411733
+casc-j12	fne	SYN386+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	17	15	3547
+casc-j12	fne	CSR113+11	VerifiedGood	unknown	DAG node ceiling	0	335	397	88521
+casc-j12	fne	KRS267+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	20	49	7755
+casc-j12	fne	NUN068+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	29	153	23186
+casc-j12	fne	CSR116+12	VerifiedGood	unknown	DAG node ceiling	0	2675	9117	1809593
+casc-j12	fne	LCL414+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	16	13	3270
+casc-j12	fne	SYN938+1	VerifiedGood	unknown	DAG node ceiling	0	1755	3087	799720
+casc-j12	fne	CSR040+2	VerifiedGood	unknown	DAG node ceiling	0	48	105	13464
+casc-j12	fne	GEO259+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	20	46	8598
+casc-j12	fne	KRS195+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	20	42	7037
+casc-j12	fne	CSR027+2	VerifiedGood	unknown	DAG node ceiling	0	235	1339	211634
+casc-j12	feq	NUM857+2	VerifiedGood	unknown	DAG node ceiling	0	143	655	106948
+casc-j12	feq	CSR020+1	VerifiedGood	unknown	DAG node ceiling	0	3185	14548	2734141
+casc-j12	feq	ALG104+1	VerifiedGood	unknown	DAG node ceiling	0	577	4974	786470
+casc-j12	feq	SWC258+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	42	279	41589
+casc-j12	fne	MED009+1	VerifiedGood	unknown	proof snapshot byte ceiling	0	17031	103609	24497389
+casc-j12	feq	SET020+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	49	184	36328
+casc-j12	feq	SWV468+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	206	102	31104
+casc-j12	feq	SWV467+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	186	102	30297
+casc-j12	feq	GRA007+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	33	138	27838
+casc-j12	feq	SWV448+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	63	102	24328
+casc-j12	feq	MSC010+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	153	182	40360
+casc-j12	feq	GEO654+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	35	144	24958
+casc-j12	fne	LCL642+1.010	VerifiedGood	unknown	proof snapshot byte ceiling	0	15133	41178	12400708
+casc-j12	feq	SWB010+2	VerifiedGood	unknown	DAG node ceiling	0	1368	4807	1431037
+casc-j12	feq	SWV366+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	20	15	3830
+casc-j12	feq	REL021+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	86	326	56157
+casc-j12	feq	COM130+1	VerifiedGood	unknown	DAG node ceiling	0	342	1321	264064
+casc-j12	feq	CSR073+4	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	748	30	4610
+casc-j12	feq	GEO146+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	22	36	5922
+casc-j12	feq	SWV055+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	30	95	15935
+casc-j12	feq	SWV408+2	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	22	37	7743
+casc-j12	feq	SWV198+1	VerifiedGood	unknown	DAG node ceiling	0	1243	4432	944004
+casc-j12	feq	NUM926+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	24	137	33029
+casc-j12	feq	CSR033+4	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	10766	72076	12007948
+casc-j12	feq	ITP013+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	22	27	18416
+casc-j12	feq	LCL510+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	29	156	21445
+casc-j12	feq	SWW963+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	27	69	11510
+casc-j12	feq	ALG108+1	VerifiedGood	unknown	DAG node ceiling	0	567	3704	601120
+casc-j12	feq	SEU362+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	16	77	14614
+casc-j12	feq	CSR015+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	16	50	10157
+casc-j12	feq	SWW302+1	VerifiedGood	unknown	DAG node ceiling	0	449	14	2215
+casc-j12	feq	GEO507+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	33	122	21777
+casc-j12	feq	NUM842+2	Unknown	unknown	proof snapshot byte ceiling	0	5240	41104	8767631
+casc-j12	feq	SWV237+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	32	86	12400
+casc-j12	feq	MGT064+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	33	168	32996
+casc-j12	feq	LCL896+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	22	73	10170
+casc-j12	feq	SWV161+1	VerifiedGood	unknown	DAG node ceiling	0	2833	7121	1683515
+casc-j12	feq	NUM293+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	29	20	2834
+casc-j12	feq	GRA007+2	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	32	145	29240
+casc-j12	feq	GRA004+1	VerifiedGood	unknown	DAG node ceiling	0	869	4042	1184241
+casc-j12	feq	NUM924+4	VerifiedGood	unknown	DAG node ceiling	0	240	62	20090
+casc-j12	feq	GEO553+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	25	207	33378
+casc-j12	feq	ALG128+1	VerifiedGood	unknown	DAG node ceiling	0	631	3606	652863
+casc-j12	feq	MGT063+1	VerifiedGood	unknown	DAG node ceiling	0	617	3540	696924
+casc-j12	feq	SWV454+1	VerifiedGood	unknown	DAG node ceiling	0	576	1866	434449
+casc-j12	feq	NUM291+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	74	33	4565
+casc-j12	feq	GEO300+1	VerifiedGood	unknown	DAG node ceiling	0	378	700	222412
+casc-j12	feq	LCL519+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	49	161	21916
+casc-j12	feq	NUM303+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	31	39	5837
+casc-j12	feq	NUN086+2	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	27	117	16462
+casc-j12	feq	KRS133+1	VerifiedGood	unknown	DAG node ceiling	0	186	1320	177816
+casc-j12	feq	SET056+1	VerifiedGood	unknown	DAG node ceiling	0	173	821	145583
+casc-j12	feq	CSR072+5	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	8245	10	2138
+casc-j12	feq	SWV473+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	63	55	19134
+casc-j12	feq	SWV474+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	89	118	28498
+casc-j12	feq	COM144+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	21	18	3258
+casc-j12	feq	SWC101+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	28	55	9276
+casc-j12	feq	SWC092+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	31	70	11676
+casc-j12	feq	GEO275+1	Unknown	unknown	proof snapshot byte ceiling	0	11689	27411	12590874
+casc-j12	feq	NUN068+2	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	20	41	6498
+casc-j12	feq	SET956+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	27	74	15474
+casc-j12	feq	SET095+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	20	35	6189
+casc-j12	feq	GEO504+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	24	34	5163
+casc-j12	feq	SWV464+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	95	68	26963
+casc-j12	feq	SWV167+1	VerifiedGood	unknown	DAG node ceiling	0	1903	6880	1699623
+casc-j12	feq	SWV455+1	VerifiedGood	unknown	DAG node ceiling	0	780	1766	387536
+casc-j12	feq	PUZ078+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	57	301	40578
+casc-j12	feq	ALG047+1	VerifiedGood	unknown	DAG node ceiling	0	30541	5491	855813
+casc-j12	feq	LAT305+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	30	121	31317
+casc-j12	feq	SWV028+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	30	113	24481
+casc-j12	feq	LCL903+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	15	100	12146
+casc-j12	feq	COM146+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	14	18	2979
+casc-j12	feq	GEO632+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	20	123	20504
+casc-j12	feq	SWV050+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	19	63	14055
+casc-j12	feq	GEO271+1	Unknown	unknown	proof snapshot byte ceiling	0	13805	36455	14543560
+casc-j12	feq	SWV466+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	197	104	30551
+casc-j12	feq	ALG050+1	VerifiedGood	unknown	DAG node ceiling	0	11469	6523	1051310
+casc-j12	feq	NUN065+2	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	14	42	6268
+casc-j12	feq	SWV374+1	VerifiedGood	unknown	DAG node ceiling	0	385	1949	397343
+casc-j12	feq	SWW383+1	VerifiedGood	unknown	proof snapshot byte ceiling	0	9332	49655	13934421
+casc-j12	feq	CSR016+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	25	95	14721
+casc-j12	feq	GEO499+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	22	19	3353
+casc-j12	feq	SWW967+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	73	227	35422
+casc-j12	feq	SWV459+1	VerifiedGood	unknown	proof snapshot byte ceiling	0	20375	82474	20934816
+casc-j12	feq	CSR064+4	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	678	20	3293
+casc-j12	feq	GEO094+1	VerifiedGood	unknown	DAG node ceiling	0	667	2181	561095
+casc-j12	feq	PRO010+1	VerifiedGood	unknown	DAG node ceiling	0	328	1398	255453
+casc-j12	feq	GEO498+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	15	15	2269
+casc-j12	feq	SWV470+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	42	64	20708
+casc-j12	feq	REL026+3	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	64	409	74869
+casc-j12	feq	LCL538+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	16	65	10668
+casc-j12	feq	SEU387+1	VerifiedGood	unknown	DAG node ceiling	0	209	1015	203039
+casc-j12	feq	ALG032+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	802	496	696849
+casc-j12	feq	NUM322+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	28	20	2748
+casc-j12	feq	GEO082+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	21	47	10921
+casc-j12	feq	SWV480+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	320	85	30895
+casc-j12	feq	SWV475+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	274	88	32220
+casc-j12	feq	ALG210+2	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	23	54	9685
+casc-j12	feq	GEO112+1	VerifiedGood	unknown	proof snapshot byte ceiling	0	11316	53588	26972340
+casc-j12	feq	COM129+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	23	29	5188
+casc-j12	feq	SWV465+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	166	83	28916
+casc-j12	feq	SET682+3	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	31	141	27329
+casc-j12	feq	COM141+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	53	158	35397
+casc-j12	feq	SWV451+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	44	58	15604
+casc-j12	feq	CSR117+1	VerifiedGood	unknown	DAG node ceiling	0	230	1516	215563
+casc-j12	feq	SWV479+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	314	85	31038
+casc-j12	feq	SWV202+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	34	40	13044
+casc-j12	feq	SWV157+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	26	27	14479
+casc-j12	feq	SWV092+1	VerifiedGood	unknown	DAG node ceiling	0	312	967	163932
+casc-j12	feq	GEO342+1	VerifiedGood	unknown	DAG node ceiling	0	3235	3301	2177503
+casc-j12	feq	GEO126+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	124	499	101263
+casc-j12	feq	SEU119+2	VerifiedGood	unknown	DAG node ceiling	0	345	1327	268985
+casc-j12	ueq	REL034-2	VerifiedGood	unknown	unsupported parent count	0	58	241	40316
+casc-j12	ueq	GRP183-4	VerifiedGood	unknown	unsupported parent count	0	46	196	38917
+casc-j12	ueq	LAT070-1	VerifiedGood	unknown	node `c1164`: no supported demodulation certificate	0	74	71	10345
+casc-j12	ueq	ALG245-1	VerifiedGood	unknown	node `c21`: no supported superposition/paramodulation certificate	0	25	23	4342
+casc-j12	ueq	GRP181-4	VerifiedGood	unknown	unsupported parent count	0	23	51	9064
+casc-j12	ueq	GRP727-1	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	28	88	12161
+casc-j12	ueq	GRP442-1	VerifiedGood	unknown	node `c15`: no supported superposition/paramodulation certificate	0	32	76	16670
+casc-j12	ueq	REL035-2	VerifiedGood	unknown	unsupported parent count	0	58	219	37186
+casc-j12	ueq	GRP178-2	VerifiedGood	unknown	unsupported parent count	0	26	72	13085
+casc-j12	ueq	LAT007-1	VerifiedGood	unknown	node `c103`: no supported superposition/paramodulation certificate	0	74	260	44144
+casc-j12	ueq	REL024-2	VerifiedGood	unknown	unsupported parent count	0	33	109	18438
+casc-j12	ueq	RNG006-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	26	65	10399
+casc-j12	ueq	LCL026-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	47	109	21123
+casc-j12	ueq	COL006-6	VerifiedGood	rejected_ir		29	261	24	5356
+casc-j12	ueq	COL003-17	VerifiedGood	unknown	node `c11`: no supported superposition/paramodulation certificate	0	19	17	3551
+casc-j12	ueq	LAT230-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	84	353	76377
+casc-j12	ueq	GRP183-1	VerifiedGood	unknown	unsupported parent count	0	26	163	31223
+casc-j12	ueq	REL019-2	VerifiedGood	unknown	unsupported parent count	0	36	219	35257
+casc-j12	ueq	GRP179-2	VerifiedGood	unknown	unsupported parent count	0	38	291	53622
+casc-j12	ueq	ROB015-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	17	57	8945
+casc-j12	ueq	COL042-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	14	32	4929
+casc-j12	ueq	GRP777-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	22	102	16041
+casc-j12	ueq	CSR068-10	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	429	21	3573
+casc-j12	ueq	GRP767-1	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	15	57	7672
+casc-j12	ueq	GRP479-1	VerifiedGood	unknown	node `c20`: no supported demodulation certificate	0	34	137	25886
+casc-j12	ueq	LAT241-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	33	159	26052
+casc-j12	ueq	LAT078-1	VerifiedGood	unknown	node `c59`: no supported demodulation certificate	0	62	81	14637
+casc-j12	ueq	TOP050-1	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	53	221	36617
+casc-j12	ueq	GRP427-1	VerifiedGood	unknown	node `c4`: no supported superposition/paramodulation certificate	0	20	62	13690
+casc-j12	ueq	LAT097-1	VerifiedGood	unknown	node `c34`: no supported superposition/paramodulation certificate	0	355	232	315801
+casc-j12	ueq	LAT093-1	VerifiedGood	unknown	node `c10`: no supported superposition/paramodulation certificate	0	1159	158	55360
+casc-j12	ueq	GRP697-1	VerifiedGood	unknown	node `c142`: no supported superposition/paramodulation certificate	0	14	47	5744
+casc-j12	ueq	LAT080-1	VerifiedGood	unknown	node `c9047`: no supported demodulation certificate	0	415	110	130434
+casc-j12	ueq	GRP181-1	VerifiedGood	unknown	unsupported parent count	0	23	126	24283
+casc-j12	ueq	REL027-3	VerifiedGood	unknown	unsupported parent count	0	68	427	75159
+casc-j12	ueq	BOO034-1	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	17	84	12286
+casc-j12	ueq	REL008-1	VerifiedGood	unknown	unsupported parent count	0	12	22	3824
+casc-j12	ueq	ANA034-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	25	60	11999
+casc-j12	ueq	LAT084-1	VerifiedGood	unknown	node `c47742`: no supported demodulation certificate	0	677	171	140105
+casc-j12	ueq	LCL138-1	VerifiedGood	unknown	node `c76` conclusion requires an unsupported or unverified transport	0	21	31	5282
+casc-j12	ueq	COL062-1	VerifiedGood	unknown	node `c21`: no supported superposition/paramodulation certificate	0	168	12	4591
+casc-j12	ueq	LAT390-1	VerifiedGood	unknown	node `c17`: no supported superposition/paramodulation certificate	0	2226	73	37599
+casc-j12	ueq	LAT076-1	VerifiedGood	unknown	node `c762`: no supported demodulation certificate	0	133	214	37768
+casc-j12	ueq	GRP667-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	46	119	18529
+casc-j12	ueq	COL003-20	VerifiedGood	unknown	node `c11`: no supported superposition/paramodulation certificate	0	20	17	3560
+casc-j12	ueq	LCL042-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	26	57	9247
+casc-j12	ueq	LAT092-1	VerifiedGood	unknown	node `c8`: no supported superposition/paramodulation certificate	0	1916	83	120297
+casc-j12	ueq	RNG009-7	VerifiedGood	unknown	unsupported parent count	0	68	252	47095
+casc-j12	ueq	GRP502-1	VerifiedGood	unknown	node `c5`: no supported superposition/paramodulation certificate	0	26	48	11813
+casc-j12	ueq	LAT018-1	VerifiedGood	unknown	unsupported parent count	0	31	127	18065
+casc-j12	ueq	LCL203-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	27	55	8705
+casc-j12	ueq	REL041-2	VerifiedGood	unknown	unsupported parent count	0	59	244	40399
+casc-j12	ueq	GRP421-1	VerifiedGood	unknown	node `c28`: no supported superposition/paramodulation certificate	0	31	12	3077
+casc-j12	ueq	GRP660-13	VerifiedGood	unknown	node `c17`: no supported superposition/paramodulation certificate	0	28	82	11752
+casc-j12	ueq	CSR055-10	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	681	31	5163
+casc-j12	ueq	SYN563-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	26	51	7776
+casc-j12	ueq	GRP669-1	VerifiedGood	unknown	node `c84`: no supported superposition/paramodulation certificate	0	25	51	7607
+casc-j12	ueq	REL045-2	VerifiedGood	unknown	unsupported parent count	0	47	176	28322
+casc-j12	ueq	REL031-1	VerifiedGood	unknown	unsupported parent count	0	58	222	36688
+casc-j12	ueq	LCL109-2	VerifiedGood	unknown	node `c126`: no supported superposition/paramodulation certificate	0	30	83	13934
+casc-j12	ueq	REL050-1	VerifiedGood	unknown	unsupported parent count	0	38	145	21899
+casc-j12	ueq	LAT171-1	VerifiedGood	unknown	unsupported parent count	0	90	214	41697
+casc-j12	ueq	LAT083-1	VerifiedGood	unknown	node `c9749`: no supported demodulation certificate	0	659	148	139385
+casc-j12	ueq	MVA008-1	VerifiedGood	unknown	unsupported parent count	0	41	147	22002
+casc-j12	ueq	GRP751-1	VerifiedGood	unknown	node `c29`: no supported superposition/paramodulation certificate	0	22	28	4691
+casc-j12	ueq	GRP470-1	VerifiedGood	unknown	node `c20`: no supported demodulation certificate	0	51	182	34442
+casc-j12	ueq	GRP660-14	VerifiedGood	unknown	node `c17`: no supported superposition/paramodulation certificate	0	23	62	8698
+casc-j12	ueq	COL002-5	VerifiedGood	certified_dag_ir		16	291	16	2838
+casc-j12	ueq	GRP184-2	VerifiedGood	unknown	unsupported parent count	0	25	73	12162
+casc-j12	ueq	GRP002-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	41	178	27789
+casc-j12	ueq	COL042-9	VerifiedGood	unknown	node `c77`: no supported superposition/paramodulation certificate	0	18	22	3983
+casc-j12	ueq	LCL109-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	18	38	5185
+casc-j12	ueq	LAT094-1	VerifiedGood	unknown	node `c8`: no supported superposition/paramodulation certificate	0	1798	67	33186
+casc-j12	ueq	COL023-1	VerifiedGood	unknown	node `c2765`: no supported superposition/paramodulation certificate	0	17	7	1276
+casc-j12	ueq	CSR051-10	VerifiedGood	unknown	DAG node ceiling	0	209	13	2020
+casc-j12	ueq	GRP696-1	VerifiedGood	unknown	node `c67`: no supported superposition/paramodulation certificate	0	33	134	17738
+casc-j12	ueq	GRP728-1	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	19	38	5019
+casc-j12	ueq	GRP406-1	VerifiedGood	unknown	node `c3`: no supported superposition/paramodulation certificate	0	21	15	4011
+casc-j12	ueq	GRP170-4	VerifiedGood	unknown	unsupported parent count	0	24	73	11981
+casc-j12	ueq	LCL050-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	31	93	19230
+casc-j12	ueq	LAT394-1	VerifiedGood	unknown	node `c11`: no supported superposition/paramodulation certificate	0	34	98	14111
+casc-j12	ueq	GRP439-1	VerifiedGood	unknown	node `c9649`: no supported superposition/paramodulation certificate	0	26	23	5451
+casc-j12	ueq	GRP167-4	VerifiedGood	unknown	unsupported parent count	0	37	138	23877
+casc-j12	ueq	GRP480-1	VerifiedGood	unknown	node `c7`: no supported superposition/paramodulation certificate	0	30	61	12708
+casc-j12	ueq	GRP655-14	VerifiedGood	unknown	node `c66`: no supported superposition/paramodulation certificate	0	36	144	22644
+casc-j12	ueq	GRP731-1	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	18	29	3757
+casc-j12	ueq	REL042-2	VerifiedGood	unknown	unsupported parent count	0	59	221	37909
+casc-j12	ueq	COL042-8	VerifiedGood	unknown	node `c11`: no supported superposition/paramodulation certificate	0	21	12	2407
+casc-j12	ueq	COL042-6	VerifiedGood	certified_dag_ir		20	247	15	3040
+casc-j12	ueq	LAT153-1	VerifiedGood	unknown	unsupported parent count	0	23	115	18030
+casc-j12	ueq	GRP444-1	VerifiedGood	unknown	node `c57`: no supported superposition/paramodulation certificate	0	21	60	13720
+casc-j12	ueq	NUN133-1	VerifiedGood	unknown	unsupported parent count	0	22	44	8199
+casc-j12	ueq	LCL897-10	VerifiedGood	unknown	unsupported parent count	0	15	31	4709
+casc-j12	ueq	GRP415-1	VerifiedGood	unknown	node `c103`: no supported superposition/paramodulation certificate	0	17	14	3774
+casc-j12	ueq	REL019-1	VerifiedGood	unknown	unsupported parent count	0	51	290	50466
+casc-j12	ueq	COL003-18	VerifiedGood	unknown	node `c78`: no supported superposition/paramodulation certificate	0	13	17	3573
+casc-j12	ueq	CSR034-10	VerifiedGood	unknown	DAG node ceiling	0	130	14	2146
+casc-j12	ueq	COL042-7	VerifiedGood	unknown	node `c11`: no supported superposition/paramodulation certificate	0	13	12	2410
+casc-j12	ueq	LAT393-2	VerifiedGood	unknown	node `c1164`: no supported demodulation certificate	0	49	74	11169
+casc-j12	ueq	REL043-2	VerifiedGood	unknown	unsupported parent count	0	34	201	31980
+casc-j12	ueq	GRP184-3	VerifiedGood	unknown	unsupported parent count	0	16	59	9851
+casc-j12	ueq	GRP475-1	VerifiedGood	unknown	node `c15`: no supported superposition/paramodulation certificate	0	31	132	27537
+casc-j12	ueq	GRP655-11	VerifiedGood	unknown	node `c23`: no supported superposition/paramodulation certificate	0	38	230	36684
+casc-j12	ueq	REL047-1	VerifiedGood	unknown	unsupported parent count	0	42	248	40599
+casc-j12	ueq	GRP655-12	VerifiedGood	unknown	node `c57`: no supported superposition/paramodulation certificate	0	44	269	44460
+casc-j12	ueq	REL005-3	VerifiedGood	unknown	unsupported parent count	0	44	256	44722
+casc-j12	ueq	REL021-1	VerifiedGood	unknown	unsupported parent count	0	43	256	43657
+casc-j12	ueq	GRP167-3	VerifiedGood	unknown	unsupported parent count	0	23	118	20756
+casc-j12	ueq	GRP659-10	VerifiedGood	unknown	node `c84`: no supported superposition/paramodulation certificate	0	14	42	5810
+casc-j12	ueq	REL010-2	VerifiedGood	unknown	unsupported parent count	0	24	130	20219
+casc-j12	ueq	LAT038-1	VerifiedGood	unknown	unsupported parent count	0	24	60	8721
+casc-j12	ueq	GRP478-1	VerifiedGood	unknown	node `c66`: no supported superposition/paramodulation certificate	0	22	24	4633
+casc-j12	ueq	GRP699-1	VerifiedGood	unknown	node `c118`: no supported superposition/paramodulation certificate	0	19	16	2558
+casc-j12	ueq	REL042-1	VerifiedGood	unknown	unsupported parent count	0	43	122	22282
+casc-j12	ueq	GRP178-1	VerifiedGood	unknown	unsupported parent count	0	26	90	15101
+casc-j12	ueq	GRP668-1	VerifiedGood	unknown	node `c741`: no supported superposition/paramodulation certificate	0	34	109	15411
+casc-j12	ueq	GRP184-1	VerifiedGood	unknown	unsupported parent count	0	66	324	60392
+casc-j12	ueq	TOP052-1	VerifiedGood	unknown	DAG node ceiling	0	777	3049	550145
+casc-j12	ueq	REL024-1	VerifiedGood	unknown	unsupported parent count	0	56	181	33854
+casc-j12	ueq	GRP183-3	VerifiedGood	unknown	unsupported parent count	0	46	187	37494
+casc-j12	ueq	REL031-2	VerifiedGood	unknown	unsupported parent count	0	45	182	29455
+casc-j12	ueq	GRP181-3	VerifiedGood	unknown	unsupported parent count	0	24	57	9968
+casc-j12	ueq	LAT005-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	44	164	26314
+casc-j12	feq	SWV380+1	VerifiedGood	unknown	proof snapshot byte ceiling	0	115934	61115	20540115
+casc-j12	ueq	LAT095-1	VerifiedGood	unknown	node `c10`: no supported superposition/paramodulation certificate	0	1382	130	45289
+casc-j12	ueq	GRP179-3	VerifiedGood	unknown	unsupported parent count	0	44	197	34919
+casc-j12	ueq	GRP752-1	VerifiedGood	unknown	node `c111`: no supported superposition/paramodulation certificate	0	22	43	6619
+casc-j12	ueq	GRP730-1	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	18	24	3275
+casc-j12	ueq	GRP202-1	VerifiedGood	unknown	node `c219`: no supported superposition/paramodulation certificate	0	18	42	6676
+casc-j12	ueq	GRP471-1	VerifiedGood	unknown	node `c12069`: no supported superposition/paramodulation certificate	0	31	65	13567
+casc-j12	ueq	BOO023-1	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	57	274	45889
+casc-j12	ueq	GRP729-1	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	20	16	2267
+casc-j12	ueq	GRP183-2	VerifiedGood	unknown	unsupported parent count	0	37	170	32107
+casc-j12	ueq	GRP403-1	VerifiedGood	unknown	node `c3`: no supported superposition/paramodulation certificate	0	24	15	3801
+casc-j12	ueq	GRP472-1	VerifiedGood	unknown	node `c11`: no supported superposition/paramodulation certificate	0	25	41	8217
+casc-j12	ueq	GRP667-5	VerifiedGood	unknown	node `c12`: no supported superposition/paramodulation certificate	0	55	175	28237
+casc-j12	ueq	GRP181-2	VerifiedGood	unknown	unsupported parent count	0	33	112	21772
+casc-j12	ueq	CSR073-10	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	605	20	3185
+casc-j12	ueq	GRP681-1	VerifiedGood	unknown	node `c69`: no supported superposition/paramodulation certificate	0	28	74	10887
+casc-j12	ueq	GRP660-11	VerifiedGood	unknown	node `c27`: no supported superposition/paramodulation certificate	0	26	80	11508
+casc-j12	ueq	CSR072-10	VerifiedGood	unknown	DAG node ceiling	0	212	7	1144
+casc-j12	ueq	LAT085-1	VerifiedGood	unknown	node `c31`: no supported superposition/paramodulation certificate	0	877	286	152442
+casc-j12	ueq	LAT044-1	VerifiedGood	unknown	unsupported parent count	0	44	159	26721
+casc-j12	icu	CSG008+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	25	168	32201
+casc-j12	ueq	KLE084-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	44	158	28348
+casc-j12	icu	CSE010+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	42	105	25535
+casc-j12	icu	DRO006+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	30	122	20634
+casc-j12	icu	EEE005+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	257	374	81235
+casc-j13	fne	LCL370+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	18	60	9627
+casc-j13	fne	KRS196+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	18	42	7255
+casc-j13	fne	KRS262+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	21	47	7511
+casc-j13	fne	CSR045+3	VerifiedGood	unknown	DAG node ceiling	0	224	45	5970
+casc-j13	fne	LCL390+2	VerifiedGood	unknown	DAG node ceiling	0	406	1656	350561
+casc-j13	fne	KRS190+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	20	42	7005
+casc-j13	fne	CSR048+3	VerifiedGood	unknown	DAG node ceiling	0	1073	6871	1185461
+casc-j13	fne	CSR052+3	VerifiedGood	unknown	DAG node ceiling	0	223	56	7844
+casc-j13	fne	NUN060+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	22	48	7327
+casc-j13	fne	NUN062+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	22	73	9881
+casc-j13	fne	CSR058+3	VerifiedGood	unknown	DAG node ceiling	0	680	3508	700979
+casc-j13	fne	KRS187+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	14	42	7061
+casc-j13	fne	NUN080+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	13	23	3658
+casc-j13	fne	LCL982+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	12	21	5129
+casc-j13	fne	CSR113+4	VerifiedGood	unknown	DAG node ceiling	0	134	89	29506
+casc-j13	fne	CSR056+3	VerifiedGood	unknown	DAG node ceiling	0	1410	6997	1240852
+casc-j13	fne	NUN065+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	25	96	13439
+casc-j13	fne	LCL688+1.001	VerifiedGood	unknown	DAG node ceiling	0	1688	5556	1050419
+casc-j13	fne	CSR113+13	VerifiedGood	unknown	DAG node ceiling	0	231	107	34668
+casc-j13	fne	SYN353+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	37	206	48343
+casc-j13	fne	MGT067+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	47	164	37738
+casc-j13	fne	LCL382+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	19	62	9979
+casc-j13	fne	GEO260+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	20	46	8606
+casc-j13	fne	LCL373+2	VerifiedGood	unknown	DAG node ceiling	0	390	1603	339917
+casc-j13	fne	NUN066+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	22	78	11892
+casc-j13	fne	CSR054+3	VerifiedGood	unknown	DAG node ceiling	0	1457	7593	1333669
+casc-j13	fne	CSR042+3	VerifiedGood	unknown	DAG node ceiling	0	891	3513	701270
+casc-j13	fne	SYO605+1	VerifiedGood	unknown	proof snapshot byte ceiling	0	12381	89849	19351608
+casc-j13	fne	KRS261+1	VerifiedGood	unknown	proof snapshot byte ceiling	0	9354	53713	10162722
+casc-j13	fne	CSR113+30	VerifiedGood	unknown	DAG node ceiling	0	226	100	30438
+casc-j13	fne	CSR115+8	VerifiedGood	unknown	DAG node ceiling	0	4560	16512	3418386
+casc-j13	fne	CSR033+3	VerifiedGood	unknown	DAG node ceiling	0	2021	10877	1879119
+casc-j13	fne	CSR030+3	VerifiedGood	unknown	DAG node ceiling	0	1369	6807	1170961
+casc-j13	fne	CSR114+8	VerifiedGood	unknown	DAG node ceiling	0	215	91	21908
+casc-j13	fne	CSR116+19	VerifiedGood	unknown	proof snapshot byte ceiling	0	4914	41534	9868031
+casc-j13	fne	KRS195+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	22	42	7070
+casc-j13	feq	ALG040+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	21	55	8390
+casc-j13	fne	CSR067+3	VerifiedGood	unknown	DAG node ceiling	0	826	3513	701270
+casc-j13	feq	NUM835+1	VerifiedGood	unknown	DAG node ceiling	0	135	905	161359
+casc-j13	feq	SWW298+1	VerifiedGood	unknown	DAG node ceiling	0	285	17	3615
+casc-j13	feq	MGT076+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	12	22	2750
+casc-j13	feq	GEO343+1	VerifiedGood	unknown	DAG node ceiling	0	4567	7221	2145637
+casc-j13	feq	GRP748+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	18	90	14144
+casc-j13	feq	SWV467+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	109	103	30449
+casc-j13	feq	PRO011+1	VerifiedGood	unknown	DAG node ceiling	0	90	621	103109
+casc-j13	feq	GEO093+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	15	71	14515
+casc-j13	feq	REL021+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	45	330	53461
+casc-j13	feq	LCL901+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	19	153	19005
+casc-j13	feq	GEO117+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	15	37	9017
+casc-j13	feq	PUZ129+2	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	24	89	15606
+casc-j13	feq	LCL484+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	13	42	5750
+casc-j13	feq	NLP147+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	18	80	14332
+casc-j13	feq	ITP013+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	17	27	18562
+casc-j13	feq	MGT090+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	14	35	4382
+casc-j13	feq	NUN054+2	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	18	111	15752
+casc-j13	feq	SYN077+1	VerifiedGood	unknown	DAG node ceiling	0	232	1078	275398
+casc-j13	feq	SWV453+1	VerifiedGood	unknown	proof snapshot byte ceiling	0	5224	41537	9875445
+casc-j13	feq	SWV203+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	24	40	13042
+casc-j13	feq	GEO085+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	14	42	6873
+casc-j13	feq	MGT079+1	VerifiedGood	unknown	proof snapshot byte ceiling	0	14223	96548	15067884
+casc-j13	feq	SWW102+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	30	163	20116
+casc-j13	feq	KLE170+1.002	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	37	181	27230
+casc-j13	feq	SEV678+1	VerifiedGood	unknown	DAG node ceiling	0	5148	249	129896
+casc-j13	feq	GEO523+1	VerifiedGood	unknown	DAG node ceiling	0	3973	10435	2887382
+casc-j13	feq	NUM840+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	39	206	28444
+casc-j13	feq	SWV041+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	22	51	6748
+casc-j13	feq	SWV452+1	VerifiedGood	unknown	proof snapshot byte ceiling	0	8015	44242	10211743
+casc-j13	feq	SWV454+1	VerifiedGood	unknown	DAG node ceiling	0	812	1786	398894
+casc-j13	feq	MGT078+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	21	48	7568
+casc-j13	feq	SWV473+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	61	55	19111
+casc-j13	feq	SWV474+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	97	119	28949
+casc-j13	feq	SWX187+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	27	93	14874
+casc-j13	feq	SWX200+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	18	29	3734
+casc-j12	feq	ALG049+1	Unknown	unknown	DAG node ceiling	0	137505	5976	1111490
+casc-j13	feq	GEO331+1	VerifiedGood	unknown	DAG node ceiling	0	3524	4705	1381950
+casc-j13	feq	GEO111+1	VerifiedGood	unknown	DAG node ceiling	0	244	1042	382821
+casc-j13	feq	MGT080+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	21	44	8059
+casc-j13	feq	NUM853+2	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	21	72	9845
+casc-j13	feq	GEO504+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	26	34	5221
+casc-j13	feq	GEO526+1	VerifiedGood	unknown	proof snapshot byte ceiling	0	4982	22278	7116370
+casc-j13	feq	GRA005+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	19	20	4574
+casc-j13	feq	MGT077+1	VerifiedGood	unknown	DAG node ceiling	0	382	1916	263266
+casc-j13	feq	SWV488+3	VerifiedGood	unknown	DAG node ceiling	0	873	3319	716560
+casc-j13	feq	SWX222+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	18	37	5179
+casc-j13	feq	MGT085+1	VerifiedGood	unknown	DAG node ceiling	0	151	787	108117
+casc-j13	feq	SEV644+1	VerifiedGood	unknown	DAG node ceiling	0	222	7	1255
+casc-j13	feq	SET101+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	13	29	4973
+casc-j13	feq	MGT005+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	33	120	34118
+casc-j13	feq	GEO498+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	15	15	2278
+casc-j13	feq	SWB013+2	VerifiedGood	unknown	DAG node ceiling	0	1537	4705	1706305
+casc-j13	feq	SEV668+1	VerifiedGood	unknown	DAG node ceiling	0	186	16	3969
+casc-j13	feq	SWV114+1	VerifiedGood	unknown	DAG node ceiling	0	1881	6856	1677116
+casc-j13	feq	SWB053+1	VerifiedGood	unknown	DAG node ceiling	0	27	41	6636
+casc-j13	feq	MGT088+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	13	29	3787
+casc-j13	feq	SWW961+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	14	22	3448
+casc-j13	feq	NUM292+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	19	35	4972
+casc-j13	feq	CSR117+1	VerifiedGood	unknown	DAG node ceiling	0	151	1103	179492
+casc-j13	feq	SWV479+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	175	86	31406
+casc-j13	feq	MGT082+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	14	44	7101
+casc-j13	feq	MGT086+1	VerifiedGood	unknown	DAG node ceiling	0	260	1846	257966
+casc-j13	feq	SWV202+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	22	40	13050
+casc-j13	feq	GEO087+1	VerifiedGood	unknown	unsupported problem role or conjecture transformation	0	14	46	8531
+casc-j13	feq	SWV390+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	36	215	37572
+casc-j13	feq	GRA008+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	22	149	33439
+casc-j13	feq	SWX199+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	18	100	15175
+casc-j13	feq	SWX224+1	VerifiedGood	unknown	only CNF problem clauses are supported by the Verus bridge	0	13	41	6759
+casc-j13	ueq	REL050-3	VerifiedGood	unknown	unsupported parent count	0	34	239	36448
+casc-j13	ueq	SYN708-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	19	37	6171
+casc-j13	ueq	REL034-2	VerifiedGood	unknown	unsupported parent count	0	44	286	46692
+casc-j13	ueq	LAT142-1	VerifiedGood	unknown	unsupported parent count	0	71	354	69633
+casc-j13	ueq	LAT070-1	VerifiedGood	unknown	node `c8`: no supported superposition/paramodulation certificate	0	22	77	11382
+casc-j13	ueq	ALG245-1	VerifiedGood	unknown	node `c21`: no supported superposition/paramodulation certificate	0	18	23	4342
+casc-j13	ueq	DAT436-2	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	27	112	24941
+casc-j13	ueq	GRP766-1	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	17	72	10203
+casc-j13	ueq	GRP727-1	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	16	59	7879
+casc-j13	ueq	GRP442-1	VerifiedGood	unknown	node `c15`: no supported superposition/paramodulation certificate	0	22	76	16670
+casc-j13	ueq	REL020-2	VerifiedGood	unknown	DAG node ceiling	0	82	543	97725
+casc-j13	ueq	RNG006-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	19	71	11170
+casc-j13	ueq	LCL026-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	31	109	21123
+casc-j13	ueq	GRP654-12	VerifiedGood	unknown	node `c57`: no supported superposition/paramodulation certificate	0	22	122	18411
+casc-j13	ueq	COL006-6	VerifiedGood	unknown	no supported subsumption resolution certificate	0	19	24	5358
+casc-j13	ueq	GRP656-10	VerifiedGood	unknown	node `c28`: no supported superposition/paramodulation certificate	0	12	18	2750
+casc-j13	ueq	RNG009-5	VerifiedGood	unknown	unsupported parent count	0	26	143	24537
+casc-j13	ueq	SYN598-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	20	83	14033
+casc-j13	ueq	NUN135-1.006	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	16	55	8683
+casc-j13	ueq	COL003-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	14	34	5093
+casc-j13	ueq	GRP186-1	VerifiedGood	unknown	unsupported parent count	0	49	378	70216
+casc-j13	ueq	GRP655-13	VerifiedGood	unknown	node `c12414`: no supported superposition/paramodulation certificate	0	28	164	25072
+casc-j13	ueq	COL042-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	15	40	6543
+casc-j13	ueq	LAT081-1	VerifiedGood	unknown	node `c58836`: no supported demodulation certificate	0	399	168	144388
+casc-j13	ueq	GRP654-11	VerifiedGood	unknown	node `c70`: no supported superposition/paramodulation certificate	0	40	239	39583
+casc-j13	ueq	CSR068-10	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	427	20	3380
+casc-j13	ueq	LAT241-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	21	100	15322
+casc-j13	ueq	GRP772-1	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	13	36	4552
+casc-j13	ueq	LAT078-1	VerifiedGood	unknown	node `c8`: no supported superposition/paramodulation certificate	0	48	92	17989
+casc-j13	feq	CSR025+5	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	8323	10	1734
+casc-j13	ueq	LAT093-1	VerifiedGood	unknown	node `c876`: no supported demodulation certificate	0	236	158	55361
+casc-j13	ueq	GRP557-1	VerifiedGood	unknown	node `c16`: no supported superposition/paramodulation certificate	0	19	31	4559
+casc-j13	ueq	REL044-2	VerifiedGood	unknown	unsupported parent count	0	41	182	28885
+casc-j13	ueq	GRP697-1	VerifiedGood	unknown	node `c114`: no supported superposition/paramodulation certificate	0	22	57	7269
+casc-j13	ueq	LAT080-1	VerifiedGood	unknown	node `c9047`: no supported demodulation certificate	0	629	110	130434
+casc-j13	ueq	REL036-1	VerifiedGood	unknown	unsupported parent count	0	74	329	54604
+casc-j13	ueq	REL027-3	VerifiedGood	unknown	DAG node ceiling	0	142	587	105128
+casc-j13	ueq	ANA034-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	36	88	17255
+casc-j13	ueq	LAT097-1	VerifiedGood	unknown	node `c14`: no supported superposition/paramodulation certificate	0	3634	232	315312
+casc-j13	ueq	PLA017-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	14	31	5099
+casc-j13	ueq	REL027-1	VerifiedGood	unknown	unsupported parent count	0	37	198	33928
+casc-j13	ueq	LAT390-1	VerifiedGood	unknown	node `c146`: no supported demodulation certificate	0	150	73	37598
+casc-j13	ueq	LAT084-1	VerifiedGood	unknown	node `c47742`: no supported demodulation certificate	0	661	171	140105
+casc-j13	ueq	LAT076-1	VerifiedGood	unknown	node `c8`: no supported superposition/paramodulation certificate	0	125	214	37785
+casc-j13	ueq	LCL042-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	18	61	10154
+casc-j13	ueq	LAT092-1	VerifiedGood	unknown	node `c498`: no supported demodulation certificate	0	136	50	30595
+casc-j13	ueq	LAT174-1	VerifiedGood	unknown	unsupported parent count	0	28	156	24663
+casc-j13	ueq	HEN010-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	21	77	13669
+casc-j13	ueq	RNG009-7	VerifiedGood	unknown	unsupported parent count	0	40	218	40871
+casc-j13	ueq	LAT087-1	VerifiedGood	unknown	node `c271743`: no supported demodulation certificate	0	667	128	133922
+casc-j13	ueq	GRP404-1	VerifiedGood	unknown	node `c3`: no supported superposition/paramodulation certificate	0	28	29	7003
+casc-j13	ueq	LAT018-1	VerifiedGood	unknown	unsupported parent count	0	25	141	20353
+casc-j13	ueq	LCL203-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	20	65	10171
+casc-j13	ueq	REL041-2	VerifiedGood	unknown	unsupported parent count	0	58	174	27961
+casc-j13	ueq	DAT436-1	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	52	85	17035
+casc-j13	ueq	REL012-2	VerifiedGood	unknown	unsupported parent count	0	40	138	22077
+casc-j13	ueq	LAT022-1	VerifiedGood	unknown	unsupported parent count	0	94	327	58934
+casc-j13	ueq	GRP048-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	27	63	10157
+casc-j13	ueq	SYN563-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	21	75	11915
+casc-j13	ueq	REL045-2	VerifiedGood	unknown	unsupported parent count	0	28	159	25821
+casc-j13	ueq	REL031-1	VerifiedGood	unknown	unsupported parent count	0	16	61	9608
+casc-j13	ueq	REL012-1	VerifiedGood	unknown	unsupported parent count	0	32	187	29250
+casc-j13	ueq	LCL109-2	VerifiedGood	unknown	node `c48`: no supported superposition/paramodulation certificate	0	20	83	13934
+casc-j13	ueq	REL050-1	VerifiedGood	unknown	unsupported parent count	0	32	202	32445
+casc-j13	ueq	LAT171-1	VerifiedGood	unknown	unsupported parent count	0	29	188	29396
+casc-j13	ueq	CSR057-10	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	777	144	29547
+casc-j13	ueq	KLE152-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	35	135	24263
+casc-j13	ueq	GRP597-1	VerifiedGood	unknown	node `c4`: no supported superposition/paramodulation certificate	0	20	30	5827
+casc-j13	ueq	BOO017-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	24	39	6857
+casc-j13	feq	GEO277+1	VerifiedGood	unknown	proof snapshot byte ceiling	0	14898	51852	14875083
+casc-j13	ueq	GRP667-3	VerifiedGood	unknown	node `c38`: no supported superposition/paramodulation certificate	0	21	87	12994
+casc-j13	ueq	GRP751-1	VerifiedGood	unknown	node `c25`: no supported superposition/paramodulation certificate	0	15	28	4696
+casc-j13	ueq	COL002-5	VerifiedGood	certified_dag_ir		11	207	10	2110
+casc-j13	ueq	MVA009-1	VerifiedGood	unknown	unsupported parent count	0	42	161	24012
+casc-j13	ueq	REL034-1	VerifiedGood	unknown	unsupported parent count	0	61	277	45194
+casc-j13	ueq	LAT083-1	VerifiedGood	unknown	node `c9`: no supported superposition/paramodulation certificate	0	1551	104	42501
+casc-j13	ueq	GRP002-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	47	203	34182
+casc-j13	ueq	GRP416-1	VerifiedGood	unknown	node `c7`: no supported superposition/paramodulation certificate	0	31	29	6819
+casc-j13	ueq	GRP419-1	VerifiedGood	unknown	node `c923`: no supported superposition/paramodulation certificate	0	59	48	12985
+casc-j13	ueq	CSR051-10	VerifiedGood	unknown	DAG node ceiling	0	207	11	1726
+casc-j13	ueq	GRP696-1	VerifiedGood	unknown	node `c280`: no supported superposition/paramodulation certificate	0	36	141	19269
+casc-j13	ueq	LCL160-1	VerifiedGood	unknown	unsupported parent count	0	39	137	22001
+casc-j13	ueq	GRP667-4	VerifiedGood	unknown	node `c114`: no supported superposition/paramodulation certificate	0	52	157	25099
+casc-j13	ueq	CSR059-10	VerifiedGood	unknown	DAG node ceiling	0	212	31	5197
+casc-j13	ueq	PUZ164-1	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	33	59	14682
+casc-j13	ueq	LCL050-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	30	97	20040
+casc-j13	ueq	LAT072-1	VerifiedGood	unknown	node `c8`: no supported superposition/paramodulation certificate	0	36	85	13550
+casc-j13	ueq	LAT094-1	VerifiedGood	unknown	node `c8`: no supported superposition/paramodulation certificate	0	1482	67	33186
+casc-j13	ueq	GRP439-1	VerifiedGood	unknown	node `c9649`: no supported superposition/paramodulation certificate	0	24	23	5451
+casc-j13	ueq	GRP655-14	VerifiedGood	unknown	node `c68`: no supported superposition/paramodulation certificate	0	30	116	17625
+casc-j13	ueq	REL042-2	VerifiedGood	unknown	unsupported parent count	0	35	170	26436
+casc-j13	ueq	LCL890-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	19	87	13836
+casc-j13	ueq	REL026-3	VerifiedGood	unknown	unsupported parent count	0	107	419	72965
+casc-j13	ueq	LAT153-1	VerifiedGood	unknown	unsupported parent count	0	33	137	21210
+casc-j13	ueq	NUN133-1	VerifiedGood	unknown	unsupported parent count	0	60	99	19262
+casc-j13	ueq	KLE145-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	30	125	21886
+casc-j13	ueq	LCL897-10	VerifiedGood	unknown	unsupported parent count	0	27	98	15291
+casc-j13	ueq	REL019-1	VerifiedGood	unknown	unsupported parent count	0	49	281	45155
+casc-j13	ueq	SWX203-1	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	23	102	19032
+casc-j13	ueq	CSR044-10	VerifiedGood	unknown	DAG node ceiling	0	218	41	8163
+casc-j13	ueq	SWX239-1	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	21	41	5342
+casc-j13	ueq	CSR034-10	VerifiedGood	unknown	DAG node ceiling	0	170	14	2148
+casc-j13	ueq	REL043-2	VerifiedGood	unknown	unsupported parent count	0	28	189	29470
+casc-j13	ueq	LAT393-2	VerifiedGood	unknown	node `c1164`: no supported demodulation certificate	0	73	74	11169
+casc-j13	ueq	GRP667-2	VerifiedGood	unknown	node `c91`: no supported superposition/paramodulation certificate	0	36	111	16571
+casc-j13	ueq	GRP655-11	VerifiedGood	unknown	node `c57`: no supported superposition/paramodulation certificate	0	52	240	38334
+casc-j13	ueq	LAT017-1	VerifiedGood	unknown	unsupported parent count	0	23	113	16629
+casc-j13	ueq	KLE044-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	28	117	19383
+casc-j13	ueq	GRP422-1	VerifiedGood	unknown	node `c39`: no supported superposition/paramodulation certificate	0	75	92	28253
+casc-j13	ueq	GRP753-1	VerifiedGood	unknown	node `c43`: no supported superposition/paramodulation certificate	0	24	68	9887
+casc-j13	ueq	GRP655-12	VerifiedGood	unknown	node `c57`: no supported superposition/paramodulation certificate	0	42	247	40422
+casc-j13	ueq	REL021-1	VerifiedGood	unknown	unsupported parent count	0	74	311	51180
+casc-j13	ueq	GRP167-3	VerifiedGood	unknown	unsupported parent count	0	29	140	24725
+casc-j13	ueq	REL010-2	VerifiedGood	unknown	unsupported parent count	0	39	152	23903
+casc-j13	ueq	LAT096-1	VerifiedGood	unknown	node `c14`: no supported superposition/paramodulation certificate	0	4516	142	89269
+casc-j13	ueq	LAT152-1	VerifiedGood	unknown	unsupported parent count	0	22	79	12215
+casc-j13	ueq	LCL218-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	24	36	5622
+casc-j13	ueq	REL035-1	VerifiedGood	unknown	unsupported parent count	0	55	267	44047
+casc-j13	ueq	REL042-1	VerifiedGood	unknown	unsupported parent count	0	62	220	40057
+casc-j13	ueq	GRP178-1	VerifiedGood	unknown	unsupported parent count	0	27	91	15562
+casc-j13	ueq	LAT157-1	VerifiedGood	unknown	unsupported parent count	0	82	413	69104
+casc-j13	ueq	REL024-1	VerifiedGood	unknown	unsupported parent count	0	27	82	13766
+casc-j13	ueq	GRP183-3	VerifiedGood	unknown	unsupported parent count	0	45	197	39669
+casc-j13	ueq	REL031-2	VerifiedGood	unknown	unsupported parent count	0	32	125	19113
+casc-j13	ueq	GRP660-10	VerifiedGood	unknown	node `c12`: no supported superposition/paramodulation certificate	0	29	88	13443
+casc-j13	ueq	LCL265-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	35	96	15896
+casc-j13	ueq	TOP052-1	VerifiedGood	unknown	DAG node ceiling	0	575	2935	536988
+casc-j13	ueq	KLE169-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	22	140	22539
+casc-j13	ueq	GRP752-1	VerifiedGood	unknown	node `c24`: no supported superposition/paramodulation certificate	0	16	49	7555
+casc-j13	ueq	LAT095-1	VerifiedGood	unknown	node `c876`: no supported demodulation certificate	0	230	130	45289
+casc-j13	ueq	BOO023-1	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	55	256	42858
+casc-j13	ueq	COL002-4	VerifiedGood	unknown	no supported subsumption resolution certificate	0	15	10	1908
+casc-j13	ueq	RNG001-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	18	22	4130
+casc-j13	ueq	GRP705-1	VerifiedGood	unknown	node `c122`: no supported superposition/paramodulation certificate	0	28	91	15080
+casc-j13	ueq	ALG240-1	VerifiedGood	unknown	node `c292`: no supported superposition/paramodulation certificate	0	48	42	9091
+casc-j13	ueq	KLE147-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	44	202	36446
+casc-j13	ueq	GRP472-1	VerifiedGood	unknown	node `c10`: no supported superposition/paramodulation certificate	0	28	41	8217
+casc-j13	ueq	GRP469-1	VerifiedGood	unknown	node `c18`: no supported superposition/paramodulation certificate	0	69	431	85504
+casc-j13	ueq	LAT389-1	VerifiedGood	unknown	node `c17`: no supported superposition/paramodulation certificate	0	1951	65	36416
+casc-j13	ueq	GRP181-2	VerifiedGood	unknown	unsupported parent count	0	34	148	29911
+casc-j13	ueq	GRP681-1	VerifiedGood	unknown	node `c61`: no supported superposition/paramodulation certificate	0	35	145	20577
+casc-j13	ueq	CSR073-10	VerifiedGood	unknown	resolved problem snapshot byte ceiling	0	547	20	3174
+casc-j13	ueq	LAT044-1	VerifiedGood	unknown	unsupported parent count	0	17	78	11614
+casc-j13	ueq	CSR072-10	VerifiedGood	unknown	DAG node ceiling	0	211	10	1535
+casc-j13	ueq	KLE084-10	VerifiedGood	unknown	unsupported interpreted, distinct-object, numeric or larger-arity term	0	24	151	25415
+casc-j13	ueq	LAT085-1	VerifiedGood	unknown	node `c21`: no supported superposition/paramodulation certificate	0	1350	145	48418
