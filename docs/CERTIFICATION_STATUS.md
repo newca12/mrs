@@ -1390,6 +1390,11 @@ its eight solved cases were unchanged. Both audits used the same corpus digest
 and checker binaries. This is one same-host sequential source/build comparison,
 not the required randomized two-pair replication, and the producer trees were
 dirty. See the [active pre-phase comparison](reports/benchmarks/fne-casc30-prephase-active-2026-12-10.md).
+Follow-up (2026-12-16): targeted paired routing subsequently gained
+`LCL368+2` in both pairs (+1, +1 on 6 problems, no losses), but the held-out
+compact check showed no flips in its completed pair (pair 2 incomplete) and
+no generalization; promotion remains blocked. See the
+[paired A/B summary](reports/benchmarks/paired-ab-summary-2026-12-16.md).
 
 ### CASC-30 EPU explicit-portfolio screen (2026-11-05, supplemental)
 

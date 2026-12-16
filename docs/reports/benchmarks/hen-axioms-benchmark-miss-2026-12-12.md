@@ -156,8 +156,16 @@ casc`, sequential runs on this 4-physical-core host — pessimistic
 versus 8 physical CASC cores), HEN010-1 refutes in 210.574 s and
 HEN011-4 in 227.960 s, both strict `VerifiedGood`; HEN011-1 and
 HEN011-5 still timeout at 240 s (HEN010-5 refutes under solo s15 at
-~52 s). No paired campaign has validated the rule cluster-wide, so it
-stays marked prior rather than calibrated.
+~52 s). At the time, no paired campaign had validated the rule
+cluster-wide, so it stayed marked prior rather than calibrated.
+
+**Follow-up (2026-12-16):** the paired HEN routing screen has now been run
+(see the [paired A/B summary](paired-ab-summary-2026-12-16.md)): deltas
+0, +1 on 5 problems — routed gain `HEN010-3` in 2/2 pairs, routed loss
+`HEN011-3` in pair 1, and `HEN011-1`/`HEN011-5` remained unsolved. The
+result is mixed (useful for `HEN010-3`, potentially harmful for
+`HEN011-3`), so the rule is retained as uncalibrated; no cluster-wide
+validation or coverage claim is made.
 
 ## Fixes
 
@@ -194,5 +202,5 @@ So this failure mode cannot silently recur in repo campaigns:
   accordingly, and the one HEN problem in the CASC rosters
   (HEN010-10) is include-free. At 240 s on this host HEN010-1 and
   HEN011-4 also refute (strict `VerifiedGood`); HEN011-1 and HEN011-5
-  remain open and need full-budget paired reruns on a true 8-core host
-  before any coverage claim.
+  remained unsolved in the 2026-12-16 paired screen as well (see the
+  follow-up above), and no coverage claim is made for them.

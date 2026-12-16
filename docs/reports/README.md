@@ -54,6 +54,12 @@ the current commit and has been rerun under current controls.
   two sequential same-host active-routing runs observed 42/100 to 46/100 after
   preserving `casc_fne` ahead of generic chaining/hyper-resolution rules; all
   46 second-run proofs verified, but this is one pair, not promotion evidence.
+- [Paired A/B summary](benchmarks/paired-ab-summary-2026-12-16.md):
+  canonical 8-core `casc`-mode screens (host ~96 GB vs the 128 GiB allowance)
+  for checker allocation, AC-witness emission, HEN routing, and targeted vs
+  held-out compact FNE routing; targeted FNE routing is the one reliable
+  positive, no reserved-checker or repeatable AC-witness benefit, and no
+  division-wide promotion is justified.
 
 | Area | Contents |
 |---|---|

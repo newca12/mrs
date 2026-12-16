@@ -116,10 +116,13 @@ whole-permutation, associative-segment and AC-resolution steps at a zero
 AC-unifier budget where the search path is `Inconclusive`, and reject forged
 records (wrong consumed set, non-contiguous segment) whose recomputation
 misses the conclusion. `MRS_AC_WITNESS=0` suppresses emission for the
-witness on/off ablation. Remaining: the Verus checker does not consume
-`ac_witness` yet, and no fresh FEQ/UEQ campaign has measured the certified
-delta — until one runs, this is a replay-completeness fix with unit evidence,
-not a coverage claim.
+witness on/off ablation. The Verus checker does not consume `ac_witness`
+yet (separate scope boundary). A fresh witness on/off campaign has now
+measured the certified delta (2026-12-16): broad run +1, 0 on 30 problems
+(pair 1 gained `GRP776+1`; inconclusive) and focused follow-up 0, 0 on 6
+problems with no reproduction of that gain — no repeatable coverage benefit.
+Unit-level AC-witness replay tests still pass. See the
+[paired A/B summary](../reports/benchmarks/paired-ab-summary-2026-12-16.md).
 
 The November 3 full CASC-J13 campaign emitted 143 UEQ refutations, all 143
 `VerifiedGood`, and 253 strictly verified refutations across FEQ/FNE/UEQ. It

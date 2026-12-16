@@ -13,7 +13,11 @@ search throughput.
 **Status:** screening evidence at a scaled shape (4 cores — see Caveats).
 The reserve allocation is the leading candidate; the oversubscribed
 default is **not** changed on this evidence. Promotion requires the
-8-core randomized paired campaign specified at the end.
+8-core randomized paired campaign specified at the end. (That canonical
+campaign was run on 2026-12-16: deltas 0, 0 on 7 problems, no flips, and
+no solve or certification gain from reserving a worker, so the
+oversubscribed default is retained — see the
+[paired A/B summary](paired-ab-summary-2026-12-16.md).)
 
 ## Arms
 
@@ -122,9 +126,16 @@ recorded in the manifest's `arm_environment`; see
 [benchmarking.md](../../guides/benchmarking.md)). Verified on a control
 problem through `invoke.sh`: reserve arm reports
 `cert_oversubscribed=false` with a 3+1 worker split, control
-`cert_oversubscribed=true`. The canonical campaign itself remains owed —
-it needs an 8-physical-core host and is a measurement run, not further
-tooling.
+`cert_oversubscribed=true`. At that point the canonical campaign was still
+owed — it needed an 8-physical-core host and was a measurement run, not
+further tooling.
+
+**Canonical follow-up (2026-12-16):** the canonical 8-core campaign has
+now been run (see the [paired A/B summary](paired-ab-summary-2026-12-16.md)):
+pair deltas 0, 0 on 7 problems, no flips, and no solve or certification
+gain from reserving a worker. The oversubscribed default is retained, and
+that earlier outstanding measurement is discharged. Portfolio
+re-optimization, if pursued, proceeds under the oversubscribed allocation.
 
 ## Strategy re-optimization (cooperative, not solo)
 
