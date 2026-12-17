@@ -3840,6 +3840,16 @@ fn dag_request(
     // A demodulation chain may cite such a parent without using it: its
     // rewrite is already applied syntactically after substitution.
     let mut definition_nodes: HashSet<usize> = HashSet::new();
+    // Synthetic nodes introduced by definition elimination, including
+    // identity transports that collapse only because a definition parent
+    // was substituted. These may be removed when the root does not depend
+    // on them.
+    let mut synthetic_definition_nodes: HashSet<usize> = HashSet::new();
+    // A non-clause FOF leaf expands into one IndexedInput node per
+    // clausified clause. Keep the expansion groups explicit so an unused
+    // sibling can be pruned only when another clause from the same genuine
+    // proof leaf is in the root ancestor closure.
+    let mut synthetic_input_groups: Vec<Vec<usize>> = Vec::new();
     // Clausified clause nodes per proof node name, for FOF leaves and
     // their transformation chains (fof_nnf_transformation /
     // skolemisation / negated_conjecture alias their parent's set).
@@ -3971,6 +3981,7 @@ fn dag_request(
                     kind: Kind::IndexedInput(input_idx),
                 });
             }
+            synthetic_input_groups.push(wire_indices.clone());
             let first = *wire_indices
                 .first()
                 .ok_or("clausified premise has no clauses")?;
@@ -4016,6 +4027,7 @@ fn dag_request(
                         kind: Kind::IndexedInput(input_idx),
                     });
                 }
+                synthetic_input_groups.push(wire_indices.clone());
                 let first = *wire_indices
                     .first()
                     .ok_or("unsupported definition form in Verus bridge")?;
@@ -4119,6 +4131,9 @@ fn dag_request(
                 }
                 found
             };
+        let identity_from_synthetic_definition = identity_parent
+            .as_ref()
+            .is_some_and(|(parent, _, _)| synthetic_definition_nodes.contains(parent));
         let (kind, clause, parents) = if parents.is_empty() {
             if is_definition {
                 // Self-substitution turns `d = rhs` (either orientation)
@@ -5045,6 +5060,10 @@ fn dag_request(
         };
         indices.insert(node.name, output_index);
         clause_sets.insert(node.name.to_string(), vec![output_index]);
+        if is_definition || identity_from_synthetic_definition {
+            synthetic_definition_nodes.insert(inference_index);
+            synthetic_definition_nodes.insert(output_index);
+        }
         if is_definition {
             definition_nodes.insert(output_index);
             // Mirror the kernel: a definition node's own symbols do not
@@ -5065,29 +5084,46 @@ fn dag_request(
     if roots.len() != 1 {
         return Err("expected exactly one empty root".into());
     }
-    // Definition elimination can disconnect the definition node itself
-    // (identity/demodulation shortcuts no longer cite it). The verified
-    // DAG contract requires every supplied node to lie in the root's
-    // ancestor closure, so prune exactly those unused definition
-    // nodes and remap indices; any other disconnected node still
-    // reaches the checker and fails closed there.
+    // The verified DAG contract requires every supplied node to lie in the
+    // root ancestor closure. Definition elimination can disconnect the
+    // synthetic reflexivity/identity chain, and FOF clausification can leave
+    // sibling IndexedInput nodes unused. Prune only those explicitly tracked
+    // synthetic nodes. Every other disconnected proof node still reaches the
+    // checker and fails closed.
     let mut root = roots[0];
     let mut ancestors: HashSet<usize> = HashSet::new();
     let mut stack = vec![root];
     while let Some(idx) = stack.pop() {
         if ancestors.insert(idx) {
-            stack.extend(nodes[idx].parents.iter().copied());
+            let node = nodes
+                .get(idx)
+                .ok_or_else(|| format!("invalid root ancestor node index {idx}"))?;
+            stack.extend(node.parents.iter().copied());
         }
     }
-    let referenced: HashSet<usize> = nodes
-        .iter()
-        .flat_map(|node| node.parents.iter().copied())
-        .collect();
-    let prunable: HashSet<usize> = definition_nodes
-        .iter()
-        .copied()
-        .filter(|idx| !ancestors.contains(idx) && !referenced.contains(idx))
-        .collect();
+    let mut prunable = HashSet::new();
+    for idx in synthetic_definition_nodes {
+        if idx >= nodes.len() {
+            return Err(format!(
+                "synthetic definition node index {idx} is out of range"
+            ));
+        }
+        if !ancestors.contains(&idx) {
+            prunable.insert(idx);
+        }
+    }
+    for group in synthetic_input_groups {
+        if group.iter().any(|idx| *idx >= nodes.len()) {
+            return Err("synthetic IndexedInput node index is out of range".into());
+        }
+        // A wholly disconnected proof leaf is not an optional clausification
+        // sibling: retain it so the checker rejects the genuine disconnected
+        // proof node. Only prune unused siblings of a leaf expansion that is
+        // otherwise represented in the root closure.
+        if group.iter().any(|idx| ancestors.contains(idx)) {
+            prunable.extend(group.into_iter().filter(|idx| !ancestors.contains(idx)));
+        }
+    }
     if !prunable.is_empty() {
         let mut remap: HashMap<usize, usize> = HashMap::new();
         let mut kept: Vec<WireNode> = Vec::new();
@@ -5100,16 +5136,15 @@ fn dag_request(
         }
         for node in &mut kept {
             for parent in &mut node.parents {
-                *parent = remap
-                    .get(parent)
-                    .copied()
-                    .ok_or("pruned definition parent")?;
+                *parent = remap.get(parent).copied().ok_or_else(|| {
+                    format!("inconsistent synthetic-node remap for parent {parent}")
+                })?;
             }
         }
         root = remap
             .get(&root)
             .copied()
-            .ok_or("pruned definition parent")?;
+            .ok_or("inconsistent synthetic-node remap pruned the root")?;
         nodes = kept;
     }
     // Prune inputs no IndexedInput node references (large problems
