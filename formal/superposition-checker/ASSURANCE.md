@@ -478,6 +478,17 @@ and 57 compiled-runtime mutation controls, plus all 11 ignored bridge tests;
 the 14-entry corpus retained exact node counts and its disconnected genuine-input
 mutations remained rejected. Evidence is archived in
 [`docs/results/verus-release-20261217-synthetic-prune/`](../../docs/results/verus-release-20261217-synthetic-prune/).
+The next bridge-only gate at source commit `cc8a63b` elaborated multi-parent
+`ac_normalization`, `ac_superposition`, and `ac_resolution` steps into bounded
+checked demodulation, symmetry, instantiation, superposition, and resolution
+nodes. It passed `5 / 729 / 5 / 5`, 76 verifier-negative and 57 compiled-runtime
+mutation controls, all 12 ignored bridge tests, and the exact 14-entry corpus
+with disconnected genuine-input mutations retained. The 2026-12-11 shadow
+corpus's `unsupported parent count` layer fell from 156 to 0; 12 additional
+proofs reached formal certification, while genuine disconnected AC-context
+premises remain fail-closed rather than being pruned. Evidence is
+archived in
+[`docs/results/verus-release-20261217-multiparent-ac/`](../../docs/results/verus-release-20261217-multiparent-ac/).
 The previous release metadata, verification log, and checked-source identities are archived at
 [`docs/results/verus-release-20261123/`](../../docs/results/verus-release-20261123/).
 This does not constitute a full independent-runner verification.
