@@ -15,13 +15,13 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-const MAX_BYTES: usize = 4 * 1024 * 1024;
-const MAX_NODES: usize = 512;
+const MAX_BYTES: usize = 256 * 1024 * 1024;
+const MAX_NODES: usize = 1_048_576;
 const MAX_ALPHA_RENAMING_SWAPS: usize = 512;
 const MAX_RUNTIME_EVIDENCE_BYTES: usize = 1024 * 1024;
-const WORK: u64 = 10_000_000;
-const CHILD_MEMORY_BYTES: u64 = 768 * 1024 * 1024;
-const CHILD_CPU_SECONDS: u64 = 60;
+const WORK: u64 = 1_000_000_000;
+const CHILD_MEMORY_BYTES: u64 = 4 * 1024 * 1024 * 1024;
+const CHILD_CPU_SECONDS: u64 = 600;
 const CHILD_FILE_BYTES: u64 = 1024 * 1024;
 static ARTIFACT_SEQUENCE: AtomicUsize = AtomicUsize::new(0);
 
@@ -5198,7 +5198,7 @@ fn run(config: &VerusConfig, bytes: Vec<u8>, nodes: usize, dag: bool) -> ShadowR
     report.request_sha256 = Some(digest(&bytes));
     report.checked_nodes = nodes;
     let result = (|| -> Result<ShadowVerdict, String> {
-        if config.timeout.is_zero() || config.timeout > Duration::from_secs(60) {
+        if config.timeout.is_zero() || config.timeout > Duration::from_secs(CHILD_CPU_SECONDS) {
             return Err("invalid checker timeout".into());
         }
         let (artifact, hash) = snapshot_artifact(&config.executable)?;

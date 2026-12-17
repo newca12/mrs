@@ -19302,21 +19302,24 @@ fn wire_condensation_certificate(tokens: &Vec<u64>, cursor: &mut usize)
     Some(CondensationCertificate { parent, substitution, inclusions, conclusion })
 }
 
+const WIRE_MAX_NODES: usize = 1_048_576;
+const WIRE_MAX_INDEX: usize = WIRE_MAX_NODES - 1;
+
 fn wire_dag(tokens: &Vec<u64>, cursor: &mut usize) -> (dag: Option<ProofDag>)
     requires *old(cursor) <= tokens.len()
     ensures *final(cursor) <= tokens.len(),
-        dag.is_some() ==> dag.unwrap().nodes@.len() <= 512,
-        dag.is_some() ==> dag.unwrap().input_clauses@.len() <= 512,
-        dag.is_some() ==> dag.unwrap().root <= 511,
+        dag.is_some() ==> dag.unwrap().nodes@.len() <= WIRE_MAX_NODES,
+        dag.is_some() ==> dag.unwrap().input_clauses@.len() <= WIRE_MAX_NODES,
+        dag.is_some() ==> dag.unwrap().root <= WIRE_MAX_INDEX,
         dag.is_some() ==> forall|i: int| 0 <= i < dag.unwrap().nodes@.len()
             ==> dag.unwrap().nodes@[i].parents@.len() <= 2,
         dag.is_some() ==> forall|i: int, j: int| 0 <= i < dag.unwrap().nodes@.len()
             && 0 <= j < dag.unwrap().nodes@[i].parents@.len()
-            ==> dag.unwrap().nodes@[i].parents@[j] <= 511
+            ==> dag.unwrap().nodes@[i].parents@[j] <= WIRE_MAX_INDEX
 {
-    let Some(count) = wire_count(tokens, cursor, 512) else { return None; };
-    let Some(root) = wire_count(tokens, cursor, 511) else { return None; };
-    let Some(input_count) = wire_count(tokens, cursor, 512) else { return None; };
+    let Some(count) = wire_count(tokens, cursor, WIRE_MAX_NODES) else { return None; };
+    let Some(root) = wire_count(tokens, cursor, WIRE_MAX_INDEX) else { return None; };
+    let Some(input_count) = wire_count(tokens, cursor, WIRE_MAX_NODES) else { return None; };
     let mut inputs: Vec<ExecClause> = Vec::new();
     let mut i: usize = 0;
     while i < input_count
@@ -19332,7 +19335,7 @@ fn wire_dag(tokens: &Vec<u64>, cursor: &mut usize) -> (dag: Option<ProofDag>)
         invariant n <= count, nodes@.len() == n, *cursor <= tokens.len(),
             forall|j: int| 0 <= j < n ==> nodes@[j].parents@.len() <= 2,
             forall|j: int, k: int| 0 <= j < n && 0 <= k < nodes@[j].parents@.len()
-                ==> nodes@[j].parents@[k] <= 511
+                ==> nodes@[j].parents@[k] <= WIRE_MAX_INDEX
         decreases count - n
     {
         let Some(id) = wire_number(tokens, cursor) else { return None; };
@@ -19343,10 +19346,10 @@ fn wire_dag(tokens: &Vec<u64>, cursor: &mut usize) -> (dag: Option<ProofDag>)
         let mut p: usize = 0;
         while p < parent_count
             invariant p <= parent_count, parents@.len() == p, *cursor <= tokens.len(),
-                forall|j: int| 0 <= j < p ==> parents@[j] <= 511
+                forall|j: int| 0 <= j < p ==> parents@[j] <= WIRE_MAX_INDEX
             decreases parent_count - p
         {
-            let Some(parent) = wire_count(tokens, cursor, 511) else { return None; };
+            let Some(parent) = wire_count(tokens, cursor, WIRE_MAX_INDEX) else { return None; };
             parents.push(parent); p += 1;
         }
         let (kind, step, res_step, eq_step, fact_step, eq_fact_step, sub_step, weaken_step, demod_step, inst_step, cond_step) = match tag {
@@ -19421,7 +19424,7 @@ fn wire_dag(tokens: &Vec<u64>, cursor: &mut usize) -> (dag: Option<ProofDag>)
                     None, None, None, None, None, None, None, None, None, None)
             },
             21 => {
-                let Some(index) = wire_count(tokens, cursor, 511) else { return None; };
+                let Some(index) = wire_count(tokens, cursor, WIRE_MAX_INDEX) else { return None; };
                 (ProofNodeKind::IndexedInput(index),
                     None, None, None, None, None, None, None, None, None, None)
             },
@@ -19439,7 +19442,7 @@ fn check_wire_tokens<D>(tokens: &Vec<u64>) -> (response: u64)
     let Some(version) = wire_number(tokens, &mut cursor) else { return 4; };
     if version != 1 { return 4; }
     let Some(command) = wire_number(tokens, &mut cursor) else { return 4; };
-    let Some(work) = wire_count(tokens, &mut cursor, 10_000_000) else { return 4; };
+    let Some(work) = wire_count(tokens, &mut cursor, 1_000_000_000) else { return 4; };
     let response = match command {
         0 => 0,
         1 => {
@@ -19448,7 +19451,7 @@ fn check_wire_tokens<D>(tokens: &Vec<u64>) -> (response: u64)
         },
         2 => {
             let Some(dag) = wire_dag(tokens, &mut cursor) else { return 4; };
-            match certify_dag::<D>(&dag, 512, work) {
+            match certify_dag::<D>(&dag, WIRE_MAX_NODES, work) {
                 DagVerdict::Certified => 2,
                 DagVerdict::Rejected => 3,
                 _ => 4,
@@ -19827,7 +19830,7 @@ fn indexed_input_wire_examples<D>() -> bool {
     let mut missing_index = request.clone();
     missing_index[21] = 2;
     let mut oversized_index = request.clone();
-    oversized_index[21] = 512;
+    oversized_index[21] = WIRE_MAX_NODES as u64;
     check_wire_tokens::<D>(&request) == 2
         && check_wire_tokens::<D>(&wrong_index) == 3
         && check_wire_tokens::<D>(&missing_index) == 3
@@ -24662,7 +24665,7 @@ mod wire {
     use super::*;
     use std::io::{Read, Write};
 
-    const MAX_BYTES: u64 = 4 * 1024 * 1024;
+    const MAX_BYTES: u64 = 256 * 1024 * 1024;
     pub fn run() {
         let mut bytes = Vec::new();
         let result = std::io::stdin().take(MAX_BYTES + 1).read_to_end(&mut bytes);

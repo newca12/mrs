@@ -217,7 +217,7 @@ fn main() -> ExitCode {
             let config = mrs_proof_kernel::verus::VerusConfig {
                 executable: path,
                 expected_sha256: verus_hash.expect("validated Verus hash"),
-                timeout: Duration::from_secs(total_budget_secs.unwrap_or(10).min(60)),
+                timeout: Duration::from_secs(total_budget_secs.unwrap_or(10).min(600)),
             };
             let verify = if gate {
                 mrs_proover::strict::verify_loaded_job_with_verus_gate
