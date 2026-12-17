@@ -235,6 +235,61 @@ fn fof_problem_clausifies_and_chain_certifies() {
     assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
 }
 
+#[test]
+#[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
+fn fof_unused_clausified_siblings_prune_without_dropping_genuine_nodes() {
+    let cfg = config();
+    let limits = VerificationLimits::default();
+    let problem_text = "fof(ax,axiom,q(a)). fof(goal,conjecture,(p(a)=>q(a))).";
+    let proof_text = "fof(lax,axiom,q(a),file('input',ax)).
+        fof(lgoal,conjecture,(p(a)=>q(a)),file('input',goal)).
+        fof(neg,negated_conjecture,~((p(a)=>q(a))),inference(negated_conjecture,[status(cth)],[lgoal])).
+        fof(nnf,plain,(p(a)&~q(a)),inference(fof_nnf_transformation,[status(thm)],[neg])).
+        fof(sk,plain,(p(a)&~q(a)),inference(skolemisation,[status(esa)],[nnf])).
+        cnf(notq,plain,~q(a),inference(cnf_transformation,[status(thm)],[sk])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[lax,notq])).";
+    let problem = mrs_tptp::parse_tptp(problem_text).unwrap();
+    let proof = mrs_tptp::parse_tptp(proof_text).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(report.checked_nodes, 4, "one unused synthetic FOF clause");
+
+    let forged = proof_text.replace("cnf(notq,plain,~q(a)", "cnf(notq,plain,~p(a)");
+    let proof = mrs_tptp::parse_tptp(&forged).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+
+    let disconnected_problem = format!("{problem_text}\ncnf(extra,axiom,r).");
+    let disconnected_proof = proof_text.replace(
+        "cnf(bot,plain,$false",
+        "cnf(extra,axiom,r,file('input',extra)).\ncnf(bot,plain,$false",
+    );
+    let problem = mrs_tptp::parse_tptp(&disconnected_problem).unwrap();
+    let proof = mrs_tptp::parse_tptp(&disconnected_proof).unwrap();
+    assert_eq!(
+        verify_strict_with_source(&problem, &proof, Some("input"), limits),
+        KernelVerdict::Certified
+    );
+    let report = check_tptp_dag(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(report.verdict, ShadowVerdict::RejectedIr, "{report:?}");
+
+    let disconnected_problem = format!("{problem_text}\nfof(extra,axiom,(r&s)).");
+    let disconnected_proof = proof_text.replace(
+        "cnf(bot,plain,$false",
+        "fof(extra,axiom,(r&s),file('input',extra)).\ncnf(bot,plain,$false",
+    );
+    let problem = mrs_tptp::parse_tptp(&disconnected_problem).unwrap();
+    let proof = mrs_tptp::parse_tptp(&disconnected_proof).unwrap();
+    assert_eq!(
+        verify_strict_with_source(&problem, &proof, Some("input"), limits),
+        KernelVerdict::Certified
+    );
+    let report = check_tptp_dag(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(report.verdict, ShadowVerdict::RejectedIr, "{report:?}");
+}
+
 fn first_input_name(tptp: &str) -> Option<&str> {
     tptp.lines().find_map(|line| {
         let declaration = line
