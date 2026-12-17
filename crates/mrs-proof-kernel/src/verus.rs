@@ -3301,6 +3301,51 @@ fn substitute_defined_clause(
         .collect()
 }
 
+fn check_supported_literal(literal: &Literal) -> Result<(), String> {
+    fn term(t: &Term) -> Result<(), String> {
+        match t {
+            Term::Var(_) => Ok(()),
+            Term::App(_, args) => {
+                if args.len() > 2 {
+                    Err("larger-arity term in clausified clause in Verus bridge".into())
+                } else {
+                    args.iter().try_for_each(term)
+                }
+            }
+        }
+    }
+    match &literal.atom {
+        Atom::Pred(_, args) => {
+            if args.len() > 2 {
+                Err("predicate arity ceiling in clausified clause in Verus bridge".into())
+            } else {
+                args.iter().try_for_each(term)
+            }
+        }
+        Atom::Eq(left, right) => {
+            term(left)?;
+            term(right)
+        }
+    }
+}
+
+fn literal_multiset_subset(needle: &[Literal], haystack: &[Literal]) -> bool {
+    if needle.len() > haystack.len() {
+        return false;
+    }
+    let mut used = vec![false; haystack.len()];
+    'outer: for literal in needle {
+        for (i, candidate) in haystack.iter().enumerate() {
+            if !used[i] && candidate == literal {
+                used[i] = true;
+                continue 'outer;
+            }
+        }
+        return false;
+    }
+    true
+}
+
 fn is_valid_transitivity_step(
     s1: &Term,
     s2: &Term,
@@ -3708,18 +3753,78 @@ fn dag_request(
     let dag = build_dag(proof, limits).map_err(|v| v.to_string())?;
     let mut symbols = SymbolTable::new();
     let mut inputs = Vec::new();
+    // Clausified clause positions per problem formula, in problem
+    // order. CNF formulas map to their single lowered clause; FOF
+    // premises and conjectures (clausified under negation, via the
+    // producer's own clausifier) may map to several. Leaf binding uses
+    // this map for kind-21 positions.
+    let mut input_indices: Vec<Vec<usize>> = Vec::new();
     for f in &problem.formulas {
-        if !f.role().is_premise() && f.role() != FormulaRole::NegatedConjecture {
-            return Err("unsupported problem role or conjecture transformation".into());
+        if !f.role().is_premise()
+            && !matches!(
+                f.role(),
+                FormulaRole::NegatedConjecture | FormulaRole::Conjecture
+            )
+        {
+            return Err("unsupported problem role".into());
         }
-        if !f.is_cnf() {
-            return Err("only CNF problem clauses are supported by the Verus bridge".into());
+        if f.is_cnf() && f.role() != FormulaRole::Conjecture {
+            // A premise outside the encodable fragment (arity > 2,
+            // interpreted symbols) is skipped rather than failing the
+            // whole proof: if a leaf actually binds to it, leaf binding
+            // below fails closed on the empty index set.
+            match supported_clause(&mut symbols, f, limits) {
+                Ok(clause) => {
+                    for l in &clause {
+                        register_signatures(&Formula::Atom(l.atom.clone()), &mut signatures)?;
+                    }
+                    input_indices.push(vec![inputs.len()]);
+                    inputs.push(clause);
+                }
+                Err(_) => input_indices.push(vec![]),
+            }
+            continue;
         }
-        let clause = supported_clause(&mut symbols, f, limits)?;
-        for l in &clause {
-            register_signatures(&Formula::Atom(l.atom.clone()), &mut signatures)?;
+        let lowered = lower_annotated(&mut symbols, f, limits).map_err(|v| v.to_string())?;
+        let formula = if f.role() == FormulaRole::Conjecture {
+            Formula::neg(lowered)
+        } else {
+            lowered
+        };
+        let mut id_gen = mrs_core::clause::ClauseIdGen::new();
+        let clauses = mrs_cnf::clausify(&formula, &mut symbols, &mut id_gen, f.name(), "axiom");
+        // Zero clausified clauses (or all skipped as unencodable) map
+        // to an empty index set; leaf binding fails closed if used.
+        let mut indices = Vec::new();
+        for clause in clauses {
+            // Skip clauses outside the encodable fragment (arity > 2);
+            // see the CNF branch above for the fail-closed-at-binding
+            // contract.
+            let mut converted = Vec::with_capacity(clause.literals.len());
+            let mut supported = true;
+            for l in clause.literals {
+                // Kernel `Literal` wraps the same `Atom`/`Term` types as
+                // `mrs_core::Literal`; convert field-wise.
+                let lit = Literal {
+                    positive: l.positive,
+                    atom: l.atom,
+                };
+                if check_supported_literal(&lit).is_err() {
+                    supported = false;
+                    break;
+                }
+                converted.push(lit);
+            }
+            if !supported {
+                continue;
+            }
+            for lit in &converted {
+                register_signatures(&Formula::Atom(lit.atom.clone()), &mut signatures)?;
+            }
+            indices.push(inputs.len());
+            inputs.push(converted);
         }
-        inputs.push(clause);
+        input_indices.push(indices);
     }
     // Mirror the strict kernel's definition-introduction bookkeeping:
     // `known_symbols` starts from the problem formulas and grows with
@@ -3735,6 +3840,10 @@ fn dag_request(
     // A demodulation chain may cite such a parent without using it: its
     // rewrite is already applied syntactically after substitution.
     let mut definition_nodes: HashSet<usize> = HashSet::new();
+    // Clausified clause nodes per proof node name, for FOF leaves and
+    // their transformation chains (fof_nnf_transformation /
+    // skolemisation / negated_conjecture alias their parent's set).
+    let mut clause_sets: HashMap<String, Vec<usize>> = HashMap::new();
     let mut nodes: Vec<WireNode> = Vec::new();
     let mut indices = HashMap::new();
     for index in &dag.topo {
@@ -3764,6 +3873,52 @@ fn dag_request(
                 return Err("nested/annotated inference parents require explicit replay".into());
             }
         }
+        let parents: Vec<usize> = node
+            .parents
+            .iter()
+            .map(|p| {
+                if p.negated {
+                    return Err("negated pedigree is unsupported".into());
+                }
+                indices
+                    .get(p.name)
+                    .copied()
+                    .ok_or_else(|| "missing/forward parent".into())
+            })
+            .collect::<Result<_, String>>()?;
+        // FOF transformation-chain nodes carry no clause content beyond
+        // their parent's clausification (the clausifier already applied
+        // NNF, skolemization, and conjecture negation when the leaf
+        // clauses were built), so they alias the parent's clause set
+        // instead of emitting a node.
+        if matches!(
+            node.rule,
+            Some("fof_nnf_transformation")
+                | Some("skolemisation")
+                | Some("skolemize")
+                | Some("negated_conjecture")
+        ) && parents.len() == 1
+        {
+            let set = clause_sets
+                .get(node.parents[0].name)
+                .cloned()
+                .ok_or_else(|| {
+                    format!(
+                        "node `{}`: transformation parent has no clausified clauses",
+                        node.name
+                    )
+                })?;
+            let first = *set.first().ok_or_else(|| {
+                format!(
+                    "node `{}`: transformation parent has no clausified clauses",
+                    node.name
+                )
+            })?;
+            clause_sets.insert(node.name.to_string(), set);
+            indices.insert(node.name, first);
+            collect_all_symbols(node_formula, &mut known_symbols);
+            continue;
+        }
         // Parentless equational definitions are verified exactly as in
         // the strict kernel, then eliminated by substitution (see
         // `DefinedSubstitutions`); every other definition shape fails
@@ -3782,6 +3937,47 @@ fn dag_request(
                 KernelVerdict::Certified => is_definition = true,
                 verdict => return Err(verdict.to_string()),
             }
+        }
+        // FOF leaves that are not restricted clauses (outer-universal
+        // disjunctions) bind to the clausified clauses of the matched
+        // problem premise (inputs were clausified above), one
+        // IndexedInput node per clause. The strict leaf check runs
+        // first, so provenance/role/formula matching is identical to
+        // the kernel verdict. Clause-shaped FOF leaves keep the
+        // pre-existing supported_clause path below.
+        if !is_definition
+            && parents.is_empty()
+            && node_formula.is_fof()
+            && node_formula
+                .annotations()
+                .is_some_and(|a| a.file_source().is_some())
+            && (node.role == FormulaRole::Conjecture
+                || supported_clause(&mut symbols.clone(), node_formula, limits).is_err())
+        {
+            let premise = verify_leaf(node, problem, source, &mut symbols, limits)
+                .map_err(|v| v.to_string())?;
+            let input_indices = input_indices
+                .get(premise)
+                .ok_or("missing clausified premise")?;
+            let mut wire_indices = Vec::new();
+            for &input_idx in input_indices {
+                if nodes.len() >= MAX_NODES {
+                    return Err("expanded DAG node ceiling".into());
+                }
+                wire_indices.push(nodes.len());
+                nodes.push(WireNode {
+                    clause: inputs[input_idx].clone(),
+                    parents: vec![],
+                    kind: Kind::IndexedInput(input_idx),
+                });
+            }
+            let first = *wire_indices
+                .first()
+                .ok_or("clausified premise has no clauses")?;
+            clause_sets.insert(node.name.to_string(), wire_indices);
+            indices.insert(node.name, first);
+            collect_all_symbols(node_formula, &mut known_symbols);
+            continue;
         }
         let raw = supported_clause(&mut symbols, node_formula, limits)?;
         for l in &raw {
@@ -3849,19 +4045,6 @@ fn dag_request(
         for l in &raw {
             register_signatures(&Formula::Atom(l.atom.clone()), &mut signatures)?;
         }
-        let parents: Vec<usize> = node
-            .parents
-            .iter()
-            .map(|p| {
-                if p.negated {
-                    return Err("negated pedigree is unsupported".into());
-                }
-                indices
-                    .get(p.name)
-                    .copied()
-                    .ok_or_else(|| "missing/forward parent".into())
-            })
-            .collect::<Result<_, String>>()?;
         // After definition elimination, steps that used a definition
         // equality as a rewrite collapse to identities: the substituted
         // conclusion is already one of the substituted parents (modulo
@@ -3926,11 +4109,16 @@ fn dag_request(
             } else {
                 let premise = verify_leaf(node, problem, source, &mut symbols, limits)
                     .map_err(|v| v.to_string())?;
-                // Inputs are lowered in problem formula order, without
-                // filtering. Use the same premise that passed provenance;
-                // the later checked transport connects it to the raw leaf.
-                let input = inputs.get(premise).ok_or("missing lowered premise")?;
-                (Kind::IndexedInput(premise), input.clone(), parents)
+                // Use the clausified position of the premise that passed
+                // provenance; the later checked transport connects it to
+                // the raw leaf.
+                let input_idx = input_indices
+                    .get(premise)
+                    .and_then(|indices| indices.first())
+                    .copied()
+                    .ok_or("missing lowered premise")?;
+                let input = inputs.get(input_idx).ok_or("missing lowered premise")?;
+                (Kind::IndexedInput(input_idx), input.clone(), parents)
             }
         } else if identity_parent.is_some() {
             let (parent_idx, order, inverse) = identity_parent.unwrap();
@@ -4431,6 +4619,40 @@ fn dag_request(
                         );
                     }
                 }
+                Some("cnf_transformation") => {
+                    // The parent is a transformation-chain node aliased
+                    // to the clausified clauses of its source leaf. The
+                    // exported clause must be one of those clauses
+                    // (identity) or a weakening of one; otherwise fall
+                    // back to the instantiation reading from the single
+                    // aliased parent clause.
+                    let mut handled: Option<(Kind, Vec<Literal>, Vec<usize>)> = None;
+                    if let Some(candidates) = clause_sets.get(node.parents[0].name).cloned() {
+                        for cand_idx in candidates {
+                            let cand = &nodes[cand_idx].clause;
+                            if cand.as_slice() == raw.as_slice() {
+                                let c = instantiation_certificate(cand, cand, limits)?;
+                                handled =
+                                    Some((Kind::Instantiation(c), raw.clone(), vec![cand_idx]));
+                                break;
+                            }
+                            if literal_multiset_subset(cand, &raw)
+                                && let Ok(c) = weakening_certificate(cand, &raw)
+                            {
+                                handled = Some((Kind::Weakening(c), raw.clone(), vec![cand_idx]));
+                                break;
+                            }
+                        }
+                    }
+                    match handled {
+                        Some(resolved) => resolved,
+                        None => {
+                            let c = instantiation_certificate(parent, &raw, limits)?;
+                            let conclusion = c.conclusion.clone();
+                            (Kind::Instantiation(c), conclusion, parents)
+                        }
+                    }
+                }
                 Some("instantiate")
                 | Some("instantiation")
                 | Some("rename")
@@ -4441,7 +4663,6 @@ fn dag_request(
                 | Some("duplicate")
                 | Some("alpha")
                 | Some("rewrite")
-                | Some("cnf_transformation")
                 | Some("double_negation")
                 | Some("remove_double_negation")
                 | Some("simplification")
@@ -4777,6 +4998,7 @@ fn dag_request(
             inference_index
         };
         indices.insert(node.name, output_index);
+        clause_sets.insert(node.name.to_string(), vec![output_index]);
         if is_definition {
             definition_nodes.insert(output_index);
             // Mirror the kernel: a definition node's own symbols do not
@@ -4843,6 +5065,33 @@ fn dag_request(
             .copied()
             .ok_or("pruned definition parent")?;
         nodes = kept;
+    }
+    // Prune inputs no IndexedInput node references (large problems
+    // clausify thousands of premises a given proof never cites). The
+    // checked theorem over the referenced subset still implies
+    // unsatisfiability of the full clausified premise set.
+    let referenced_inputs: HashSet<usize> = nodes
+        .iter()
+        .filter_map(|node| match node.kind {
+            Kind::IndexedInput(idx) => Some(idx),
+            _ => None,
+        })
+        .collect();
+    if referenced_inputs.len() < inputs.len() {
+        let mut remap: HashMap<usize, usize> = HashMap::new();
+        let mut kept_inputs: Vec<Vec<Literal>> = Vec::new();
+        for (idx, clause) in inputs.into_iter().enumerate() {
+            if referenced_inputs.contains(&idx) {
+                remap.insert(idx, kept_inputs.len());
+                kept_inputs.push(clause);
+            }
+        }
+        for node in &mut nodes {
+            if let Kind::IndexedInput(idx) = &mut node.kind {
+                *idx = remap.get(idx).copied().ok_or("pruned input index")?;
+            }
+        }
+        inputs = kept_inputs;
     }
     let mut wire = Wire::new(2);
     wire.n(nodes.len())?;
@@ -5124,7 +5373,10 @@ mod dag_boundary_tests {
             VerificationLimits::default(),
         )
         .unwrap_err();
-        assert!(error.contains("only CNF problem clauses"), "{error}");
+        // FOF problems are clausified for the bridge now, so this proof
+        // fails -- still fail-closed -- at leaf binding for the missing
+        // premise `b` instead of at the old CNF-only problem gate.
+        assert!(error.contains("missing problem formula"), "{error}");
     }
 
     #[test]
