@@ -508,6 +508,16 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Gate configuration:** Detected physical cores: 2; default Verus/mutation workers: 2; First-order core SMT rlimit: 60; Slow closure-composition runtime mutant SMT rlimit: 240; compile ceiling: 900 seconds; Single complete gate run (no split rerun required)
 - **Qualification:** Full pinned-gate evidence for Verus 0.2026.12.06.d8ac11a at source commit bd108d58a42b08cb488949d8c39f089a4aa14f9f, after the bridge gained FOF problem clausification (producer clausifier for inputs, transformation-chain aliasing, predicate-definition binding, unused-input pruning). The checked Verus sources are identical to the earlier 2026-12-17 ceiling gate (same source-identities manifest hash); 729 first-order-core items (module counts 5 / 729 / 5 / 5), zero errors, reproducible runtime/DAG regressions and bridge suites including the new FOF clausification test, and 76 verifier-negative plus 57 compiled-runtime mutations passed in a single run. Independent-runner reproduction was not run.
 
+### pinned-verus-release-2026-12-17-synthetic-prune
+
+- **Result:** passed (pinned_verus_gate)
+- **Source commit:** `795c02583cde2bf9dae661a170dfea4dc1c0ae95` (the exact checked files are separately identity-bound)
+- **Log:** [`docs/results/verus-release-20261217-synthetic-prune/verus-verification.log`](../../docs/results/verus-release-20261217-synthetic-prune/verus-verification.log) — SHA-256 `f5e4d8cd4785c52f6dc283d39a54b18de11a2c6e669e1cb05db07636527b0442`
+- **Source identity file:** [`docs/results/verus-release-20261217-synthetic-prune/source-identities.sha256`](../../docs/results/verus-release-20261217-synthetic-prune/source-identities.sha256) — SHA-256 `ab40f6b8256c8dcdf3b064eece5de20dfd9db582a3a9ad756051f3b3948f9847`
+- **Checked source paths:** 20
+- **Gate configuration:** Detected physical cores: 8; Verus and mutation workers: 8; RHEL 8 direct-Cargo fallback with Rust 1.100.1; GLIBC 2.41 loader/tool wrapper for the pinned Verus executable; First-order core SMT rlimit: 60; slow closure-composition runtime mutation rlimit: 240; compile ceiling: 900 seconds; Single complete gate run (no split rerun required); all 11 ignored bridge tests passed separately
+- **Qualification:** Adapter-only dirty-tree gate for explicit synthetic-node pruning at parent 795c02583cde2bf9dae661a170dfea4dc1c0ae95, subsequently committed as d694192. Disconnected synthetic IndexedInput siblings from FOF clausification and disconnected definition-elimination/reflexivity chains are tracked and pruned with checked root/parent remapping; genuine disconnected proof nodes remain fail-closed. The pinned Verus core is unchanged: module counts 5 / 729 / 5 / 5, zero errors, reproducible runtime/DAG regressions, and 76 verifier-negative plus 57 compiled-runtime mutations passed. All 11 ignored bridge tests, including the exact 14-case corpus and disconnected-input negatives, passed separately. The v6 Dec-11 shadow audit certified 39/888 eligible proofs and eliminated all 19 rejected_ir rows. Independent-runner reproduction was not run.
+
 ## Exact corpus identities
 
 ### supported-dag-regressions-14

@@ -813,6 +813,61 @@
           "Single complete gate run (no split rerun required)"
         ],
         "qualification": "Full pinned-gate evidence for Verus 0.2026.12.06.d8ac11a at source commit bd108d58a42b08cb488949d8c39f089a4aa14f9f, after the bridge gained FOF problem clausification (producer clausifier for inputs, transformation-chain aliasing, predicate-definition binding, unused-input pruning). The checked Verus sources are identical to the earlier 2026-12-17 ceiling gate (same source-identities manifest hash); 729 first-order-core items (module counts 5 / 729 / 5 / 5), zero errors, reproducible runtime/DAG regressions and bridge suites including the new FOF clausification test, and 76 verifier-negative plus 57 compiled-runtime mutations passed in a single run. Independent-runner reproduction was not run."
+      },
+      {
+        "id": "pinned-verus-release-2026-12-17-synthetic-prune",
+        "kind": "pinned_verus_gate",
+        "result": "passed",
+        "source_commit": "795c02583cde2bf9dae661a170dfea4dc1c0ae95",
+        "log": {
+          "path": "docs/results/verus-release-20261217-synthetic-prune/verus-verification.log",
+          "sha256": "f5e4d8cd4785c52f6dc283d39a54b18de11a2c6e669e1cb05db07636527b0442"
+        },
+        "source_identity_manifest": {
+          "path": "docs/results/verus-release-20261217-synthetic-prune/source-identities.sha256",
+          "sha256": "ab40f6b8256c8dcdf3b064eece5de20dfd9db582a3a9ad756051f3b3948f9847"
+        },
+        "checked_sources": [
+          "Cargo.lock",
+          "Cargo.toml",
+          "crates/mrs-bench/Cargo.toml",
+          "crates/mrs-bench/src/bin/mrs_tools.rs",
+          "crates/mrs-bench/src/tooling.rs",
+          "crates/mrs-bench/src/tooling/formal.rs",
+          "crates/mrs-proof-kernel/Cargo.toml",
+          "crates/mrs-proof-kernel/src/verus.rs",
+          "crates/mrs-proof-kernel/tests/verus_bridge.rs",
+          "crates/mrs-proover/Cargo.toml",
+          "crates/mrs-proover/tests/verus_bridge.rs",
+          "formal/superposition-checker/build-runtime.sh",
+          "formal/superposition-checker/first_order_core.rs",
+          "formal/superposition-checker/install-verus.sh",
+          "formal/superposition-checker/superposition_checker.rs",
+          "formal/superposition-checker/target_rigidity.rs",
+          "formal/superposition-checker/tools.sh",
+          "formal/superposition-checker/variable_superposition.rs",
+          "formal/superposition-checker/verus-toolchain.json",
+          "formal/superposition-checker/verify.sh"
+        ],
+        "required_log_markers": [
+          "verification_source_commit=795c02583cde2bf9dae661a170dfea4dc1c0ae95",
+          "verus_version=0.2026.12.06.d8ac11a",
+          "verus_binary_sha256=37c9eeca4eadd8543fc44b315ed8d6883bc7e577337efed42033d81faa1b830c",
+          "effective_rust_toolchain=1.100.1-x86_64-unknown-linux-gnu",
+          "first_order_core_smt_rlimit=60",
+          "verification results:: 729 verified, 0 errors",
+          "reproducible verified runtime and DAG regressions passed",
+          "runtime_mutation_smt_rlimit=240 case=first_order_core_resets_work_after_dag_closure",
+          "runtime mutation rejected: first_order_core_resets_work_after_dag_closure",
+          "mutation gate passed: verifier_negative=76 compiled_runtime=57"
+        ],
+        "resources": [
+          "Detected physical cores: 8; Verus and mutation workers: 8",
+          "RHEL 8 direct-Cargo fallback with Rust 1.100.1; GLIBC 2.41 loader/tool wrapper for the pinned Verus executable",
+          "First-order core SMT rlimit: 60; slow closure-composition runtime mutation rlimit: 240; compile ceiling: 900 seconds",
+          "Single complete gate run (no split rerun required); all 11 ignored bridge tests passed separately"
+        ],
+        "qualification": "Adapter-only dirty-tree gate for explicit synthetic-node pruning at parent 795c02583cde2bf9dae661a170dfea4dc1c0ae95, subsequently committed as d694192. Disconnected synthetic IndexedInput siblings from FOF clausification and disconnected definition-elimination/reflexivity chains are tracked and pruned with checked root/parent remapping; genuine disconnected proof nodes remain fail-closed. The pinned Verus core is unchanged: module counts 5 / 729 / 5 / 5, zero errors, reproducible runtime/DAG regressions, and 76 verifier-negative plus 57 compiled-runtime mutations passed. All 11 ignored bridge tests, including the exact 14-case corpus and disconnected-input negatives, passed separately. The v6 Dec-11 shadow audit certified 39/888 eligible proofs and eliminated all 19 rejected_ir rows. Independent-runner reproduction was not run."
       }
     ],
     "corpora": [

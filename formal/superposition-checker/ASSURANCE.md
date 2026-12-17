@@ -471,6 +471,13 @@ definition binding, unused-input pruning) passed the same gate in a
 single run; the checked Verus sources are unchanged from the ceiling
 gate. Evidence is archived in
 [`docs/results/verus-release-20261217-fof/`](../../docs/results/verus-release-20261217-fof/).
+A further adapter-only bridge gate at dirty parent `795c025` pruned
+explicitly tracked, disconnected synthetic FOF-clausification and
+definition-elimination nodes. It passed `5 / 729 / 5 / 5`, 76 verifier-negative
+and 57 compiled-runtime mutation controls, plus all 11 ignored bridge tests;
+the 14-entry corpus retained exact node counts and its disconnected genuine-input
+mutations remained rejected. Evidence is archived in
+[`docs/results/verus-release-20261217-synthetic-prune/`](../../docs/results/verus-release-20261217-synthetic-prune/).
 The previous release metadata, verification log, and checked-source identities are archived at
 [`docs/results/verus-release-20261123/`](../../docs/results/verus-release-20261123/).
 This does not constitute a full independent-runner verification.
