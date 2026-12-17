@@ -114,7 +114,12 @@ fn reverse_paramodulation_replays_explicit_source_symmetry() {
         cnf(s,plain,p(a),inference(paramod,[status(thm)],[e,t])).
         cnf(bot,plain,$false,inference(resolution,[status(thm)],[s,n])).";
 
-    for candidate in [text.to_owned(), text.replace("[e,t]", "[t,e]")] {
+    let ordinary = text.replace("inference(paramod,", "inference(superposition,");
+    for candidate in [
+        text.to_owned(),
+        text.replace("[e,t]", "[t,e]"),
+        ordinary.clone(),
+    ] {
         let proof = mrs_tptp::parse_tptp(&candidate).unwrap();
         let (strict, report) =
             verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
@@ -129,12 +134,47 @@ fn reverse_paramodulation_replays_explicit_source_symmetry() {
             "plain,p(a),inference(paramod",
             "plain,q(a),inference(paramod",
         ),
-        text.replace("inference(paramod,", "inference(superposition,"),
+        ordinary.replace(
+            "plain,p(a),inference(superposition",
+            "plain,p(b),inference(superposition",
+        ),
     ] {
         let proof = mrs_tptp::parse_tptp(&candidate).unwrap();
         let report = check_tptp_dag(&problem, &proof, Some("input"), limits, &cfg);
         assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{candidate}");
     }
+}
+
+#[test]
+#[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
+fn definition_collapsing_superposition_freshens_before_instantiation() {
+    let cfg = config();
+    let limits = VerificationLimits::default();
+    let problem = mrs_tptp::parse_tptp(
+        "cnf(ax,axiom,p(f(X0),X1)). \
+         cnf(neg,negated_conjecture,~p(f(a),b)).",
+    )
+    .unwrap();
+    let text = "cnf(ax,axiom,p(f(X0),X1),file('input',ax)).
+        cnf(neg,negated_conjecture,~p(f(a),b),file('input',neg)).
+        cnf(def,definition,d=f(a),introduced(definition,[new_symbols(definition,[d])])).
+        cnf(s,plain,p(d,X1),inference(superposition,[status(thm)],[def,ax])).
+        cnf(expanded,plain,p(f(a),X1),inference(superposition,[status(thm)],[def,s])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[expanded,neg])).";
+    let proof = mrs_tptp::parse_tptp(text).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(
+        report.checked_nodes, 7,
+        "fresh alpha transport, two elaborated inferences, and refutation"
+    );
+
+    let forged = text.replace("p(d,X1)", "p(f(b),X1)");
+    let proof = mrs_tptp::parse_tptp(&forged).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
 }
 
 #[test]
