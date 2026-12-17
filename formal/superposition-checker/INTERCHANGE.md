@@ -234,7 +234,7 @@ binary demodulation nodes, each replayed by the verified checker. Discovery uses
 a shared 50,000-comparison ceiling and at most six rewrites and 128 states,
 further bounded by the caller's limits. Target variables remain rigid, every
 cited equality must occur in the discovered chain, and the expanded DAG must
-still fit the 512-node ceiling. Unsupported or exhausted searches return Unknown.
+still fit the 1,048,576-node ceiling. Unsupported or exhausted searches return Unknown.
 
 The full supplied MRS 0.2.3 stdout transcript is recorded by SHA-256 in
 `supported-rules.json`; the repository keeps only the nine-node ancestor slice
@@ -353,9 +353,9 @@ continues to check exact membership without a declared position. A checker
 built before kind 21 fails closed on new host-generated DAG requests containing
 it; use a runtime with the indexed-input support declaration.
 
-Limits: 4 MiB request, 500,000 decoded numeric tokens (the producer uses at most
-400,000), 512 nodes/inputs, two parents, 64 literals per clause, term depth below
-64, 256 substitution bindings, 64 path entries, work at most 10,000,000. The work
+Limits: 256 MiB request, 500,000 decoded numeric tokens (the producer uses at most
+400,000), 1,048,576 nodes/inputs, two parents, 64 literals per clause, term depth below
+64, 256 substitution bindings, 64 path entries, work at most 1,000,000,000. The work
 ceiling is cumulative across DAG structural preflight, root closure and nested
 node replay in checker-defined work units; it is not an instruction-level cost
 model or a completeness claim. A kind-19 node has exactly one parent and two
@@ -370,10 +370,10 @@ fails closed.
 The tokenizer's Verus postcondition proves both the output token-count ceiling
 and the quantified byte-span-to-token-value correspondence (`wire_tokens_span_correspondence`).
 The MRS subprocess runner bounds output to 1 KiB and the wall clock to the
-explicit configuration (maximum 60 s). Exceeded limits cannot certify.
+explicit configuration (maximum 600 s). Exceeded limits cannot certify.
 On Unix, the runner snapshots and hashes the binary, clears the child's
 environment, sets its cwd to `/`, starts a private process group, and installs
-CPU (60 s), address-space (768 MiB), file-size (1 MiB), and zero core-dump
+CPU (600 s), address-space (4 GiB), file-size (1 MiB), and zero core-dump
 limits before exec. Linux additionally sets `NO_NEW_PRIVS`. Timeouts and
 descendants holding pipes trigger process-group termination. Startup or limit
 setup failures return Unknown.
