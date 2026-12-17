@@ -368,7 +368,7 @@ pub fn runtime_check(args: RuntimeCheckArgs) -> ToolResult<()> {
     let malformed = [
         format!("{} 0", String::from_utf8_lossy(request)),
         String::from_utf8_lossy(request).replacen("1 2", "2 2", 1),
-        String::from_utf8_lossy(request).replacen("3 2 2", "513 2 2", 1),
+        String::from_utf8_lossy(request).replacen("3 2 2", "1048577 2 2", 1),
         "1 1 100000 1 2".to_owned(),
         "1 99 10".to_owned(),
         "-1 0 0".to_owned(),
@@ -391,7 +391,7 @@ pub fn runtime_check(args: RuntimeCheckArgs) -> ToolResult<()> {
     ] {
         run_wire(&binary, payload, unknown)?;
     }
-    run_wire(&binary, &vec![b'0'; 4 * 1024 * 1024 + 1], unknown)?;
+    run_wire(&binary, &vec![b'0'; 256 * 1024 * 1024 + 1], unknown)?;
 
     let structural =
         b"1 2 100000 3 2 2 1 1 0 9 1 0 0 9 1 1 1 0 9 0 0 2 1 0 0 9 0 0 3 0 2 2 0 1 0 0";
@@ -400,8 +400,8 @@ pub fn runtime_check(args: RuntimeCheckArgs) -> ToolResult<()> {
     for (old, new) in [
         ("1 2 100000", "2 2 100000"),
         ("1 2 100000", "1 99 100000"),
-        ("1 2 100000", "1 2 10000001"),
-        ("3 2 2", "513 2 2"),
+        ("1 2 100000", "1 2 1000000001"),
+        ("3 2 2", "1048577 2 2"),
         ("3 2 2 1 1 0 9", "3 2 2 1 2 0 9"),
         ("1 1 0 9", "1 9 0 9"),
     ] {
