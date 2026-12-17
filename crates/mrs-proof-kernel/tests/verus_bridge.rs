@@ -290,6 +290,131 @@ fn fof_unused_clausified_siblings_prune_without_dropping_genuine_nodes() {
     assert_eq!(report.verdict, ShadowVerdict::RejectedIr, "{report:?}");
 }
 
+#[test]
+#[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
+fn multi_parent_ac_steps_elaborate_to_checked_nodes() {
+    let cfg = config();
+    let limits = VerificationLimits::default();
+
+    let norm_problem = mrs_tptp::parse_tptp(
+        "cnf(src,axiom,f(a,b)=g(c,d)). \
+         cnf(cf,axiom,f(X,Y)=f(Y,X)). \
+         cnf(cg,axiom,g(X,Y)=g(Y,X)). \
+         cnf(neg,axiom,g(d,c)!=f(b,a)).",
+    )
+    .unwrap();
+    let norm_text = "cnf(src,axiom,f(a,b)=g(c,d),file('input',src)).
+        cnf(cf,axiom,f(X,Y)=f(Y,X),file('input',cf)).
+        cnf(cg,axiom,g(X,Y)=g(Y,X),file('input',cg)).
+        cnf(neg,axiom,g(d,c)!=f(b,a),file('input',neg)).
+        cnf(norm,plain,g(d,c)=f(b,a),inference(ac_normalization,[status(thm)],[src,cf,cg])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[norm,neg])).";
+    let norm_proof = mrs_tptp::parse_tptp(norm_text).unwrap();
+    let (strict, report) =
+        verify_with_verus_gate(&norm_problem, &norm_proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(report.checked_nodes, 8, "two rewrites plus symmetry");
+
+    let forged_norm = norm_text.replace(
+        "cnf(norm,plain,g(d,c)=f(b,a)",
+        "cnf(norm,plain,g(c,d)=f(b,a)",
+    );
+    let proof = mrs_tptp::parse_tptp(&forged_norm).unwrap();
+    let (strict, report) =
+        verify_with_verus_gate(&norm_problem, &proof, Some("input"), limits, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+
+    let sp_problem = mrs_tptp::parse_tptp(
+        "cnf(comm,axiom,f(X,Y)=f(Y,X)). cnf(eq,axiom,f(a,X)=d). \
+         cnf(target,axiom,p(f(f(a,b),c))). cnf(negp,axiom,~p(f(c,d))).",
+    )
+    .unwrap();
+    let sp_text = "cnf(comm,axiom,f(X,Y)=f(Y,X),file('input',comm)).
+        cnf(eq,axiom,f(a,X)=d,file('input',eq)).
+        cnf(target,axiom,p(f(f(a,b),c)),file('input',target)).
+        cnf(negp,axiom,~p(f(c,d)),file('input',negp)).
+        cnf(sp,plain,p(f(c,d)),inference(ac_superposition,[status(thm)],[eq,target,comm])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[sp,negp])).";
+    let proof = mrs_tptp::parse_tptp(sp_text).unwrap();
+    let (strict, report) = verify_with_verus_gate(&sp_problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(
+        report.checked_nodes, 7,
+        "AC target normalization and replay"
+    );
+
+    let forged_sp = sp_text.replace("cnf(sp,plain,p(f(c,d))", "cnf(sp,plain,p(f(d,c))");
+    let proof = mrs_tptp::parse_tptp(&forged_sp).unwrap();
+    let (strict, report) = verify_with_verus_gate(&sp_problem, &proof, Some("input"), limits, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+
+    let unused_context_problem = mrs_tptp::parse_tptp(
+        "cnf(comm,axiom,f(X,Y)=f(Y,X)). \
+         cnf(assoc,axiom,f(f(X,Y),Z)=f(X,f(Y,Z))). \
+         cnf(eq,axiom,f(a,X)=d). cnf(target,axiom,p(f(f(a,b),c))). \
+         cnf(negp,axiom,~p(f(c,d))).",
+    )
+    .unwrap();
+    let unused_context = sp_text
+        .replace(
+            "cnf(eq,axiom,f(a,X)=d",
+            "cnf(assoc,axiom,f(f(X,Y),Z)=f(X,f(Y,Z)),file('input',assoc)).\n        cnf(eq,axiom,f(a,X)=d",
+        )
+        .replace("[eq,target,comm]", "[eq,target,comm,assoc]");
+    let proof = mrs_tptp::parse_tptp(&unused_context).unwrap();
+    assert_eq!(
+        verify_strict_with_source(&unused_context_problem, &proof, Some("input"), limits),
+        KernelVerdict::Certified
+    );
+    let report = check_tptp_dag(&unused_context_problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(report.verdict, ShadowVerdict::RejectedIr, "{report:?}");
+
+    let resolution_problem = mrs_tptp::parse_tptp(
+        "cnf(left,axiom,~p(f(a,b))|~q). cnf(right,axiom,p(f(b,a))). \
+         cnf(comm,axiom,f(X,Y)=f(Y,X)). cnf(q,axiom,q).",
+    )
+    .unwrap();
+    let resolution_text = "cnf(left,axiom,~p(f(a,b))|~q,file('input',left)).
+        cnf(right,axiom,p(f(b,a)),file('input',right)).
+        cnf(comm,axiom,f(X,Y)=f(Y,X),file('input',comm)).
+        cnf(q,axiom,q,file('input',q)).
+        cnf(res,plain,~q,inference(ac_resolution,[status(thm)],[left,right,comm])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[res,q])).";
+    let proof = mrs_tptp::parse_tptp(resolution_text).unwrap();
+    let (strict, report) =
+        verify_with_verus_gate(&resolution_problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(
+        report.checked_nodes, 7,
+        "AC resolution parent normalization"
+    );
+
+    let forged_resolution = resolution_text.replace("cnf(res,plain,~q", "cnf(res,plain,~r");
+    let proof = mrs_tptp::parse_tptp(&forged_resolution).unwrap();
+    let (strict, report) =
+        verify_with_verus_gate(&resolution_problem, &proof, Some("input"), limits, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+
+    let forged_context_problem = mrs_tptp::parse_tptp(
+        "cnf(left,axiom,~p(f(a,b))|~q). cnf(right,axiom,p(f(b,a))). \
+         cnf(comm,axiom,a=b). cnf(q,axiom,q).",
+    )
+    .unwrap();
+    let forged_context =
+        resolution_text.replace("cnf(comm,axiom,f(X,Y)=f(Y,X)", "cnf(comm,axiom,a=b");
+    let proof = mrs_tptp::parse_tptp(&forged_context).unwrap();
+    let (strict, report) =
+        verify_with_verus_gate(&forged_context_problem, &proof, Some("input"), limits, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+}
+
 fn first_input_name(tptp: &str) -> Option<&str> {
     tptp.lines().find_map(|line| {
         let declaration = line
