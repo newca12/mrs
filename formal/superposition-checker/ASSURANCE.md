@@ -486,9 +486,16 @@ mutation controls, all 12 ignored bridge tests, and the exact 14-entry corpus
 with disconnected genuine-input mutations retained. The 2026-12-11 shadow
 corpus's `unsupported parent count` layer fell from 156 to 0; 12 additional
 proofs reached formal certification, while genuine disconnected AC-context
-premises remain fail-closed rather than being pruned. Evidence is
-archived in
+premises remain fail-closed rather than being pruned. Evidence is archived in
 [`docs/results/verus-release-20261217-multiparent-ac/`](../../docs/results/verus-release-20261217-multiparent-ac/).
+The subsequent superposition bridge slice at `57fb5c3` allowed ordinary
+superposition to replay reverse source equality with an explicit checked
+symmetry node and alpha-freshened definition-collapsing parents before checked
+instantiation. Its pinned gate passed `5 / 729 / 5 / 5`, 76 verifier-negative and
+57 compiled-runtime mutations, and all 13 ignored bridge tests while retaining
+fail-closed forged and disconnected controls. The exact 14-entry corpus retained
+its node counts and is recorded in
+[`docs/results/verus-release-20261217-superposition/`](../../docs/results/verus-release-20261217-superposition/).
 The previous release metadata, verification log, and checked-source identities are archived at
 [`docs/results/verus-release-20261123/`](../../docs/results/verus-release-20261123/).
 This does not constitute a full independent-runner verification.

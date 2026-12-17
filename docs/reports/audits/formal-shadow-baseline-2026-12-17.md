@@ -499,3 +499,84 @@ Updated eligible-proof funnel:
 parent-count objective without a Verus-core or wire change. The remaining
 AC-specific failures are bounded discovery gaps, not a rejection of the
 verified replay rules. The n-ary wire-fragment generalization remains deferred.
+
+## Addendum 2026-12-17 (6) — superposition orientation and fresh instantiation
+
+The 145 remaining `no supported superposition/paramodulation certificate`
+rows were all ordinary two-parent `superposition` steps. The strict kernel
+permits either orientation of a cited unit equality; the bridge previously
+admitted a reversed source equality only for the `paramod*` aliases. The
+ordinary-superposition path now uses the same checked source-orientation
+transport: a Kind-15 `Symmetry` node is emitted and then cited by the verified
+superposition node, so reversed equality support is not a host shortcut.
+
+A second gap appeared after that fix. Definition elimination can turn the
+source equality into reflexivity; the resulting proof step is then an
+instantiation of the other parent, but the host matcher reused variable IDs
+from that parent and from the conclusion. A retained conclusion variable could
+therefore collide with a parent variable and be over-specialized. The fallback
+now alpha-freshens the parent with an explicit Kind-20 witness before applying
+the verified Instantiation rule. Thus the bridge either replays an exact
+superposition (with checked symmetry if needed), or proves that the conclusion
+is an instantiated fresh parent; it never trusts the original rule label.
+
+The ignored bridge suite gained two controls: ordinary `superposition` uses the
+same reversed-source symmetry path as `paramod`, and a definition-collapsing
+superposition with colliding parent/conclusion variable IDs must freshen and
+instantiate. Each positive has a forged-conclusion negative. The existing
+14-case corpus and its exact node counts remain unchanged, as do all
+disconnected-genuine-node fail-closed controls.
+
+V8 replay used eight-way parallelism on all eight physical cores. The known
+`ALG049+1` J12 row again exceeded the 120 s contended budget and was rerun alone
+at 1200 s (237,501 ms), with strict-`VerifiedGood` and formal-Unknown
+`unsupported inference rule`. Final strict replication is 888 `VerifiedGood`,
+4 archived `Unknown`, and 0 `VerifiedBad`.
+
+Build identities:
+
+- `mrs-proover` SHA-256 `aab1639cb246df6677503276bd68dc355cf5e2fd22bddced4369bd31c7dc435f`
+- `mrs_tools` SHA-256 `7eb75b333b723268f6b8c909fd5d51c5039e5c2136c26952ae102446cadcc92c`
+- formal runtime SHA-256 `b42ed67996ffe40b87ab8cf64a978ce811dda83cc7990afafc3552b67853ceaa`
+
+Raw v8 results are
+`docs/results/formal-shadow-baseline-20261217/audit-v8.tsv` (SHA-256
+`5d4f4abc86760f09166b0126d7bf246040963d7865af5818cd9b9075c4559603`).
+Across the 888 eligible proofs, v8 is **70 `certified_dag_ir`, 11
+`rejected_ir`, 807 `unknown`**. Every one of the 145 original superposition-
+certificate rows leaves that first-failure layer: 19 certify and 126 expose a
+later first failure. No v7 certified row regressed, and the 11 genuine
+disconnected AC-context rejections are unchanged.
+
+The 19 additional certifications are all UEQ: CASC-30 `COL042-6`, `COL042-7`,
+`COL042-9`, `COL060-1`, `COL064-1`; CASC-J12 `COL003-17`, `COL003-18`,
+`COL003-20`, `COL023-1`, `COL062-1`, `GRP202-1`, `GRP403-1`, `GRP415-1`,
+`GRP421-1`, `GRP439-1`, `GRP699-1`; CASC-J13 `GRP439-1`, `GRP557-1`,
+`LAT070-1`.
+
+Updated eligible-proof funnel:
+
+| count | first-failure reason |
+|---:|---|
+| 70 | `certified_dag_ir` |
+| 11 | `rejected_ir` (genuine disconnected AC-context input; fail closed) |
+| 199 | `clausified premise has no clauses` |
+| 125 | `node X: no supported demodulation chain` |
+| 120 | `node X: unsupported interpreted, distinct-object, numeric or larger-arity term` |
+| 73 | `instantiate conclusion mismatch` |
+| 67 | `node X: no supported demodulation certificate` |
+| 47 | `node X: FOF proof formula is not a restricted clause` |
+| 28 | `unsupported definition form in Verus bridge` |
+| 27 | `unsupported inference rule` |
+| 17 | `no supported subsumption resolution certificate` |
+| 16 | `node X: no supported AC-normalization rewrite chain` |
+| 15 | `node X: predicate arity ceiling` |
+| 7 | `node X: no supported ordinary AC-superposition replay` |
+| 7 | instantiate parent/conclusion literal-count mismatch |
+| 59 | other singleton/miscellaneous first-failure forms |
+
+The `no supported superposition/paramodulation certificate` layer is now
+cleared (145 → 0). The next dominant bridge layer after the deferred n-ary
+term-fragment work is demodulation discovery (125 + 67), which is larger than
+the remaining AC-specific replay layer. The n-ary wire change remains deferred
+pending the separately costed Verus-core plan.
