@@ -222,3 +222,53 @@ encoded DAGs the verified checker itself rejects, fail-closed, root
 cause not yet isolated. Next slice by funnel weight is scale ceilings
 (170), followed by multi-parent AC-superposition elaboration (148)
 and superposition certificate discovery (144), which dominate UEQ.
+
+## Addendum 2026-12-17 (2) — wire ceiling raise (slice 2)
+
+The node/byte/work ceilings are raised end-to-end: Verus wire decoder
+bound 512 → 1,048,576 nodes/inputs (`WIRE_MAX_NODES`, indexed-input
+and parent indices to match), wire stdin shim and adapter snapshot
+caps 4 MiB → 256 MiB, work bound 10,000,000 → 1,000,000,000, adapter
+child limits 60 s / 768 MiB → 600 s / 4 GiB, and the CLI timeout cap
+aligned to the child CPU limit (the adapter's timeout validation now
+reads `CHILD_CPU_SECONDS` instead of a hardcoded 60 s — a mismatch
+found by the v3 audit, which initially showed zero certifications).
+Bench runtime regressions pinning the old bounds (work 10,000,001,
+node count 513, 4 MiB+1 payload) were updated to the new bounds; the
+first gate attempt caught the work-bound regression, which certified
+under the raised bound. The 500,000-token wire tokenizer ceiling and
+the adapter's 400,000-word encoder cap are unchanged and are the next
+encoding limit once proofs actually reach encoding at scale — no
+eligible proof does yet (max `checked_nodes` in v4 is still 29), so
+formal runtime cost at large node counts remains unmeasured.
+
+Full pinned gate re-run at `f9a97dc` passes in a single run
+(`5 / 729 / 5 / 5`, zero errors, 76 verifier-negative + 57
+compiled-runtime mutations, bridge suites green); evidence in
+`docs/results/verus-release-20261217/`, ledger updated to 16 gates
+(`audit-formal-claims` valid, summary regenerated). Raw v4 results:
+`docs/results/formal-shadow-baseline-20261217/audit-v4.tsv`
+(binary SHA-256 `5e7592093d78e9312f8ca8c45282e687cc4e489667800b0a418ccda10961c32d`,
+runtime `327a41fe651e445985bdbeafc24457ab56485972d64464e2e895d0d8943d1fd7`).
+
+Updated funnel (888 eligible incl. solo `ALG049+1`, whose first
+failure is now CNF-only): **certified 4**, rejected_ir 2, unknown 882.
+
+| count | first-failure reason |
+|---:|---|
+| 228 | `unsupported problem role or conjecture transformation` |
+| 203 | `only CNF problem clauses are supported by the Verus bridge` |
+| 150 | `unsupported parent count` |
+| 144 | `node X: no supported superposition/paramodulation certificate` |
+| 115 | `unsupported interpreted, distinct-object, numeric or larger-arity term` |
+| 21 | `node X: no supported demodulation certificate` |
+| 16 | `predicate arity ceiling` |
+| 3 | `no supported subsumption resolution certificate` |
+| 1 + 1 + 1 | transport; duplicate formula name; clause width ceiling |
+
+DAG-node and byte ceilings are cleared (170 + 55 → 0; 155 eligible
+proofs have >512 proof nodes and now pass that gate). Problem-form
+eligibility (role + CNF-only = 431) is now the dominant layer and is
+checked before per-node elaboration, so it is the next slice; fixing
+it will expose the parent-count and superposition-certificate layers
+underneath for FEQ/FNE proofs.

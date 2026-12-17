@@ -220,14 +220,14 @@ runtime include the full supported-rules manifest and both manifest and
 build-evidence hashes; an adapter preflight `Unknown` may precede any runtime
 report. The sidecar is trusted build metadata, not part of the Verus theorem or
 evidence that TPTP lowering is verified. On Unix, the child has a cleared
-environment, `/` cwd, a private process group, 60 s CPU, 768 MiB address-space,
+environment, `/` cwd, a private process group, 600 s CPU, 4 GiB address-space,
 1 MiB file-size and zero core-dump limits; Linux also sets `NO_NEW_PRIVS`.
 Startup or rlimit failures cannot certify. Same-host double compilation is
 checked. A two-independent-runner same-image comparison is configured, but its
 result is pending; cross-distribution reproducibility and verified TPTP lowering
 remain open.
 
-The current mutation inventory has 74 verifier-negative checks and 57
+The current mutation inventory has 76 verifier-negative checks and 57
 compiled-runtime checks plus one valid assumption probe (accepted without strict mode,
 rejected with `--no-cheating`). Prior claims that the redundant target-freshening
 guard mutation failed were incorrect; the actual forbidden-image check is now
@@ -457,6 +457,13 @@ verifier-negative plus 55 compiled-runtime mutations rejected. The current
 and 57 compiled-runtime mutations on 2026-12-10/11. The slow closure-composition
 mutant required a split rerun at SMT rlimit 240. Current evidence is archived in
 [`docs/results/verus-release-20261210/`](../../docs/results/verus-release-20261210/).
+The same pin re-verified at source commit `f9a97dc` on 2026-12-17, after
+raising the wire ceilings (1,048,576 nodes/inputs, 256 MiB requests,
+1,000,000,000 work bound, 600 s / 4 GiB child limits) and updating the
+runtime regressions to the new bounds, passed `5 / 729 / 5 / 5`, plus 76
+verifier-negative and 57 compiled-runtime mutations, in a single run;
+evidence is archived in
+[`docs/results/verus-release-20261217/`](../../docs/results/verus-release-20261217/).
 The previous release metadata, verification log, and checked-source identities are archived at
 [`docs/results/verus-release-20261123/`](../../docs/results/verus-release-20261123/).
 This does not constitute a full independent-runner verification.
@@ -491,7 +498,7 @@ for both artifacts. This checks independent-host reproducibility for the same
 pinned OS/toolchain, not cross-distribution reproducibility; it remains
 unestablished until that CI comparison passes.
 
-The verification gate enforces 74 verifier-negative mutations across inference
+The verification gate enforces 76 verifier-negative mutations across inference
 replay, DAG dispatch (including rejection of a forged permutation witness), wire
 tokenization, bounded CNF lexical tokenization, and the restricted annotated-CNF
 parser. The alpha-transposition case targets the lookup lemma that connects the
