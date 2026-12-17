@@ -3979,7 +3979,53 @@ fn dag_request(
             collect_all_symbols(node_formula, &mut known_symbols);
             continue;
         }
-        let raw = supported_clause(&mut symbols, node_formula, limits)?;
+        let raw = match supported_clause(&mut symbols, node_formula, limits) {
+            Ok(raw) => raw,
+            Err(_e) if is_definition => {
+                // Predicate (Tseitin) definitions from definitional CNF:
+                // the adapter clausifier already introduced the same
+                // definitions into the inputs while clausifying the
+                // source premises, so the definition node's clause set
+                // is exactly the input clauses mentioning the declared
+                // predicate. (Clausifying the iff standalone would
+                // introduce a nested definition and not match.) No such
+                // input clause fails closed.
+                let annotations = node_formula
+                    .annotations()
+                    .ok_or("definition node lacks annotations")?;
+                let declared_name = declared_definition_symbol(annotations)
+                    .ok_or("unsupported definition form in Verus bridge")?;
+                let declared_id = symbols
+                    .resolve_name(declared_name)
+                    .ok_or("unsupported definition form in Verus bridge")?;
+                let mut wire_indices = Vec::new();
+                for (input_idx, input) in inputs.iter().enumerate() {
+                    let mentions = input
+                        .iter()
+                        .any(|lit| matches!(&lit.atom, Atom::Pred(id, _) if *id == declared_id));
+                    if !mentions {
+                        continue;
+                    }
+                    if nodes.len() >= MAX_NODES {
+                        return Err("expanded DAG node ceiling".into());
+                    }
+                    wire_indices.push(nodes.len());
+                    nodes.push(WireNode {
+                        clause: input.clone(),
+                        parents: vec![],
+                        kind: Kind::IndexedInput(input_idx),
+                    });
+                }
+                let first = *wire_indices
+                    .first()
+                    .ok_or("unsupported definition form in Verus bridge")?;
+                clause_sets.insert(node.name.to_string(), wire_indices);
+                indices.insert(node.name, first);
+                collect_all_symbols(node_formula, &mut known_symbols);
+                continue;
+            }
+            Err(e) => return Err(format!("node `{}`: {e}", node.name)),
+        };
         for l in &raw {
             register_signatures(&Formula::Atom(l.atom.clone()), &mut signatures)?;
         }
