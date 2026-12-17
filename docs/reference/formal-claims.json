@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated": "2026-12-12",
+  "updated": "2026-12-17",
   "support_manifest": {
     "path": "formal/superposition-checker/supported-rules.json",
-    "sha256": "28f2d8a39c403db7f57b571fa0ae5ad4f4e5f9fb02b5d339f3a03748e0b63a40"
+    "sha256": "24de43878536886cffa0bde93850bafdd638c94694cc54a6e573a9b093d80f84"
   },
   "gates": [
     {
@@ -707,6 +707,59 @@
           "The bulk mutation inventory was observed before the physical-core default fix; the slow mutant was rerun alone"
         ],
         "qualification": "Full pinned-gate evidence for Verus 0.2026.12.06.d8ac11a under Rust 1.100.1: 727 first-order-core items, all four module checks, reproducible runtime/DAG regressions, and 76 verifier-negative plus 57 compiled-runtime mutations passed. The worktree was dirty at parent commit c4d2cb66df8dda3a40e6d714f23a246aba680d93. The closure-composition runtime mutant required rlimit 240 and was verified in a split rerun after the bulk mutation inventory hit its former 300-second compile ceiling."
+      },
+      {
+        "id": "pinned-verus-release-2026-12-17",
+        "kind": "pinned_verus_gate",
+        "result": "passed",
+        "source_commit": "f9a97dc2671e4191af27e7888d939c7e61005e01",
+        "log": {
+          "path": "docs/results/verus-release-20261217/verus-verification.log",
+          "sha256": "af1184c7e1d702f9f5cc15e4310a57fe7154c37f26d514cb4913a989a1b4ffe4"
+        },
+        "source_identity_manifest": {
+          "path": "docs/results/verus-release-20261217/source-identities.sha256",
+          "sha256": "ca0984493065da24af4e8b256fc06abb3543a03e86d692dfbd823ecb4b8a4e73"
+        },
+        "checked_sources": [
+          "Cargo.lock",
+          "Cargo.toml",
+          "crates/mrs-bench/Cargo.toml",
+          "crates/mrs-bench/src/bin/mrs_tools.rs",
+          "crates/mrs-bench/src/tooling.rs",
+          "crates/mrs-bench/src/tooling/formal.rs",
+          "crates/mrs-proof-kernel/Cargo.toml",
+          "crates/mrs-proover/Cargo.toml",
+          "crates/mrs-proover/tests/verus_bridge.rs",
+          "formal/superposition-checker/build-runtime.sh",
+          "formal/superposition-checker/first_order_core.rs",
+          "formal/superposition-checker/install-verus.sh",
+          "formal/superposition-checker/superposition_checker.rs",
+          "formal/superposition-checker/target_rigidity.rs",
+          "formal/superposition-checker/tools.sh",
+          "formal/superposition-checker/variable_superposition.rs",
+          "formal/superposition-checker/verus-toolchain.json",
+          "formal/superposition-checker/verify.sh"
+        ],
+        "required_log_markers": [
+          "verification_source_commit=f9a97dc2671e4191af27e7888d939c7e61005e01",
+          "verus_version=0.2026.12.06.d8ac11a",
+          "verus_binary_sha256=e3ae645e2621ca57ad29425dbd440fde8ea6e9616b051daf8d08951849530cb8",
+          "effective_rust_toolchain=1.100.1-x86_64-unknown-linux-gnu",
+          "first_order_core_smt_rlimit=60",
+          "verification results:: 729 verified, 0 errors",
+          "reproducible verified runtime and DAG regressions passed",
+          "runtime_mutation_smt_rlimit=240 case=first_order_core_resets_work_after_dag_closure",
+          "runtime mutation rejected: first_order_core_resets_work_after_dag_closure",
+          "mutation gate passed: verifier_negative=76 compiled_runtime=57"
+        ],
+        "resources": [
+          "Detected physical cores: 2; default Verus/mutation workers: 2",
+          "First-order core SMT rlimit: 60",
+          "Slow closure-composition runtime mutant SMT rlimit: 240; compile ceiling: 900 seconds",
+          "Single complete gate run (no split rerun required)"
+        ],
+        "qualification": "Full pinned-gate evidence for Verus 0.2026.12.06.d8ac11a at source commit f9a97dc2671e4191af27e7888d939c7e61005e01, after raising the wire ceilings (1,048,576 nodes/inputs, 256 MiB request, 1,000,000,000 work bound, 600 s / 4 GiB child limits) and updating the runtime regressions to the new bounds: 729 first-order-core items (module counts 5 / 729 / 5 / 5), zero errors, reproducible runtime/DAG regressions and bridge suites, and 76 verifier-negative plus 57 compiled-runtime mutations passed in a single run. Independent-runner reproduction was not run."
       }
     ],
     "corpora": [
