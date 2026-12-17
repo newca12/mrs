@@ -1683,6 +1683,192 @@ fn reduce_via_equality_resolution(
     }
 }
 
+fn is_ac_axiom_clause(clause: &[Literal]) -> bool {
+    matches!(
+        clause,
+        [Literal {
+            positive: true,
+            atom: Atom::Eq(left, right),
+        }] if classify_ac_axiom(left, right).is_some()
+    )
+}
+
+#[derive(Clone)]
+struct DemodVariant {
+    clause: Vec<Literal>,
+    chain: Vec<DemodStepInfo>,
+}
+
+fn find_demod_variants(
+    source: &[Literal],
+    equalities: &[(usize, &[Literal])],
+    limits: VerificationLimits,
+) -> Option<Vec<DemodVariant>> {
+    let max_depth = limits.max_rewrite_steps.min(8);
+    let max_states = limits.max_rewrite_states.min(128);
+    if max_states == 0 || max_depth == 0 || equalities.is_empty() {
+        return Some(vec![DemodVariant {
+            clause: source.to_vec(),
+            chain: Vec::new(),
+        }]);
+    }
+    let mut fuel = limits.max_comparison_steps.min(200_000);
+    let mut queue = std::collections::VecDeque::new();
+    let mut variants = vec![DemodVariant {
+        clause: source.to_vec(),
+        chain: Vec::new(),
+    }];
+    queue.push_back(0usize);
+    while let Some(index) = queue.pop_front() {
+        if variants[index].chain.len() >= max_depth {
+            continue;
+        }
+        let current = variants[index].clone();
+        for (eq_parent_idx, equality) in equalities {
+            for next in find_demod_rewrites(&current.clause, equality, limits, &mut fuel).ok()? {
+                if variants.iter().any(|variant| variant.clause == next) {
+                    continue;
+                }
+                let mut chain = current.chain.clone();
+                chain.push(DemodStepInfo {
+                    eq_parent_idx: *eq_parent_idx,
+                    intermediate_clause: next.clone(),
+                });
+                let next_index = variants.len();
+                variants.push(DemodVariant {
+                    clause: next,
+                    chain,
+                });
+                if variants.len() >= max_states {
+                    return Some(variants);
+                }
+                queue.push_back(next_index);
+            }
+        }
+    }
+    Some(variants)
+}
+
+fn materialize_demod_variant(
+    nodes: &mut Vec<WireNode>,
+    source_idx: usize,
+    source: &[Literal],
+    chain: &[DemodStepInfo],
+    limits: VerificationLimits,
+) -> Result<usize, String> {
+    let mut prev_idx = source_idx;
+    let mut prev_clause = source.to_vec();
+    for step in chain {
+        let c = demodulation_certificate(
+            &prev_clause,
+            &nodes[step.eq_parent_idx].clause,
+            &step.intermediate_clause,
+            limits,
+        )?;
+        let intermediate_idx = nodes.len();
+        if intermediate_idx >= MAX_NODES {
+            return Err("expanded DAG node ceiling".into());
+        }
+        nodes.push(WireNode {
+            clause: step.intermediate_clause.clone(),
+            parents: vec![prev_idx, step.eq_parent_idx],
+            kind: Kind::Demodulation(c),
+        });
+        prev_idx = intermediate_idx;
+        prev_clause = step.intermediate_clause.clone();
+    }
+    Ok(prev_idx)
+}
+
+fn clause_matches_bridge_normalization(
+    actual: &[Literal],
+    goal: &[Literal],
+    limits: VerificationLimits,
+) -> bool {
+    if actual == goal {
+        return true;
+    }
+    let mut fuel = limits.max_comparison_steps;
+    literal_permutation_witness_with_fuel(actual, goal, &mut fuel)
+        .ok()
+        .flatten()
+        .is_some()
+        || alpha_permutation_witness_with_fuel(actual, goal, &mut fuel)
+            .ok()
+            .flatten()
+            .is_some()
+}
+
+fn ac_normalization_goal_match(
+    actual: &[Literal],
+    goal: &[Literal],
+    limits: VerificationLimits,
+) -> Option<Option<Vec<Literal>>> {
+    if clause_matches_bridge_normalization(actual, goal, limits) {
+        return Some(None);
+    }
+    for (index, literal) in actual.iter().enumerate() {
+        let Atom::Eq(left, right) = &literal.atom else {
+            continue;
+        };
+        let mut symmetric = actual.to_vec();
+        symmetric[index].atom = Atom::Eq(right.clone(), left.clone());
+        if clause_matches_bridge_normalization(&symmetric, goal, limits) {
+            return Some(Some(symmetric));
+        }
+    }
+    None
+}
+
+type SymmetricGoal = Option<Vec<Literal>>;
+type DemodChain = (Vec<DemodStepInfo>, Vec<Literal>, SymmetricGoal);
+
+fn find_subset_demod_chain(
+    target: &[Literal],
+    equalities: &[(usize, &[Literal])],
+    goal: &[Literal],
+    limits: VerificationLimits,
+) -> Option<DemodChain> {
+    if target.len() != goal.len() {
+        return None;
+    }
+    if let Some(symmetric_goal) = ac_normalization_goal_match(target, goal, limits) {
+        return Some((Vec::new(), target.to_vec(), symmetric_goal));
+    }
+    let max_depth = limits.max_rewrite_steps.min(16);
+    let max_states = limits.max_rewrite_states.min(1024);
+    if max_depth == 0 || max_states == 0 || equalities.is_empty() {
+        return None;
+    }
+    let mut fuel = limits.max_comparison_steps.min(200_000);
+    let mut queue = std::collections::VecDeque::new();
+    let mut visited = vec![target.to_vec()];
+    queue.push_back((target.to_vec(), Vec::<DemodStepInfo>::new()));
+
+    while let Some((current, chain)) = queue.pop_front() {
+        if chain.len() >= max_depth {
+            continue;
+        }
+        for (eq_parent_idx, equality) in equalities {
+            for next in find_demod_rewrites(&current, equality, limits, &mut fuel).ok()? {
+                let mut next_chain = chain.clone();
+                next_chain.push(DemodStepInfo {
+                    eq_parent_idx: *eq_parent_idx,
+                    intermediate_clause: next.clone(),
+                });
+                if let Some(symmetric_goal) = ac_normalization_goal_match(&next, goal, limits) {
+                    return Some((next_chain, next, symmetric_goal));
+                }
+                if visited.len() < max_states && !visited.contains(&next) {
+                    visited.push(next.clone());
+                    queue.push_back((next, next_chain));
+                }
+            }
+        }
+    }
+    None
+}
+
 fn find_demod_chain(
     target: &[Literal],
     equalities: &[(usize, &[Literal])],
@@ -2250,6 +2436,36 @@ mod resolution_chain_tests {
         assert_eq!(symm_steps.len(), 1);
         assert_eq!(cert.conclusion, goal);
     }
+}
+
+type FreshInstantiation = (
+    Vec<Literal>,
+    Option<(Vec<(VarId, VarId)>, Vec<usize>, Vec<usize>)>,
+    InstantiationCertificate,
+);
+
+fn fresh_instantiation_plan(
+    parent: &[Literal],
+    goal: &[Literal],
+    limits: VerificationLimits,
+) -> Result<Option<FreshInstantiation>, String> {
+    let mut next = max_var_clause(parent)
+        .max(max_var_clause(goal))
+        .checked_add(1)
+        .ok_or("variable-id overflow")?;
+    let (fresh, _) = freshen(parent, &mut next)?;
+    let c = match instantiation_certificate(&fresh, goal, limits) {
+        Ok(c) => c,
+        Err(_) => return Ok(None),
+    };
+    if fresh == parent {
+        return Ok(Some((fresh, None, c)));
+    }
+    let mut fuel = limits.max_comparison_steps;
+    let Some(witness) = alpha_permutation_witness_with_fuel(parent, &fresh, &mut fuel)? else {
+        return Err("fresh instantiation parent has no checked alpha witness".into());
+    };
+    Ok(Some((fresh, Some(witness), c)))
 }
 
 fn instantiation_certificate(
@@ -4188,6 +4404,328 @@ fn dag_request(
                 raw.clone(),
                 vec![parent_idx],
             )
+        } else if node.rule == Some("ac_normalization") && parents.len() >= 2 {
+            if parents[1..]
+                .iter()
+                .any(|idx| !is_ac_axiom_clause(&nodes[*idx].clause))
+            {
+                return Err(format!(
+                    "node `{}`: AC-normalization parent is not a supported AC axiom",
+                    node.name
+                ));
+            }
+            let equalities: Vec<(usize, &[Literal])> = parents[1..]
+                .iter()
+                .map(|idx| (*idx, &nodes[*idx].clause[..]))
+                .collect();
+            let source_idx = parents[0];
+            let source = &nodes[source_idx].clause;
+            let Some((chain, conclusion, symmetric_goal)) =
+                find_subset_demod_chain(source, &equalities, &raw, limits)
+            else {
+                return Err(format!(
+                    "node `{}`: no supported AC-normalization rewrite chain",
+                    node.name
+                ));
+            };
+            if chain.is_empty() {
+                if let Some(symmetric) = symmetric_goal {
+                    (Kind::Symmetry, symmetric, vec![source_idx])
+                } else {
+                    let c = instantiation_certificate(source, source, limits)?;
+                    (Kind::Instantiation(c), conclusion, vec![source_idx])
+                }
+            } else {
+                let mut prev_idx = source_idx;
+                let mut prev_clause = source.clone();
+                let materialized = if symmetric_goal.is_some() {
+                    chain.len()
+                } else {
+                    chain.len() - 1
+                };
+                for step in &chain[..materialized] {
+                    let c = demodulation_certificate(
+                        &prev_clause,
+                        &nodes[step.eq_parent_idx].clause,
+                        &step.intermediate_clause,
+                        limits,
+                    )?;
+                    let intermediate_idx = nodes.len();
+                    if intermediate_idx >= MAX_NODES {
+                        return Err("expanded DAG node ceiling".into());
+                    }
+                    nodes.push(WireNode {
+                        clause: step.intermediate_clause.clone(),
+                        parents: vec![prev_idx, step.eq_parent_idx],
+                        kind: Kind::Demodulation(c),
+                    });
+                    prev_idx = intermediate_idx;
+                    prev_clause = step.intermediate_clause.clone();
+                }
+                if let Some(symmetric) = symmetric_goal {
+                    (Kind::Symmetry, symmetric, vec![prev_idx])
+                } else {
+                    let last = &chain[chain.len() - 1];
+                    let c = demodulation_certificate(
+                        &prev_clause,
+                        &nodes[last.eq_parent_idx].clause,
+                        &conclusion,
+                        limits,
+                    )?;
+                    (
+                        Kind::Demodulation(c),
+                        conclusion,
+                        vec![prev_idx, last.eq_parent_idx],
+                    )
+                }
+            }
+        } else if node.rule == Some("ac_resolution") && parents.len() >= 2 {
+            if parents[2..]
+                .iter()
+                .any(|idx| !is_ac_axiom_clause(&nodes[*idx].clause))
+            {
+                return Err(format!(
+                    "node `{}`: AC-resolution context parent is not a supported AC axiom",
+                    node.name
+                ));
+            }
+            let (left, right) = (&nodes[parents[0]].clause, &nodes[parents[1]].clause);
+            let direct = resolution_certificate(left, right, &raw, limits)
+                .ok()
+                .map(|c| (c, false, None))
+                .or_else(|| {
+                    resolution_certificate(right, left, &raw, limits)
+                        .ok()
+                        .map(|c| (c, true, None))
+                });
+            let (c, flipped, variant_parents) = if let Some(found) = direct {
+                found
+            } else {
+                let equalities: Vec<(usize, &[Literal])> = parents[2..]
+                    .iter()
+                    .map(|idx| (*idx, &nodes[*idx].clause[..]))
+                    .collect();
+                let left_variants = find_demod_variants(left, &equalities, limits)
+                    .ok_or("AC-resolution left-variant search exhausted its fuel")?;
+                let right_variants = find_demod_variants(right, &equalities, limits)
+                    .ok_or("AC-resolution right-variant search exhausted its fuel")?;
+                let mut found = None;
+                'variants: for (left_index, left_variant) in left_variants.iter().enumerate() {
+                    for (right_index, right_variant) in right_variants.iter().enumerate() {
+                        if left_index + right_index > 32 {
+                            continue;
+                        }
+                        if let Ok(c) = resolution_certificate(
+                            &left_variant.clause,
+                            &right_variant.clause,
+                            &raw,
+                            limits,
+                        ) {
+                            found = Some((c, false, left_index, right_index));
+                            break 'variants;
+                        }
+                        if let Ok(c) = resolution_certificate(
+                            &right_variant.clause,
+                            &left_variant.clause,
+                            &raw,
+                            limits,
+                        ) {
+                            found = Some((c, true, left_index, right_index));
+                            break 'variants;
+                        }
+                    }
+                }
+                let Some((c, flipped, left_index, right_index)) = found else {
+                    return Err(format!(
+                        "node `{}`: no supported AC-resolution replay",
+                        node.name
+                    ));
+                };
+                let original_left = left.to_vec();
+                let original_right = right.to_vec();
+                let left_idx = materialize_demod_variant(
+                    &mut nodes,
+                    parents[0],
+                    &original_left,
+                    &left_variants[left_index].chain,
+                    limits,
+                )?;
+                let right_idx = materialize_demod_variant(
+                    &mut nodes,
+                    parents[1],
+                    &original_right,
+                    &right_variants[right_index].chain,
+                    limits,
+                )?;
+                let resolved_parents = if flipped {
+                    (right_idx, left_idx)
+                } else {
+                    (left_idx, right_idx)
+                };
+                (c, flipped, Some(resolved_parents))
+            };
+            let conclusion = c.conclusion.clone();
+            let resolved_parents = variant_parents.unwrap_or_else(|| {
+                if flipped {
+                    (parents[1], parents[0])
+                } else {
+                    (parents[0], parents[1])
+                }
+            });
+            (
+                Kind::FirstOrderResolution(c),
+                conclusion,
+                vec![resolved_parents.0, resolved_parents.1],
+            )
+        } else if node.rule == Some("ac_superposition") && parents.len() >= 2 {
+            let mut direct_instance = None;
+            for parent in &parents[..2] {
+                if let Some((fresh, alpha, c)) =
+                    fresh_instantiation_plan(&nodes[*parent].clause, &raw, limits)?
+                {
+                    direct_instance = Some((*parent, fresh, alpha, c));
+                    break;
+                }
+            }
+            if let Some((parent, fresh, alpha, c)) = direct_instance {
+                let parent = if let Some((swaps, order, inverse)) = alpha {
+                    let fresh_idx = nodes.len();
+                    if fresh_idx >= MAX_NODES {
+                        return Err("expanded DAG node ceiling".into());
+                    }
+                    nodes.push(WireNode {
+                        clause: fresh,
+                        parents: vec![parent],
+                        kind: Kind::AlphaPermutation {
+                            swaps,
+                            order,
+                            inverse,
+                        },
+                    });
+                    fresh_idx
+                } else {
+                    parent
+                };
+                let conclusion = c.conclusion.clone();
+                (Kind::Instantiation(c), conclusion, vec![parent])
+            } else {
+                let (left, right) = (&nodes[parents[0]].clause, &nodes[parents[1]].clause);
+                let direct = certificate(left, right, &raw, true, limits)
+                    .ok()
+                    .map(|c| (c, false, None))
+                    .or_else(|| {
+                        certificate(right, left, &raw, true, limits)
+                            .ok()
+                            .map(|c| (c, true, None))
+                    });
+                let (c, flipped, variant_parents) = if let Some(found) = direct {
+                    found
+                } else {
+                    if parents[2..]
+                        .iter()
+                        .any(|idx| !is_ac_axiom_clause(&nodes[*idx].clause))
+                    {
+                        return Err(format!(
+                            "node `{}`: AC-superposition context parent is not a supported AC axiom",
+                            node.name
+                        ));
+                    }
+                    let equalities: Vec<(usize, &[Literal])> = parents[2..]
+                        .iter()
+                        .map(|idx| (*idx, &nodes[*idx].clause[..]))
+                        .collect();
+                    let left_variants = find_demod_variants(left, &equalities, limits)
+                        .ok_or("AC-superposition left-variant search exhausted its fuel")?;
+                    let right_variants = find_demod_variants(right, &equalities, limits)
+                        .ok_or("AC-superposition right-variant search exhausted its fuel")?;
+                    let mut found = None;
+                    'variants: for (left_index, left_variant) in left_variants.iter().enumerate() {
+                        for (right_index, right_variant) in right_variants.iter().enumerate() {
+                            if left_index + right_index > 32 {
+                                continue;
+                            }
+                            if let Ok(c) = certificate(
+                                &left_variant.clause,
+                                &right_variant.clause,
+                                &raw,
+                                true,
+                                limits,
+                            ) {
+                                found = Some((c, false, left_index, right_index));
+                                break 'variants;
+                            }
+                            if let Ok(c) = certificate(
+                                &right_variant.clause,
+                                &left_variant.clause,
+                                &raw,
+                                true,
+                                limits,
+                            ) {
+                                found = Some((c, true, left_index, right_index));
+                                break 'variants;
+                            }
+                        }
+                    }
+                    let Some((c, flipped, left_index, right_index)) = found else {
+                        return Err(format!(
+                            "node `{}`: no supported ordinary AC-superposition replay",
+                            node.name
+                        ));
+                    };
+                    let original_left = left.to_vec();
+                    let original_right = right.to_vec();
+                    let left_idx = materialize_demod_variant(
+                        &mut nodes,
+                        parents[0],
+                        &original_left,
+                        &left_variants[left_index].chain,
+                        limits,
+                    )?;
+                    let right_idx = materialize_demod_variant(
+                        &mut nodes,
+                        parents[1],
+                        &original_right,
+                        &right_variants[right_index].chain,
+                        limits,
+                    )?;
+                    let (source_idx, target_idx) = if flipped {
+                        (right_idx, left_idx)
+                    } else {
+                        (left_idx, right_idx)
+                    };
+                    (c, flipped, Some((source_idx, target_idx)))
+                };
+                let conclusion = c.conclusion.clone();
+                let (source_index, target_index) = variant_parents.unwrap_or_else(|| {
+                    if flipped {
+                        (parents[1], parents[0])
+                    } else {
+                        (parents[0], parents[1])
+                    }
+                });
+                let source_index = if c.source == nodes[source_index].clause {
+                    source_index
+                } else {
+                    if !clause_single_equality_symmetry(&nodes[source_index].clause, &c.source) {
+                        return Err("unsupported AC-superposition source orientation".into());
+                    }
+                    let oriented_index = nodes.len();
+                    if oriented_index >= MAX_NODES {
+                        return Err("expanded DAG node ceiling".into());
+                    }
+                    nodes.push(WireNode {
+                        clause: c.source.clone(),
+                        parents: vec![source_index],
+                        kind: Kind::Symmetry,
+                    });
+                    oriented_index
+                };
+                (
+                    Kind::Superposition(c),
+                    conclusion,
+                    vec![source_index, target_index],
+                )
+            }
         } else if (matches!(
             node.rule,
             Some("demodulation") | Some("equality_normalization")
