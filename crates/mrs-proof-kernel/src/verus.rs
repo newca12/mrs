@@ -4886,60 +4886,101 @@ fn dag_request(
                 | Some("paramodulation")
                 | Some("paramodulate")
                 | Some("paramod") => {
-                    let allow_reverse_source = matches!(
-                        node.rule,
-                        Some("paramodulation" | "paramodulate" | "paramod")
-                    );
-                    let (c, flipped) = if let Ok(c) =
-                        certificate(left, right, &raw, allow_reverse_source, limits)
-                    {
-                        (c, false)
-                    } else if let Ok(c) =
-                        certificate(right, left, &raw, allow_reverse_source, limits)
-                    {
-                        (c, true)
-                    } else {
-                        return Err(format!(
-                            "node `{}`: no supported superposition/paramodulation certificate",
-                            node.name
-                        ));
-                    };
-                    let conclusion = c.conclusion.clone();
-                    let (source_index, target_index) = if flipped {
-                        (parents[1], parents[0])
-                    } else {
-                        (parents[0], parents[1])
-                    };
-                    let source_index = if c.source == nodes[source_index].clause {
-                        source_index
-                    } else {
-                        // The superposition certificate cites its exact oriented
-                        // source. Justify the orientation from the actual source
-                        // node instead of substituting it at the wire boundary.
-                        if !allow_reverse_source
-                            || !clause_single_equality_symmetry(
+                    // The strict kernel permits either equality orientation for
+                    // every supported superposition alias. Keep reverse-source
+                    // replay explicit: if selected, the exact equality-symmetry
+                    // node below transports the oriented source into the verified
+                    // superposition rule.
+                    let allow_reverse_source = true;
+                    let discovered = certificate(left, right, &raw, allow_reverse_source, limits)
+                        .ok()
+                        .map(|c| (c, false))
+                        .or_else(|| {
+                            certificate(right, left, &raw, allow_reverse_source, limits)
+                                .ok()
+                                .map(|c| (c, true))
+                        });
+                    if let Some((c, flipped)) = discovered {
+                        let conclusion = c.conclusion.clone();
+                        let (source_index, target_index) = if flipped {
+                            (parents[1], parents[0])
+                        } else {
+                            (parents[0], parents[1])
+                        };
+                        let source_index = if c.source == nodes[source_index].clause {
+                            source_index
+                        } else {
+                            // The superposition certificate cites its exact oriented
+                            // source. Justify the orientation from the actual source
+                            // node instead of substituting it at the wire boundary.
+                            if !clause_single_equality_symmetry(
                                 &nodes[source_index].clause,
                                 &c.source,
-                            )
-                        {
-                            return Err("unsupported superposition source orientation".into());
+                            ) {
+                                return Err("unsupported superposition source orientation".into());
+                            }
+                            let oriented_index = nodes.len();
+                            if oriented_index >= MAX_NODES {
+                                return Err("expanded DAG node ceiling".into());
+                            }
+                            nodes.push(WireNode {
+                                clause: c.source.clone(),
+                                parents: vec![source_index],
+                                kind: Kind::Symmetry,
+                            });
+                            oriented_index
+                        };
+                        (
+                            Kind::Superposition(c),
+                            conclusion,
+                            vec![source_index, target_index],
+                        )
+                    } else {
+                        // Definition elimination can turn the cited equality
+                        // parent into reflexivity. In that case the strict
+                        // superposition supplied only an instantiation of the
+                        // other parent: after substituting the fresh symbol,
+                        // the checked conclusion is exactly that parent
+                        // instance. Elaborate this as the verified
+                        // Instantiation rule, never by trusting the original
+                        // proof label.
+                        let mut instantiation = None;
+                        for parent_idx in [parents[0], parents[1]] {
+                            if let Some((fresh, alpha, c)) =
+                                fresh_instantiation_plan(&nodes[parent_idx].clause, &raw, limits)?
+                            {
+                                instantiation = Some((parent_idx, fresh, alpha, c));
+                                break;
+                            }
                         }
-                        let oriented_index = nodes.len();
-                        if oriented_index >= MAX_NODES {
-                            return Err("expanded DAG node ceiling".into());
+                        if let Some((parent_idx, fresh, alpha, c)) = instantiation {
+                            let parent_idx = if let Some((swaps, order, inverse)) = alpha {
+                                let fresh_idx = nodes.len();
+                                if fresh_idx >= MAX_NODES {
+                                    return Err("expanded DAG node ceiling".into());
+                                }
+                                nodes.push(WireNode {
+                                    clause: fresh,
+                                    parents: vec![parent_idx],
+                                    kind: Kind::AlphaPermutation {
+                                        swaps,
+                                        order,
+                                        inverse,
+                                    },
+                                });
+                                fresh_idx
+                            } else {
+                                parent_idx
+                            };
+                            let conclusion = c.conclusion.clone();
+                            (Kind::Instantiation(c), conclusion, vec![parent_idx])
+                        } else {
+                            return Err(format!(
+                                "node `{}`: no supported superposition/paramodulation certificate",
+                                node.name
+                            ));
                         }
-                        nodes.push(WireNode {
-                            clause: c.source.clone(),
-                            parents: vec![source_index],
-                            kind: Kind::Symmetry,
-                        });
-                        oriented_index
-                    };
-                    (
-                        Kind::Superposition(c),
-                        conclusion,
-                        vec![source_index, target_index],
-                    )
+                    }
                 }
                 Some("resolution")
                 | Some("disjunctive_syllogism")
