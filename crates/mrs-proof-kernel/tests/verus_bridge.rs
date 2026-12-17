@@ -192,6 +192,49 @@ fn equational_definition_eliminates_and_certifies() {
     );
 }
 
+#[test]
+#[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
+fn fof_problem_clausifies_and_chain_certifies() {
+    let cfg = config();
+    let limits = VerificationLimits::default();
+    let problem = mrs_tptp::parse_tptp(
+        "fof(ax1,axiom,![X]:(p(X)=>q(X))). fof(ax2,axiom,p(a)). fof(goal,conjecture,q(a)).",
+    )
+    .unwrap();
+    // FOF leaves feed an NNF/skolemisation/negated-conjecture chain
+    // whose `cnf_transformation` outputs are exactly the clausified
+    // problem clauses. The bridge clausifies the problem premises
+    // (conjecture under negation) for its inputs, aliases the chain
+    // nodes to those clauses, and elaborates each cnf_transformation
+    // as an identity against the matched clausified clause.
+    let text = "fof(l1,axiom,![X]:(p(X)=>q(X)),file('input',ax1)).
+        fof(l2,axiom,p(a),file('input',ax2)).
+        fof(l3,conjecture,q(a),file('input',goal)).
+        fof(n1,plain,![X]:(~p(X)|q(X)),inference(fof_nnf_transformation,[status(thm)],[l1])).
+        fof(n3,negated_conjecture,~q(a),inference(negated_conjecture,[status(cth)],[l3])).
+        fof(s1,plain,![X]:(~p(X)|q(X)),inference(skolemisation,[status(esa)],[n1])).
+        fof(s2,plain,p(a),inference(skolemisation,[status(esa)],[l2])).
+        fof(s3,plain,~q(a),inference(skolemisation,[status(esa)],[n3])).
+        cnf(c1,plain,~p(X)|q(X),inference(cnf_transformation,[status(thm)],[s1])).
+        cnf(c2,plain,p(a),inference(cnf_transformation,[status(thm)],[s2])).
+        cnf(c3,plain,~q(a),inference(cnf_transformation,[status(thm)],[s3])).
+        cnf(r1,plain,q(a),inference(resolution,[status(thm)],[c1,c2])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[r1,c3])).";
+    let proof = mrs_tptp::parse_tptp(text).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr);
+    assert_eq!(report.checked_nodes, 8, "{report:?}");
+
+    // A cnf_transformation output that is not a clausified clause of
+    // its source must not certify.
+    let forged = text.replace("cnf(c3,plain,~q(a)", "cnf(c3,plain,~q(b)");
+    let proof = mrs_tptp::parse_tptp(&forged).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+}
+
 fn first_input_name(tptp: &str) -> Option<&str> {
     tptp.lines().find_map(|line| {
         let declaration = line
