@@ -421,3 +421,81 @@ counterexample to a replayed inference: after pruning, every newly certified
 row reaches the checked runtime. The next bridge slice is multi-parent
 elaboration (`unsupported parent count`, 156); the n-ary wire-fragment change
 (199 + 120) remains deferred pending the separately costed Verus-core plan.
+
+## Addendum 2026-12-17 (5) — multi-parent AC elaboration (slice 5)
+
+The 156 `unsupported parent count` rows are all first blocked by
+multi-parent AC-labelled steps: 126 `ac_normalization` and 30
+`ac_superposition`. The bridge now lowers these labels only into already
+verified decoded-IR rules. `ac_normalization` discovers a bounded sequence of
+unit-equality demodulations, then checked literal/alpha transport and, when
+needed, equality symmetry. `ac_superposition` first reuses a checked direct
+instantiation/ordinary superposition; otherwise it enumerates bounded AC-axiom
+rewrite variants and replays the resulting pair with checked superposition.
+`ac_resolution` follows the same principle for resolution after normalizing
+one or both cited clauses. Every AC context parent must have the kernel's
+commutativity/associativity shape. Host discovery never becomes evidence:
+each generated step is encoded as Demodulation, Instantiation,
+AlphaPermutation, Symmetry, Superposition, or FirstOrderResolution and is
+checked by the compiled artifact. Forged conclusion controls cover all three
+multi-parent entry points.
+
+The fresh bridge regression also checks the hard fail-closed boundary: a
+strict-kernel-certified AC superposition that cites an unused but genuine
+associativity leaf deliberately remains `RejectedIr` in shadow mode because
+that proof input is not allowed to be pruned. The existing 14-case corpus's
+exact node counts and disconnected-input mutations are unchanged.
+
+The v7 replay used eight-way parallelism on all eight physical cores. Of 892
+rows, 887 completed the strict check in parallel; the known `ALG049+1` J12
+outlier timed out at 120 s and was rerun alone at 1200 s (237,668 ms), as in the
+previous slice. Final strict replication is 888 `VerifiedGood`, 4 archived
+`Unknown`, and 0 `VerifiedBad`. `ALG049+1` itself remains formal-Unknown at
+`unsupported inference rule`.
+
+Run identities: `mrs-proover` SHA-256
+`31de161c7d7e41b14cc23d1860ae901cd5276c80b1a7985bddefd8633f76fc38`,
+`mrs_tools` SHA-256
+`7eb75b333b723268f6b8c909fd5d51c5039e5c2136c26952ae102446cadcc92c`, and
+formal runtime SHA-256
+`b42ed67996ffe40b87ab8cf64a978ce811dda83cc7990afafc3552b67853ceaa`.
+Raw v7 results are
+`docs/results/formal-shadow-baseline-20261217/audit-v7.tsv` (SHA-256
+`8c9360b59fb08e6042043f184318537eca03b64a6561386bc27640951ff5b531`).
+
+Across the 888 eligible proofs, v7 is **51 `certified_dag_ir`, 11
+`rejected_ir`, 826 `unknown`**. Every one of the 156 old parent-count rows
+leaves that layer: 12 certify, 133 become a later `Unknown` failure, and 11
+reach the verifier and fail its root-ancestor closure because genuine cited AC
+context inputs remain disconnected. This is intentionally fail closed rather
+than weakening the DAG-closure contract. No v6 certified row regressed. The
+12 newly certified rows are `GRP167-4`, `GRP179-1`, `GRP183-4`, `REL012-1`,
+`REL012-2`, `REL050-3`, `LAT018-1`, `LAT038-1`, `LAT044-1` (J13), `REL031-1`
+(J13), `REL043-2` (J13), and `REL044-2` (J13).
+
+Updated eligible-proof funnel:
+
+| count | first-failure reason |
+|---:|---|
+| 51 | `certified_dag_ir` |
+| 11 | `rejected_ir` (genuine disconnected AC-context input; fail closed) |
+| 199 | `clausified premise has no clauses` |
+| 145 | `node X: no supported superposition/paramodulation certificate` |
+| 120 | `node X: unsupported interpreted, distinct-object, numeric or larger-arity term` |
+| 81 | `node X: no supported demodulation chain` |
+| 73 | `instantiate conclusion mismatch` |
+| 47 | `node X: FOF proof formula is not a restricted clause` |
+| 36 | `node X: no supported demodulation certificate` |
+| 28 | `unsupported definition form in Verus bridge` |
+| 28 | `unsupported inference rule` |
+| 16 | `node X: no supported AC-normalization rewrite chain` |
+| 15 | `node X: predicate arity ceiling` |
+| 7 | `node X: no supported ordinary AC-superposition replay` |
+| 7 | instantiate parent/conclusion literal-count mismatch |
+| 4 | `no supported subsumption resolution certificate` |
+| 20 | other singleton/miscellaneous first-failure forms |
+
+`unsupported parent count` is now cleared (156 → 0), so this slice meets the
+parent-count objective without a Verus-core or wire change. The remaining
+AC-specific failures are bounded discovery gaps, not a rejection of the
+verified replay rules. The n-ary wire-fragment generalization remains deferred.
