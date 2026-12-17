@@ -272,3 +272,67 @@ eligibility (role + CNF-only = 431) is now the dominant layer and is
 checked before per-node elaboration, so it is the next slice; fixing
 it will expose the parent-count and superposition-certificate layers
 underneath for FEQ/FNE proofs.
+
+## Addendum 2026-12-17 (3) — FOF problem clausification (slice 3)
+
+The bridge now clausifies FOF problem premises (and the conjecture
+under negation) for its inputs, reusing the producer's own clausifier
+(`mrs_cnf::clausify`) on kernel-lowered formulas in problem order.
+`fof_nnf_transformation` / `skolemisation` / `negated_conjecture`
+chain nodes alias their parent's clausified clause set; non-clause-
+shaped FOF leaves (and conjecture leaves) bind to the clausified
+input clauses of the strict-matched premise as IndexedInput nodes;
+the `cnf_transformation` arm tries identity and weakening against
+every candidate clause of the aliased parent before falling back to
+instantiation. Clauses outside the encodable fragment (arity > 2)
+are skipped at input build and fail closed only if a leaf actually
+binds to them; inputs no IndexedInput node references are pruned
+before encoding (the checked theorem over the referenced subset
+implies unsatisfiability of the full clausified premise set).
+Predicate (Tseitin) definition nodes bind to the input clauses
+mentioning the declared predicate, which the clausifier already
+introduced. This is a bridge-only change; the Verus core is
+untouched. New bridge test
+`fof_problem_clausifies_and_chain_certifies` (positive chain plus
+forged-clausification negative) passes; all 10 ignored bridge tests
+pass at exact corpus counts (clause-shaped FOF leaves keep the
+pre-existing path), 360 kernel unit tests pass, clippy/fmt clean.
+One pre-existing unit expectation was updated: an FOF problem now
+fails at leaf binding (missing premise) instead of the old CNF-only
+gate — still fail-closed.
+
+Full pinned gate re-run for this bridge change at `bd108d5` passes
+(`5 / 729 / 5 / 5`, zero errors, 76 + 57 mutations, bridge suites
+including the new FOF test); evidence in
+`docs/results/verus-release-20261217-fof/`, ledger updated to 17
+gates (`audit-formal-claims` valid). The checked Verus sources are
+identical to the ceiling gate's (same source-identities hash); this
+slice is adapter-side only.
+
+Updated funnel (884 eligible in-rerun; 3 further proofs timed out
+under audit contention and 5 replicate the archived strict
+`Unknown`s): **certified 20**, rejected_ir 19, unknown 845. Raw v5
+results: `docs/results/formal-shadow-baseline-20261217/audit-v5.tsv`
+(binary SHA-256 `6b5d2cb1cb5e71c8afaae944905cbd07dff9e1e1934e985855b115f86a697916`,
+runtime `327a41fe651e445985bdbeafc24457ab56485972d64464e2e895d0d8943d1fd7`).
+Certified proofs now span UEQ (3), FEQ (5), FNE (7), and EPU (4), with
+up to 192 checked nodes.
+
+| count | first-failure reason |
+|---:|---|
+| 199 | `clausified premise has no clauses` (all clauses of the matched premise are outside the arity-≤2 wire fragment) |
+| 156 | `unsupported parent count` |
+| 145 | `node X: no supported superposition/paramodulation certificate` |
+| 120 | `node X: unsupported interpreted, distinct-object, numeric or larger-arity term` |
+| 73 | `instantiate conclusion mismatch` |
+| 47 | `node X: FOF proof formula is not a restricted clause` |
+| 28 | `unsupported definition form in Verus bridge` |
+| 23 | `unsupported inference rule` |
+| 21 | `node X: no supported demodulation certificate` |
+| 19 | `rejected_ir` (encoded DAG rejected by the verified checker; likely disconnected synthetic leaf-clause nodes — next slice candidate is pruning unused synthetic nodes) |
+| 15 + 9 | predicate arity ceiling; misc |
+
+Problem-role and CNF-only layers are cleared (431 → 0). The next
+layers are term-fragment generality (199 + 120 + 15: the wire format
+encodes only unary/binary applications), multi-parent elaboration
+(156 + 23), and superposition certificate discovery (145).

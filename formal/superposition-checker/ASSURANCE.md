@@ -464,6 +464,13 @@ runtime regressions to the new bounds, passed `5 / 729 / 5 / 5`, plus 76
 verifier-negative and 57 compiled-runtime mutations, in a single run;
 evidence is archived in
 [`docs/results/verus-release-20261217/`](../../docs/results/verus-release-20261217/).
+The same pin re-verified at source commit `bd108d5` on 2026-12-17
+after the bridge gained FOF problem clausification (producer
+clausifier for inputs, transformation-chain aliasing, predicate-
+definition binding, unused-input pruning) passed the same gate in a
+single run; the checked Verus sources are unchanged from the ceiling
+gate. Evidence is archived in
+[`docs/results/verus-release-20261217-fof/`](../../docs/results/verus-release-20261217-fof/).
 The previous release metadata, verification log, and checked-source identities are archived at
 [`docs/results/verus-release-20261123/`](../../docs/results/verus-release-20261123/).
 This does not constitute a full independent-runner verification.

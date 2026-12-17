@@ -498,6 +498,16 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Gate configuration:** Detected physical cores: 2; default Verus/mutation workers: 2; First-order core SMT rlimit: 60; Slow closure-composition runtime mutant SMT rlimit: 240; compile ceiling: 900 seconds; Single complete gate run (no split rerun required)
 - **Qualification:** Full pinned-gate evidence for Verus 0.2026.12.06.d8ac11a at source commit f9a97dc2671e4191af27e7888d939c7e61005e01, after raising the wire ceilings (1,048,576 nodes/inputs, 256 MiB request, 1,000,000,000 work bound, 600 s / 4 GiB child limits) and updating the runtime regressions to the new bounds: 729 first-order-core items (module counts 5 / 729 / 5 / 5), zero errors, reproducible runtime/DAG regressions and bridge suites, and 76 verifier-negative plus 57 compiled-runtime mutations passed in a single run. Independent-runner reproduction was not run.
 
+### pinned-verus-release-2026-12-17-fof
+
+- **Result:** passed (pinned_verus_gate)
+- **Source commit:** `bd108d58a42b08cb488949d8c39f089a4aa14f9f` (the exact checked files are separately identity-bound)
+- **Log:** [`docs/results/verus-release-20261217-fof/verus-verification.log`](../../docs/results/verus-release-20261217-fof/verus-verification.log) — SHA-256 `2d83bf17728ab71fc619fac5beb9cfc8d5df23ec4590cd7e4d6ee157a569ae15`
+- **Source identity file:** [`docs/results/verus-release-20261217-fof/source-identities.sha256`](../../docs/results/verus-release-20261217-fof/source-identities.sha256) — SHA-256 `ca0984493065da24af4e8b256fc06abb3543a03e86d692dfbd823ecb4b8a4e73`
+- **Checked source paths:** 18
+- **Gate configuration:** Detected physical cores: 2; default Verus/mutation workers: 2; First-order core SMT rlimit: 60; Slow closure-composition runtime mutant SMT rlimit: 240; compile ceiling: 900 seconds; Single complete gate run (no split rerun required)
+- **Qualification:** Full pinned-gate evidence for Verus 0.2026.12.06.d8ac11a at source commit bd108d58a42b08cb488949d8c39f089a4aa14f9f, after the bridge gained FOF problem clausification (producer clausifier for inputs, transformation-chain aliasing, predicate-definition binding, unused-input pruning). The checked Verus sources are identical to the earlier 2026-12-17 ceiling gate (same source-identities manifest hash); 729 first-order-core items (module counts 5 / 729 / 5 / 5), zero errors, reproducible runtime/DAG regressions and bridge suites including the new FOF clausification test, and 76 verifier-negative plus 57 compiled-runtime mutations passed in a single run. Independent-runner reproduction was not run.
+
 ## Exact corpus identities
 
 ### supported-dag-regressions-14
