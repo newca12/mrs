@@ -336,3 +336,88 @@ Problem-role and CNF-only layers are cleared (431 → 0). The next
 layers are term-fragment generality (199 + 120 + 15: the wire format
 encodes only unary/binary applications), multi-parent elaboration
 (156 + 23), and superposition certificate discovery (145).
+
+## Addendum 2026-12-17 (4) — disconnected synthetic DAG nodes (slice 4)
+
+The `rejected_ir` layer was checked before changing the bridge. Both the
+small `COL006-6` case and the large `CSR039+2` case failed the verified
+DAG's root-ancestor-closure condition rather than a local replay check.
+`COL006-6` contained a disconnected definition-elimination reflexivity
+and its identity transport; `CSR039+2` contained one disconnected
+kind-21 IndexedInput for the unused antecedent clause of the negated
+conjecture. A diagnostic pass over all 19 v5 rejections found no replay
+mismatch: 17 cases had only unused synthetic FOF-clausification inputs,
+and the two `COL006-6` copies had the same two-node definition-elimination
+chain.
+
+The bridge now records synthetic IndexedInput expansion groups and the
+synthetic definition/identity chain explicitly. It prunes only disconnected
+synthetic siblings when another member of that same FOF expansion is in the
+root closure; a wholly disconnected genuine proof leaf is retained and still
+fails the checker. Definition-elimination nodes are also removable only when
+they are outside the root closure. Every root/parent remap is checked and an
+inconsistent remap returns `Err` rather than indexing or panicking. Unrelated
+disconnected proof nodes therefore still fail closed, as required by the
+corpus disconnected-input mutation. The new ignored bridge regression
+covers the positive multi-clause FOF case, a forged `cnf_transformation`
+conclusion, and genuine disconnected CNF and multi-clause FOF inputs.
+
+Full rerun method: the three supplied campaign archives were extracted
+unchanged, all 892 retained refutation artifacts were replayed with four-way
+parallelism, the outer timeout was 200 s, and `--time 120` was used for every
+strict replay except the known `ALG049+1` outlier. The four-problem contention
+screened in v5 was not reproduced; `BIO005+1`, `BIO006+1`, `CSE007+1`, and
+`ALG049+1` now receive complete strict SZS results. `ALG049+1` was rerun alone
+with `--time 1200` and supersedes its contended 120 s row. The edition corpus
+remains the first problem lookup, with `TPTP=/mnt/sdd/TPTP-v10.0.0` as the
+CASC-J12 include fallback.
+
+Build identities for this run:
+
+- `mrs-proover` SHA-256 `a963ca92129dd067169c76a8cb8fc802062a648c9d5cb5ff6d43598dd400d688`
+- `mrs_tools` SHA-256 `7eb75b333b723268f6b8c909fd5d51c5039e5c2136c26952ae102446cadcc92c`
+- compiled formal runtime SHA-256 `b42ed67996ffe40b87ab8cf64a978ce811dda83cc7990afafc3552b67853ceaa`
+
+This shell exposed RHEL 8's GLIBC 2.28 and did not provide `nix` or `direnv`.
+Cargo therefore used the documented direct-Rust fallback (Rust 1.100.1), and
+the pinned Verus `0.2026.12.06.d8ac11a` launcher ran with a local GLIBC 2.41
+loader bundle. The Verus version/toolchain are checked by `mrs_tools`; the
+runtime build and its evidence sidecar are bound by the runtime hash above.
+
+Raw v6 results:
+`docs/results/formal-shadow-baseline-20261217/audit-v6.tsv` (892 rows, no
+header, SHA-256
+`4c6fca5ebce4bd14978d3d2ed95f670493a92941819b37a6c86a445e25c3528c`). Strict
+replication is 888 `VerifiedGood` and the four archived `Unknown` rows, with no
+`VerifiedBad`. Formal results over the 888 eligible proofs are **39
+`certified_dag_ir`, 0 `rejected_ir`, 849 `unknown`**. Against v5, all 19
+`rejected_ir` rows become certified; the four previously non-complete rows
+(three v5 outer-timeout rows plus the contended `ALG049+1` row) are now
+strict-`VerifiedGood` and all reach the existing `unsupported inference rule`
+formal failure. No v5 certified row regressed.
+
+Representative node-count changes are `COL006-6` 29 → 27 and `CSR039+2`
+143 → 142. The updated eligible-proof funnel is:
+
+| count | first-failure reason |
+|---:|---|
+| 39 | `certified_dag_ir` |
+| 199 | `clausified premise has no clauses` |
+| 156 | `unsupported parent count` |
+| 145 | `node X: no supported superposition/paramodulation certificate` |
+| 120 | `node X: unsupported interpreted, distinct-object, numeric or larger-arity term` |
+| 73 | `instantiate conclusion mismatch` |
+| 47 | `node X: FOF proof formula is not a restricted clause` |
+| 28 | `unsupported definition form in Verus bridge` |
+| 27 | `unsupported inference rule` |
+| 21 | `node X: no supported demodulation certificate` |
+| 15 | `node X: predicate arity ceiling` |
+| 7 | instantiate parent/conclusion literal-count mismatch |
+| 3 | `no supported subsumption resolution certificate` |
+| 8 | other first-failure forms (each count ≤3) |
+
+The `rejected_ir` layer is cleared. It exposed a bridge closure defect, not a
+counterexample to a replayed inference: after pruning, every newly certified
+row reaches the checked runtime. The next bridge slice is multi-parent
+elaboration (`unsupported parent count`, 156); the n-ary wire-fragment change
+(199 + 120) remains deferred pending the separately costed Verus-core plan.
