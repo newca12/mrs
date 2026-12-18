@@ -392,21 +392,23 @@ The question is whether those division schedules are optimal for 8 cores.
 > `docs/reports/benchmarks/eps-2026-09.md` and
 > `docs/reports/benchmarks/cert-30-eps-2026-11-23.md`.
 
-> **December 11, 2026 benchmark reference point:** the complete
-> `campaign-casc-j12-20261211`, `campaign-casc-j13-20261211`, and
-> `campaign-casc-30-20261211` archives use dirty worktrees at producer commit
-> `0dc4c46721e39fa73e872a63b4d1c55f9287872c`; they are not clean-HEAD or official
-> CASC scores. Use them as the reference artifact set for raw/strict comparisons:
-> J12 has 307 raw / 304 strict refutations (FEQ 109/112, FNE 48/48, UEQ 143/143,
-> ICU 4/4), J13 has 252 raw / 243 strict (FEQ 62/70, FNE 37/38, UEQ 144/144;
-> 8 FEQ MGT `$distinct` proofs are `VerifiedBad` and `KRS234+1` is omitted; a
-> 2026-12-14 kernel lowering fix re-audits all 8 archived proofs as
-> `VerifiedGood`, see the reference report follow-up), and
-> C30 has 336 raw decisive answers / 333 strict refutations (FEQ 111/112, FNE
-> 48/48, EPU 17/17, UEQ 153/153, ICU 4/4; EPS has 2 raw satisfiable answers,
-> neither with a certified model). J12/J13 ran on 8 physical cores; C30 ran
-> 8 workers on a 16-physical-core host. See
-> `docs/reports/benchmarks/casc-2026-12-11-reference.md`.
+> **December 14/16, 2026 benchmark reference point:** use the complete
+> `campaign-casc-j12-20261216`, `campaign-casc-j13-20261216`, and
+> `campaign-casc-30-20261214` archives for production/self-check raw and strict
+> comparisons. J12/J13 use dirty producer commit
+> `30f498172a9b0be2444bf2a85f2a784e00f9ffa8`; C30 uses dirty producer commit
+> `999ae4dd5f7d43ba2b4d0259f6fe5e07a4a89c8b`. The current accepted totals are
+> J12 307/307 (FEQ 110, FNE 48, UEQ 144, ICU 5), J13 248/248 (FEQ 70, FNE 37,
+> UEQ 141), and C30 327/327 refutations (FEQ 110, FNE 48, EPU 17, UEQ 148,
+> ICU 4; EPS emitted no decisive model answer). The J12 and C30 bundled audits
+> are clean. The J13 bundled audit used a pre-fix checker and records 8 MGT
+> `$distinct` `VerifiedBad` rows plus one `LAT157-1` `Unknown`; targeted current
+> strict replay accepts all 9, so preserve this audit qualification rather than
+> treating the archived CSV as a clean manifest. J12/J13 ran on 8 physical
+> cores; C30 ran 8 workers on a 16-physical-core host. None is a clean-HEAD or
+> official CASC score. The December 11 raw-emission set remains historical
+> high-water/comparison evidence, not the active reference. See
+> `docs/reports/benchmarks/casc-2026-12-16-reference.md`.
 >
 > **UEQ historical numbers — do not quote superseded/unsound runs as current scores.**
 > Historical unverified snapshots in `codex.db` (such as 257/400 for CASC-J13

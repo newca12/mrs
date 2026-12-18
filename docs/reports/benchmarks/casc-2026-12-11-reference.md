@@ -1,11 +1,14 @@
-# CASC full-campaign reference point (2026-12-11)
+# CASC full-campaign reference point (2026-12-11, historical)
 
-> **Reference-policy status:** these three complete CASC campaigns establish the
-> benchmark reference point for producer commit
-> `0dc4c46721e39fa73e872a63b4d1c55f9287872c` (Rust 1.100.1). They are not
-> official CASC scores and they are not exact clean-worktree measurements: each
-> campaign metadata record marks the producer tree as dirty. Report raw and
-> strictly audited counts separately.
+> **Historical reference:** these three campaigns document the last complete
+> raw-emission benchmark point at producer commit
+> `0dc4c46721e39fa73e872a63b4d1c55f9287872c` (Rust 1.100.1). They were
+> superseded as the production/self-check reference by the
+> [December 14/16 reference set](casc-2026-12-16-reference.md), but remain
+> relevant raw-coverage and same-artifact comparison data. They are not official
+> CASC scores or exact clean-worktree measurements: each campaign metadata
+> record marks the producer tree as dirty. Report raw and strictly audited
+> counts separately.
 
 ## Executive scorecard
 
