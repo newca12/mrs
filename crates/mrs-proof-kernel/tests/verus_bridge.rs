@@ -332,6 +332,35 @@ fn fof_unused_clausified_siblings_prune_without_dropping_genuine_nodes() {
 
 #[test]
 #[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
+fn recorded_demodulation_trace_elaborates_beyond_search_cap() {
+    let cfg = config();
+    let limits = VerificationLimits::default();
+    let problem = mrs_tptp::parse_tptp(
+        "cnf(rule,axiom,f(X)=g(X)). \
+         cnf(target,axiom,p(f(a),f(f(f(f(f(f(b)))))))). \
+         cnf(neg,negated_conjecture,~p(g(a),g(g(g(g(g(g(b)))))))).",
+    )
+    .unwrap();
+    let text = "cnf(rule,axiom,f(X)=g(X),file('input',rule)).
+        cnf(target,axiom,p(f(a),f(f(f(f(f(f(b))))))),file('input',target)).
+        cnf(neg,negated_conjecture,~p(g(a),g(g(g(g(g(g(b))))))),file('input',neg)).
+        cnf(rewritten,plain,p(g(a),g(g(g(g(g(g(b))))))),inference(demodulation,[status(thm),demodulation_steps(rule(1,0,[0]),rule(1,0,[1]),rule(1,0,[1,0]),rule(1,0,[1,0,0]),rule(1,0,[1,0,0,0]),rule(1,0,[1,0,0,0,0]),rule(1,0,[1,0,0,0,0,0]))],[target,rule])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[rewritten,neg])).";
+    let proof = mrs_tptp::parse_tptp(text).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(report.checked_nodes, 11, "seven-recorded-step transport");
+
+    let forged = text.replace("p(g(a),g(g(g(g(g(g(b)))))))", "p(g(a),g(g(g(g(g(f(b)))))))");
+    let proof = mrs_tptp::parse_tptp(&forged).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+}
+
+#[test]
+#[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
 fn multi_parent_ac_steps_elaborate_to_checked_nodes() {
     let cfg = config();
     let limits = VerificationLimits::default();

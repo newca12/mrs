@@ -1617,7 +1617,7 @@ fn find_demod_rewrites(
     Ok(results)
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 struct DemodStepInfo {
     eq_parent_idx: usize,
     intermediate_clause: Vec<Literal>,
@@ -1867,6 +1867,140 @@ fn find_subset_demod_chain(
         }
     }
     None
+}
+
+fn recorded_demod_rewrites_at(
+    current: &[Literal],
+    equality: &[Literal],
+    literal: usize,
+    term_path: &[usize],
+    limits: VerificationLimits,
+    fuel: &mut usize,
+) -> Result<Vec<Vec<Literal>>, String> {
+    if equality.len() != 1 || !equality[0].positive || !matches!(equality[0].atom, Atom::Eq(_, _)) {
+        return Ok(Vec::new());
+    }
+    let Some((slot, path)) = term_path.split_first() else {
+        return Ok(Vec::new());
+    };
+    let Some(target_literal) = current.get(literal) else {
+        return Ok(Vec::new());
+    };
+    let base = match &target_literal.atom {
+        Atom::Pred(_, args) => args.get(*slot),
+        Atom::Eq(left, right) => match slot {
+            0 => Some(left),
+            1 => Some(right),
+            _ => None,
+        },
+    };
+    let Some(base) = base else {
+        return Ok(Vec::new());
+    };
+    let Some(selected) = term_at_position(base, path) else {
+        return Ok(Vec::new());
+    };
+    let mut next = max_var_clause(current)
+        .max(max_var_clause(equality))
+        .checked_add(1)
+        .ok_or("variable-id overflow")?;
+    let (fresh_eq, _) = freshen(equality, &mut next)?;
+    let Atom::Eq(fresh_left, fresh_right) = &fresh_eq[0].atom else {
+        unreachable!()
+    };
+    let mut results = Vec::new();
+    for reversed in [false, true] {
+        let (from, to) = if reversed {
+            (fresh_right, fresh_left)
+        } else {
+            (fresh_left, fresh_right)
+        };
+        consume_search_fuel(fuel)?;
+        let Some(substitution) = bounded_unify(from, selected, fuel)? else {
+            continue;
+        };
+        // The equality is fresh. A binding outside its variables would
+        // specialize the rigid target occurrence and is not demodulation.
+        if substitution
+            .keys()
+            .any(|v| !fresh_left.free_vars().contains(v) && !fresh_right.free_vars().contains(v))
+        {
+            continue;
+        }
+        let replacement = instance(to, &substitution, fuel, 0)?;
+        let next_atom = replace_atom_side(
+            &target_literal.atom,
+            *slot,
+            replace_term_at(base, path, replacement),
+        );
+        let mut next_clause = current.to_vec();
+        next_clause[literal] = Literal {
+            positive: target_literal.positive,
+            atom: next_atom,
+        };
+        if clause_term_depth(&next_clause) <= limits.max_term_depth
+            && next_clause != current
+            && !results.contains(&next_clause)
+        {
+            results.push(next_clause);
+        }
+    }
+    Ok(results)
+}
+
+fn find_recorded_demod_chain(
+    target: &[Literal],
+    parent_indices: &[usize],
+    nodes: &[WireNode],
+    goal: &[Literal],
+    steps: &[mrs_tptp::proover::DemodStepRef],
+    limits: VerificationLimits,
+) -> Result<Option<Vec<DemodStepInfo>>, String> {
+    if steps.is_empty() || steps.len() > limits.max_equivalence_steps {
+        return Ok(None);
+    }
+    let mut fuel = limits.max_comparison_steps.min(200_000);
+    let mut states = vec![(target.to_vec(), Vec::<DemodStepInfo>::new())];
+    for step in steps {
+        if step.rule_parent == 0 || step.rule_parent >= parent_indices.len() {
+            return Ok(None);
+        }
+        let equality_parent = parent_indices[step.rule_parent];
+        let equality = &nodes[equality_parent].clause;
+        let mut next_states = Vec::new();
+        for (current, chain) in states {
+            for intermediate in recorded_demod_rewrites_at(
+                &current,
+                equality,
+                step.literal,
+                &step.term_path,
+                limits,
+                &mut fuel,
+            )? {
+                let mut next_chain = chain.clone();
+                next_chain.push(DemodStepInfo {
+                    eq_parent_idx: equality_parent,
+                    intermediate_clause: intermediate.clone(),
+                });
+                if !next_states
+                    .iter()
+                    .any(|(seen, seen_chain)| seen == &intermediate && seen_chain == &next_chain)
+                {
+                    next_states.push((intermediate, next_chain));
+                }
+                if next_states.len() > limits.max_rewrite_states {
+                    return Ok(None);
+                }
+            }
+        }
+        if next_states.is_empty() {
+            return Ok(None);
+        }
+        states = next_states;
+    }
+    Ok(states.into_iter().find_map(|(conclusion, chain)| {
+        clause_matches_bridge_normalization(&conclusion, goal, limits).then_some(chain)
+    }))
 }
 
 fn find_demod_chain(
@@ -4736,7 +4870,30 @@ fn dag_request(
                 .map(|idx| (*idx, &nodes[*idx].clause[..]))
                 .collect();
             let mut resolved = None;
+            if let Some(recorded) = node_formula
+                .annotations()
+                .and_then(|annotations| annotations.demodulation_steps())
+                && !recorded.is_empty()
+                && let Some(chain) = find_recorded_demod_chain(
+                    &nodes[parents[0]].clause,
+                    &parents,
+                    &nodes,
+                    &raw,
+                    &recorded,
+                    limits,
+                )?
+            {
+                resolved = Some((
+                    parents[0],
+                    nodes[parents[0]].clause.clone(),
+                    chain,
+                    Vec::new(),
+                ));
+            }
             for target_cand_idx in 0..parents.len() {
+                if resolved.is_some() {
+                    break;
+                }
                 if parent_clauses[target_cand_idx].1.len() < raw.len() {
                     continue;
                 }
@@ -4771,12 +4928,12 @@ fn dag_request(
                         let c = demodulation_certificate(
                             &target_clause,
                             &nodes[step.eq_parent_idx].clause,
-                            &raw,
+                            &step.intermediate_clause,
                             limits,
                         )?;
                         (
                             Kind::Demodulation(c),
-                            raw,
+                            step.intermediate_clause.clone(),
                             vec![target_idx, step.eq_parent_idx],
                         )
                     } else {
@@ -4805,12 +4962,12 @@ fn dag_request(
                         let c = demodulation_certificate(
                             &prev_target_clause,
                             &nodes[last_step.eq_parent_idx].clause,
-                            &raw,
+                            &last_step.intermediate_clause,
                             limits,
                         )?;
                         (
                             Kind::Demodulation(c),
-                            raw,
+                            last_step.intermediate_clause.clone(),
                             vec![prev_target_idx, last_step.eq_parent_idx],
                         )
                     }
