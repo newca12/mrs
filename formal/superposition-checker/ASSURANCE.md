@@ -505,6 +505,10 @@ The FOF CNF-candidate slice adds checked literal/alpha transport before the
 existing weakening/instantiation fallback. Its gate and corpus evidence are
 archived in
 [`docs/results/verus-release-20261218-cnf-alpha/`](../../docs/results/verus-release-20261218-cnf-alpha/).
+The subsumption-resolution equality-symmetry slice records each required active
+orientation as a checked Symmetry node and retains synthetic ancestry needed to
+reject disconnected proof DAGs. Its gate and corpus evidence are archived in
+[`docs/results/verus-release-20261218-sr-symmetry/`](../../docs/results/verus-release-20261218-sr-symmetry/).
 The previous release metadata, verification log, and checked-source identities are archived at
 [`docs/results/verus-release-20261123/`](../../docs/results/verus-release-20261123/).
 This does not constitute a full independent-runner verification.
