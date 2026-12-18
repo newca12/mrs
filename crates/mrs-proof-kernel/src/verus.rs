@@ -3603,6 +3603,59 @@ struct WireNode {
     parents: Vec<usize>,
     kind: Kind,
 }
+type CnfTransformationTransport = (Kind, Vec<Literal>, Vec<usize>);
+
+fn cnf_transformation_candidate(
+    nodes: &[WireNode],
+    candidate_indices: impl IntoIterator<Item = usize>,
+    raw: &[Literal],
+    limits: VerificationLimits,
+) -> Result<Option<CnfTransformationTransport>, String> {
+    for candidate_idx in candidate_indices {
+        let candidate = &nodes[candidate_idx].clause;
+        if candidate.as_slice() == raw {
+            let certificate = instantiation_certificate(candidate, candidate, limits)?;
+            return Ok(Some((
+                Kind::Instantiation(certificate),
+                raw.to_vec(),
+                vec![candidate_idx],
+            )));
+        }
+        let mut comparison_fuel = limits.max_comparison_steps;
+        if let Some((order, inverse)) =
+            literal_permutation_witness_with_fuel(candidate, raw, &mut comparison_fuel)?
+        {
+            return Ok(Some((
+                Kind::LiteralPermutation { order, inverse },
+                raw.to_vec(),
+                vec![candidate_idx],
+            )));
+        }
+        if let Some((swaps, order, inverse)) =
+            alpha_permutation_witness_with_fuel(candidate, raw, &mut comparison_fuel)?
+        {
+            return Ok(Some((
+                Kind::AlphaPermutation {
+                    swaps,
+                    order,
+                    inverse,
+                },
+                raw.to_vec(),
+                vec![candidate_idx],
+            )));
+        }
+        if literal_multiset_subset(candidate, raw)
+            && let Ok(certificate) = weakening_certificate(candidate, raw)
+        {
+            return Ok(Some((
+                Kind::Weakening(certificate),
+                raw.to_vec(),
+                vec![candidate_idx],
+            )));
+        }
+    }
+    Ok(None)
+}
 
 fn is_tautology_clause(clause: &[Literal]) -> bool {
     for (i, lit) in clause.iter().enumerate() {
@@ -4243,10 +4296,10 @@ fn dag_request(
     // A demodulation chain may cite such a parent without using it: its
     // rewrite is already applied syntactically after substitution.
     let mut definition_nodes: HashSet<usize> = HashSet::new();
-    // Synthetic nodes introduced by definition elimination, including
-    // identity transports that collapse only because a definition parent
-    // was substituted. These may be removed when the root does not depend
-    // on them.
+    // Synthetic nodes introduced while lowering definitions, including
+    // IndexedInput clause aliases and identity transports that collapse only
+    // because a definition parent was substituted. These may be removed when
+    // the root does not depend on them.
     let mut synthetic_definition_nodes: HashSet<usize> = HashSet::new();
     // A non-clause FOF leaf expands into one IndexedInput node per
     // clausified clause. Keep the expansion groups explicit so an unused
@@ -4430,6 +4483,7 @@ fn dag_request(
                         kind: Kind::IndexedInput(input_idx),
                     });
                 }
+                synthetic_definition_nodes.extend(wire_indices.iter().copied());
                 synthetic_input_groups.push(wire_indices.clone());
                 let first = *wire_indices
                     .first()
@@ -5089,6 +5143,27 @@ fn dag_request(
                     node.name
                 ));
             }
+        } else if node.rule == Some("cnf_transformation") && parents.len() > 1 {
+            let mut candidate_indices = Vec::new();
+            for parent in &node.parents {
+                let candidates = clause_sets.get(parent.name).ok_or_else(|| {
+                    format!(
+                        "node `{}`: CNF transformation parent `{}` has no clausified clause set",
+                        node.name, parent.name
+                    )
+                })?;
+                candidate_indices.extend(candidates.iter().copied());
+            }
+            candidate_indices.sort_unstable();
+            candidate_indices.dedup();
+            cnf_transformation_candidate(&nodes, candidate_indices, &raw, limits)?.ok_or_else(
+                || {
+                    format!(
+                        "node `{}`: no supported multi-parent CNF transport",
+                        node.name
+                    )
+                },
+            )?
         } else if parents.len() == 2 {
             let (left, right) = (&nodes[parents[0]].clause, &nodes[parents[1]].clause);
             match node.rule {
@@ -5370,7 +5445,13 @@ fn dag_request(
                         );
                     }
                 }
-                _ => return Err("unsupported inference rule".into()),
+                _ => {
+                    return Err(format!(
+                        "node `{}`: unsupported inference rule `{}`",
+                        node.name,
+                        node.rule.unwrap_or("<none>")
+                    ));
+                }
             }
         } else if parents.len() == 1 {
             let parent = &nodes[parents[0]].clause;
@@ -5493,55 +5574,18 @@ fn dag_request(
                     // or alpha permutation, or a weakening of one; otherwise
                     // fall back to the instantiation reading from the single
                     // aliased parent clause.
-                    let mut handled: Option<(Kind, Vec<Literal>, Vec<usize>)> = None;
-                    if let Some(candidates) = clause_sets.get(node.parents[0].name).cloned() {
-                        for cand_idx in candidates {
-                            let cand = &nodes[cand_idx].clause;
-                            if cand.as_slice() == raw.as_slice() {
-                                let c = instantiation_certificate(cand, cand, limits)?;
-                                handled =
-                                    Some((Kind::Instantiation(c), raw.clone(), vec![cand_idx]));
-                                break;
-                            }
-                            let mut comparison_fuel = limits.max_comparison_steps;
-                            if let Some((order, inverse)) = literal_permutation_witness_with_fuel(
-                                cand,
+                    let handled = clause_sets
+                        .get(node.parents[0].name)
+                        .map(|candidates| {
+                            cnf_transformation_candidate(
+                                &nodes,
+                                candidates.iter().copied(),
                                 &raw,
-                                &mut comparison_fuel,
-                            )? {
-                                handled = Some((
-                                    Kind::LiteralPermutation { order, inverse },
-                                    raw.clone(),
-                                    vec![cand_idx],
-                                ));
-                                break;
-                            }
-                            if let Some((swaps, order, inverse)) =
-                                alpha_permutation_witness_with_fuel(
-                                    cand,
-                                    &raw,
-                                    &mut comparison_fuel,
-                                )?
-                            {
-                                handled = Some((
-                                    Kind::AlphaPermutation {
-                                        swaps,
-                                        order,
-                                        inverse,
-                                    },
-                                    raw.clone(),
-                                    vec![cand_idx],
-                                ));
-                                break;
-                            }
-                            if literal_multiset_subset(cand, &raw)
-                                && let Ok(c) = weakening_certificate(cand, &raw)
-                            {
-                                handled = Some((Kind::Weakening(c), raw.clone(), vec![cand_idx]));
-                                break;
-                            }
-                        }
-                    }
+                                limits,
+                            )
+                        })
+                        .transpose()?
+                        .flatten();
                     match handled {
                         Some(resolved) => resolved,
                         None => {
@@ -5734,7 +5778,13 @@ fn dag_request(
                         return Err("unsupported tautology clause shape".into());
                     }
                 }
-                _ => return Err("unsupported inference rule".into()),
+                _ => {
+                    return Err(format!(
+                        "node `{}`: unsupported inference rule `{}`",
+                        node.name,
+                        node.rule.unwrap_or("<none>")
+                    ));
+                }
             }
         } else if (matches!(
             node.rule,
@@ -5848,7 +5898,12 @@ fn dag_request(
                 )
             }
         } else {
-            return Err("unsupported parent count".into());
+            return Err(format!(
+                "node `{}`: unsupported parent count {} for rule `{}`",
+                node.name,
+                parents.len(),
+                node.rule.unwrap_or("<none>")
+            ));
         };
         let inference_index = nodes.len();
         if inference_index >= MAX_NODES {
