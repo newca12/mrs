@@ -3,9 +3,11 @@
 #
 # A local TPTP root is preferred, so an archived edition can use the exact
 # library release it was selected from. For other editions, missing local
-# statuses fall back to SeeTPTP. CASC-J12 deliberately never consults the live
-# site: its obfuscated problem archive has no headers, and live statuses may
-# have changed since the official TPTP v9.0.0 release.
+# statuses fall back to SeeTPTP. CASC-J12 and CASC-29 deliberately never consult
+# the live site: their obfuscated problem archives have no headers, and live statuses
+# may have changed since the library release used by the competition. CASC-29
+# and CASC-J12 therefore use division answer classes when no pinned status is
+# available.
 #
 # Usage: fetch_answers.sh [OPTIONS]
 #
@@ -133,8 +135,8 @@ echo "[reference] Writing to ${OUT}"
 if [[ -n "${TPTP_DIR}" ]]; then
     echo "[reference] Pinned source library: ${TPTP_DIR}"
 fi
-if [[ "${EDITION}" == "casc-j12" && -z "${TPTP_DIR}" ]]; then
-    echo "[reference] WARNING: no TPTP v9.0.0 root supplied; using J12 division answer classes where source headers are unavailable." >&2
+if [[ ( "${EDITION}" == "casc-j12" || "${EDITION}" == "casc-29" ) && -z "${TPTP_DIR}" ]]; then
+    echo "[reference] WARNING: no pinned TPTP root supplied; using ${EDITION} division answer classes where source headers are unavailable." >&2
 fi
 
 read_status() {
@@ -158,9 +160,10 @@ fetch_one() {
         fi
     fi
 
-    # For non-J12 runs, preserve the live SeeTPTP fallback when no local
-    # library copy supplied a status. J12 stays pinned to its archive/release.
-    if [[ "${EDITION}" != "casc-j12" && -z "${status}" ]]; then
+    # Historical obfuscated archives stay pinned to their known division
+    # classes (or a caller-supplied library root). Other editions preserve the
+    # live SeeTPTP fallback when no local source supplied a status.
+    if [[ "${EDITION}" != "casc-j12" && "${EDITION}" != "casc-29" && -z "${status}" ]]; then
         local raw
         raw="$(curl -sS --max-time 20 --retry 2 --get \
             --data-urlencode 'Category=Problems' \
@@ -210,15 +213,14 @@ fetch_one() {
         *) status="" ;;
     esac
 
-    # J12 divisions have a known answer class even when the source problem is
-    # generated outside the TPTP library (SLH/ICU), or a TPTP header is absent.
-    # TFN's exact positive status varies, but the benchmark grades both
-    # Satisfiable and CounterSatisfiable in the same counter-model class.
-    if [[ -z "${status}" && "${EDITION}" == "casc-j12" ]]; then
+    # Historical selected divisions have a known answer class even when the
+    # obfuscated source has no TPTP header. Counter-model divisions are graded
+    # in one class by casc.sh, so CounterSatisfiable is the stable representative.
+    if [[ -z "${status}" && ( "${EDITION}" == "casc-j12" || "${EDITION}" == "casc-29" ) ]]; then
         case "${division,,}" in
             tne|teq|tfi|tfe|fne|feq|slh|icu) status="Theorem" ;;
             ueq) status="Unsatisfiable" ;;
-            tfn) status="CounterSatisfiable" ;;
+            tfn|fnn|fnq) status="CounterSatisfiable" ;;
             *) status="GaveUp" ;;
         esac
     fi

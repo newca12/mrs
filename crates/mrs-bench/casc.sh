@@ -11,8 +11,8 @@
 #   --systems     <s1,s2,...>    Comma-separated system names (default: all in
 #                                crates/mrs-bench/systems/ EXCEPT `reference`)
 #   --divisions   <d1,d2,...>    Comma-separated division names
-#                                (default: fne,feq,epu,eps,ueq,icu; CASC-J12
-#                                defaults to all of its divisions)
+#                                (default: fne,feq,epu,eps,ueq,icu; historical
+#                                CASC-J12 and CASC-29 default to all divisions)
 #   --time        <secs>         Per-problem time limit for ALL divisions (default: 120)
 #                                Overridden per-division by --casc-times or --time-DIV.
 #   --schedule    <name>         Override the mrs named schedule (default: infer
@@ -21,9 +21,10 @@
 #                                  fne/feq/ueq → 240s, eps/epu → 120s,
 #                                  icu → 480s, slh → 15s
 #                                CASC-J13: fne/feq/ueq/fnn/fnq/tne/teq/prv → 180s
-#                                CASC-J12: tne/teq/tfi/tfe/tfn/fne/feq/ueq → 180s,
-#                                icu → 600s, slh → 30s (CPU budget approximated
-#                                as wall time; see run metadata and warning)
+#                                CASC-J12/CASC-29: TPTP theorem/non-theorem
+#                                divisions → 180s, slh → 30s (CPU budget
+#                                approximated as wall time; see metadata),
+#                                CASC-J12 icu → 600s
 #                                (overrides --time for the named divisions)
 #   --time-DIV    <secs>         Override time limit for a specific division, e.g.
 #                                --time-feq 120  --time-ueq 240
@@ -53,7 +54,8 @@
 #                       TPTP defaults to this root for %include resolution;
 #                       for CASC-J12, set TPTP separately to the full
 #                       TPTP-v9.0.0 root while keeping this pointed at the
-#                       official obfuscated selected-problem archive.
+#                       official obfuscated selected-problem archive. CASC-29's
+#                       root defaults to its nested Problems/ include tree.
 #   CASC_ANSWERS_FILE   Override the reference-answers TSV (default:
 #                       systems/reference/answers_<edition>.tsv, fallback
 #                       answers.tsv). Needed when the corpus root holds
@@ -105,7 +107,7 @@ DIVISIONS_EXPLICIT=0
 TIME_LIMIT=120      # global fallback (seconds)
 JOBS=1
 OUTPUT=""
-USE_CASC_TIMES=0    # 0 = use TIME_LIMIT for all; 1 = use CASC-30 official times
+USE_CASC_TIMES=0    # 0 = use TIME_LIMIT for all; 1 = use edition official times
 RUN_SANITY_CHECK=0  # 1 = run pre-flight dual_run_sanity_check on canaries
 SUBSET_FILE=""      # optional path to a newline-separated problem subset
 SUBSET_LIST_OUT=""  # optional path to write the resolved subset back out
@@ -156,6 +158,23 @@ declare -A CASCJ12_TIMES=(
     [icu]=600   # ICU
 )
 
+# CASC-29 used the same 180-second theorem/counter-theorem budget shape as the
+# following CASC-J12 edition. SLH's CPU limit is represented by a wall-time proxy
+# for the same reason documented above.
+declare -A CASC29_TIMES=(
+    [tne]=180   # THF, no equality
+    [teq]=180   # THF, with equality
+    [tfi]=180   # TFA, integer arithmetic
+    [tfe]=180   # TFA, real arithmetic
+    [tfn]=180   # typed first-order non-theorems
+    [fne]=180   # FOF, no equality
+    [feq]=180   # FOF, with equality
+    [fnn]=180   # FOF non-theorems, no equality
+    [fnq]=180   # FOF non-theorems, with equality
+    [ueq]=180   # unit equality
+    [slh]=30    # SLH CPU-time budget; wall-time proxy only
+)
+
 # Per-division overrides set via --time-DIV flags; populated during arg parsing.
 declare -A DIV_OVERRIDE=()
 
@@ -184,17 +203,27 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# CASC-J12's roster differs from both later editions. Keep the historical
-# defaults unchanged for existing users, but make an edition-only J12 run
-# cover every selected division rather than silently benchmarking the CASC-30
-# EPR portfolio.
-if [[ "${DIVISIONS_EXPLICIT}" -eq 0 && "${EDITION}" == "casc-j12" ]]; then
-    DIVISIONS="tne,teq,tfi,tfe,tfn,fne,feq,ueq,slh,icu"
+# Historical rosters differ from CASC-30. Keep the legacy CASC-30 default for
+# existing users, but make edition-only historical runs cover every selected
+# division rather than silently benchmarking the wrong EPR portfolio.
+if [[ "${DIVISIONS_EXPLICIT}" -eq 0 ]]; then
+    case "${EDITION}" in
+        casc-j12)
+            DIVISIONS="tne,teq,tfi,tfe,tfn,fne,feq,ueq,slh,icu"
+            ;;
+        casc-29)
+            DIVISIONS="tne,teq,tfi,tfe,tfn,fne,feq,fnn,fnq,ueq,slh"
+            ;;
+    esac
 fi
 
+SLH_CPU_APPROXIMATED=false
 J12_SLH_CPU_APPROXIMATED=false
-if [[ "${EDITION}" == "casc-j12" && ",${DIVISIONS,,}," == *,slh,* ]]; then
-    J12_SLH_CPU_APPROXIMATED=true
+if [[ ( "${EDITION}" == "casc-j12" || "${EDITION}" == "casc-29" ) && ",${DIVISIONS,,}," == *,slh,* ]]; then
+    SLH_CPU_APPROXIMATED=true
+    if [[ "${EDITION}" == "casc-j12" ]]; then
+        J12_SLH_CPU_APPROXIMATED=true
+    fi
 fi
 
 # The selected J12 problems are obfuscated and may include TPTP axiom files.
@@ -234,6 +263,13 @@ div_time() {
             casc-j13)
                 if [[ -n "${CASCJ13_TIMES[${div}]+x}" ]]; then
                     echo "${CASCJ13_TIMES[${div}]}"
+                else
+                    echo "${TIME_LIMIT}"
+                fi
+                ;;
+            casc-29)
+                if [[ -n "${CASC29_TIMES[${div}]+x}" ]]; then
+                    echo "${CASC29_TIMES[${div}]}"
                 else
                     echo "${TIME_LIMIT}"
                 fi
@@ -353,6 +389,7 @@ cat <<EOF > "${OUTPUT}/run_meta.json"
   "jobs": ${JOBS},
   "default_time_limit": ${TIME_LIMIT},
   "use_casc_times": ${USE_CASC_TIMES},
+  "slh_cpu_limit_approximated_as_wall": ${SLH_CPU_APPROXIMATED},
   "j12_slh_cpu_limit_approximated_as_wall": ${J12_SLH_CPU_APPROXIMATED},
   "prover_env": ${MRS_ENV_JSON_JSON},
   "host": {
@@ -387,9 +424,17 @@ fi
 LISTS_DIR="${PROBLEMS_DIR}/lists"
 PROBLEMS_ROOT="${PROBLEMS_DIR}"
 
-# Set TPTP so %include directives resolve (can be overridden by caller)
+# Set TPTP so %include directives resolve (can be overridden by caller).
+# Some historical archives keep the Axioms/ tree below Problems/; competitors
+# receiving only the TPTP root need that inner directory, not the edition root.
 if [[ -z "${TPTP:-}" ]]; then
-    export TPTP="${PROBLEMS_DIR}"
+    if [[ -d "${PROBLEMS_DIR}/Axioms" ]]; then
+        export TPTP="${PROBLEMS_DIR}"
+    elif [[ -d "${PROBLEMS_DIR}/Problems/Axioms" ]]; then
+        export TPTP="${PROBLEMS_DIR}/Problems"
+    else
+        export TPTP="${PROBLEMS_DIR}"
+    fi
 fi
 
 # Fail fast when the corpus uses Axioms/ includes but no include root has
@@ -464,9 +509,9 @@ done
 # ---------- build job list ----------
 IFS=',' read -ra DIVISION_LIST <<< "${DIVISIONS}"
 
-# Resolve a listed problem in either a flat division directory or the J12
-# archive's <DIV>/<DIV>ProblemFiles layout. Keep a recursive fallback for
-# archives that add another directory wrapper.
+# Resolve a listed problem in either a flat division directory or historical
+# <DIV>/<DIV>ProblemFiles layouts. Keep a recursive fallback for archives that
+# add another directory wrapper.
 resolve_problem_path() {
     local division_root="$1" div_upper="$2" div_lower="$3" problem="$4"
     local candidate
@@ -522,6 +567,7 @@ fi
     echo "mrs_binary_sha256=${MRS_BIN_SHA256}"
     echo "time_limit=${TIME_LIMIT}"
     echo "use_casc_times=${USE_CASC_TIMES}"
+    echo "slh_cpu_limit_approximated_as_wall=${SLH_CPU_APPROXIMATED}"
     echo "j12_slh_cpu_limit_approximated_as_wall=${J12_SLH_CPU_APPROXIMATED}"
     echo "mrs_schedule=${MRS_SCHEDULE:-auto}"
     echo "subset_file=${SUBSET_FILE}"
@@ -754,6 +800,9 @@ if [[ "${USE_CASC_TIMES}" -eq 1 ]]; then
         casc-j13)
             echo "[casc] Mode:        --casc-times (official CASC-J13 wall-clock limits)" >&2
             ;;
+        casc-29)
+            echo "[casc] Mode:        --casc-times (official CASC-29 limits; SLH CPU limit is approximated as wall time)" >&2
+            ;;
         *)
             echo "[casc] Mode:        --casc-times (official CASC-30 wall-clock limits)" >&2
             ;;
@@ -765,9 +814,9 @@ echo "[casc] Jobs:        ${JOBS} (parallel)" >&2
 echo "[casc] Output:      ${OUTPUT}" >&2
 echo "[casc] TPTP:        ${TPTP}" >&2
 echo "[casc] Total jobs:  ${total_problems}" >&2
-if [[ "${J12_SLH_CPU_APPROXIMATED}" == true ]]; then
+if [[ "${SLH_CPU_APPROXIMATED}" == true ]]; then
     slh_wall_limit="$(div_time slh)"
-    echo "[casc] WARNING: CASC-J12 SLH has a 30-second CPU limit; casc.sh enforces wall time, so SLH uses a ${slh_wall_limit}-second wall-time limit instead." >&2
+    echo "[casc] WARNING: ${EDITION} SLH has a 30-second CPU limit; casc.sh enforces wall time, so SLH uses a ${slh_wall_limit}-second wall-time limit instead." >&2
 fi
 
 # ---------- worker function ----------

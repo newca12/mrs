@@ -34,7 +34,7 @@ pub struct PairedCampaignArgs {
     candidate_env: Vec<String>,
     #[arg(long)]
     problems_dir: PathBuf,
-    #[arg(long, value_parser = ["casc-30", "casc-j13"])]
+    #[arg(long, value_parser = ["casc-30", "casc-j13", "casc-j12", "casc-29"])]
     edition: String,
     #[arg(long, default_value = "fne,feq,ueq")]
     divisions: String,

@@ -2,11 +2,14 @@
 # crates/mrs-bench/setup.sh
 # Downloads and extracts a CASC problem archive.
 #
-# Usage: crates/mrs-bench/setup.sh [--edition casc-30|casc-j13|casc-j12]
+# Usage: crates/mrs-bench/setup.sh [--edition casc-30|casc-j13|casc-j12|casc-29]
+#                                  [--problems-archive <Problems.tgz>]
 #
-# The extracted edition directory will contain:
-#   Problems/<Domain>/<Name>.p   (from Problems.tgz)
-#   Axioms/<Domain>/<Name>.ax    (when the edition publishes Axioms.tgz)
+# --problems-archive installs an already-downloaded Problems.tgz without
+# replacing it. By default, the script downloads the official edition archive.
+# Extracted archives may put divisions directly below the edition root or below
+# Problems/. CASC-29 bundles its Axioms/ tree inside Problems.tgz; CASC-30 and
+# CASC-J13 publish a separate Axioms.tgz.
 #
 # CASC-J12 uses TPTP v9.0.0 and publishes no edition-local Axioms.tgz. Download
 # the full TPTP-v9.0.0 distribution separately and set TPTP to that extracted
@@ -17,9 +20,19 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 EDITION="casc-30"
+PROBLEMS_ARCHIVE="${CASC_PROBLEMS_ARCHIVE:-}"
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --edition) EDITION="$2"; shift 2 ;;
+        --edition)
+            [[ $# -ge 2 ]] || { echo "--edition requires a value" >&2; exit 2; }
+            EDITION="$2"
+            shift 2
+            ;;
+        --problems-archive)
+            [[ $# -ge 2 ]] || { echo "--problems-archive requires a file" >&2; exit 2; }
+            PROBLEMS_ARCHIVE="$2"
+            shift 2
+            ;;
         *) echo "Unknown argument: $1" >&2; exit 1 ;;
     esac
 done
@@ -39,15 +52,27 @@ case "${EDITION}" in
         DEST="${SCRIPT_DIR}/problems/casc-j12"
         DOWNLOAD_AXIOMS=0
         ;;
+    casc-29)
+        BASE_URL="https://tptp.org/CASC/29"
+        DEST="${SCRIPT_DIR}/problems/casc-29"
+        DOWNLOAD_AXIOMS=0
+        ;;
     *)
         echo "Unknown edition: ${EDITION}" >&2
-        echo "Supported: casc-30, casc-j13, casc-j12" >&2
+        echo "Supported: casc-30, casc-j13, casc-j12, casc-29" >&2
         exit 1
         ;;
 esac
 
 if [[ "${EDITION}" == "casc-30" ]]; then
     DOWNLOAD_AXIOMS=1
+fi
+if [[ -n "${PROBLEMS_ARCHIVE}" && ! -f "${PROBLEMS_ARCHIVE}" ]]; then
+    echo "Problems archive not found: ${PROBLEMS_ARCHIVE}" >&2
+    exit 2
+fi
+if [[ -n "${PROBLEMS_ARCHIVE}" ]]; then
+    PROBLEMS_ARCHIVE="$(cd "$(dirname "${PROBLEMS_ARCHIVE}")" && pwd -P)/$(basename "${PROBLEMS_ARCHIVE}")"
 fi
 
 mkdir -p "${DEST}"
@@ -81,16 +106,28 @@ download_and_extract() {
         return
     fi
 
-    echo "[setup] Downloading ${url} ..."
-    curl --fail --location --continue-at - --progress-bar \
-         --output "${archive}" "${url}"
+    local remove_archive=0
+    if [[ "${name}" == "Problems" && -n "${PROBLEMS_ARCHIVE}" ]]; then
+        archive="${PROBLEMS_ARCHIVE}"
+        echo "[setup] Using local ${archive} ..."
+    else
+        echo "[setup] Downloading ${url} ..."
+        curl --fail --location --continue-at - --progress-bar \
+             --output "${archive}" "${url}"
+        remove_archive=1
+    fi
 
     echo "[setup] Extracting ${archive} ..."
-    # Show the top-level entries so we know the archive layout.
+    # Show the top-level entries so we know the archive layout. Old official
+    # CASC archives can carry macOS xattrs that GNU tar warns about; stderr from
+    # this listing is deliberately hidden because extraction errors still fail
+    # below and are not suppressed.
     echo "[setup] Archive top-level entries:"
-    tar -tzf "${archive}" | awk -F'/' '{print $1}' | sort -u | head -20 | sed 's/^/[setup]   /'
-    tar -xzf "${archive}" -C "${DEST}"
-    rm -f "${archive}"
+    tar -tzf "${archive}" 2>/dev/null | awk -F'/' '{print $1}' | sort -u | head -20 | sed 's/^/[setup]   /'
+    tar -xzf "${archive}" -C "${DEST}" 2> >(grep -v 'LIBARCHIVE\.xattr' >&2)
+    if [[ "${remove_archive}" -eq 1 ]]; then
+        rm -f "${archive}"
+    fi
 
     local count
     count=$(find -L "${dest_check}" \( -name "*.p" -o -name "*.ax" \) 2>/dev/null | wc -l) || true
@@ -105,6 +142,8 @@ download_and_extract() {
 download_and_extract "Problems"
 if [[ "${DOWNLOAD_AXIOMS}" -eq 1 ]]; then
     download_and_extract "Axioms"
+elif [[ "${EDITION}" == "casc-29" ]]; then
+    echo "[setup] CASC-29 bundles its Axioms/ tree inside Problems.tgz."
 else
     echo "[setup] CASC-J12 has no Axioms.tgz; use the full TPTP v9.0.0 library for includes."
 fi
@@ -141,6 +180,10 @@ if [[ "${EDITION}" == "casc-j12" ]]; then
     echo "        https://tptp.org/TPTP/Distribution/TPTP-v9.0.0.tgz"
     echo "        TPTP=/path/to/TPTP-v9.0.0 CASC_PROBLEMS_ROOT=${DEST} crates/mrs-bench/casc.sh --edition casc-j12 --systems mrs --casc-times --jobs 1"
 else
-    echo "[setup] Set TPTP=${DEST} before running mrs so %include resolves."
-    echo "        Example: TPTP=${DEST} crates/mrs-bench/casc.sh --systems mrs --divisions fne"
+    TPTP_ROOT="${DEST}"
+    if [[ -d "${DEST}/Problems/Axioms" ]]; then
+        TPTP_ROOT="${DEST}/Problems"
+    fi
+    echo "[setup] Set TPTP=${TPTP_ROOT} before running mrs so %include resolves."
+    echo "        Example: TPTP=${TPTP_ROOT} crates/mrs-bench/casc.sh --edition ${EDITION} --systems mrs --divisions fne"
 fi
