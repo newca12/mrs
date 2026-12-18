@@ -501,6 +501,10 @@ bounded, checked Demodulation nodes instead of discarding the producer's
 `demodulation_steps(...)` witness. Its full gate evidence, forged seven-step
 regression, and exact 14-entry corpus are archived in
 [`docs/results/verus-release-20261218-recorded-demod/`](../../docs/results/verus-release-20261218-recorded-demod/).
+The FOF CNF-candidate slice adds checked literal/alpha transport before the
+existing weakening/instantiation fallback. Its gate and corpus evidence are
+archived in
+[`docs/results/verus-release-20261218-cnf-alpha/`](../../docs/results/verus-release-20261218-cnf-alpha/).
 The previous release metadata, verification log, and checked-source identities are archived at
 [`docs/results/verus-release-20261123/`](../../docs/results/verus-release-20261123/).
 This does not constitute a full independent-runner verification.

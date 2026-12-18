@@ -655,3 +655,82 @@ ordinary-clause bridge layer. The n-ary wire-fragment block (199 + 120) remains
 deferred pending the separately costed Verus-core plan; the 17 substitution
 work-ceiling cases and 2 wire-token cases likewise remain bounded-resource
 failures rather than evidence of replay disagreement.
+
+## Addendum 2026-12-18 — FOF CNF candidate alpha/literal transport
+
+The v9 `instantiate conclusion mismatch` population is not a collection of
+ordinary `instantiate` proof nodes: all 73 eligible rows first fail in a
+one-parent `cnf_transformation`. The aliased FOF clausifier parent has a valid
+candidate clause, but the exported clause differs by a global variable rename
+and/or literal permutation. The bridge previously accepted only exact candidate
+identity or weakening before falling back to instantiation. The correction tries
+the existing checked LiteralPermutation and AlphaPermutation witnesses on every
+candidate; only if those fail does it fall through to weakening/instantiation.
+This preserves the trust boundary because the emitted kind-19/kind-20 node is
+validated by the compiled checker. The gate ran at dirty parent
+`ed75c279d74fa19f1186fae88589956d6dea02ce`; the exact checked implementation
+and tests were subsequently committed as
+`80f261680a20b5a3aa12aede1f71d050fb1d06c6`.
+
+The new ignored bridge regression uses a commutativity premise whose CNF
+candidate is exported with `X` and `Y` swapped, then completes the refutation.
+It also covers a ground two-literal FOF clause exported in reverse order. Both
+positive paths are checked (five alpha-transport nodes and six literal-
+transport nodes), and forged conclusions fail closed. All 15 ignored bridge
+tests, including the exact 14-case corpus and disconnected-input mutation,
+remain green.
+
+V10 again used all eight physical cores. The known `ALG049+1` J12 contention
+outlier was rerun alone at 1200 s (238,980 ms), with strict-`VerifiedGood` and
+formal-Unknown `unsupported inference rule`. Final strict replication is 888
+`VerifiedGood`, 4 archived `Unknown`, and 0 `VerifiedBad`.
+
+Build identities:
+
+- `mrs-proover` SHA-256 `d95d73ed9cf97eade159f8867df1af8d75511bb905919dde5fe6697a686fe540`
+- `mrs_tools` SHA-256 `7eb75b333b723268f6b8c909fd5d51c5039e5c2136c26952ae102446cadcc92c`
+- formal runtime SHA-256 `b42ed67996ffe40b87ab8cf64a978ce811dda83cc7990afafc3552b67853ceaa`
+
+Raw v10 results are
+`docs/results/formal-shadow-baseline-20261217/audit-v10.tsv` (SHA-256
+`e621b934cdbc53970d667ad65503ee34ea6ef9e6fdd35258c2dec5a07117f0cc`).
+Across 888 eligible proofs, v10 is **189 `certified_dag_ir`, 26
+`rejected_ir`, 673 `unknown`**. Versus v9 this is +18 certifications and no
+regression. Of the 73 eligible instantiation-mismatch rows, 15 certify, 7 are
+`RejectedIr` because genuine proof ancestry remains disconnected, and 51 move
+to later first failures. The 18 total new certifications are
+CASC-30 FEQ `KLE170+1.002`, `NUM293+1`, `REL021+1`, `REL035+1`; CASC-30 FNE
+`CSR052+3`, `LCL982+1`; CASC-J12 FEQ `COM146+1`, `NUM293+1`, `SWV464+1`,
+`SWW302+1`; CASC-J12 FNE `LCL414+1`; CASC-J13 FEQ `KLE170+1.002`, `NUM292+1`,
+`REL021+1`, `SWV041+1`, `SWW961+1`; CASC-J13 FNE `GEO260+1`, `LCL982+1`.
+
+Updated eligible-proof funnel:
+
+| count | first-failure reason |
+|---:|---|
+| 189 | `certified_dag_ir` |
+| 26 | `rejected_ir` (genuine disconnected proof/context nodes; fail closed) |
+| 199 | `clausified premise has no clauses` |
+| 125 | `node X: unsupported interpreted, distinct-object, numeric or larger-arity term` |
+| 68 | `no supported subsumption resolution certificate` |
+| 53 | `unsupported inference rule` |
+| 47 | `node X: FOF proof formula is not a restricted clause` |
+| 42 | `unsupported definition form in Verus bridge` |
+| 36 | `node X: no supported demodulation chain` |
+| 21 | `node X: no supported AC-normalization rewrite chain` |
+| 17 | `substitution work ceiling` |
+| 16 | `node X: predicate arity ceiling` |
+| 13 | `node X: no supported ordinary AC-superposition replay` |
+| 4 | `node X: no supported demodulation certificate` |
+| 2 | wire token ceiling |
+| 2 | `node X: no supported superposition/paramodulation certificate` |
+| 2 | `c23910` conclusion transport failure (edition copies) |
+| 26 | other singleton/miscellaneous first-failure forms |
+
+The `instantiate conclusion mismatch` layer is cleared (73 → 0), as are the
+related instantiation count/polarity first failures affected by the same FOF
+transport path. The next ordinary-clause bridge layer is subsumption-resolution
+certificate discovery (68). The larger term-fragment block (199 + 125) remains
+deferred pending the separately costed n-ary Verus-core plan. The formal claim
+ledger is updated to 22 gates; `audit-formal-claims` validates the manifest and
+the regenerated evidence summary.

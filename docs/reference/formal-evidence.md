@@ -2,7 +2,7 @@
 
 <!-- Generated from formal-claims.json by `mrs-tools audit-formal-claims --write-summary`. Do not edit by hand. -->
 
-Ledger updated: `2026-12-17`.
+Ledger updated: `2026-12-18`.
 
 This is a current evidence index, not a proof artifact or self-authenticating attestation. The checker verifies the pinned files, declarations, manifest assertions, gate-log markers, and corpus digests. Only `proved + integrated` and `proved standalone` statuses carry formal proof evidence; runtime checks and finite corpora do not establish universal soundness.
 
@@ -547,6 +547,16 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Checked source paths:** 20
 - **Gate configuration:** Detected physical cores: 8; Verus and mutation workers: 8; RHEL 8 direct-Cargo fallback with Rust 1.100.1; GLIBC 2.41 loader/tool wrapper for the pinned Verus executable; First-order core SMT rlimit: 60; slow closure-composition runtime mutation rlimit: 240; compile ceiling: 900 seconds; Single complete dirty-parent gate; exact checked sources subsequently committed as 2be6c2b; all 14 ignored bridge tests passed separately
 - **Qualification:** Adapter-only dirty-parent gate at 497e317dc0011cbd5be5ce7aee8efb858a7d1fd2 for recorded demodulation-trace replay. The source identity manifest binds the exact implementation subsequently committed as 2be6c2b: each recorded literal/path/parent index is re-applied through checked Demodulation nodes, with bounded intermediate clauses and fail-closed fallback. The pinned core passes module counts 5 / 729 / 5 / 5, reproducible runtime/DAG regressions, and 76 verifier-negative plus 57 compiled-runtime mutations. All 14 ignored bridge tests and the exact 14-case corpus pass. V9 moves 81 of 192 former demodulation failures directly to certification and reaches 171/888 eligible certifications, 19 genuine disconnected-input rejections, and 698 Unknown. Independent-runner reproduction was not run.
+
+### pinned-verus-release-2026-12-18-cnf-alpha
+
+- **Result:** passed (pinned_verus_gate)
+- **Source commit:** `ed75c279d74fa19f1186fae88589956d6dea02ce` (the exact checked files are separately identity-bound)
+- **Log:** [`docs/results/verus-release-20261218-cnf-alpha/verus-verification.log`](../../docs/results/verus-release-20261218-cnf-alpha/verus-verification.log) — SHA-256 `46f4dd419f3f0ab7dd35dd001d8b74756401911f2781641ff54a47eb6df81196`
+- **Source identity file:** [`docs/results/verus-release-20261218-cnf-alpha/source-identities.sha256`](../../docs/results/verus-release-20261218-cnf-alpha/source-identities.sha256) — SHA-256 `cda2c2b30a18f9c16e3c4e7af427ce6fa4217b122ec0e1ee5e81ade5ce9bd13b`
+- **Checked source paths:** 20
+- **Gate configuration:** Detected physical cores: 8; Verus and mutation workers: 8; RHEL 8 direct-Cargo fallback with Rust 1.100.1; GLIBC 2.41 loader/tool wrapper for the pinned Verus executable; First-order core SMT rlimit: 60; slow closure-composition runtime mutation rlimit: 240; compile ceiling: 900 seconds; Single complete dirty-parent gate; exact checked sources subsequently committed as 80f2616; all 15 ignored bridge tests passed separately
+- **Qualification:** Adapter-only dirty-parent gate at ed75c279d74fa19f1186fae88589956d6dea02ce for FOF cnf_transformation candidate alpha/literal transport; the exact checked sources were subsequently committed as 80f261680a20b5a3aa12aede1f71d050fb1d06c6. Candidate clauses are connected to exported clauses only through checked LiteralPermutation or AlphaPermutation nodes before the existing weakening/instantiation fallback. The pinned core passes module counts 5 / 729 / 5 / 5, reproducible runtime/DAG regressions, and 76 verifier-negative plus 57 compiled-runtime mutations. All 15 ignored bridge tests and the exact 14-case corpus pass. V10 clears all 73 eligible instantiate-conclusion-mismatch rows: 189/888 proofs certify, 26 genuine disconnected/proof-context rows reject, and 673 remain Unknown. Independent-runner reproduction was not run.
 
 ## Exact corpus identities
 
