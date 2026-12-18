@@ -333,6 +333,41 @@ fn fof_cnf_transformation_replays_permuted_candidate_transport() {
 
 #[test]
 #[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
+fn fof_multi_parent_cnf_transformation_replays_candidate_sets() {
+    let cfg = config();
+    let limits = VerificationLimits::default();
+    let problem = mrs_tptp::parse_tptp(
+        "fof(src,axiom,((g&![X]:h(X))|![Y]:(k&m(Y)))). \
+         fof(ng,axiom,~g). fof(nk,axiom,~k).",
+    )
+    .unwrap();
+    let text = "fof(src,axiom,((g&![X]:h(X))|![Y]:(k&m(Y))),file('input',src)).
+        fof(ng,axiom,~g,file('input',ng)).
+        fof(nk,axiom,~k,file('input',nk)).
+        fof(d1,definition,![X]:(def_src_0(X)<=>(g&h(X))),introduced(definition,[new_symbols(definition,[def_src_0])])).
+        fof(d2,definition,![Y]:(def_src_1(Y)<=>(k&m(Y))),introduced(definition,[new_symbols(definition,[def_src_1])])).
+        cnf(main,plain,def_src_0(X)|def_src_1(Y),inference(cnf_transformation,[status(thm)],[src,d2,d1])).
+        cnf(w1,plain,~def_src_0(X)|g,inference(cnf_transformation,[status(thm)],[src,d2,d1])).
+        cnf(w2,plain,~def_src_1(Y)|k,inference(cnf_transformation,[status(thm)],[src,d2,d1])).
+        cnf(r1,plain,~def_src_0(X),inference(resolution,[status(thm)],[w1,ng])).
+        cnf(r2,plain,~def_src_1(Y),inference(resolution,[status(thm)],[w2,nk])).
+        cnf(m1,plain,def_src_1(Y),inference(resolution,[status(thm)],[main,r1])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[m1,r2])).";
+    let proof = mrs_tptp::parse_tptp(text).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(report.checked_nodes, 13, "three-parent CNF transport");
+
+    let forged = text.replace("def_src_0(X)|def_src_1(Y)", "def_src_0(X)|def_src_2(Y)");
+    let proof = mrs_tptp::parse_tptp(&forged).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+}
+
+#[test]
+#[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
 fn subsumption_resolution_replays_symmetric_equalities() {
     let cfg = config();
     let limits = VerificationLimits::default();
