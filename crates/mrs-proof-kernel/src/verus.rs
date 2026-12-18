@@ -369,6 +369,7 @@ impl Wire {
 type Bindings = Vec<(VarId, Term)>;
 type LiteralPermutationWitness = (Vec<usize>, Vec<usize>);
 type AlphaPermutationWitness = (Vec<(VarId, VarId)>, Vec<usize>, Vec<usize>);
+type SymmetricAtomUnification = (HashMap<VarId, Term>, bool);
 
 #[derive(Clone, Default)]
 struct AlphaMatchState {
@@ -1256,6 +1257,31 @@ fn equality_factoring_with_symmetry(
     None
 }
 
+fn bounded_unify_atoms_with_symmetry_into(
+    left: &Atom,
+    right: &Atom,
+    subst: &HashMap<VarId, Term>,
+    fuel: &mut usize,
+) -> Result<Option<SymmetricAtomUnification>, String> {
+    let mut direct = subst.clone();
+    if bounded_unify_atoms_into(left, right, &mut direct, fuel)? {
+        return Ok(Some((direct, false)));
+    }
+    if let (Atom::Eq(left_a, left_b), Atom::Eq(right_a, right_b)) = (left, right) {
+        let reversed = Atom::Eq(left_b.clone(), left_a.clone());
+        let mut symmetric = subst.clone();
+        if bounded_unify_atoms_into(
+            &reversed,
+            &Atom::Eq(right_a.clone(), right_b.clone()),
+            &mut symmetric,
+            fuel,
+        )? {
+            return Ok(Some((symmetric, true)));
+        }
+    }
+    Ok(None)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn match_active_literals(
     active: &[Literal],
@@ -1265,6 +1291,7 @@ fn match_active_literals(
     target_pivot: usize,
     subst: &HashMap<VarId, Term>,
     matches: &mut Vec<usize>,
+    symmetries: &mut Vec<usize>,
     fuel: &mut usize,
 ) -> Result<Option<HashMap<VarId, Term>>, String> {
     consume_search_fuel(fuel)?;
@@ -1281,6 +1308,7 @@ fn match_active_literals(
             target_pivot,
             subst,
             matches,
+            symmetries,
             fuel,
         )?;
         if res.is_some() {
@@ -1299,9 +1327,13 @@ fn match_active_literals(
         if act_lit.positive != tgt_lit.positive {
             continue;
         }
-        let mut branch_subst = subst.clone();
-        if bounded_unify_atoms_into(&act_lit.atom, &tgt_lit.atom, &mut branch_subst, fuel)? {
+        if let Some((branch_subst, symmetric)) =
+            bounded_unify_atoms_with_symmetry_into(&act_lit.atom, &tgt_lit.atom, subst, fuel)?
+        {
             matches.push(tgt_idx);
+            if symmetric {
+                symmetries.push(active_idx);
+            }
             let res = match_active_literals(
                 active,
                 target,
@@ -1310,10 +1342,14 @@ fn match_active_literals(
                 target_pivot,
                 &branch_subst,
                 matches,
+                symmetries,
                 fuel,
             )?;
             if res.is_some() {
                 return Ok(res);
+            }
+            if symmetric {
+                symmetries.pop();
             }
             matches.pop();
         }
@@ -1326,7 +1362,7 @@ fn subsumption_resolution_certificate(
     p1: &[Literal],
     goal: &[Literal],
     limits: VerificationLimits,
-) -> Result<(SubsumptionResolutionCertificate, bool), String> {
+) -> Result<(SubsumptionResolutionCertificate, bool, Vec<Vec<Literal>>), String> {
     let mut fuel = limits.max_comparison_steps.min(200_000);
     for (target, active, flipped) in [(p0, p1, false), (p1, p0, true)] {
         if target.is_empty() || active.is_empty() {
@@ -1354,16 +1390,20 @@ fn subsumption_resolution_certificate(
                 if fresh_active[active_pivot].positive == target[target_pivot].positive {
                     continue;
                 }
-                let mut base_subst = HashMap::new();
-                if !bounded_unify_atoms_into(
+                let Some((base_subst, pivot_symmetric)) = bounded_unify_atoms_with_symmetry_into(
                     &fresh_active[active_pivot].atom,
                     &target[target_pivot].atom,
-                    &mut base_subst,
+                    &HashMap::new(),
                     &mut fuel,
-                )? {
+                )?
+                else {
                     continue;
-                }
+                };
                 let mut matches = Vec::new();
+                let mut symmetries = Vec::new();
+                if pivot_symmetric {
+                    symmetries.push(active_pivot);
+                }
                 if let Some(final_subst) = match_active_literals(
                     &fresh_active,
                     target,
@@ -1372,6 +1412,7 @@ fn subsumption_resolution_certificate(
                     target_pivot,
                     &base_subst,
                     &mut matches,
+                    &mut symmetries,
                     &mut fuel,
                 )? {
                     let mut unifier: Vec<_> = final_subst
@@ -1379,10 +1420,21 @@ fn subsumption_resolution_certificate(
                         .map(|(v, t)| Ok((*v, instance(t, &final_subst, &mut fuel, 0)?)))
                         .collect::<Result<_, String>>()?;
                     unifier.sort_by_key(|(v, _)| *v);
+                    symmetries.sort_unstable();
+                    symmetries.dedup();
+                    let mut oriented_active = active.to_vec();
+                    let mut symmetry_steps = Vec::with_capacity(symmetries.len());
+                    for index in symmetries {
+                        let Atom::Eq(left, right) = &oriented_active[index].atom else {
+                            return Err("subsumption symmetry witness is not equality".into());
+                        };
+                        oriented_active[index].atom = Atom::Eq(right.clone(), left.clone());
+                        symmetry_steps.push(oriented_active.clone());
+                    }
                     return Ok((
                         SubsumptionResolutionCertificate {
                             target: target.to_vec(),
-                            active: active.to_vec(),
+                            active: oriented_active,
                             conclusion: expected,
                             active_freshening,
                             unifier,
@@ -1391,6 +1443,7 @@ fn subsumption_resolution_certificate(
                             matches,
                         },
                         flipped,
+                        symmetry_steps,
                     ));
                 }
             }
@@ -5212,15 +5265,32 @@ fn dag_request(
                     }
                 }
                 Some("subsumption_resolution") => {
-                    let (c, flipped) =
-                        subsumption_resolution_certificate(left, right, &raw, limits)?;
+                    let (c, flipped, symmetry_steps) =
+                        subsumption_resolution_certificate(left, right, &raw, limits)
+                            .map_err(|error| format!("node `{}`: {error}", node.name))?;
                     let conclusion = c.conclusion.clone();
-                    let parents = if flipped {
-                        vec![parents[1], parents[0]]
+                    let (target_idx, mut active_idx) = if flipped {
+                        (parents[1], parents[0])
                     } else {
-                        parents
+                        (parents[0], parents[1])
                     };
-                    (Kind::SubsumptionResolution(c), conclusion, parents)
+                    for symmetric in symmetry_steps {
+                        let symmetry_idx = nodes.len();
+                        if symmetry_idx >= MAX_NODES {
+                            return Err("expanded DAG node ceiling".into());
+                        }
+                        nodes.push(WireNode {
+                            clause: symmetric,
+                            parents: vec![active_idx],
+                            kind: Kind::Symmetry,
+                        });
+                        active_idx = symmetry_idx;
+                    }
+                    (
+                        Kind::SubsumptionResolution(c),
+                        conclusion,
+                        vec![target_idx, active_idx],
+                    )
                 }
                 Some("transitivity") => {
                     let p1 = left;
@@ -5894,6 +5964,27 @@ fn dag_request(
         }
     }
     if !prunable.is_empty() {
+        // A disconnected proof node is intentionally retained so the checker
+        // can reject the non-closed DAG. If that node references an otherwise
+        // prunable synthetic dependency, retain the dependency (and its own
+        // parents) rather than producing an invalid remap or silently deleting
+        // genuine ancestry.
+        loop {
+            let required: HashSet<_> = nodes
+                .iter()
+                .enumerate()
+                .filter(|(idx, _)| !prunable.contains(idx))
+                .flat_map(|(_, node)| node.parents.iter().copied())
+                .filter(|idx| prunable.contains(idx))
+                .collect();
+            if required.is_empty() {
+                break;
+            }
+            for idx in required {
+                prunable.remove(&idx);
+            }
+        }
+
         let mut remap: HashMap<usize, usize> = HashMap::new();
         let mut kept: Vec<WireNode> = Vec::new();
         for (idx, node) in nodes.into_iter().enumerate() {

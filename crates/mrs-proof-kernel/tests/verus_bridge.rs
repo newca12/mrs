@@ -333,6 +333,38 @@ fn fof_cnf_transformation_replays_permuted_candidate_transport() {
 
 #[test]
 #[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
+fn subsumption_resolution_replays_symmetric_equalities() {
+    let cfg = config();
+    let limits = VerificationLimits::default();
+    let problem = mrs_tptp::parse_tptp(
+        "cnf(target,axiom,a=b|c=d|p(e)). \
+         cnf(active,axiom,b!=a|d=c). \
+         cnf(nc,axiom,c!=d). \
+         cnf(np,axiom,~p(e)).",
+    )
+    .unwrap();
+    let text = "cnf(target,axiom,a=b|c=d|p(e),file('input',target)).
+        cnf(active,axiom,b!=a|d=c,file('input',active)).
+        cnf(nc,axiom,c!=d,file('input',nc)).
+        cnf(np,axiom,~p(e),file('input',np)).
+        cnf(sr,plain,c=d|p(e),inference(subsumption_resolution,[status(thm)],[target,active])).
+        cnf(r,plain,p(e),inference(resolution,[status(thm)],[sr,nc])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[r,np])).";
+    let proof = mrs_tptp::parse_tptp(text).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(report.checked_nodes, 9, "two checked symmetry transports");
+
+    let forged = text.replace("c=d|p(e)", "c=x|p(e)");
+    let proof = mrs_tptp::parse_tptp(&forged).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+}
+
+#[test]
+#[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
 fn fof_unused_clausified_siblings_prune_without_dropping_genuine_nodes() {
     let cfg = config();
     let limits = VerificationLimits::default();
@@ -356,6 +388,18 @@ fn fof_unused_clausified_siblings_prune_without_dropping_genuine_nodes() {
     let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
     assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
     assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+
+    let disconnected_clause = proof_text.replace(
+        "cnf(bot,plain,$false",
+        "cnf(disconnected,plain,p(a),inference(cnf_transformation,[status(thm)],[sk])).\ncnf(bot,plain,$false",
+    );
+    let proof = mrs_tptp::parse_tptp(&disconnected_clause).unwrap();
+    assert_eq!(
+        verify_strict_with_source(&problem, &proof, Some("input"), limits),
+        KernelVerdict::Certified
+    );
+    let report = check_tptp_dag(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(report.verdict, ShadowVerdict::RejectedIr, "{report:?}");
 
     let disconnected_problem = format!("{problem_text}\ncnf(extra,axiom,r).");
     let disconnected_proof = proof_text.replace(
