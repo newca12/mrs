@@ -734,3 +734,80 @@ certificate discovery (68). The larger term-fragment block (199 + 125) remains
 deferred pending the separately costed n-ary Verus-core plan. The formal claim
 ledger is updated to 22 gates; `audit-formal-claims` validates the manifest and
 the regenerated evidence summary.
+
+## Addendum 2026-12-18 — Subsumption-resolution equality symmetry
+
+The v10 `no supported subsumption resolution certificate` population is not a
+missing Verus rule. The verifier already accepts SubsumptionResolution, but
+its certificate replays active equality atoms in exact orientation. The strict
+kernel's subsumption matcher treats equality symmetrically, while the bridge
+only tried the recorded orientation. The v11 bridge discovers the pivot and
+context matches with bounded equality-orientation search, emits a separate
+checked Symmetry node for every reversed active-clause equality, and cites the
+final oriented clause in the SR certificate. The original rule's polarity,
+active-to-target matches, freshening, unifier, and exact single-literal deletion
+remain independently checked by the compiled runtime. The gate ran at dirty
+parent `69aee54684b930aa8442d17c1f4e7a98bc2e4452`; the exact checked
+implementation and tests were subsequently committed as
+`9b2c0d78e7c600c047c2bf0300ee925f0cf32e54`.
+
+The positive ignored bridge regression requires two active-clause equality
+reversals (the SR pivot and a remaining context literal), then checks a
+nine-node refutation. A forged conclusion fails closed. The pruning regression
+also supplies a genuinely disconnected CNF proof node whose ancestry is a
+synthetic FOF-clausification sibling: the bridge retains that dependency and
+the compiled runtime returns `RejectedIr` instead of producing an invalid host
+remap. All 16 ignored bridge tests, including the exact 14-case corpus and
+forged/disconnected controls, pass.
+
+V11 again used all eight physical cores. The known `ALG049+1` J12 contention
+outlier was rerun alone at 1200 s (239,003 ms), with strict-`VerifiedGood` and
+formal-Unknown `unsupported inference rule`. Final strict replication is 888
+`VerifiedGood`, 4 archived `Unknown`, and 0 `VerifiedBad`.
+
+Build identities:
+
+- `mrs-proover` SHA-256 `fa6410a2bd5e7b3c84966ade9f21757525d18fdefecaaaeb9e79dc29173919e1`
+- `mrs_tools` SHA-256 `7eb75b333b723268f6b8c909fd5d51c5039e5c2136c26952ae102446cadcc92c`
+- formal runtime SHA-256 `b42ed67996ffe40b87ab8cf64a978ce811dda83cc7990afafc3552b67853ceaa`
+
+Raw v11 results are
+`docs/results/formal-shadow-baseline-20261217/audit-v11.tsv` (SHA-256
+`6a1385f99b7828642bb6fecf006dbde122591597ccd60bfb71c9d7932130c890`).
+Across 888 eligible proofs, v11 is **254 `certified_dag_ir`, 30
+`rejected_ir`, 604 `unknown`**. Versus v10 this is +65 certifications, four
+additional genuine disconnected/proof-context rejections, 0 certification
+regressions, and 69 fewer unknown rows. The 68 v10 SR-certificate rows split
+as 65 certifications, two genuine disconnected-DAG rejections, and one
+`wire token ceiling` (`LAT097-1` in CASC-J12). The separate dependency-retention
+fix exposes two old `inconsistent synthetic-node remap` rows as `RejectedIr`:
+CASC-J12 and CASC-J13 `REL034-2`. The 65 new certifications distribute as
+CASC-30 FEQ 1 / UEQ 20, CASC-J12 FEQ 3 / UEQ 18, and CASC-J13 FEQ 2 / UEQ 21.
+
+Updated eligible-proof funnel:
+
+| count | first-failure reason |
+|---:|---|
+| 254 | `certified_dag_ir` |
+| 30 | `rejected_ir` (genuine disconnected proof/context nodes; fail closed) |
+| 199 | `clausified premise has no clauses` |
+| 125 | `node X: unsupported interpreted, distinct-object, numeric or larger-arity term` |
+| 53 | `unsupported inference rule` |
+| 47 | `node X: FOF proof formula is not a restricted clause` |
+| 42 | `unsupported definition form in Verus bridge` |
+| 36 | `node X: no supported demodulation chain` |
+| 21 | `node X: no supported AC-normalization rewrite chain` |
+| 17 | `substitution work ceiling` |
+| 16 | `node X: predicate arity ceiling` |
+| 13 | `node X: no supported ordinary AC-superposition replay` |
+| 4 | `node X: no supported demodulation certificate` |
+| 3 | wire token ceiling |
+| 2 | `node X: no supported superposition/paramodulation certificate` |
+| 2 | `c23910` conclusion transport failure (edition copies) |
+| 24 | other singleton/miscellaneous first-failure forms |
+
+The `no supported subsumption resolution certificate` layer is cleared
+(68 → 0), and the two old inconsistent-remap bridge errors are also cleared.
+The next diagnosis target is the 53-row `unsupported inference rule` population;
+the larger term-fragment block (199 + 125) remains deferred pending the
+separately costed n-ary Verus-core plan.
