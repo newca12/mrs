@@ -17,10 +17,23 @@ if [[ ! -x "${BINARY}" ]]; then
 fi
 
 if [[ -z "${TPTP:-}" ]]; then
+    _tptp_dir="$(cd "$(dirname "${PROBLEM}")" 2>/dev/null && pwd || true)"
+    while [[ -n "${_tptp_dir}" && "${_tptp_dir}" != "/" ]]; do
+        if [[ -d "${_tptp_dir}/Axioms" ]]; then
+            export TPTP="${_tptp_dir}"
+            break
+        fi
+        _tptp_dir="$(dirname "${_tptp_dir}")"
+    done
+fi
+if [[ -z "${TPTP:-}" ]]; then
     export TPTP="${SCRIPT_DIR}/../../problems/casc-30"
 fi
 
-DIVISION=$(basename $(dirname "$PROBLEM"))
+DIVISION=$(basename "$(dirname "${PROBLEM}")")
+if [[ "${DIVISION,,}" == *problemfiles ]]; then
+    DIVISION=$(basename "$(dirname "$(dirname "${PROBLEM}")")")
+fi
 DIV_LOWER="${DIVISION,,}"
 
 # Route to the division portfolio directly from the problem path; the ML

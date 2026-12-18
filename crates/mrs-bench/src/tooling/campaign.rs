@@ -313,10 +313,10 @@ pub fn parse_campaign_args(
 
     let effective_divisions: Vec<String> = match &divisions_arg {
         Some(divisions) => divisions.split(',').map(str::to_string).collect(),
-        None => if edition == "casc-j12" {
-            "tne,teq,tfi,tfe,tfn,fne,feq,ueq,slh,icu"
-        } else {
-            "fne,feq,epu,eps,ueq,icu"
+        None => match edition.as_str() {
+            "casc-j12" => "tne,teq,tfi,tfe,tfn,fne,feq,ueq,slh,icu",
+            "casc-29" => "tne,teq,tfi,tfe,tfn,fne,feq,fnn,fnq,ueq,slh",
+            _ => "fne,feq,epu,eps,ueq,icu",
         }
         .split(',')
         .map(str::to_string)
@@ -495,6 +495,10 @@ pub fn resolve_tptp_root(
     };
     let resolved = absolutize(&value, cwd);
     if resolved.is_dir() {
+        let nested = resolved.join("Problems");
+        if !resolved.join("Axioms").is_dir() && nested.join("Axioms").is_dir() {
+            return Ok((nested, source));
+        }
         return Ok((resolved, source));
     }
     if source == TptpSource::Caller {
@@ -509,7 +513,13 @@ pub fn resolve_tptp_root(
         problems_dir.display()
     );
     if problems_dir.is_dir() {
-        Ok((problems_dir.to_path_buf(), TptpSource::CorpusFallback))
+        let nested = problems_dir.join("Problems");
+        let fallback = if !problems_dir.join("Axioms").is_dir() && nested.join("Axioms").is_dir() {
+            nested
+        } else {
+            problems_dir.to_path_buf()
+        };
+        Ok((fallback, TptpSource::CorpusFallback))
     } else {
         Err(usage(
             "campaign: no usable TPTP include root; set TPTP or provide an accessible run tptp_root"
@@ -1085,7 +1095,7 @@ mod tests {
     }
 
     #[test]
-    fn j12_default_divisions_differ_from_casc30() {
+    fn historical_default_divisions_differ_from_casc30() {
         let j12 = parse_campaign_args(
             &argv(&["--output", "out", "--edition", "casc-j12"]),
             &CampaignEnv::default(),
@@ -1093,6 +1103,16 @@ mod tests {
         .expect("j12 plan");
         assert!(j12.effective_divisions.contains(&"tne".to_string()));
         assert!(!j12.effective_divisions.contains(&"eps".to_string()));
+
+        let casc29 = parse_campaign_args(
+            &argv(&["--output", "out", "--edition", "casc-29"]),
+            &CampaignEnv::default(),
+        )
+        .expect("casc-29 plan");
+        assert_eq!(casc29.effective_divisions.len(), 11);
+        assert!(casc29.effective_divisions.contains(&"fnn".to_string()));
+        assert!(casc29.effective_divisions.contains(&"fnq".to_string()));
+        assert!(!casc29.effective_divisions.contains(&"eps".to_string()));
 
         let casc30 = parse_campaign_args(&argv(&["--output", "out"]), &CampaignEnv::default())
             .expect("casc-30 plan");
@@ -1220,6 +1240,14 @@ mod tests {
         )
         .expect("corpus fallback");
         assert_eq!(resolved, corpus);
+        assert_eq!(source, TptpSource::CorpusFallback);
+
+        // Historical archives may bundle Axioms/ under Problems/.
+        let nested = corpus.join("Problems").join("Axioms");
+        fs::create_dir_all(&nested).expect("nested axioms");
+        let (resolved, source) =
+            resolve_tptp_root(None, None, &corpus, &cwd).expect("nested corpus fallback");
+        assert_eq!(resolved, corpus.join("Problems"));
         assert_eq!(source, TptpSource::CorpusFallback);
 
         // Missing caller root is fatal.

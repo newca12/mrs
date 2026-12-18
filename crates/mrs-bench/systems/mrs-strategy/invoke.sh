@@ -67,6 +67,9 @@ fi
 # Run the exact base strategy from the division schedule.  This is different
 # from MRS_SINGLE_STRATEGY, which selects from the generic default schedule.
 DIVISION=$(basename "$(dirname "${PROBLEM}")")
+if [[ "${DIVISION,,}" == *problemfiles ]]; then
+    DIVISION=$(basename "$(dirname "$(dirname "${PROBLEM}")")")
+fi
 DIV_LOWER="${DIVISION,,}"
 case "${DIV_LOWER}" in
     feq|fne|ueq|epr|eps|epu|icu) SCHEDULE="casc_${DIV_LOWER}" ;;

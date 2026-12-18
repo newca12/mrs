@@ -103,6 +103,49 @@ MRS_WORKERS=8 MRS_HARDWARE=casc \
 cargo run -p mrs-bench --bin bench_report -- crates/mrs-bench/results/casc-30/<timestamp>/run.csv
 ```
 
+## Re-running CASC-29
+
+CASC-29 is the 2023 edition. Its official `Problems.tgz` contains 2,800
+selected problems and 2,421 axiom files. The divisions are TNE (100), TEQ
+(400), TFI (175), TFE (25), TFN (150), FNE (75), FEQ (425), FNN (100), FNQ
+(50), UEQ (300), and SLH (1,000). The archive keeps its divisions and bundled
+`Axioms/` tree under `Problems/`; the setup and benchmark tools accept that
+layout directly.
+
+Install from the official site, or reuse an existing archive without copying it:
+
+```bash
+crates/mrs-bench/setup.sh --edition casc-29
+
+# For an already-downloaded copy:
+crates/mrs-bench/setup.sh --edition casc-29 \
+  --problems-archive /path/to/Problems.tgz
+```
+
+Generate a pinned local answer table from the division classes (the selected
+problem files are obfuscated and have no TPTP status headers):
+
+```bash
+crates/mrs-bench/systems/reference/fetch_answers.sh --edition casc-29
+```
+
+An edition-only `casc.sh` or `certification_campaign.sh` invocation defaults to
+the complete 11-division CASC-29 roster. `--casc-times` uses 180 seconds for the
+theorem, non-theorem, and equality divisions. CASC-29 SLH has a 30-second CPU
+budget; as with CASC-J12, the local harness records and enforces that as a
+30-second wall-time proxy. For example:
+
+```bash
+MRS_WORKERS=8 MRS_HARDWARE=casc \
+  crates/mrs-bench/certification_campaign.sh \
+  --edition casc-29 --systems mrs --divisions fne,feq,ueq --jobs 1 \
+  --output crates/mrs-bench/results/casc-29/mrs-fof-certified
+```
+
+MRS supports the FNE/FEQ/UEQ paths directly; THF, TFF arithmetic, and model
+finding coverage should be reported separately rather than counted as ordinary
+MRS first-order coverage.
+
 ## Re-running CASC-J12
 
 CASC-J12 is the 2024 edition. Its official selected set has 2,730 problems in

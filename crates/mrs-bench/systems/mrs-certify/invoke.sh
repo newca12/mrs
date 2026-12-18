@@ -64,6 +64,9 @@ fi
 # Division schedule determines which base strategy the ID resolves to
 # (single_strategy looks the base ID up in the division's canonical order).
 DIVISION=$(basename "$(dirname "${PROBLEM}")")
+if [[ "${DIVISION,,}" == *problemfiles ]]; then
+    DIVISION=$(basename "$(dirname "$(dirname "${PROBLEM}")")")
+fi
 DIV_LOWER="${DIVISION,,}"
 case "${DIV_LOWER}" in
     feq|fne|ueq|epr|eps|epu|icu) SCHEDULE="casc_${DIV_LOWER}" ;;
