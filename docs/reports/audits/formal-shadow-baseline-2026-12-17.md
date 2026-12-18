@@ -811,3 +811,89 @@ The `no supported subsumption resolution certificate` layer is cleared
 The next diagnosis target is the 53-row `unsupported inference rule` population;
 the larger term-fragment block (199 + 125) remains deferred pending the
 separately costed n-ary Verus-core plan.
+
+## Addendum 2026-12-18 — Multi-parent CNF candidate transport
+
+The v11 53-row `unsupported inference rule` bucket has two concrete shapes once
+qualified by node name and rule: 34 multi-parent FOF `cnf_transformation` nodes
+and 19 `avatar_split_clause` nodes. The former cite a source transformation
+plus one or more definition parents. The bridge only searched the first
+parent's aliased clausifier candidates and therefore could not dispatch any
+larger parent count, even though the Verus request needed just an existing
+one-parent IndexedInput, identity/alpha/literal-permutation, or weakening node.
+
+V12 performs candidate-set union only in the bridge. Every cited parent must
+have a recorded clausified clause set; the union is deduplicated, searched with
+the same bounded transport witnesses as a one-parent transformation, and emits
+a single checked one-parent node from the exact candidate. Predicate-definition
+input aliases are now tracked as synthetic definition-lowering nodes. They are
+pruned when wholly disconnected from the root, but remain present whenever a
+retained genuine proof node references them. Thus the change preserves
+fail-closed rejection for real disconnected FOF proof ancestry without forcing
+unused definition aliases into the closed DAG. No n-ary Verus proof node or wire
+format is introduced. The gate ran at dirty parent
+`7ef4b10e4bef392bf794e0a888e8b568042a2867`; the exact checked implementation
+and tests were subsequently committed as
+`1af8f98e5836aa2f2ec51e021a3046aa0ddab292`.
+
+The new ignored bridge regression has one FOF source plus two definition
+parents, checks a 13-node refutation, and forges the exported definition symbol
+in the negative. All 17 ignored bridge tests, including the exact 14-case
+corpus and disconnected controls, pass.
+
+V12 again used all eight physical cores. The known `ALG049+1` J12 contention
+outlier was rerun alone at 1200 s (238,541 ms), with strict-`VerifiedGood` and
+formal-Unknown at an `avatar_split_clause` node. Final strict replication is 888
+`VerifiedGood`, 4 archived `Unknown`, and 0 `VerifiedBad`.
+
+Build identities:
+
+- `mrs-proover` SHA-256 `88b924f438274ca53db8f80947119e461538e11c22887eb944c811bd6852d730`
+- `mrs_tools` SHA-256 `7eb75b333b723268f6b8c909fd5d51c5039e5c2136c26952ae102446cadcc92c`
+- formal runtime SHA-256 `b42ed67996ffe40b87ab8cf64a978ce811dda83cc7990afafc3552b67853ceaa`
+
+Raw v12 results are
+`docs/results/formal-shadow-baseline-20261217/audit-v12.tsv` (SHA-256
+`0fbeba6574d59e26be4fd7a072d157e598e5916b5cc625f75ea17c9724d6184f`).
+Across 888 eligible proofs, v12 is **270 `certified_dag_ir`, 30
+`rejected_ir`, 588 `unknown`**. Versus v11 this is +16 certifications, 0
+rejections or certification regressions, and 16 fewer unknown rows. The 34
+multi-parent CNF rows split as 16 certifications and 18 later first failures:
+9 reach `avatar_split_clause`, 3 reach `no supported condensation certificate`,
+2 reach unsupported-definition handling, 2 reach the clause-width ceiling, one
+reaches superposition discovery, and one reaches a conclusion transport error.
+The 16 new certifications are CASC-30 FEQ `BIO005+1`, `BIO006+1`, `GEO274+1`,
+`SET090+1`, `SEU025+1`, `SWC386+1`; CASC-30 FNE `NUN066+1`; CASC-30 ICU
+`CSE007+1`; CASC-J12 FEQ `NUM291+1`, `NUM303+1`, `NUN065+2`, `NUN068+2`;
+CASC-J12 FNE `CSR113+5`; CASC-J13 FEQ `ALG040+1`; CASC-J13 FNE `NUN065+1`,
+`NUN066+1`.
+
+Updated eligible-proof funnel:
+
+| count | first-failure reason |
+|---:|---|
+| 270 | `certified_dag_ir` |
+| 30 | `rejected_ir` (genuine disconnected proof/context nodes; fail closed) |
+| 199 | `clausified premise has no clauses` |
+| 125 | `node X: unsupported interpreted, distinct-object, numeric or larger-arity term` |
+| 47 | `node X: FOF proof formula is not a restricted clause` |
+| 44 | `unsupported definition form in Verus bridge` |
+| 36 | `node X: no supported demodulation chain` |
+| 28 | `node X: unsupported inference rule 'avatar_split_clause'` |
+| 21 | `node X: no supported AC-normalization rewrite chain` |
+| 17 | `substitution work ceiling` |
+| 16 | `node X: predicate arity ceiling` |
+| 13 | `node X: no supported ordinary AC-superposition replay` |
+| 4 | `node X: no supported demodulation certificate` |
+| 3 | wire token ceiling |
+| 3 | `no supported condensation certificate` |
+| 3 | `node X: no supported superposition/paramodulation certificate` |
+| 2 | `node X: clause width ceiling` |
+| 2 | `c23910` conclusion transport failure (edition copies) |
+| 25 | other singleton/miscellaneous first-failure forms |
+
+The multi-parent CNF layer is cleared (34 → 0). The former generic 53-row
+`unsupported inference rule` bucket is now exposed as 28 eligible AVATAR
+`avatar_split_clause` first failures plus unrelated downstream AVATAR-free
+reasons. AVATAR splitting is not generalized into the Verus core in this slice;
+the bridge remains fail-closed at that semantic boundary.

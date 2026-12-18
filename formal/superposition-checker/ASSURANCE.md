@@ -509,6 +509,12 @@ The subsumption-resolution equality-symmetry slice records each required active
 orientation as a checked Symmetry node and retains synthetic ancestry needed to
 reject disconnected proof DAGs. Its gate and corpus evidence are archived in
 [`docs/results/verus-release-20261218-sr-symmetry/`](../../docs/results/verus-release-20261218-sr-symmetry/).
+The multi-parent FOF CNF slice unions only the cited parents' clausified
+candidate sets, then emits an existing checked one-parent transport from an
+exact IndexedInput candidate; definition aliases are pruned as synthetic nodes
+without weakening disconnected genuine-proof rejection. Its gate and corpus
+evidence are archived in
+[`docs/results/verus-release-20261218-multiparent-cnf/`](../../docs/results/verus-release-20261218-multiparent-cnf/).
 The previous release metadata, verification log, and checked-source identities are archived at
 [`docs/results/verus-release-20261123/`](../../docs/results/verus-release-20261123/).
 This does not constitute a full independent-runner verification.
