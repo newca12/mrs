@@ -5419,9 +5419,9 @@ fn dag_request(
                 Some("cnf_transformation") => {
                     // The parent is a transformation-chain node aliased
                     // to the clausified clauses of its source leaf. The
-                    // exported clause must be one of those clauses
-                    // (identity) or a weakening of one; otherwise fall
-                    // back to the instantiation reading from the single
+                    // exported clause may be an identity, checked literal
+                    // or alpha permutation, or a weakening of one; otherwise
+                    // fall back to the instantiation reading from the single
                     // aliased parent clause.
                     let mut handled: Option<(Kind, Vec<Literal>, Vec<usize>)> = None;
                     if let Some(candidates) = clause_sets.get(node.parents[0].name).cloned() {
@@ -5431,6 +5431,37 @@ fn dag_request(
                                 let c = instantiation_certificate(cand, cand, limits)?;
                                 handled =
                                     Some((Kind::Instantiation(c), raw.clone(), vec![cand_idx]));
+                                break;
+                            }
+                            let mut comparison_fuel = limits.max_comparison_steps;
+                            if let Some((order, inverse)) = literal_permutation_witness_with_fuel(
+                                cand,
+                                &raw,
+                                &mut comparison_fuel,
+                            )? {
+                                handled = Some((
+                                    Kind::LiteralPermutation { order, inverse },
+                                    raw.clone(),
+                                    vec![cand_idx],
+                                ));
+                                break;
+                            }
+                            if let Some((swaps, order, inverse)) =
+                                alpha_permutation_witness_with_fuel(
+                                    cand,
+                                    &raw,
+                                    &mut comparison_fuel,
+                                )?
+                            {
+                                handled = Some((
+                                    Kind::AlphaPermutation {
+                                        swaps,
+                                        order,
+                                        inverse,
+                                    },
+                                    raw.clone(),
+                                    vec![cand_idx],
+                                ));
                                 break;
                             }
                             if literal_multiset_subset(cand, &raw)
@@ -5444,7 +5475,8 @@ fn dag_request(
                     match handled {
                         Some(resolved) => resolved,
                         None => {
-                            let c = instantiation_certificate(parent, &raw, limits)?;
+                            let c = instantiation_certificate(parent, &raw, limits)
+                                .map_err(|error| format!("node `{}`: {error}", node.name))?;
                             let conclusion = c.conclusion.clone();
                             (Kind::Instantiation(c), conclusion, parents)
                         }
@@ -5465,7 +5497,8 @@ fn dag_request(
                 | Some("simplification")
                 | Some("fof_simplification")
                 | Some("flattening") => {
-                    let c = instantiation_certificate(parent, &raw, limits)?;
+                    let c = instantiation_certificate(parent, &raw, limits)
+                        .map_err(|error| format!("node `{}`: {error}", node.name))?;
                     let conclusion = c.conclusion.clone();
                     (Kind::Instantiation(c), conclusion, parents)
                 }

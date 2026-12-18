@@ -277,6 +277,62 @@ fn fof_problem_clausifies_and_chain_certifies() {
 
 #[test]
 #[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
+fn fof_cnf_transformation_replays_permuted_candidate_transport() {
+    let cfg = config();
+    let limits = VerificationLimits::default();
+    let problem = mrs_tptp::parse_tptp(
+        "fof(comm,axiom,![X,Y]:(f(X,Y)=f(Y,X))). \
+         cnf(neg,negated_conjecture,f(b,a)!=f(a,b)).",
+    )
+    .unwrap();
+    let text = "fof(lcomm,axiom,![X,Y]:(f(X,Y)=f(Y,X)),file('input',comm)).
+        cnf(neg,negated_conjecture,f(b,a)!=f(a,b),file('input',neg)).
+        fof(nn,plain,![X,Y]:(f(X,Y)=f(Y,X)),inference(fof_nnf_transformation,[status(thm)],[lcomm])).
+        fof(sk,plain,![X,Y]:(f(X,Y)=f(Y,X)),inference(skolemisation,[status(esa)],[nn])).
+        cnf(c,plain,f(Y,X)=f(X,Y),inference(cnf_transformation,[status(thm)],[sk])).
+        cnf(i,plain,f(b,a)=f(a,b),inference(instantiate,[status(thm)],[c])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[i,neg])).";
+    let proof = mrs_tptp::parse_tptp(text).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(report.checked_nodes, 5, "checked alpha transport");
+
+    let forged = text.replace("f(Y,X)=f(X,Y)", "f(Y,X)=f(X,Z)");
+    let proof = mrs_tptp::parse_tptp(&forged).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+
+    let problem = mrs_tptp::parse_tptp(
+        "fof(disj,axiom,p(a)|q(a)). \
+         cnf(notp,negated_conjecture,~p(a)). \
+         cnf(notq,negated_conjecture,~q(a)).",
+    )
+    .unwrap();
+    let text = "fof(ldisj,axiom,p(a)|q(a),file('input',disj)).
+        cnf(notp,negated_conjecture,~p(a),file('input',notp)).
+        cnf(notq,negated_conjecture,~q(a),file('input',notq)).
+        fof(nn,plain,p(a)|q(a),inference(fof_nnf_transformation,[status(thm)],[ldisj])).
+        fof(sk,plain,p(a)|q(a),inference(skolemisation,[status(esa)],[nn])).
+        cnf(c,plain,q(a)|p(a),inference(cnf_transformation,[status(thm)],[sk])).
+        cnf(r,plain,q(a),inference(resolution,[status(thm)],[c,notp])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[r,notq])).";
+    let proof = mrs_tptp::parse_tptp(text).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(report.checked_nodes, 6, "checked literal transport");
+
+    let forged = text.replace("q(a)|p(a)", "q(a)|r(a)");
+    let proof = mrs_tptp::parse_tptp(&forged).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+}
+
+#[test]
+#[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
 fn fof_unused_clausified_siblings_prune_without_dropping_genuine_nodes() {
     let cfg = config();
     let limits = VerificationLimits::default();
