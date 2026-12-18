@@ -1,6 +1,6 @@
 # Certification status
 
-## Current assurance versus historical scores (2026-12-14)
+## Current assurance versus historical scores (2026-12-19)
 
 The [formal guarantee inventory](reference/formal-guarantees.md) is the current
 source-derived assurance contract; the [formal roadmap](research/formal-assurance-roadmap.md)
@@ -39,41 +39,45 @@ was measured on. Older status notes are kept for history but are not
 authoritative. Current source and scope contracts take precedence; only exact
 artifact re-audits can supersede a historical verdict.
 
-## 2026-12-11 full-CASC reference point
+## 2026-12-14/16 full-CASC self-check reference point
 
-The producer commit `0dc4c46721e39fa73e872a63b4d1c55f9287872c` is the new
-benchmark reference point for the three campaigns archived on 2026-12-11:
+The complete campaigns archived on December 14 and 16 are now the production
+reference set. CASC-J12 and CASC-J13 use producer commit
+`30f498172a9b0be2444bf2a85f2a784e00f9ffa8`; CASC-30 uses the earlier producer
+commit `999ae4dd5f7d43ba2b4d0259f6fe5e07a4a89c8b`.
 
-| Campaign | Rows | Raw decisive answers | Strict `VerifiedGood` refutations | Residual strict outcomes |
-|:---|---:|---:|---:|:---|
-| CASC-J12 | 880 | 307 | 304 | 3 `Unknown`, 0 `VerifiedBad` |
-| CASC-J13 | 800 | 252 | 243 | 8 `VerifiedBad`, 1 proof omitted |
-| CASC-30 | 1,101 | 336 | 333 | 1 `Unknown`, 0 `VerifiedBad`, 2 uncertified EPS models |
+| Campaign | Rows | Raw decisive refutations | Bundled strict result | Adopted strict result |
+|:---|---:|---:|---:|---:|
+| CASC-J12 (`20261216`) | 880 | 307 | 307 `VerifiedGood` | 307 `VerifiedGood` |
+| CASC-J13 (`20261216`) | 800 | 248 | 239 `VerifiedGood`, 8 `VerifiedBad`, 1 `Unknown` | 248 `VerifiedGood` after 9 targeted current-verifier replays |
+| CASC-30 (`20261214`) | 1,101 | 327 | 327 `VerifiedGood` | 327 `VerifiedGood` |
 
-Across these three campaigns there are **880 strictly verified refutations**.
-CASC-J12 also contains 4 ICU solves; CASC-J13 EPU/EPS/ICU directories are absent
-from that edition in the local corpus; CASC-30 is complete across all divisions.
+Across the adopted set there are **882 retained, strictly accepted
+refutations**. The distinction in the CASC-J13 row matters: its archived audit
+binary predates the kernel `$distinct` fix and has older AC replay behavior.
+The 8 MGT rejections and the `LAT157-1` `Unknown` were each replayed with the current
+strict verifier; all 9 returned `VerifiedGood`. The bundled `audit.csv` remains
+unchanged, so do not describe it as a clean 248/248 audit manifest.
 
 Division details:
 
-- **CASC-J12:** FEQ 109/112 raw strict, FNE 48/48, UEQ 143/143, ICU 4/4.
-  The 800-problem FEQ/FNE/UEQ core is 300 strict; including ICU is 304 strict.
-- **CASC-J13:** FEQ 62/70, FNE 37/38, UEQ 144/144. The 8 FEQ `VerifiedBad`
-  rows are MGT `$distinct` leaf mismatches; `KRS234+1` is a proof omission.
-  A post-fix kernel re-audit certifies all 8 archived proofs `VerifiedGood`
-  (2026-12-14; see the follow-up in
-  [`reports/benchmarks/casc-2026-12-11-reference.md`](reports/benchmarks/casc-2026-12-11-reference.md)).
-- **CASC-30:** FEQ 111/112, FNE 48/48, EPU 17/17, UEQ 153/153, ICU 4/4.
-  EPS emitted 2 raw satisfiable answers but no certified model. The remaining
-  FEQ `Unknown` is `LCL894+1`.
+- **CASC-J12:** FEQ 110/110 emitted proofs strict, FNE 48/48, UEQ 144/144,
+  ICU 5/5.
+- **CASC-J13:** FEQ 70/70 adopted strict, FNE 37/37, UEQ 141/141 adopted strict
+  after the `LAT157-1` replay. `KRS234+1` now emits a 21.2 MB proof and verifies.
+- **CASC-30:** FEQ 110/110 emitted proofs strict, FNE 48/48, EPU 17/17, UEQ
+  148/148, ICU 4/4. EPS
+  emitted no `Satisfiable` status and no model in this producer run.
 
-These runs are historical benchmark observations at the named commit and host,
-not official CASC scores or evidence of a clean-source/paired improvement. The
-CASC-J12 and CASC-J13 hosts have 8 physical cores; the CASC-30 campaign ran
-8 workers on a 16-physical-core host and reports 108,816 MB effective memory.
-All producer worktrees were dirty. The exact archives, binary hashes, audit
-corpus hashes, and residual problem names are recorded in
-[`reports/benchmarks/casc-2026-12-11-reference.md`](reports/benchmarks/casc-2026-12-11-reference.md).
+These runs are the current production/self-check reference, not official CASC
+scores or evidence of a clean-source/paired improvement. Every producer tree
+was dirty. CASC-J12 and CASC-J13 ran on 8-physical-core hosts; CASC-30 used 8
+workers on a 16-physical-core host. All hosts were below the 131,072 MB memory
+allowance. The December 11 raw-emission campaigns remain historical comparison
+data; their bundled strict totals of 304/243/333 are not the active reference.
+Exact artifact hashes, audit qualifications, residual resource rows, and the
+December 11 deltas are recorded in
+[`reports/benchmarks/casc-2026-12-16-reference.md`](reports/benchmarks/casc-2026-12-16-reference.md).
 
 Two questions, kept separate on purpose:
 

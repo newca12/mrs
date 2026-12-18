@@ -2749,5 +2749,10 @@ supports FOF/CNF proof dialects.
 
 The bundled December 11 audit counts remain the historical record; the
 post-fix combined tally is 251 `VerifiedGood` for CASC-J13 (FEQ 70/70),
-with `KRS234+1` still a proof omission. See the follow-up in
-[`casc-2026-12-11-reference.md`](../reports/benchmarks/casc-2026-12-11-reference.md).
+with `KRS234+1` still a proof omission. The December 16 production campaign
+at `30f4981` closed the loop: all 8 MGT problems self-checked and emitted proofs,
+and all eight plus `LAT157-1` re-audited `VerifiedGood` with the current strict
+verifier. See the
+[December 11 follow-up](../reports/benchmarks/casc-2026-12-11-reference.md)
+and the adopted
+[December 14/16 reference](../reports/benchmarks/casc-2026-12-16-reference.md).

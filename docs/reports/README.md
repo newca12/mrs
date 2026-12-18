@@ -38,10 +38,13 @@ the current commit and has been rerun under current controls.
   producer-commit `999ae4d` returned 2,022 raw decisive answers and 2,020 strict
   `VerifiedGood` rows, a major **+71 net / 85 gains / 14 losses** result against
   the preceding `g0dc4c46` 30-second run; unpaired and not a CASC-score claim.
+- [CASC 2026-12-14/16 self-check reference](benchmarks/casc-2026-12-16-reference.md):
+  the current production/self-check reference for CASC-J12, CASC-J13, and
+  CASC-30, with 882 retained refutations, exact provenance, replicate controls,
+  and the separately documented stale-audit replays for CASC-J13.
 - [CASC 2026-12-11 full-campaign reference](benchmarks/casc-2026-12-11-reference.md):
-  the producer-commit reference matrix for CASC-J12, CASC-J13, and CASC-30,
-  with exact raw/strict counts, provenance hashes, residual verifier outcomes,
-  and explicit host/corpus caveats.
+  the superseded raw-emission matrix retained for historical raw-coverage and
+  same-artifact comparison, including its original audit residuals.
 - [LCL-202 condensed detachment campaign](benchmarks/lcl-202-condensed-detachment-2026-11-27.md):
   weight-guided given-clause search, generalized shape recognition, and fast
   subsumption on 202 logic-calculus problems; one dirty-tree run observed two
