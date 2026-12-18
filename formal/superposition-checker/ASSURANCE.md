@@ -496,6 +496,11 @@ instantiation. Its pinned gate passed `5 / 729 / 5 / 5`, 76 verifier-negative an
 fail-closed forged and disconnected controls. The exact 14-entry corpus retained
 its node counts and is recorded in
 [`docs/results/verus-release-20261217-superposition/`](../../docs/results/verus-release-20261217-superposition/).
+The recorded-demodulation bridge slice replays exact cited rewrite paths into
+bounded, checked Demodulation nodes instead of discarding the producer's
+`demodulation_steps(...)` witness. Its full gate evidence, forged seven-step
+regression, and exact 14-entry corpus are archived in
+[`docs/results/verus-release-20261218-recorded-demod/`](../../docs/results/verus-release-20261218-recorded-demod/).
 The previous release metadata, verification log, and checked-source identities are archived at
 [`docs/results/verus-release-20261123/`](../../docs/results/verus-release-20261123/).
 This does not constitute a full independent-runner verification.

@@ -580,3 +580,78 @@ cleared (145 → 0). The next dominant bridge layer after the deferred n-ary
 term-fragment work is demodulation discovery (125 + 67), which is larger than
 the remaining AC-specific replay layer. The n-ary wire change remains deferred
 pending the separately costed Verus-core plan.
+
+## Addendum 2026-12-18 — recorded demodulation elaboration
+
+All 192 v8 demodulation first failures contain a complete
+`demodulation_steps(...)` trace in the TSTP node. The bridge nevertheless
+ignored that trace and attempted a 6-step, 128-state rewrite search. The
+new path consumes each recorded parent index, literal index and term position,
+backtracks only over the two checked orientations of the cited equality, and
+emits one verified Demodulation node per replayed rewrite. Discovery still is
+not evidence: if a trace is incomplete, malformed, over budget, or ends at a
+nonmatching clause, lowering falls back to the existing bounded search and
+then fails closed. A final literal/alpha transport remains checked by the
+normal output-normalization path.
+
+The trace replay preserves the bridge's unit-equality restriction: a cited
+parent with unsupported condition literals is not silently split into a rule.
+Every intermediate clause must fit the existing term-depth/work bounds, and
+every remap/parent reference is checked. The new ignored bridge regression is
+a seven-rewrite trace (beyond the former six-step search cap), with an exact
+11-node result and a forged final-clause negative. The full 14-entry corpus
+retains exact node counts and its genuine disconnected-input mutations.
+
+V9 used eight-way parallelism on all eight physical cores. The known
+`ALG049+1` J12 outlier timed out in the contended 120 s pass and was rerun
+alone at 1200 s (236,045 ms): strict-`VerifiedGood`, formal-Unknown
+`unsupported inference rule`. Final strict replication is 888 `VerifiedGood`,
+4 archived `Unknown`, and 0 `VerifiedBad`.
+
+Build identities:
+
+- `mrs-proover` SHA-256 `cd74d0686e1ff1d0020eb1545c6baf85fb676155d6a8297ab17e934dfed730eb`
+- `mrs_tools` SHA-256 `7eb75b333b723268f6b8c909fd5d51c5039e5c2136c26952ae102446cadcc92c`
+- formal runtime SHA-256 `b42ed67996ffe40b87ab8cf64a978ce811dda83cc7990afafc3552b67853ceaa`
+
+Raw v9 results are
+`docs/results/formal-shadow-baseline-20261217/audit-v9.tsv` (SHA-256
+`dcc6c024560e7e7a0a993ad61e748b44254b64e068ed4694783db495fcddb39f`).
+Across 888 eligible proofs, v9 is **171 `certified_dag_ir`, 19
+`rejected_ir`, 698 `unknown`**. Versus v8 this is +101 certifications; no v8
+certified row regressed. Of the 192 proofs whose v8 first failure was a
+demodulation discovery error, 81 certify, 8 reach the runtime and fail closed
+because genuine ancestors remain outside the root closure, and 103 expose a
+later first failure. The 101 total new certifications comprise 37 CASC-30
+UEQ, 2 CASC-J12 FEQ, 36 CASC-J12 UEQ, and 26 CASC-J13 UEQ proofs.
+
+Updated eligible-proof funnel:
+
+| count | first-failure reason |
+|---:|---|
+| 171 | `certified_dag_ir` |
+| 19 | `rejected_ir` (genuine disconnected proof/context nodes; fail closed) |
+| 199 | `clausified premise has no clauses` |
+| 120 | `node X: unsupported interpreted, distinct-object, numeric or larger-arity term` |
+| 73 | `instantiate conclusion mismatch` |
+| 63 | `no supported subsumption resolution certificate` |
+| 47 | `node X: FOF proof formula is not a restricted clause` |
+| 36 | `node X: no supported demodulation chain` |
+| 28 | `unsupported inference rule` |
+| 28 | `unsupported definition form in Verus bridge` |
+| 21 | `node X: no supported AC-normalization rewrite chain` |
+| 17 | `substitution work ceiling` |
+| 15 | `node X: predicate arity ceiling` |
+| 13 | `node X: no supported ordinary AC-superposition replay` |
+| 7 | instantiate parent/conclusion literal-count mismatch |
+| 4 | `node X: no supported demodulation certificate` |
+| 2 | wire token ceiling |
+| 2 | `inconsistent synthetic-node remap` |
+| 23 | other singleton/miscellaneous first-failure forms |
+
+The broad demodulation discovery layer falls from 192 to 40 (36 chain + 4
+certificate), exposing subsumption-resolution discovery (63) as the next
+ordinary-clause bridge layer. The n-ary wire-fragment block (199 + 120) remains
+deferred pending the separately costed Verus-core plan; the 17 substitution
+work-ceiling cases and 2 wire-token cases likewise remain bounded-resource
+failures rather than evidence of replay disagreement.
