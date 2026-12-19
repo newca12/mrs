@@ -277,7 +277,28 @@ fn hex_digest(bytes: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::process::{Command, Output};
+
     use super::*;
+
+    fn run(command: &mut Command) -> Output {
+        let rendered = format!("{command:?}");
+        let output = command.output().unwrap();
+        assert!(
+            output.status.success(),
+            "command failed: {rendered}\nstdout:\n{}\nstderr:\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        output
+    }
+
+    fn copy_script(source_dir: &Path, destination_dir: &Path, name: &str) -> PathBuf {
+        fs::create_dir_all(destination_dir).unwrap();
+        let destination = destination_dir.join(name);
+        fs::copy(source_dir.join(name), &destination).unwrap();
+        destination
+    }
 
     #[test]
     fn file_identity_accepts_a_proof_only_tree_without_a_training_split() {
@@ -344,5 +365,130 @@ mod tests {
         fs::write(root.path().join("axiom.ax"), "axiom").unwrap();
         let result = freeze(root.path(), 1, 50, None).unwrap_err();
         assert!(result.to_string().contains("empty arm"));
+    }
+
+    #[test]
+    fn setup_normalizes_legacy_layout_and_is_idempotent_offline() {
+        let fixture = tempfile::tempdir().unwrap();
+        let bench_dir = fixture.path().join("bench");
+        let source_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let setup = copy_script(source_dir, &bench_dir, "setup.sh");
+        copy_script(source_dir, &bench_dir, "validate_corpus_layout.sh");
+
+        let archive_root = fixture.path().join("archive");
+        let archived_division = archive_root.join("Problems/FEQ/FEQProblemFiles");
+        let archived_axioms = archive_root.join("Problems/Axioms/SET007");
+        fs::create_dir_all(&archived_division).unwrap();
+        fs::create_dir_all(&archived_axioms).unwrap();
+        fs::write(archived_division.join("B+1.p"), "fof(b, conjecture, b).\n").unwrap();
+        fs::write(archived_division.join("A+1.p"), "fof(a, axiom, a).\n").unwrap();
+        fs::write(archived_axioms.join("SET007.ax"), "fof(set, axiom, set).\n").unwrap();
+
+        let archive = fixture.path().join("Problems.tgz");
+        run(Command::new("tar")
+            .arg("-czf")
+            .arg(&archive)
+            .arg("-C")
+            .arg(&archive_root)
+            .arg("Problems"));
+
+        let setup_command = || {
+            Command::new("bash")
+                .arg(&setup)
+                .arg("--edition")
+                .arg("casc-29")
+                .arg("--problems-archive")
+                .arg(&archive)
+                .output()
+                .unwrap()
+        };
+        let first = setup_command();
+        assert!(
+            first.status.success(),
+            "first setup failed:\nstdout:\n{}\nstderr:\n{}",
+            String::from_utf8_lossy(&first.stdout),
+            String::from_utf8_lossy(&first.stderr)
+        );
+
+        let corpus = bench_dir.join("problems/casc-29");
+        assert!(corpus.join("FEQ/A+1.p").is_file());
+        assert!(corpus.join("FEQ/B+1.p").is_file());
+        assert!(corpus.join("Axioms/SET007/SET007.ax").is_file());
+        assert!(!corpus.join("Problems").exists());
+        assert_eq!(
+            fs::read_to_string(corpus.join("lists/feq.list")).unwrap(),
+            "A+1\nB+1\n"
+        );
+
+        let duplicate = corpus.join("Problems/FEQ/FEQProblemFiles/A+1.p");
+        fs::create_dir_all(duplicate.parent().unwrap()).unwrap();
+        fs::write(&duplicate, "fof(a, axiom, a).\n").unwrap();
+        let second = setup_command();
+        assert!(
+            second.status.success(),
+            "idempotent setup failed:\nstdout:\n{}\nstderr:\n{}",
+            String::from_utf8_lossy(&second.stdout),
+            String::from_utf8_lossy(&second.stderr)
+        );
+        assert!(!corpus.join("Problems").exists());
+        assert_eq!(
+            fs::read_to_string(corpus.join("FEQ/A+1.p")).unwrap(),
+            "fof(a, axiom, a).\n"
+        );
+
+        fs::create_dir_all(duplicate.parent().unwrap()).unwrap();
+        fs::write(&duplicate, "fof(a, axiom, different).\n").unwrap();
+        let conflict = setup_command();
+        assert!(!conflict.status.success());
+        assert!(String::from_utf8_lossy(&conflict.stderr).contains("conflicting files"));
+        assert_eq!(
+            fs::read_to_string(corpus.join("FEQ/A+1.p")).unwrap(),
+            "fof(a, axiom, a).\n"
+        );
+        fs::remove_dir_all(corpus.join("Problems")).unwrap();
+
+        fs::write(corpus.join("lists/feq.list"), "A+1\n").unwrap();
+        let invalid = Command::new("bash")
+            .arg(bench_dir.join("validate_corpus_layout.sh"))
+            .arg("--edition")
+            .arg("casc-29")
+            .arg(&corpus)
+            .output()
+            .unwrap();
+        assert!(!invalid.status.success());
+        assert!(String::from_utf8_lossy(&invalid.stderr).contains("problem file is missing"));
+    }
+
+    #[test]
+    fn j12_validation_keeps_axioms_external() {
+        let fixture = tempfile::tempdir().unwrap();
+        let source_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let validator = copy_script(
+            source_dir,
+            &fixture.path().join("bench"),
+            "validate_corpus_layout.sh",
+        );
+        let corpus = fixture.path().join("casc-j12");
+        fs::create_dir_all(corpus.join("UEQ")).unwrap();
+        fs::create_dir_all(corpus.join("lists")).unwrap();
+        fs::write(corpus.join("UEQ/ALG001-1.p"), "cnf(a, axiom, a).\n").unwrap();
+        fs::write(corpus.join("lists/ueq.list"), "ALG001-1\n").unwrap();
+
+        run(Command::new("bash")
+            .arg(&validator)
+            .arg("--edition")
+            .arg("casc-j12")
+            .arg(&corpus));
+
+        fs::create_dir_all(corpus.join("Axioms")).unwrap();
+        let invalid = Command::new("bash")
+            .arg(&validator)
+            .arg("--edition")
+            .arg("casc-j12")
+            .arg(&corpus)
+            .output()
+            .unwrap();
+        assert!(!invalid.status.success());
+        assert!(String::from_utf8_lossy(&invalid.stderr).contains("external TPTP Axioms"));
     }
 }

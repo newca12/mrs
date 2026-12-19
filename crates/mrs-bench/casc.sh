@@ -54,8 +54,9 @@
 #                       TPTP defaults to this root for %include resolution;
 #                       for CASC-J12, set TPTP separately to the full
 #                       TPTP-v9.0.0 root while keeping this pointed at the
-#                       official obfuscated selected-problem archive. CASC-29's
-#                       root defaults to its nested Problems/ include tree.
+#                       official obfuscated selected-problem archive. setup.sh
+#                       installs CASC-29 at the canonical root; externally supplied
+#                       nested Problems/ trees remain accepted.
 #   CASC_ANSWERS_FILE   Override the reference-answers TSV (default:
 #                       systems/reference/answers_<edition>.tsv, fallback
 #                       answers.tsv). Needed when the corpus root holds
