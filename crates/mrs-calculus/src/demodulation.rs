@@ -21,17 +21,20 @@ pub fn demodulate(
     let mut current_lits = clause.literals.clone();
     let mut changed = false;
     let mut used_unit_ids = Vec::new();
+    let mut steps = Vec::new();
 
-    // Iterate to fixpoint
+    // Iterate to fixpoint.
     loop {
         let mut changed_this_pass = false;
-        for lit in &mut current_lits {
+        for (lit_idx, lit) in current_lits.iter_mut().enumerate() {
             if rewrite_literal(
                 lit,
+                lit_idx,
                 &clause.avatar,
                 demod_index,
                 clause_store,
                 &mut used_unit_ids,
+                &mut steps,
             ) {
                 changed = true;
                 changed_this_pass = true;
@@ -77,12 +80,7 @@ pub fn demodulate(
         derived.witness = Some(ProofWitness::Demodulation {
             target: clause.proof_id.unwrap_or(ProofNodeId(clause.id.0)),
             rule_parents,
-            // This legacy term-keyed entry point is only used by the unit tests
-            // below; the given-clause loop calls `demodulate_id`, which records
-            // every rewrite it applies. An empty step list simply means the
-            // emitted proof carries no `demodulation_steps` annotation and a
-            // verifier has to reconstruct the rewrite sequence itself.
-            steps: Vec::new(),
+            steps,
         });
         Some(derived)
     } else {
@@ -92,21 +90,33 @@ pub fn demodulate(
 
 /// Tries to rewrite terms in a literal using the demodulation index.
 /// Returns true if any rewrite was performed.
+#[allow(clippy::too_many_arguments)]
 fn rewrite_literal(
     lit: &mut Literal,
+    lit_idx: usize,
     target_avatar: &[u32],
     demod_index: &mrs_index::dtree::DTree<(Term, Term, ClauseId)>,
     clause_store: &HashMap<ClauseId, Clause>,
     used_unit_ids: &mut Vec<ClauseId>,
+    steps: &mut Vec<DemodStepWitness>,
 ) -> bool {
     let mut changed = false;
     let new_atom = match &lit.atom {
         Atom::Pred(p, args) => {
             let new_args: Vec<Term> = args
                 .iter()
-                .map(|arg| {
-                    let (new_arg, ch) =
-                        rewrite_term(arg, target_avatar, demod_index, clause_store, used_unit_ids);
+                .enumerate()
+                .map(|(arg_idx, arg)| {
+                    let (new_arg, ch) = rewrite_term(
+                        arg,
+                        vec![arg_idx],
+                        lit_idx,
+                        target_avatar,
+                        demod_index,
+                        clause_store,
+                        used_unit_ids,
+                        steps,
+                    );
                     if ch {
                         changed = true;
                     }
@@ -116,10 +126,26 @@ fn rewrite_literal(
             Atom::Pred(*p, new_args)
         }
         Atom::Eq(l, r) => {
-            let (new_l, ch_l) =
-                rewrite_term(l, target_avatar, demod_index, clause_store, used_unit_ids);
-            let (new_r, ch_r) =
-                rewrite_term(r, target_avatar, demod_index, clause_store, used_unit_ids);
+            let (new_l, ch_l) = rewrite_term(
+                l,
+                vec![0],
+                lit_idx,
+                target_avatar,
+                demod_index,
+                clause_store,
+                used_unit_ids,
+                steps,
+            );
+            let (new_r, ch_r) = rewrite_term(
+                r,
+                vec![1],
+                lit_idx,
+                target_avatar,
+                demod_index,
+                clause_store,
+                used_unit_ids,
+                steps,
+            );
             if ch_l || ch_r {
                 changed = true;
             }
@@ -134,14 +160,18 @@ fn rewrite_literal(
 
 /// Rewrites a term using the demodulation index.
 /// Recurses into subterms, applying the first match found at each level.
+#[allow(clippy::too_many_arguments)]
 fn rewrite_term(
     term: &Term,
+    path: Vec<usize>,
+    lit_idx: usize,
     target_avatar: &[u32],
     demod_index: &mrs_index::dtree::DTree<(Term, Term, ClauseId)>,
     clause_store: &HashMap<ClauseId, Clause>,
     used_unit_ids: &mut Vec<ClauseId>,
+    steps: &mut Vec<DemodStepWitness>,
 ) -> (Term, bool) {
-    // Try matching at the current position first
+    // Try matching at the current position first.
     let rules = demod_index.get_generalizations(term);
     for (from, to, unit_id) in rules {
         if let Some(rule_clause) = clause_store.get(&unit_id) {
@@ -153,21 +183,40 @@ fn rewrite_term(
                 if !used_unit_ids.contains(&unit_id) {
                     used_unit_ids.push(unit_id);
                 }
+                steps.push(DemodStepWitness {
+                    rule_parent: rule_clause
+                        .proof_id
+                        .unwrap_or(ProofNodeId(rule_clause.id.0)),
+                    lit_idx,
+                    term_path: path,
+                    substitution: None,
+                });
                 return (apply_matching_subst(&sigma, &to), true);
             }
         }
     }
 
-    // Recurse into subterms
+    // Recurse into subterms.
     match term {
         Term::Var(_) => (term.clone(), false),
         Term::App(f, args) => {
             let mut changed = false;
             let new_args: Vec<Term> = args
                 .iter()
-                .map(|arg| {
-                    let (new_arg, ch) =
-                        rewrite_term(arg, target_avatar, demod_index, clause_store, used_unit_ids);
+                .enumerate()
+                .map(|(arg_idx, arg)| {
+                    let mut child_path = path.clone();
+                    child_path.push(arg_idx);
+                    let (new_arg, ch) = rewrite_term(
+                        arg,
+                        child_path,
+                        lit_idx,
+                        target_avatar,
+                        demod_index,
+                        clause_store,
+                        used_unit_ids,
+                        steps,
+                    );
                     if ch {
                         changed = true;
                     }

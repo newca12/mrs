@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 
 use crate::{HashMap, HashSet, SearchResult};
 
+use mrs_calculus::demodulation;
 use mrs_calculus::resolution::{resolve, resolve_selected};
 use mrs_core::clause::{Clause, ClauseId, ClauseIdGen, Literal};
 use mrs_core::formula::Atom;
@@ -125,6 +126,8 @@ impl Default for Limits {
 pub struct LemmaHandoff {
     pub clauses: Vec<Clause>,
     pub provenance: Vec<Clause>,
+    /// Proof-backed expansions of equational theoremhood definitions.
+    pub normalized_clauses: Vec<Clause>,
     /// Per selected clause: normalized structural fit (parts per million),
     /// followed by the number of rigid nodes matched against a goal subterm.
     pub goal_subterm_scores: Vec<(usize, usize)>,
@@ -182,6 +185,24 @@ fn max_var_term(term: &Term) -> Option<VarId> {
             Some(max_var)
         }
     }
+}
+
+fn max_var_in_clause(clause: &Clause) -> Option<VarId> {
+    let mut maximum = 0;
+    for literal in &clause.literals {
+        match &literal.atom {
+            Atom::Pred(_, args) => {
+                for term in args {
+                    maximum = maximum.max(max_var_term(term)?);
+                }
+            }
+            Atom::Eq(left, right) => {
+                maximum = maximum.max(max_var_term(left)?);
+                maximum = maximum.max(max_var_term(right)?);
+            }
+        }
+    }
+    Some(maximum)
 }
 
 fn rename_term(term: &Term, offset: VarId) -> Option<Term> {
@@ -244,6 +265,115 @@ struct DetachmentShape {
     is_negated_disjunction: bool,
     /// When true, antecedent is the second operand of the binary connective.
     flipped_operands: bool,
+}
+
+fn contains_function(term: &Term, symbol: SymbolId) -> bool {
+    match term {
+        Term::Var(_) => false,
+        Term::App(function, args) => {
+            *function == symbol || args.iter().any(|arg| contains_function(arg, symbol))
+        }
+    }
+}
+
+fn detachment_definition_orientation(
+    left: &Term,
+    right: &Term,
+    connective: SymbolId,
+) -> Option<(Term, Term)> {
+    let Term::App(function, args) = left else {
+        return None;
+    };
+    if *function != connective || args.len() != 2 {
+        return None;
+    }
+    let [Term::Var(left_var), Term::Var(right_var)] = args.as_slice() else {
+        return None;
+    };
+    if left_var == right_var
+        || left.free_vars() != right.free_vars()
+        || contains_function(right, connective)
+    {
+        return None;
+    }
+    Some((left.clone(), right.clone()))
+}
+
+/// Expands an equational theoremhood connective before detachment search.
+///
+/// LCL004 defines `implies(X,Y) = or(not(X),Y)`, an orientation deliberately
+/// absent from the ordinary demodulation index because it increases term
+/// weight. The CD specialist expands the definition directly and records every
+/// rewrite as a demodulation proof step. Definition variables are standardized
+/// apart so target variables cannot create substitution cycles.
+fn normalize_detachment_definitions(
+    clauses: &[Clause],
+    provenance: &[Clause],
+    shape: DetachmentShape,
+    id_gen: &mut ClauseIdGen,
+    deadline: Instant,
+) -> Result<Vec<Clause>, ()> {
+    let mut clause_store = HashMap::default();
+    for clause in provenance.iter().chain(clauses) {
+        clause_store.insert(clause.id, clause.clone());
+    }
+
+    let mut variable_offset = 0;
+    for clause in clauses {
+        let Some(next_variable) = max_var_in_clause(clause) else {
+            return Err(());
+        };
+        variable_offset = variable_offset.max(next_variable);
+    }
+
+    let mut definitions = mrs_index::dtree::DTree::new();
+    let mut definition_ids = HashSet::default();
+    for clause in clauses {
+        if Instant::now() >= deadline {
+            return Err(());
+        }
+        let [literal] = clause.literals.as_slice() else {
+            continue;
+        };
+        if !literal.positive {
+            continue;
+        }
+        let Atom::Eq(left, right) = &literal.atom else {
+            continue;
+        };
+        let orientation = detachment_definition_orientation(left, right, shape.implication_functor)
+            .or_else(|| detachment_definition_orientation(right, left, shape.implication_functor));
+        if let Some((from, to)) = orientation {
+            let Some(from) = rename_term(&from, variable_offset) else {
+                return Err(());
+            };
+            let Some(to) = rename_term(&to, variable_offset) else {
+                return Err(());
+            };
+            definitions.insert(&from, (from.clone(), to, clause.id));
+            definition_ids.insert(clause.id);
+        }
+    }
+
+    if definitions.is_empty() {
+        return Ok(clauses.to_vec());
+    }
+
+    let mut normalized = Vec::with_capacity(clauses.len());
+    for clause in clauses {
+        if Instant::now() >= deadline {
+            return Err(());
+        }
+        if definition_ids.contains(&clause.id) {
+            normalized.push(clause.clone());
+        } else {
+            normalized.push(
+                demodulation::demodulate(clause, &definitions, &clause_store, id_gen)
+                    .unwrap_or_else(|| clause.clone()),
+            );
+        }
+    }
+    Ok(normalized)
 }
 
 fn find_detachment_rule(clauses: &[Clause], deadline: Instant) -> Option<DetachmentShape> {
@@ -1007,6 +1137,7 @@ pub fn try_refutation_with_lemma_handoff_and_proof_limit(
 ) -> Option<SearchResult> {
     handoff.clauses.clear();
     handoff.provenance.clear();
+    handoff.normalized_clauses.clear();
     handoff.goal_subterm_scores.clear();
     handoff.goal_subterm_matches.clear();
     handoff.goal_roles.clear();
@@ -1025,7 +1156,7 @@ pub fn try_refutation_with_lemma_handoff_and_proof_limit(
     }
     let deadline = Instant::now().checked_add(budget)?;
 
-    let Some(shape) = find_detachment_rule(clauses, deadline) else {
+    let Some(raw_shape) = find_detachment_rule(clauses, deadline) else {
         let reason = if Instant::now() >= deadline {
             StopReason::Deadline
         } else {
@@ -1035,6 +1166,44 @@ pub fn try_refutation_with_lemma_handoff_and_proof_limit(
         return None;
     };
     telemetry.shape_matched = true;
+
+    let input_clauses = clauses;
+    let clauses = match normalize_detachment_definitions(
+        input_clauses,
+        provenance,
+        raw_shape,
+        id_gen,
+        deadline,
+    ) {
+        Ok(clauses) => clauses,
+        Err(()) => {
+            stop_attempt(telemetry, &started, StopReason::Deadline, 0, 0);
+            return None;
+        }
+    };
+    let Some(shape) = find_detachment_rule(&clauses, deadline) else {
+        let reason = if Instant::now() >= deadline {
+            StopReason::Deadline
+        } else {
+            StopReason::NoFragment
+        };
+        stop_attempt(telemetry, &started, reason, 0, 0);
+        return None;
+    };
+    handoff.normalized_clauses.extend(
+        clauses
+            .iter()
+            .filter(|clause| {
+                matches!(
+                    &clause.source,
+                    mrs_core::clause::ClauseSource::Inference {
+                        rule: "demodulation",
+                        ..
+                    }
+                )
+            })
+            .cloned(),
+    );
     let rule = &clauses[shape.rule_index];
 
     if limits.max_facts == 0 {
@@ -1048,7 +1217,7 @@ pub fn try_refutation_with_lemma_handoff_and_proof_limit(
 
     let mut by_id: HashMap<ClauseId, Clause> = HashMap::default();
     let mut base_ids = HashSet::default();
-    for clause in provenance.iter().chain(clauses) {
+    for clause in provenance.iter().chain(input_clauses).chain(clauses.iter()) {
         if Instant::now() >= deadline {
             stop_attempt(telemetry, &started, StopReason::Deadline, 0, 0);
             return None;
@@ -1057,7 +1226,8 @@ pub fn try_refutation_with_lemma_handoff_and_proof_limit(
         by_id.insert(clause.id, clause.clone());
     }
 
-    let Some(inclusion_rules) = find_inclusion_rules(clauses, shape.conclusion_predicate, deadline)
+    let Some(inclusion_rules) =
+        find_inclusion_rules(&clauses, shape.conclusion_predicate, deadline)
     else {
         stop_attempt(telemetry, &started, StopReason::Deadline, 0, 0);
         return None;
@@ -1906,6 +2076,126 @@ mod tests {
         let dag = collect_proof_dag(root, &by_id).unwrap();
         assert_eq!(dag.len(), 30_000);
         assert!(matches!(&dag[0].source, ClauseSource::Input { .. }));
+    }
+
+    #[test]
+    fn normalizes_expanding_implication_definition_without_search() {
+        let mut symbols = SymbolTable::new();
+        let axiom = symbols.intern("axiom");
+        let theorem = symbols.intern("theorem");
+        let implies = symbols.intern("implies");
+        let or = symbols.intern("or");
+        let not = symbols.intern("not");
+        let mut id_gen = ClauseIdGen::new();
+        let implication = Term::app(implies, vec![Term::var(0), Term::var(1)]);
+        let expansion = Term::app(or, vec![Term::app(not, vec![Term::var(0)]), Term::var(1)]);
+        let definition = input(
+            &mut id_gen,
+            vec![Literal::pos(Atom::eq(
+                implication.clone(),
+                expansion.clone(),
+            ))],
+            "implies_definition",
+        );
+        let axiom_fact = input(
+            &mut id_gen,
+            vec![Literal::pos(Atom::pred(
+                axiom,
+                vec![Term::app(
+                    implies,
+                    vec![
+                        Term::var(0),
+                        Term::app(or, vec![Term::var(1), Term::var(0)]),
+                    ],
+                )],
+            ))],
+            "axiom_1_3",
+        );
+        let rule = input(
+            &mut id_gen,
+            vec![
+                Literal::pos(Atom::pred(theorem, vec![Term::var(0)])),
+                Literal::neg(Atom::pred(
+                    theorem,
+                    vec![Term::app(implies, vec![Term::var(1), Term::var(0)])],
+                )),
+                Literal::neg(Atom::pred(theorem, vec![Term::var(1)])),
+            ],
+            "rule_2",
+        );
+        let goal = input(
+            &mut id_gen,
+            vec![Literal::neg(Atom::pred(theorem, vec![implication]))],
+            "goal",
+        );
+        let clauses = vec![definition, axiom_fact, rule, goal];
+        let shape = find_detachment_rule(&clauses, Instant::now() + Duration::from_secs(1))
+            .expect("detachment rule is recognized before normalization");
+        let normalized = normalize_detachment_definitions(
+            &clauses,
+            &[],
+            shape,
+            &mut id_gen,
+            Instant::now() + Duration::from_secs(1),
+        )
+        .expect("normalization stays bounded");
+        assert!(
+            find_detachment_rule(&normalized, Instant::now() + Duration::from_secs(1)).is_some()
+        );
+        assert!(normalized.iter().skip(1).all(|clause| {
+            clause.literals.iter().all(|literal| {
+                fn no_implies(term: &Term, implies: SymbolId) -> bool {
+                    match term {
+                        Term::Var(_) => true,
+                        Term::App(function, args) => {
+                            *function != implies && args.iter().all(|arg| no_implies(arg, implies))
+                        }
+                    }
+                }
+                match &literal.atom {
+                    Atom::Pred(_, args) => args.iter().all(|arg| no_implies(arg, implies)),
+                    Atom::Eq(left, right) => {
+                        no_implies(left, implies) && no_implies(right, implies)
+                    }
+                }
+            })
+        }));
+
+        let inclusion = input(
+            &mut id_gen,
+            vec![
+                Literal::pos(Atom::pred(theorem, vec![Term::var(0)])),
+                Literal::neg(Atom::pred(axiom, vec![Term::var(0)])),
+            ],
+            "rule_1",
+        );
+        let mut full = clauses;
+        full.push(inclusion);
+        let mut handoff = LemmaHandoff::default();
+        let result = try_refutation_with_lemma_handoff(
+            &full,
+            &[],
+            &mut id_gen,
+            &symbols,
+            Duration::from_millis(100),
+            Limits {
+                max_facts: 100,
+                max_inferences: 1_000,
+            },
+            LemmaHandoffConfig {
+                max_lemmas: 0,
+                max_proof_nodes: 0,
+                postprocess_budget: Duration::ZERO,
+                schedule_deadline: Instant::now(),
+            },
+            &mut handoff,
+            &mut Telemetry::default(),
+        );
+        let Some(SearchResult::Refutation(_, tstp)) = result else {
+            panic!("definition normalization should expose the direct initial refutation");
+        };
+        assert!(tstp.contains("demodulation"));
+        assert_eq!(handoff.normalized_clauses.len(), 3);
     }
 
     #[test]

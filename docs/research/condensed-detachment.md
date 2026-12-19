@@ -1,24 +1,33 @@
 # LCL Condensed-Detachment Pre-pass
 
-The bounded `MRS_CONDENSED_DETACHMENT=1` pre-pass targets compact LCL problems
-that encode theoremhood with a unit predicate `is_a_theorem(F)` and the rule
+The bounded `MRS_CONDENSED_DETACHMENT=1` pre-pass targets compact LCL theoremhood
+encodings. It recognizes the single-predicate form `is_a_theorem(F)` and the
+two-predicate form with `axiom(F)` premises lifted by `theorem(X) | ~axiom(X)`.
+A typical detachment rule is
 
 ```text
-~is_a_theorem(X) | is_a_theorem(Y) | ~is_a_theorem(implies(X,Y))
+~theorem(X) | theorem(Y) | ~theorem(implies(X,Y))
 ```
+
+For encodings that define `implies(X,Y) = or(not(X),Y)`, the specialist expands
+that definition before search. Rewrite-rule variables are standardized apart
+from target variables, and each expansion is recorded as an ordinary
+`demodulation` proof step. The normalized clauses replace the corresponding
+positive live inputs and the expanding definition for the remaining portfolio.
+The original negated goal stays as a goal-role anchor, and all originals remain
+available as proof ancestors.
 
 Detachment is replayed as two ordinary binary-resolution steps against the
 actual input rule clause. Derived theorem units are retained and may be reused.
 The emitted TSTP graph is therefore an ordinary resolution DAG, not a trusted
-special inference. Input-shape recognition is deliberately narrow; any
-unsupported shape or exhausted bound falls through to the standard strategy
-portfolio.
+special inference. Input-shape recognition remains structural and narrow; an
+unsupported shape or exhausted bound falls through to the standard portfolio.
 
 The default pre-phase router requests this pre-pass and puts a
 Mai-Code-2-derived specialist first for a **structural** compact-CD signature:
-small Horn FNE clause sets with one unary predicate, unary/binary operators,
-unit facts/goals, and a width-three rule. It does not inspect the problem name,
-TPTP source-domain prefix, or header rating. The route is marked an uncalibrated
+small Horn FNE or FEQ clause sets with one or two unary predicates,
+unary/binary operators, unit facts/goals, and a width-three rule. It does not
+inspect the problem name, TPTP source-domain prefix, or header rating. The route is marked an uncalibrated
 prior. Its candidate strategy strictly solved LCL002-1 on teenf9901 in 151.6 s;
 subsequent active campaigns also retained solved compact cases and converted
 several prior timeouts, but the specialist has not yet passed randomized paired
@@ -78,7 +87,7 @@ Every run with the pre-pass enabled prints one line to stderr, whether or not it
 finds anything:
 
 ```text
-% SZS detail condensed_detachment=ran shape=matched stop=deadline facts=12000 inferences=35724 elapsed_ms=3000 budget_ms=3000 max_facts=20000 max_inferences=500000
+% SZS detail condensed_detachment=ran shape=matched stop=deadline facts=12000 inferences=35724 elapsed_ms=3000 budget_ms=3000 max_facts=20000 max_inferences=500000 normalized=7 lemmas=0 lemma_provenance=0
 ```
 
 `stop=refutation` is the only positive. `stop=deadline`, `stop=max_facts` and
@@ -86,7 +95,8 @@ finds anything:
 deriving detachments, so a wider bound could change the answer. `stop=facts_exhausted`
 means the closure ran out of detachments to make, which no wider bound can change.
 `shape=unmatched` means the input did not carry the rule clause at all and the
-pre-pass declined without working.
+pre-pass declined without working. `normalized` is the number of proof-backed
+connective-definition expansions handed to the ordinary portfolio.
 
 This line did not exist when the campaigns below ran, and its absence is the
 main reason those runs are hard to read.

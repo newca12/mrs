@@ -86,7 +86,7 @@ for the profile that motivated it and the measured rates.
 | Environment variable | Effect |
 |---|---|
 | `MRS_PREPHASE=0` | Disable the default structural router and use the static schedule. Explicit schedules remain authoritative either way. |
-| `MRS_CONDENSED_DETACHMENT=1` | Force-enable the bounded, proof-producing pre-pass for the compact LCL `is_a_theorem` condensed-detachment encoding. It remains disabled as a global override by default, but the default pre-phase structural route requests it for matched compact condensed-detachment-shaped FNE inputs. |
+| `MRS_CONDENSED_DETACHMENT=1` | Force-enable the bounded, proof-producing pre-pass for compact theoremhood encodings. It recognizes the single `is_a_theorem` shape and the two-predicate `axiom`/`theorem` shape, including proof-backed expansion of a definitional `implies(X,Y) = or(not(X),Y)`. It remains disabled as a global override by default, but the default structural route requests it for matched compact FNE and FEQ inputs. |
 
 When the pre-pass runs it prints one line to stderr, whether or not it finds
 anything:
@@ -94,11 +94,15 @@ anything:
 ```
 % SZS detail condensed_detachment=ran shape=matched stop=deadline facts=4358 \
   inferences=35724 elapsed_ms=3000 budget_ms=3000 max_facts=20000 \
-  max_inferences=500000 lemmas=25 lemma_provenance=115
+  max_inferences=500000 normalized=7 lemmas=25 lemma_provenance=115
 ```
 
-`shape` says whether the input carried the detachment rule at all. `stop` is the
-reading that matters: `refutation` is the only positive, `deadline` /
+`shape` says whether the input carried the detachment rule at all. `normalized`
+counts proof-backed expansions of an equational connective definition; those
+clauses replace the corresponding positive live inputs and expanding definition
+for the remaining portfolio. The original negated goal stays as a goal-role
+anchor, and all originals stay available as proof leaves. `stop` is the reading
+that matters: `refutation` is the only positive, `deadline` /
 `max_facts` / `max_inferences` mean a bound stopped the closure while it was
 still making progress, and `facts_exhausted` means the closure ran out of
 detachments to make — the one verdict a wider bound cannot change. Without this
