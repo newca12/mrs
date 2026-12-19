@@ -141,7 +141,7 @@ use crate::given_clause::search;
 use crate::instgen::{InstGenTelemetry, is_epr};
 use crate::state::SearchState;
 use crate::{
-    LiteralSelection, SearchConfig, SearchResult, SelectionStrategy, SharedClauseChain,
+    HashSet, LiteralSelection, SearchConfig, SearchResult, SelectionStrategy, SharedClauseChain,
     TermOrdering,
 };
 
@@ -791,6 +791,7 @@ pub fn run_schedule_with_candidate_receiver(
     // of the schedule slices, rescaled by the CLI to the caller's remaining
     // wall time at the point search starts.
     let schedule_start = Instant::now();
+    let mut id_gen = id_gen;
     // Schedule-level pre-passes format proofs outside any single worker;
     // bound them by the first strategy config's ceiling (the CLI sets the
     // same limit on every config).
@@ -1395,9 +1396,15 @@ pub fn run_schedule_with_candidate_receiver(
             &mut cd_telemetry,
             proof_bytes_limit,
         );
+        if !cd_lemma_handoff.normalized_clauses.is_empty()
+            || !cd_lemma_handoff.clauses.is_empty()
+            || !cd_lemma_handoff.provenance.is_empty()
+        {
+            id_gen = cd_id_gen;
+        }
         eprintln!(
             "% SZS detail condensed_detachment=ran shape={} stop={} facts={} inferences={} \
-             elapsed_ms={} budget_ms={} max_facts={} max_inferences={} lemmas={} lemma_provenance={}",
+             elapsed_ms={} budget_ms={} max_facts={} max_inferences={} normalized={} lemmas={} lemma_provenance={}",
             if cd_telemetry.shape_matched {
                 "matched"
             } else {
@@ -1410,6 +1417,7 @@ pub fn run_schedule_with_candidate_receiver(
             cd_budget.as_millis(),
             cd_limits.max_facts,
             cd_limits.max_inferences,
+            cd_lemma_handoff.normalized_clauses.len(),
             cd_lemma_handoff.clauses.len(),
             cd_lemma_handoff.provenance.len(),
         );
@@ -1686,14 +1694,43 @@ pub fn run_schedule_with_candidate_receiver(
     // indexes, but the immutable legacy inputs are shared. Cloning the full
     // input and provenance vectors per worker multiplied peak memory on large
     // theories before any inference was generated.
-    let clauses_owned: Arc<[Clause]> = if cd_lemma_handoff.clauses.is_empty() {
-        clauses_owned
-    } else {
-        let mut portfolio_clauses = clauses_owned.to_vec();
-        portfolio_clauses.extend(cd_lemma_handoff.clauses.iter().cloned());
-        Arc::from(portfolio_clauses)
-    };
+    let mut retired_normalization_ids = HashSet::default();
+    for clause in &cd_lemma_handoff.normalized_clauses {
+        if let mrs_core::clause::ClauseSource::Inference {
+            rule: "demodulation",
+            parents,
+        } = &clause.source
+        {
+            // The first parent is the rewritten target. Remaining cited parents
+            // are the expanding definitions. Keep negated goals live as the
+            // router's goal-role anchor, but retire positive theoremhood inputs;
+            // all retired clauses remain available as proof leaves.
+            if !clause.literals.iter().all(|literal| !literal.positive)
+                && let Some(target) = parents.first()
+            {
+                retired_normalization_ids.insert(*target);
+            }
+            retired_normalization_ids.extend(parents.iter().skip(1).copied());
+        }
+    }
+
     let mut portfolio_provenance = provenance.to_vec();
+    let clauses_owned: Arc<[Clause]> =
+        if cd_lemma_handoff.clauses.is_empty() && cd_lemma_handoff.normalized_clauses.is_empty() {
+            clauses_owned
+        } else {
+            let mut portfolio_clauses = Vec::new();
+            for clause in clauses_owned.iter() {
+                if retired_normalization_ids.contains(&clause.id) {
+                    portfolio_provenance.push(clause.clone());
+                } else {
+                    portfolio_clauses.push(clause.clone());
+                }
+            }
+            portfolio_clauses.extend(cd_lemma_handoff.normalized_clauses.iter().cloned());
+            portfolio_clauses.extend(cd_lemma_handoff.clauses.iter().cloned());
+            Arc::from(portfolio_clauses)
+        };
     portfolio_provenance.extend(cd_lemma_handoff.provenance.iter().cloned());
     let provenance_owned: Arc<[Clause]> = Arc::from(portfolio_provenance);
 

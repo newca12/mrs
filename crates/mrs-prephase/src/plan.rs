@@ -202,8 +202,9 @@ impl StrategyKind {
 /// not problem-name or TPTP-domain tests.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Signature {
-    /// Compact monadic Horn FNE input with the small unary/binary operator
-    /// vocabulary used by the condensed-detachment encodings.
+    /// Compact monadic Horn input with the small unary/binary operator
+    /// vocabulary used by one- and two-predicate condensed-detachment
+    /// encodings (the latter may define `implies` equationally).
     CompactCondensedDetachment,
     /// Tiny equational Horn input whose goal term is deeply nested — the
     /// applicative/combinator shape (COL003/COL042/COL044 strong fixed
@@ -216,11 +217,13 @@ impl Signature {
     fn matches(self, analysis: &Analysis) -> bool {
         match self {
             Self::CompactCondensedDetachment => {
-                analysis.logic_class == LogicClass::NonEquational
-                    && analysis.shape_class == crate::ShapeClass::Horn
+                matches!(
+                    analysis.logic_class,
+                    LogicClass::NonEquational | LogicClass::Equational
+                ) && analysis.shape_class == crate::ShapeClass::Horn
                     && analysis.n_clauses <= 32
                     && analysis.n_goal_clauses == 1
-                    && analysis.n_predicates == 1
+                    && (1..=2).contains(&analysis.n_predicates)
                     && analysis.max_pred_arity == 1
                     && analysis.n_functions >= 2
                     && analysis.max_fun_arity == 2
@@ -803,7 +806,7 @@ pub fn rules() -> &'static [Rule] {
             order: &[16, 13, 4, 8, 15, 7, 3, 1, 10, 12, 6, 2, 9, 14, 5, 11],
             pre_passes: &[CondensedDetachment],
             calibrated: false,
-            evidence: "uncalibrated structural prior: a compact monadic Horn FNE signature routes the tested Mai Code-2 profile first; LCL002-1 was strict-verified on teenf9901 in 151.6 s. Paired screens on a 4-core/15 GB host were no-signal (zero solves in any arm at 45-180 s; see docs/research/condensed-detachment.md Measurement 4), so calibration still needs an 8-core paired campaign. The profile keeps the broad SR-width effect of MRS_EXP_NO_GEN_SR=1",
+            evidence: "uncalibrated structural prior: compact one- or two-predicate Horn theoremhood signatures route the tested Mai Code-2 profile first; equational implication definitions are normalized proof-by-proof. LCL002-1 was strict-verified on teenf9901 in 151.6 s. Paired screens on a 4-core/15 GB host were no-signal (zero solves in any arm at 45-180 s; see docs/research/condensed-detachment.md Measurement 4), so calibration still needs an 8-core paired campaign. The profile keeps the broad SR-width effect of MRS_EXP_NO_GEN_SR=1",
         },
         Rule {
             name: "combinator-ground",
@@ -1388,13 +1391,22 @@ mod tests {
     }
 
     #[test]
-    fn compact_condensed_detachment_route_rejects_near_miss_signatures() {
+    fn compact_condensed_detachment_route_accepts_axiom_theorem_encodings() {
         let mut analysis = compact_cd_analysis();
         analysis.n_predicates = 2;
+        analysis.logic_class = LogicClass::Equational;
+        assert!(Signature::CompactCondensedDetachment.matches(&analysis));
+        assert!(
+            route(&analysis)
+                .rationale
+                .contains("compact-condensed-detachment")
+        );
+
+        analysis.n_predicates = 3;
         assert!(!Signature::CompactCondensedDetachment.matches(&analysis));
 
-        let mut analysis = compact_cd_analysis();
-        analysis.logic_class = LogicClass::Equational;
+        analysis = compact_cd_analysis();
+        analysis.logic_class = LogicClass::PropositionalEquality;
         assert!(!Signature::CompactCondensedDetachment.matches(&analysis));
     }
 
