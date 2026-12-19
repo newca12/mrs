@@ -254,6 +254,7 @@ fn fixed_lrs_target_is_independent_of_elapsed_time() {
             2_000,
             Duration::from_millis(1),
             Duration::from_secs(1),
+            2_000,
         ),
         Some(8_000)
     );
@@ -263,6 +264,7 @@ fn fixed_lrs_target_is_independent_of_elapsed_time() {
             2_000,
             Duration::from_secs(20),
             Duration::from_millis(1),
+            2_000,
         ),
         Some(8_000)
     );
@@ -272,11 +274,18 @@ fn fixed_lrs_target_is_independent_of_elapsed_time() {
             2_000,
             Duration::ZERO,
             Duration::ZERO,
+            2_000,
         ),
         Some(2_000)
     );
     assert_eq!(
-        lrs_target_size(LrsPolicy::Disabled, 2_000, Duration::ZERO, Duration::ZERO,),
+        lrs_target_size(
+            LrsPolicy::Disabled,
+            2_000,
+            Duration::ZERO,
+            Duration::ZERO,
+            2_000,
+        ),
         None
     );
 }

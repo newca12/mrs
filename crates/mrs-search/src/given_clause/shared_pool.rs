@@ -333,6 +333,7 @@ pub(super) fn lrs_target_size(
     iteration: u64,
     elapsed: Duration,
     time_limit: Duration,
+    target_floor: usize,
 ) -> Option<usize> {
     let remaining_iterations = match policy {
         LrsPolicy::Disabled => return None,
@@ -343,7 +344,11 @@ pub(super) fn lrs_target_size(
         }
         LrsPolicy::FixedIterations { budget } => budget.saturating_sub(iteration),
     };
-    Some(remaining_iterations.max(2000) as usize)
+    Some(
+        usize::try_from(remaining_iterations)
+            .unwrap_or(usize::MAX)
+            .max(target_floor),
+    )
 }
 
 pub(super) fn should_poll_shared_pool(iteration: u64, interval: u64) -> bool {

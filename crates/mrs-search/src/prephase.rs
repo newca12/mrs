@@ -15,12 +15,15 @@
 use std::time::Duration;
 
 use crate::{
-    GoalTransformMode, LiteralSelection, LrsPolicy, PrecedenceScheme, QueueType, SearchConfig,
-    SelectionStrategy, SymbolWeightScheme, TermOrdering,
+    GoalTransformMode, LiteralSelection, LrsPolicy, LrsTuning, PrecedenceScheme, QueueType,
+    SearchConfig, SelectionStrategy, SymbolWeightScheme, TermOrdering,
 };
 use mrs_core::SymbolTable;
 use mrs_core::clause::Clause;
-use mrs_prephase::plan::{Algorithm, Plan, PrePass, Selection, StrategyKind, WeightFn, route};
+use mrs_prephase::plan::{
+    Algorithm, BoundaryModulation, LrsModulation, Plan, PrePass, Selection, StrategyKind, WeightFn,
+    WidthLimit, route,
+};
 use mrs_prephase::{Analysis, MetaInput};
 
 /// What the pre-phase decided, plus the evidence it decided from.
@@ -78,6 +81,7 @@ pub fn schedule_from_plan(plan: &Plan, budget: Duration, workers: usize) -> Vec<
                 slice
             };
             let mut config = config_from(kind);
+            apply_boundary_modulation(&mut config, plan.modulation);
             config.time_limit = time;
             config
         })
@@ -158,6 +162,97 @@ pub fn config_from(kind: &StrategyKind) -> SearchConfig {
     }
     config.skip_generated_subsumption_resolution = kind.skip_generated_subsumption_resolution;
     config
+}
+
+fn tighten_width_limit(current: Option<usize>, requested: WidthLimit) -> Option<usize> {
+    match requested {
+        WidthLimit::Inherited => current,
+        WidthLimit::AtMost(limit) => Some(current.map_or(limit, |current| current.min(limit))),
+    }
+}
+
+fn lrs_tuning_for(profile: LrsModulation) -> LrsTuning {
+    match profile {
+        LrsModulation::Standard => LrsTuning::default(),
+        LrsModulation::Early => LrsTuning {
+            maintenance_interval: 50,
+            target_floor: 2_000,
+            active_threshold: 5_000,
+            prune_margin: 500,
+            memory_pressure_percent: 75,
+            unbounded_memory_threshold_mb: 1_024,
+            age_reserve_percent: 10,
+        },
+        LrsModulation::Retentive => LrsTuning {
+            maintenance_interval: 200,
+            target_floor: 4_000,
+            active_threshold: 20_000,
+            prune_margin: 2_000,
+            memory_pressure_percent: 85,
+            unbounded_memory_threshold_mb: 1_024,
+            age_reserve_percent: 25,
+        },
+        LrsModulation::Aggressive => LrsTuning {
+            maintenance_interval: 25,
+            target_floor: 1_000,
+            active_threshold: 2_500,
+            prune_margin: 250,
+            memory_pressure_percent: 60,
+            unbounded_memory_threshold_mb: 768,
+            age_reserve_percent: 10,
+        },
+    }
+}
+
+fn apply_boundary_modulation(config: &mut SearchConfig, modulation: BoundaryModulation) {
+    config.max_subsumption_resolution_literals = tighten_width_limit(
+        config.max_subsumption_resolution_literals,
+        modulation.max_subsumption_resolution_literals,
+    );
+    config.max_condensation_literals = tighten_width_limit(
+        config.max_condensation_literals,
+        modulation.max_condensation_literals,
+    );
+    config.lrs_tuning = lrs_tuning_for(modulation.lrs);
+}
+
+fn describe_limit(limit: Option<usize>) -> String {
+    limit.map_or_else(|| "none".to_string(), |limit| limit.to_string())
+}
+
+/// Resolve the concrete per-slot boundaries for run telemetry.
+///
+/// The plan carries semantic profiles; this summary records the numbers that
+/// actually reached [`SearchConfig`]. That keeps an archived run auditable if a
+/// profile is later recalibrated.
+pub fn boundary_summary(schedule: &[SearchConfig]) -> String {
+    if schedule.is_empty() {
+        return "empty".to_string();
+    }
+    let lrs = schedule[0].lrs_tuning;
+    let slots = schedule
+        .iter()
+        .enumerate()
+        .map(|(slot, config)| {
+            format!(
+                "{slot}:sr={},condense={}",
+                describe_limit(config.max_subsumption_resolution_literals),
+                describe_limit(config.max_condensation_literals),
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(";");
+    format!(
+        "lrs{{interval={},floor={},active={},margin={},mem_pct={},fallback_mb={},age_pct={}}} slots[{}]",
+        lrs.maintenance_interval,
+        lrs.target_floor,
+        lrs.active_threshold,
+        lrs.prune_margin,
+        lrs.memory_pressure_percent,
+        lrs.unbounded_memory_threshold_mb,
+        lrs.age_reserve_percent,
+        slots,
+    )
 }
 
 /// Apply the plan's preprocessing switches to a schedule.
@@ -578,6 +673,49 @@ mod tests {
     }
 
     #[test]
+    fn boundary_modulation_reaches_the_schedule_without_weakening_caps() {
+        use mrs_prephase::plan::{BoundaryModulation, LrsModulation, WidthLimit};
+
+        let plan = Plan {
+            label: "TEST/HUGE/WIDE".into(),
+            division: "FEQ".into(),
+            algorithm: Algorithm::Superposition,
+            strategy_order: vec![
+                catalogue::s01_balanced_kbo(),
+                catalogue::s16_compact_condensed_detachment(),
+            ],
+            pre_passes: vec![],
+            modulation: BoundaryModulation {
+                max_subsumption_resolution_literals: WidthLimit::AtMost(8),
+                max_condensation_literals: WidthLimit::AtMost(4),
+                lrs: LrsModulation::Aggressive,
+            },
+            rationale: "test route".into(),
+        };
+        let schedule = schedule_from_plan(&plan, Duration::from_secs(8), 2);
+
+        assert_eq!(schedule[0].max_subsumption_resolution_literals, Some(8));
+        assert_eq!(schedule[0].max_condensation_literals, Some(4));
+        assert_eq!(schedule[0].lrs_tuning.maintenance_interval, 25);
+        assert_eq!(schedule[0].lrs_tuning.target_floor, 1_000);
+        // Strategy s16 deliberately disabled generated SR with a zero width cap;
+        // route-level tightening must not widen that strategy-specific setting.
+        assert_eq!(schedule[1].max_subsumption_resolution_literals, Some(0));
+        assert_eq!(schedule[1].max_condensation_literals, Some(4));
+        assert!(boundary_summary(&schedule).contains("interval=25,floor=1000"));
+        assert!(boundary_summary(&schedule).contains("1:sr=0,condense=4"));
+    }
+
+    #[test]
+    fn standard_modulation_preserves_historical_search_boundaries() {
+        let kind = catalogue::s01_balanced_kbo();
+        let config = config_from(&kind);
+        assert_eq!(config.max_subsumption_resolution_literals, Some(20));
+        assert_eq!(config.max_condensation_literals, Some(10));
+        assert_eq!(config.lrs_tuning, LrsTuning::default());
+    }
+
+    #[test]
     fn compact_cd_candidate_maps_its_search_controls_to_the_engine() {
         use crate::select::QueueType;
 
@@ -607,6 +745,7 @@ mod tests {
             algorithm: Algorithm::Superposition,
             strategy_order: vec![catalogue::s16_compact_condensed_detachment()],
             pre_passes: vec![PrePass::CondensedDetachment],
+            modulation: mrs_prephase::plan::BoundaryModulation::default(),
             rationale: "test route".into(),
         };
         let mut schedule = schedule_from_plan(&plan, Duration::from_secs(8), 4);
@@ -630,6 +769,7 @@ mod tests {
                 PrePass::CombinatorReduction,
                 PrePass::SharedPool { interval: 250 },
             ],
+            modulation: mrs_prephase::plan::BoundaryModulation::default(),
             rationale: "test route".into(),
         };
         let mut schedule = schedule_from_plan(&plan, Duration::from_secs(8), 2);

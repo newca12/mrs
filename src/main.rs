@@ -1320,6 +1320,10 @@ fn run() {
                     search_workers,
                 );
                 mrs_search::prephase::apply_pre_passes(&mut configs, &route.plan);
+                info!(
+                    "% Pre-phase boundaries: {}",
+                    mrs_search::prephase::boundary_summary(&configs)
+                );
                 schedule = mrs_search::strategy::StrategySchedule {
                     strategies: configs
                         .into_iter()

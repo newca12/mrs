@@ -32,6 +32,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Analysis, GoalClass, LogicClass};
 
+// Structural-prior cutoffs for the boundary-modulation experiment. They are
+// kept distinct from the measured route-table thresholds so later calibration
+// can move them without changing strategy selection.
+const VERY_WIDE_CLAUSE_WIDTH: usize = 64;
+const WIDE_CLAUSE_WIDTH: usize = 32;
+const LARGE_CLAUSE_COUNT: usize = 2_048;
+const HUGE_CLAUSE_COUNT: usize = 16_384;
+const DEEP_TERM_DEPTH: usize = 7;
+
 /// Which clause-selection policy the passive-queue pop uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Selection {
@@ -270,6 +279,106 @@ pub enum PrePass {
     CombinatorReduction,
 }
 
+/// A plan-local upper bound on a width-gated reduction.
+///
+/// `Inherited` preserves the strategy's catalogue value. `AtMost` can only
+/// tighten that value: it never turns a deliberately disabled or tighter
+/// strategy-specific reduction into a broader one.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WidthLimit {
+    #[default]
+    Inherited,
+    AtMost(usize),
+}
+
+impl WidthLimit {
+    pub fn summary(self) -> String {
+        match self {
+            Self::Inherited => "strategy".to_string(),
+            Self::AtMost(limit) => format!("<={limit}"),
+        }
+    }
+}
+
+/// LRS profiles selected from problem structure.
+///
+/// These are semantic policy names rather than engine constants, so the
+/// `mrs-search` adapter remains the single place that assigns concrete values.
+/// The profiles are intentionally experimental structural priors; they do not
+/// alter hard resource ceilings or the completeness audit.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LrsModulation {
+    #[default]
+    Standard,
+    Early,
+    Retentive,
+    Aggressive,
+}
+
+impl LrsModulation {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Standard => "standard",
+            Self::Early => "early",
+            Self::Retentive => "retentive",
+            Self::Aggressive => "aggressive",
+        }
+    }
+}
+
+/// Problem-sensitive boundaries applied after the base strategy is selected.
+///
+/// This is deliberately narrower than the catalogue: it only changes work
+/// already bounded by the engine and preserves each strategy's catalogue floor.
+/// The profile is derived from static structural evidence for the first
+/// experiment; a future probe-aware revision can refine it using measured
+/// passive-queue growth.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BoundaryModulation {
+    pub max_subsumption_resolution_literals: WidthLimit,
+    pub max_condensation_literals: WidthLimit,
+    pub lrs: LrsModulation,
+}
+
+impl BoundaryModulation {
+    pub fn for_analysis(analysis: &Analysis) -> Self {
+        let (max_subsumption_resolution_literals, max_condensation_literals) = match analysis
+            .max_clause_len
+        {
+            width if width >= VERY_WIDE_CLAUSE_WIDTH => {
+                (WidthLimit::AtMost(8), WidthLimit::AtMost(4))
+            }
+            width if width >= WIDE_CLAUSE_WIDTH => (WidthLimit::AtMost(12), WidthLimit::AtMost(6)),
+            _ => (WidthLimit::Inherited, WidthLimit::Inherited),
+        };
+        let lrs = if analysis.analysis_capped || analysis.n_clauses > HUGE_CLAUSE_COUNT {
+            LrsModulation::Aggressive
+        } else if analysis.n_clauses > LARGE_CLAUSE_COUNT
+            || analysis.max_clause_len >= VERY_WIDE_CLAUSE_WIDTH
+        {
+            LrsModulation::Early
+        } else if analysis.max_term_depth >= DEEP_TERM_DEPTH {
+            LrsModulation::Retentive
+        } else {
+            LrsModulation::Standard
+        };
+        Self {
+            max_subsumption_resolution_literals,
+            max_condensation_literals,
+            lrs,
+        }
+    }
+
+    pub fn summary(self) -> String {
+        format!(
+            "sr={},condense={},lrs={} (structural prior)",
+            self.max_subsumption_resolution_literals.summary(),
+            self.max_condensation_literals.summary(),
+            self.lrs.as_str(),
+        )
+    }
+}
+
 /// The coarse algorithm family a problem is best attacked with.
 ///
 /// This is the answer to "which algorithm", as distinct from "which
@@ -317,6 +426,9 @@ pub struct Plan {
     pub strategy_order: Vec<StrategyKind>,
     /// Pre-pass switches, in the order they should be attempted.
     pub pre_passes: Vec<PrePass>,
+    /// Bounded runtime-boundary adjustments selected from problem structure.
+    #[serde(default)]
+    pub modulation: BoundaryModulation,
     /// One line naming the evidence this plan rests on. Printed by
     /// `--pre-phase`, so a run's routing decision is auditable from its log.
     pub rationale: String,
@@ -331,7 +443,7 @@ impl Plan {
             .map(|s| s.name.as_str())
             .collect();
         format!(
-            "division={} algorithm={} label={} order=[{}] pre=[{}] because: {}",
+            "division={} algorithm={} label={} order=[{}] pre=[{}] modulation=[{}] because: {}",
             self.division,
             self.algorithm.as_str(),
             self.label,
@@ -341,6 +453,7 @@ impl Plan {
                 .map(pre_pass_slug)
                 .collect::<Vec<_>>()
                 .join(","),
+            self.modulation.summary(),
             self.rationale
         )
     }
@@ -1017,6 +1130,7 @@ fn plan_from(rule: &Rule, analysis: &Analysis, strategies: Vec<StrategyKind>, wh
         algorithm: rule.algorithm,
         strategy_order: strategies,
         pre_passes: rule.pre_passes.to_vec(),
+        modulation: BoundaryModulation::for_analysis(analysis),
         rationale: format!(
             "rule `{}`{}{}: {}",
             rule.name,
@@ -1446,6 +1560,62 @@ mod tests {
                 "a plan with no strategy cannot run (n_clauses={clauses})"
             );
         }
+    }
+
+    #[test]
+    fn wide_clauses_tighten_quadratic_reduction_widths() {
+        let plan = route(&Analysis {
+            max_clause_len: 80,
+            n_clauses: 20,
+            label: "WIDE".into(),
+            ..Analysis::default()
+        });
+        assert_eq!(
+            plan.modulation.max_subsumption_resolution_literals,
+            WidthLimit::AtMost(8)
+        );
+        assert_eq!(
+            plan.modulation.max_condensation_literals,
+            WidthLimit::AtMost(4)
+        );
+        assert!(plan.summary().contains("modulation=[sr=<=8,condense=<=4"));
+    }
+
+    #[test]
+    fn scale_and_depth_select_different_lrs_profiles() {
+        let huge = route(&Analysis {
+            n_clauses: 20_000,
+            label: "HUGE".into(),
+            ..Analysis::default()
+        });
+        assert_eq!(huge.modulation.lrs, LrsModulation::Aggressive);
+
+        let large = route(&Analysis {
+            n_clauses: 3_000,
+            label: "LARGE".into(),
+            ..Analysis::default()
+        });
+        assert_eq!(large.modulation.lrs, LrsModulation::Early);
+
+        let deep = route(&Analysis {
+            n_clauses: 20,
+            max_term_depth: 8,
+            label: "DEEP".into(),
+            ..Analysis::default()
+        });
+        assert_eq!(deep.modulation.lrs, LrsModulation::Retentive);
+    }
+
+    #[test]
+    fn small_ordinary_input_preserves_existing_boundaries() {
+        let plan = route(&Analysis {
+            n_clauses: 20,
+            max_clause_len: 8,
+            max_term_depth: 3,
+            label: "ORDINARY".into(),
+            ..Analysis::default()
+        });
+        assert_eq!(plan.modulation, BoundaryModulation::default());
     }
 
     #[test]
