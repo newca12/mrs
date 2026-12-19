@@ -877,6 +877,44 @@ pub enum LrsPolicy {
     Disabled,
 }
 
+/// Tunable boundaries used by the LRS passive-queue controller.
+///
+/// These values preserve the historical behavior under [`Default`]. Keeping
+/// them in [`SearchConfig`] lets a bounded pre-phase policy select an earlier or
+/// more conservative controller without replacing the hard resource ceilings or
+/// changing the meaning of [`LrsPolicy`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LrsTuning {
+    /// Given-clause iterations between two LRS decisions.
+    pub maintenance_interval: u64,
+    /// Minimum estimated remaining iterations retained in the passive target.
+    pub target_floor: usize,
+    /// Queue size at which projected pruning is attempted without memory pressure.
+    pub active_threshold: usize,
+    /// Hysteresis added to the projected target before pruning.
+    pub prune_margin: usize,
+    /// Fraction of a finite memory ceiling that activates pressure-based pruning.
+    pub memory_pressure_percent: u64,
+    /// RSS threshold used for pressure-based pruning when no memory ceiling exists.
+    pub unbounded_memory_threshold_mb: u64,
+    /// Percentage of the target reserved for the oldest passive clauses.
+    pub age_reserve_percent: usize,
+}
+
+impl Default for LrsTuning {
+    fn default() -> Self {
+        Self {
+            maintenance_interval: 100,
+            target_floor: 2_000,
+            active_threshold: 10_000,
+            prune_margin: 1_000,
+            memory_pressure_percent: 80,
+            unbounded_memory_threshold_mb: 1_024,
+            age_reserve_percent: 0,
+        }
+    }
+}
+
 /// A proof-preserving unit-equality chain shared between portfolio workers.
 #[derive(Clone, Debug)]
 pub struct SharedClauseChain {
@@ -1041,6 +1079,8 @@ pub struct SearchConfig {
     pub sine_depth_limit: Option<usize>,
     /// LRS target calculation policy.
     pub lrs_policy: LrsPolicy,
+    /// Runtime boundaries used by the LRS controller.
+    pub lrs_tuning: LrsTuning,
     /// Run the bounded condensed-detachment pre-pass before this schedule.
     /// Normally selected by the pre-phase for a recognized compact-Horn shape;
     /// disabled by default and independent of the legacy environment opt-in.
@@ -1168,6 +1208,7 @@ impl Default for SearchConfig {
             sine_depth_limit: None,
             goal_transformation: None,
             lrs_policy: LrsPolicy::WallClock,
+            lrs_tuning: LrsTuning::default(),
             enable_condensed_detachment_prepass: false,
             enable_combinator_reduction_prepass: false,
             // Default: no cross-strategy clause sharing. Sharing stays

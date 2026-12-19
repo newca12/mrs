@@ -798,10 +798,18 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
             {
                 state.stats.queue_tombstones_removed += state.unprocessed.compact() as u64;
             }
+        }
+
+        let lrs_interval = config.lrs_tuning.maintenance_interval.max(1);
+        if iteration.is_multiple_of(lrs_interval) && iteration >= lrs_interval {
             let elapsed = start.elapsed();
-            if let Some(target_size) =
-                lrs_target_size(config.lrs_policy, iteration, elapsed, config.time_limit)
-            {
+            if let Some(target_size) = lrs_target_size(
+                config.lrs_policy,
+                iteration,
+                elapsed,
+                config.time_limit,
+                config.lrs_tuning.target_floor,
+            ) {
                 let active = state.unprocessed.active_count();
                 // Start pruning early once the process is using a large enough
                 // share of its memory budget to be at risk. The share is a
@@ -813,22 +821,28 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
                     config.resource_limits.max_memory_mb,
                 ) {
                     (Some(mem_mb), Some(limit)) if limit > 0 => {
-                        mem_mb >= limit.saturating_mul(4) / 5
+                        mem_mb
+                            >= limit
+                                .saturating_mul(config.lrs_tuning.memory_pressure_percent.min(100))
+                                / 100
                     }
-                    (Some(mem_mb), None) => mem_mb > 1024,
+                    (Some(mem_mb), None) => {
+                        mem_mb > config.lrs_tuning.unbounded_memory_threshold_mb
+                    }
                     _ => false,
                 };
-                let should_prune = if active > 10_000 {
-                    active > target_size.saturating_add(1000)
+                let target_with_margin = target_size.saturating_add(config.lrs_tuning.prune_margin);
+                let should_prune = if active > config.lrs_tuning.active_threshold {
+                    active > target_with_margin
                 } else {
-                    mem_pressure && active > target_size.saturating_add(1000)
+                    mem_pressure && active > target_with_margin
                 };
 
                 if should_prune {
                     let age_reserve = std::env::var("MRS_LRS_AGE_RESERVE")
                         .ok()
                         .and_then(|value| value.parse::<usize>().ok())
-                        .unwrap_or(0);
+                        .unwrap_or(config.lrs_tuning.age_reserve_percent);
                     let discarded = state.unprocessed.prune(target_size, age_reserve);
                     state.stats.lrs_discarded += discarded as u64;
                     state.term_bank.clear_pattern_renames();
