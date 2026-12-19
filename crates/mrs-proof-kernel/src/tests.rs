@@ -256,6 +256,41 @@ fn ac_witness_proof(info: &str) -> String {
 }
 
 #[test]
+fn derived_commutativity_citation_replays_and_rejects_forgery() {
+    // The problem premise is deliberately not a unit commutativity axiom, so
+    // the background-AC fallback cannot justify the theory-aware step. A
+    // resolution-derived unit commutativity clause is the exact witness that
+    // the searcher must carry into an ac_superposition citation (BOO shape).
+    let problem = "cnf(comm_or_q, axiom, f(X,Y) = f(Y,X) | q(a)).\n\
+                   cnf(nq, axiom, ~q(a)).\n\
+                   cnf(eq, axiom, f(a,b) = c).\n\
+                   cnf(target, axiom, p(f(b,a))).\n\
+                   cnf(negp, axiom, ~p(c)).";
+    let proof = "cnf(comm_or_q, axiom, f(X,Y) = f(Y,X) | q(a), file('problem.p', comm_or_q)).\n\
+                 cnf(nq, axiom, ~q(a), file('problem.p', nq)).\n\
+                 cnf(eq, axiom, f(a,b) = c, file('problem.p', eq)).\n\
+                 cnf(target, axiom, p(f(b,a)), file('problem.p', target)).\n\
+                 cnf(negp, axiom, ~p(c), file('problem.p', negp)).\n\
+                 cnf(comm, plain, f(X,Y) = f(Y,X), inference(resolution, [status(thm)], [comm_or_q,nq])).\n\
+                 cnf(sp, plain, p(c), inference(ac_superposition, [status(thm)], [eq,target,comm])).\n\
+                 cnf(bot, plain, $false, inference(resolution, [status(thm)], [sp,negp])).";
+    assert_eq!(check(problem, proof), KernelVerdict::Certified);
+
+    let forged = proof.replace("cnf(sp, plain, p(c),", "cnf(sp, plain, p(forged),");
+    let forged_verdict = check(problem, &forged);
+    assert!(
+        !matches!(forged_verdict, KernelVerdict::Certified),
+        "a commutativity citation must not bless a forged AC conclusion, got {forged_verdict:?}"
+    );
+
+    let uncited = proof.replace("[eq,target,comm]", "[eq,target]");
+    assert!(
+        !matches!(check(problem, &uncited), KernelVerdict::Certified),
+        "a derived commutativity step cannot be used without a citation"
+    );
+}
+
+#[test]
 fn ac_witness_subset_certifies_with_exhausted_search_budget() {
     // The recorded match (consumed {a, X:=b} of [a,b,c]) is recomputed
     // deterministically; with a zero AC-unifier budget the search replay
@@ -1825,6 +1860,129 @@ fn exhausted_residue_search_never_certifies() {
     }
 }
 
+/// Wide CNF clauses stay checkable when each goal literal is forced onto one
+/// source disjunct (ALG196+1 c3916 shape). The residue split has 30 literals,
+/// above the old 20-literal total cap, but no optional branching: each part
+/// produces a distinct literal and the substitution is forced.
+fn wide_forced_split_problem_and_proof(forged: bool) -> (String, String) {
+    let mut atoms = (0..24).map(|i| format!("a{i}")).collect::<Vec<_>>();
+    if forged {
+        atoms[23] = "a_fake".to_string();
+    }
+    let mut source_parts = (0..24).map(|i| format!("a{i}")).collect::<Vec<_>>();
+    source_parts.extend([
+        "(p0 & q0)".to_string(),
+        "(p1 & q1)".to_string(),
+        "(p2 & q2)".to_string(),
+    ]);
+    let source = source_parts.join(" | ");
+    let goal_literals = atoms
+        .iter()
+        .cloned()
+        .chain(["d0".to_string(), "d1".to_string(), "d2".to_string()])
+        .collect::<Vec<_>>();
+    let goal = goal_literals.join(" | ");
+
+    let mut problem = format!("fof(src, axiom, {source}).\n");
+    for (i, atom) in atoms.iter().enumerate() {
+        problem.push_str(&format!("fof(neg_a{i}, axiom, ~{atom}).\n"));
+    }
+    for i in 0..3 {
+        problem.push_str(&format!("fof(n_p{i}, axiom, ~p{i}).\n"));
+    }
+
+    let mut proof = format!(
+        "fof(src, axiom, {source}, file('problem.p', src)).\n\
+         fof(d0, definition, (d0 <=> (p0 & q0)), introduced(definition, [new_symbols(definition, [d0])])).\n\
+         fof(d1, definition, (d1 <=> (p1 & q1)), introduced(definition, [new_symbols(definition, [d1])])).\n\
+         fof(d2, definition, (d2 <=> (p2 & q2)), introduced(definition, [new_symbols(definition, [d2])])).\n"
+    );
+    for (i, atom) in atoms.iter().enumerate() {
+        proof.push_str(&format!(
+            "fof(neg_a{i}, axiom, ~{atom}, file('problem.p', neg_a{i})).\n"
+        ));
+    }
+    for i in 0..3 {
+        proof.push_str(&format!(
+            "fof(n_p{i}, axiom, ~p{i}, file('problem.p', n_p{i})).\n\
+             cnf(dir{i}, plain, ~d{i} | p{i}, inference(cnf_transformation, [status(thm)], [d{i}])).\n"
+        ));
+    }
+    proof.push_str(&format!(
+        "cnf(main, plain, {goal}, inference(cnf_transformation, [status(thm)], [src,d0,d1,d2])).\n"
+    ));
+
+    // Discharge the wide clause one literal at a time.
+    let mut previous = "main".to_string();
+    for (i, _) in atoms.iter().enumerate() {
+        let remaining = goal_literals[i + 1..].join(" | ");
+        let name = format!("r{i}");
+        proof.push_str(&format!(
+            "cnf({name}, plain, {remaining}, inference(resolution, [status(thm)], [{previous},neg_a{i}])).\n"
+        ));
+        previous = name;
+    }
+    for i in 0..3 {
+        let after_def = format!("dir{i}");
+        let name = format!("q{i}a");
+        let remaining_from_dirs = goal_literals
+            .iter()
+            .skip(atoms.len() + i + 1)
+            .cloned()
+            .collect::<Vec<_>>();
+        let mut conclusion = remaining_from_dirs;
+        conclusion.push(format!("p{i}"));
+        proof.push_str(&format!(
+            "cnf({name}, plain, {}, inference(resolution, [status(thm)], [{previous},{after_def}])).\n",
+            conclusion.join(" | ")
+        ));
+        let name = format!("q{i}b");
+        let remaining_defs = goal_literals
+            .iter()
+            .skip(atoms.len() + i + 1)
+            .cloned()
+            .collect::<Vec<_>>();
+        let conclusion = if remaining_defs.is_empty() {
+            "$false".to_string()
+        } else {
+            remaining_defs.join(" | ")
+        };
+        proof.push_str(&format!(
+            "cnf({name}, plain, {conclusion}, inference(resolution, [status(thm)], [q{i}a,n_p{i}])).\n"
+        ));
+        previous = name;
+    }
+    (problem, proof)
+}
+
+#[test]
+fn certifies_wide_forced_disjunction_split() {
+    let (problem, proof) = wide_forced_split_problem_and_proof(false);
+    let problem = parse_tptp(&problem).expect("problem parses");
+    let proof = parse_tptp(&proof).expect("proof parses");
+    assert_eq!(
+        verify_strict(
+            &problem,
+            &proof,
+            VerificationLimits {
+                max_expansion_clauses: 0,
+                ..VerificationLimits::default()
+            }
+        ),
+        KernelVerdict::Certified,
+        "the residue check must certify forced wide splits without expanding"
+    );
+}
+
+#[test]
+fn rejects_wide_forced_split_with_a_forged_literal() {
+    let (problem, proof) = wide_forced_split_problem_and_proof(true);
+    assert!(
+        matches!(check(&problem, &proof), KernelVerdict::Rejected(_)),
+        "a wide clause with a literal absent from the source must be rejected"
+    );
+}
+
 #[test]
 fn residue_memo_hit_replays_the_substitution() {
     let mut symbols = SymbolTable::new();
@@ -2472,7 +2630,7 @@ fn quantified_cnf_normalization_limit_is_inconclusive() {
     )
     .expect("proof parses");
     let limits = VerificationLimits {
-        max_equivalence_steps: 1,
+        max_formula_nodes: 1,
         ..VerificationLimits::default()
     };
     assert!(matches!(
@@ -4737,6 +4895,189 @@ fn skolemization_symbol_reuse_for_different_existential_stays_inconclusive() {
     assert!(matches!(
         check(problem, proof),
         KernelVerdict::Inconclusive(_)
+    ));
+}
+
+#[test]
+fn definition_folding_hoists_beyond_sixteen_quantifier_layers() {
+    // LCL674+1.010 c169 shape: the defined block `(p & r)` spans across a
+    // vacuous quantifier placement, and each outer loop iteration can pull
+    // one layer outward. A fixed 16-pass hoist cap left the body unmatched;
+    // the shared definition-step budget must bound the loop instead.
+    let quantified = (1..=17).fold("p".to_string(), |body, i| format!("![X{i}] : ({body})"));
+    let source = format!("({quantified} & r)");
+    let problem = format!(
+        "fof(src, axiom, {source}).\n\
+         fof(np, axiom, ~p).\n\
+         fof(nr, axiom, ~r)."
+    );
+    let proof = format!(
+        "fof(src, axiom, {source}, file('problem.p', src)).\n\
+         fof(np, axiom, ~p, file('problem.p', np)).\n\
+         fof(nr, axiom, ~r, file('problem.p', nr)).\n\
+         fof(d, definition, (d <=> (p & r)), introduced(definition, [new_symbols(definition, [d])])).\n\
+         cnf(main, plain, d, inference(cnf_transformation, [status(thm)], [src,d])).\n\
+         cnf(m1, plain, ~d | p, inference(cnf_transformation, [status(thm)], [src,d])).\n\
+         cnf(m3, plain, ~d, inference(resolution, [status(thm)], [m1,np])).\n\
+         cnf(bot, plain, $false, inference(resolution, [status(thm)], [main,m3]))."
+    );
+    assert_eq!(check(&problem, &proof), KernelVerdict::Certified);
+}
+
+#[test]
+fn definition_folding_prefers_specialized_overlapping_body() {
+    // SYN917+1 c195 shape: a variable definition body can first consume a
+    // ground subformula needed by another introduced definition. A complete
+    // citation fold must retry with the more constrained body first.
+    let problem = "fof(src, axiom, (p(b) & ~p(a)) & ![X]: (p(X) & ~p(a))).\n\
+                   fof(np, axiom, ~p(b)).";
+    let proof = "fof(src, axiom, (p(b) & ~p(a)) & ![X]: (p(X) & ~p(a)), file('problem.p', src)).\n\
+                 fof(np, axiom, ~p(b), file('problem.p', np)).\n\
+                 fof(general, definition, ![X]: ((general(X) <=> (p(X) & ~p(a)))), introduced(definition, [new_symbols(definition, [general])])).\n\
+                 fof(specific, definition, (specific <=> (p(b) & ~p(a))), introduced(definition, [new_symbols(definition, [specific])])).\n\
+                 cnf(main, plain, specific, inference(cnf_transformation, [status(thm)], [src,general,specific])).\n\
+                 cnf(dir, plain, ~specific | p(b), inference(cnf_transformation, [status(thm)], [specific])).\n\
+                 cnf(ns, plain, ~specific, inference(resolution, [status(thm)], [dir,np])).\n\
+                 cnf(bot, plain, $false, inference(resolution, [status(thm)], [main,ns])).";
+    assert_eq!(check(problem, proof), KernelVerdict::Certified);
+}
+
+#[test]
+fn large_quantified_cnf_normalization_uses_formula_size_budget() {
+    // ALG196+1 c3916: a source formula with several thousand atomic leaves is
+    // admitted by max_formula_nodes, so prenexing its NNF must not fail the
+    // much smaller equivalence-matching budget. The normalized matrix must
+    // retain every conjunct.
+    let mut symbols = SymbolTable::new();
+    let predicate = symbols.intern("p");
+    let constant = symbols.intern("a");
+    let parts = (0..6_000)
+        .map(|_| Formula::atom(Atom::Pred(predicate, vec![Term::constant(constant)])))
+        .collect::<Vec<_>>();
+    let formula = Formula::and(parts);
+    let limits = VerificationLimits::default();
+    assert!(formula_size(&formula) > limits.max_equivalence_steps);
+    assert!(formula_size(&formula) <= limits.max_formula_nodes);
+    let normalized = normalize_quantified_cnf(&formula, limits)
+        .expect("formula within max_formula_nodes must normalize");
+    assert_eq!(formula_size(&normalized), formula_size(&formula));
+
+    // Quantified disjuncts batch-rename their prefixes once and charge that
+    // traversal, so a formula below max_formula_nodes still normalizes in
+    // linear work while an over-budget prenex work amount fails closed.
+    let quantified = Formula::or(vec![
+        Formula::forall(
+            0,
+            Formula::and(
+                (0..2_500)
+                    .map(|_| Formula::atom(Atom::Pred(predicate, vec![Term::var(0)])))
+                    .collect(),
+            ),
+        ),
+        Formula::forall(
+            1,
+            Formula::and(
+                (0..2_500)
+                    .map(|_| Formula::atom(Atom::Pred(predicate, vec![Term::var(1)])))
+                    .collect(),
+            ),
+        ),
+    ]);
+    let normalized = normalize_quantified_cnf(&quantified, limits)
+        .expect("quantified formula within max_formula_nodes must normalize");
+    assert_eq!(formula_size(&normalized), formula_size(&quantified));
+
+    let small_quantified = Formula::or(vec![
+        Formula::forall(
+            0,
+            Formula::and(
+                (0..50)
+                    .map(|_| Formula::atom(Atom::Pred(predicate, vec![Term::var(0)])))
+                    .collect(),
+            ),
+        ),
+        Formula::forall(
+            1,
+            Formula::and(
+                (0..50)
+                    .map(|_| Formula::atom(Atom::Pred(predicate, vec![Term::var(1)])))
+                    .collect(),
+            ),
+        ),
+    ]);
+    let tight_limits = VerificationLimits {
+        max_formula_nodes: 250,
+        ..limits
+    };
+    assert!(formula_size(&small_quantified) <= tight_limits.max_formula_nodes);
+    let verdict = normalize_quantified_cnf(&small_quantified, tight_limits);
+    assert!(
+        matches!(
+            verdict,
+            Err(KernelVerdict::Inconclusive(ref reason)) if reason.contains("matching-step limit")
+        ),
+        "unexpected tight-limit verdict: {verdict:?}"
+    );
+
+    // The independent formula-size ceiling still fails closed.
+    let too_large = Formula::and(
+        (0..200_000)
+            .map(|_| Formula::atom(Atom::Pred(predicate, Vec::new())))
+            .collect(),
+    );
+    assert!(matches!(
+        normalize_quantified_cnf(&too_large, limits),
+        Err(KernelVerdict::Inconclusive(_))
+    ));
+}
+
+#[test]
+fn certifies_vacuous_existential_elimination() {
+    // `?[X] : p` with X absent from the matrix is equivalent to `p`; removing
+    // the vacuous binder introduces no fresh witness symbol (SYN400/932/933).
+    let problem = "fof(a, axiom, q | ?[X] : p).\n\
+                       fof(nq, axiom, ~q).\n\
+                       fof(np, axiom, ~p).";
+    let proof = "fof(a, axiom, q | ?[X] : p, file('problem.p', a)).\n\
+                     fof(s, plain, q | p, inference(skolemisation, [status(esa)], [a])).\n\
+                     fof(nq, axiom, ~q, file('problem.p', nq)).\n\
+                     fof(np, axiom, ~p, file('problem.p', np)).\n\
+                     fof(mid, plain, p, inference(resolution, [status(thm)], [s,nq])).\n\
+                     fof(bot, plain, $false, inference(resolution, [status(thm)], [mid,np])).";
+    assert_eq!(check(problem, proof), KernelVerdict::Certified);
+}
+
+#[test]
+fn non_vacuous_existential_elimination_without_fresh_symbol_is_not_certified() {
+    // `?[X] : p(X)` cannot be replaced by `p(a)` without a fresh Skolem
+    // witness, even when `a` already occurs in the problem. It must never be
+    // certified by the vacuous-binder fast path.
+    let problem = "fof(a, axiom, ?[X] : p(X)).\n\
+                       fof(has_a, axiom, q(a)).\n\
+                       fof(np, axiom, ![X] : ~p(X)).";
+    let proof = "fof(a, axiom, ?[X] : p(X), file('problem.p', a)).\n\
+                     fof(has_a, axiom, q(a), file('problem.p', has_a)).\n\
+                     fof(s, plain, p(a), inference(skolemisation, [status(esa)], [a])).\n\
+                     fof(np, axiom, ![X] : ~p(X), file('problem.p', np)).\n\
+                     fof(bot, plain, $false, inference(consequence, [status(thm)], [s,np])).";
+    let verdict = check(problem, proof);
+    assert!(
+        matches!(verdict, KernelVerdict::Inconclusive(_)),
+        "non-vacuous existential without fresh witness must fail closed, got {verdict:?}"
+    );
+}
+
+#[test]
+fn vacuous_existential_elimination_rejects_changed_matrix() {
+    let problem = "fof(a, axiom, ?[X] : p).\n\
+                       fof(np, axiom, ~q).";
+    let proof = "fof(a, axiom, ?[X] : p, file('problem.p', a)).\n\
+                     fof(np, axiom, ~q, file('problem.p', np)).\n\
+                     fof(s, plain, q, inference(skolemisation, [status(esa)], [a])).\n\
+                     fof(bot, plain, $false, inference(resolution, [status(thm)], [s,np])).";
+    assert!(matches!(
+        check(problem, proof),
+        KernelVerdict::Inconclusive(_) | KernelVerdict::Rejected(_)
     ));
 }
 

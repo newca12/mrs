@@ -305,6 +305,37 @@ fn interpretation_scan_handles_deep_first_order_structures() {
 }
 
 #[test]
+fn interpretation_scan_handles_deep_uninterpreted_terms() {
+    // NUM284-1.014 c401 shape: a unary Peano numeral of depth 610 is plain
+    // first-order syntax, not interpreted arithmetic.
+    let numeral = format!("{}n0{}", "s(".repeat(610), ")".repeat(610));
+    for input in [
+        format!("fof(deep_fof, axiom, p({numeral}))."),
+        format!("cnf(deep_cnf, axiom, ~p({numeral}))."),
+        format!("tff(deep_tff, axiom, p({numeral}))."),
+    ] {
+        let parsed = parse_tptp(&input).unwrap();
+        assert!(
+            !requires_interpretation(&parsed.formulas[0]),
+            "deep plain term in {input:.20}"
+        );
+    }
+
+    // Deep nesting must not hide an interpreted operator from the scan.
+    let deep_arithmetic = format!("{}$sum(1,2){}", "s(".repeat(610), ")".repeat(610));
+    for input in [
+        format!("fof(deep_arith, axiom, p({deep_arithmetic}))."),
+        format!("tff(deep_arith_tff, axiom, p({deep_arithmetic}))."),
+    ] {
+        let parsed = parse_tptp(&input).unwrap();
+        assert!(
+            requires_interpretation(&parsed.formulas[0]),
+            "deep arithmetic in {input:.20}"
+        );
+    }
+}
+
+#[test]
 fn all_resource_budgets_fail_closed() {
     let problem = parse_tptp("tff(a,axiom,$product(31,31) = 961).").unwrap();
     for limits in [

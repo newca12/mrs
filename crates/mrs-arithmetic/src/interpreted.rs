@@ -57,6 +57,27 @@ impl Scan {
         false
     }
 
+    fn fof_term(&mut self, root: &FOFTerm<'_>) -> bool {
+        // Explicit stack: plain first-order terms such as Peano numerals can
+        // be deeper than any fixed recursion guard. Treating a depth stop as
+        // arithmetic would reject valid deep uninterpreted terms (NUM284-1.014
+        // c401); the node budget still bounds total work and exhaustion stays
+        // conservative (`true`).
+        let mut stack = vec![root];
+        while let Some(t) = stack.pop() {
+            if self.remaining == 0 {
+                return true;
+            }
+            self.remaining -= 1;
+            match t {
+                FOFTerm::Variable(_) | FOFTerm::DistinctObject(_) => {}
+                FOFTerm::Function(_, args) => stack.extend(args.iter()),
+                _ => return true,
+            }
+        }
+        false
+    }
+
     fn fof(&mut self, root: &FOFFormula<'_>) -> bool {
         let mut stack = vec![root];
         while let Some(f) = stack.pop() {
@@ -68,14 +89,14 @@ impl Scan {
                 FOFFormula::Atomic(a) => match a {
                     FOFAtomicFormula::Plain(_, args) => {
                         for t in args {
-                            if self.fof_term(t, 0) {
+                            if self.fof_term(t) {
                                 return true;
                             }
                         }
                     }
                     FOFAtomicFormula::Defined(word, args) if word.0 == "distinct" => {
                         for t in args {
-                            if self.fof_term(t, 0) {
+                            if self.fof_term(t) {
                                 return true;
                             }
                         }
@@ -94,24 +115,13 @@ impl Scan {
                     stack.push(left.as_ref());
                 }
                 FOFFormula::Equality(l, r) | FOFFormula::Inequality(l, r) => {
-                    if self.fof_term(l, 0) || self.fof_term(r, 0) {
+                    if self.fof_term(l) || self.fof_term(r) {
                         return true;
                     }
                 }
             }
         }
         false
-    }
-
-    fn fof_term(&mut self, t: &FOFTerm<'_>, depth: usize) -> bool {
-        if self.exhausted(depth) {
-            return true;
-        }
-        match t {
-            FOFTerm::Variable(_) | FOFTerm::DistinctObject(_) => false,
-            FOFTerm::Function(_, args) => args.iter().any(|t| self.fof_term(t, depth + 1)),
-            _ => true,
-        }
     }
 
     fn cnf(&mut self, f: &CNFFormula<'_>, depth: usize) -> bool {
@@ -126,17 +136,15 @@ impl Scan {
                 }
                 match l {
                     CNFLiteral::Positive(a) | CNFLiteral::Negative(a) => match a {
-                        CNFAtomicFormula::Plain(_, args) => {
-                            args.iter().any(|t| self.fof_term(t, 0))
-                        }
+                        CNFAtomicFormula::Plain(_, args) => args.iter().any(|t| self.fof_term(t)),
                         CNFAtomicFormula::Defined(word, args) if word.0 == "distinct" => {
-                            args.iter().any(|t| self.fof_term(t, 0))
+                            args.iter().any(|t| self.fof_term(t))
                         }
                         CNFAtomicFormula::True | CNFAtomicFormula::False => false,
                         _ => true,
                     },
                     CNFLiteral::Equality(l, r) | CNFLiteral::Inequality(l, r) => {
-                        self.fof_term(l, 0) || self.fof_term(r, 0)
+                        self.fof_term(l) || self.fof_term(r)
                     }
                 }
             }),
@@ -154,14 +162,14 @@ impl Scan {
                 TFFFormula::Atomic(a) => match a {
                     TFFAtomicFormula::Plain(_, args) => {
                         for t in args {
-                            if self.tff_term(t, 0) {
+                            if self.tff_term(t) {
                                 return true;
                             }
                         }
                     }
                     TFFAtomicFormula::Defined(word, args) if word.0 == "distinct" => {
                         for t in args {
-                            if self.tff_term(t, 0) {
+                            if self.tff_term(t) {
                                 return true;
                             }
                         }
@@ -190,7 +198,7 @@ impl Scan {
                     stack.push(left.as_ref());
                 }
                 TFFFormula::Equality(l, r) | TFFFormula::Inequality(l, r) => {
-                    if self.tff_term(l, 0) || self.tff_term(r, 0) {
+                    if self.tff_term(l) || self.tff_term(r) {
                         return true;
                     }
                 }
@@ -200,16 +208,21 @@ impl Scan {
         false
     }
 
-    fn tff_term(&mut self, t: &TFFTerm<'_>, depth: usize) -> bool {
-        if self.exhausted(depth) {
-            return true;
+    fn tff_term(&mut self, root: &TFFTerm<'_>) -> bool {
+        let mut stack = vec![root];
+        while let Some(t) = stack.pop() {
+            if self.remaining == 0 {
+                return true;
+            }
+            self.remaining -= 1;
+            match t {
+                TFFTerm::Variable(_) | TFFTerm::DistinctObject(_) => {}
+                TFFTerm::Function(_, args) => stack.extend(args.iter()),
+                TFFTerm::Parens(inner) => stack.push(inner),
+                _ => return true,
+            }
         }
-        match t {
-            TFFTerm::Variable(_) | TFFTerm::DistinctObject(_) => false,
-            TFFTerm::Function(_, args) => args.iter().any(|t| self.tff_term(t, depth + 1)),
-            TFFTerm::Parens(t) => self.tff_term(t, depth + 1),
-            _ => true,
-        }
+        false
     }
 
     fn typ(&mut self, t: &TFFType<'_>, depth: usize) -> bool {
@@ -246,17 +259,15 @@ impl Scan {
         match l {
             TCFLiteral::Parens(l) => self.tcf_literal(l, depth + 1),
             TCFLiteral::Positive(a) | TCFLiteral::Negative(a) => match a {
-                TCFAtomicFormula::Plain(_, args) => {
-                    args.iter().any(|t| self.tff_term(t, depth + 1))
-                }
+                TCFAtomicFormula::Plain(_, args) => args.iter().any(|t| self.tff_term(t)),
                 TCFAtomicFormula::Defined(word, args) if word.0 == "distinct" => {
-                    args.iter().any(|t| self.tff_term(t, depth + 1))
+                    args.iter().any(|t| self.tff_term(t))
                 }
                 TCFAtomicFormula::True | TCFAtomicFormula::False => false,
                 _ => true,
             },
             TCFLiteral::Equality(l, r) | TCFLiteral::Inequality(l, r) => {
-                self.tff_term(l, depth + 1) || self.tff_term(r, depth + 1)
+                self.tff_term(l) || self.tff_term(r)
             }
         }
     }

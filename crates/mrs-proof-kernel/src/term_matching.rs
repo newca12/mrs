@@ -756,5 +756,5 @@ pub(super) const NNF_DEPTH_BUDGET: usize = 256;
 /// verifier spent unbounded time in its own problem preparation and produced no
 /// verdict at all.
 pub(super) fn to_nnf_checked(formula: &Formula, limits: VerificationLimits) -> Option<Formula> {
-    to_nnf_bounded(formula, limits.max_formula_nodes, limits.max_term_depth)
+    to_nnf_bounded(formula, limits.max_formula_nodes, NNF_DEPTH_BUDGET)
 }

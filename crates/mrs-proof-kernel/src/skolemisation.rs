@@ -116,6 +116,30 @@ pub(super) fn verify_skolemisation(
         if certified_skolemisations.contains(&pair) {
             return KernelVerdict::Certified;
         }
+        // A vacuous existential (one whose binder variable does not occur in
+        // its matrix) can be eliminated without introducing a fresh symbol:
+        // `?[X] : c` is logically equivalent to `c`. Reuse the exact Skolem
+        // matcher so only genuinely vacuous binders are accepted; any
+        // non-vacuous existential still requires a fresh symbol and fails
+        // closed below.
+        if contains_skolemizable_existential(parent_formula, true) {
+            let mut state = SkolemMatch::new(fresh.clone(), limits.max_skolem_steps);
+            if match_skolem_formula(parent_formula, step_formula, &mut state) {
+                if state.exhausted.get() {
+                    return KernelVerdict::Inconclusive(
+                        "Skolemization exceeded strict matching-step limit".into(),
+                    );
+                }
+                if state.used_symbols == fresh {
+                    certified_skolemisations.insert(pair);
+                    return KernelVerdict::Certified;
+                }
+            } else if state.exhausted.get() {
+                return KernelVerdict::Inconclusive(
+                    "Skolemization exceeded strict matching-step limit".into(),
+                );
+            }
+        }
         return verify_existential_free_identity(parents, conclusion);
     }
     if is_e_skolemize && !contains_skolemizable_existential(parent_formula, true) {

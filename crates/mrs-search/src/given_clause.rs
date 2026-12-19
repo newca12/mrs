@@ -485,11 +485,13 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
             ac_normalize_syms.remove(&symbol);
         }
     }
-    state.ac_axiom_ids = ac_axiom_symbols
-        .into_iter()
-        .filter(|(_, symbol)| ac_syms.contains(symbol))
-        .map(|(id, _)| id)
-        .collect();
+    // Cite every detected commutativity/associativity axiom, not only the
+    // symbols that are both commutative and associative (AC normalization).
+    // Commutative-only or associative-only unification also uses these
+    // axioms: a derived commutativity law (e.g. BOO's `add` from functional
+    // relation normalization) justifies a theory-aware superposition match
+    // just as a direct source axiom does.
+    state.ac_axiom_ids = ac_axiom_symbols.into_iter().map(|(id, _)| id).collect();
     state.ac_axiom_ids.sort_unstable();
     state.ac_axiom_ids.dedup();
     if !ac_syms.is_empty() {

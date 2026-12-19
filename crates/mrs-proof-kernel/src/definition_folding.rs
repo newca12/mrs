@@ -206,6 +206,20 @@ pub(super) fn formula_contains_predicate(formula: &FOFFormula<'_>, symbol: &str)
     }
 }
 
+pub(super) struct CnfVerificationCache {
+    limits: VerificationLimits,
+    definition_directions: HashMap<usize, Option<Vec<Vec<Literal>>>>,
+}
+
+impl CnfVerificationCache {
+    pub(super) fn new(limits: VerificationLimits) -> Self {
+        Self {
+            limits,
+            definition_directions: HashMap::new(),
+        }
+    }
+}
+
 pub(super) fn verify_cnf_transformation(
     node_name: &str,
     parents: &[Formula],
@@ -213,8 +227,9 @@ pub(super) fn verify_cnf_transformation(
     dag: &Dag<'_>,
     parent_indices: &[usize],
     proof_var_names: &HashMap<usize, HashMap<VarId, String>>,
-    limits: VerificationLimits,
+    cache: &mut CnfVerificationCache,
 ) -> KernelVerdict {
+    let limits = cache.limits;
     if parents.is_empty() {
         return KernelVerdict::Inconclusive(
             "strict CNF transformation requires a formula parent".into(),
@@ -273,6 +288,7 @@ pub(super) fn verify_cnf_transformation(
         .unwrap_or_default();
 
     let mut definitions = Vec::with_capacity(parents.len().saturating_sub(1));
+    let mut definition_parent_indices = Vec::with_capacity(definitions.capacity());
     for (position, (parent, parent_idx)) in parents.iter().zip(parent_indices).enumerate() {
         if position == source_origin_position || position == source_position {
             continue;
@@ -293,6 +309,7 @@ pub(super) fn verify_cnf_transformation(
             );
         };
         definitions.push(definition);
+        definition_parent_indices.push(*parent_idx);
     }
     if let Err(verdict) = validate_definition_dependencies(source, &definitions) {
         return verdict;
@@ -322,21 +339,23 @@ pub(super) fn verify_cnf_transformation(
     // unaffected.
     {
         let condensed_goal = condense_clause(&goal);
-        let mut direction_hit = false;
-        for definition in &definitions {
-            let Some(direction) = definition_direction_clauses(definition, limits) else {
-                continue;
-            };
-            if direction
-                .iter()
-                .any(|clause| clause_alpha_equiv(&condense_clause(clause), &condensed_goal))
-            {
-                direction_hit = true;
-                break;
+        for (definition, parent_idx) in definitions.iter().zip(&definition_parent_indices) {
+            // Direction clauses depend only on this exact introduced
+            // definition and fixed strict limits, not on the CNF node's
+            // source or goal. Large LCL chains emit the same direction
+            // family into hundreds of clauses; retain the exact computed
+            // family instead of rebuilding and re-expanding it per node.
+            let direction = cache
+                .definition_directions
+                .entry(*parent_idx)
+                .or_insert_with(|| definition_direction_clauses(definition, limits));
+            if direction.as_ref().is_some_and(|clauses| {
+                clauses
+                    .iter()
+                    .any(|clause| clause_alpha_equiv(&condense_clause(clause), &condensed_goal))
+            }) {
+                return KernelVerdict::Certified;
             }
-        }
-        if direction_hit {
-            return KernelVerdict::Certified;
         }
     }
 
@@ -364,14 +383,14 @@ pub(super) fn verify_cnf_transformation(
 
     let expansion_budget = limits.max_expansion_clauses;
     let mut all_definitions_matched = true;
-    let Some(named_source) = (if definitions.is_empty() {
+    let named_source = if definitions.is_empty() {
         // No definitions cited: quantifier hoisting below only reorders
         // quantifiers to help definition bodies match across quantifier
         // boundaries, and the normalizer re-prenexes anyway, so running
         // the shared fixpoint loop would burn the rewrite budget (up to
         // 64 full traversals) on huge definition-free sources such as
         // LCL642+1.010 c3 before failing. Skip it outright.
-        Some(source.clone())
+        source.clone()
     } else {
         match replace_definition_subformulas(
             source,
@@ -382,14 +401,14 @@ pub(super) fn verify_cnf_transformation(
         ) {
             Some((rewritten, matched)) => {
                 all_definitions_matched = matched.iter().all(|hit| *hit);
-                Some(rewritten)
+                rewritten
             }
-            None => None,
+            None => {
+                return KernelVerdict::Inconclusive(
+                    "CNF definition replacement exceeded strict limits".into(),
+                );
+            }
         }
-    }) else {
-        return KernelVerdict::Inconclusive(
-            "CNF definition replacement exceeded strict limits".into(),
-        );
     };
     let normalized = match normalize_quantified_cnf(&named_source, limits) {
         Ok(formula) => formula,
@@ -553,11 +572,16 @@ pub(super) fn normalize_quantified_cnf(
     }
     let mut next_var = max_formula_var(&normalized).saturating_add(1);
     let mut steps = 0;
+    // `normalized` is already in NNF and bounded by `max_formula_nodes`, and
+    // prenexing visits each formula node once. Charging those visits against
+    // the 5,000-step equivalence-matching budget rejected large but ordinary
+    // clausification steps (ALG196+1 c3916 exceeds 5,000 formula nodes) even
+    // though their size was already admitted by `max_formula_nodes`.
     let (prefix, matrix) = prenex_quantified_cnf(
         &normalized,
         &mut next_var,
         &mut steps,
-        limits.max_equivalence_steps,
+        limits.max_formula_nodes,
     )?;
     let mut result = matrix;
     for variable in prefix.into_iter().rev() {
@@ -621,7 +645,7 @@ pub(super) fn prenex_quantified_cnf(
     steps: &mut usize,
     step_limit: usize,
 ) -> Result<(Vec<VarId>, Formula), KernelVerdict> {
-    *steps += 1;
+    *steps = steps.saturating_add(1);
     if *steps > step_limit {
         return Err(KernelVerdict::Inconclusive(
             "quantified CNF normalization exceeded strict matching-step limit".into(),
@@ -643,13 +667,29 @@ pub(super) fn prenex_quantified_cnf(
             for part in parts {
                 let (part_prefix, mut matrix) =
                     prenex_quantified_cnf(part, next_var, steps, step_limit)?;
+                if part_prefix.is_empty() {
+                    matrices.push(matrix);
+                    continue;
+                }
+                // Batch the prefix renames into one traversal of the matrix
+                // and charge that traversal against the same work ceiling.
+                // Sequential per-variable renames would be quadratic on a
+                // matrix below max_formula_nodes with many prefix binders.
+                *steps = steps.saturating_add(formula_size(&matrix));
+                if *steps > step_limit {
+                    return Err(KernelVerdict::Inconclusive(
+                        "quantified CNF normalization exceeded strict matching-step limit".into(),
+                    ));
+                }
+                let mut rename = HashMap::with_capacity(part_prefix.len());
                 let mut fresh_prefix = Vec::with_capacity(part_prefix.len());
                 for variable in part_prefix {
                     let fresh = *next_var;
                     *next_var = next_var.saturating_add(1);
-                    matrix = rename_formula_variable(&matrix, variable, fresh);
+                    rename.insert(variable, fresh);
                     fresh_prefix.push(fresh);
                 }
+                matrix = rename_formula_variables(&matrix, &rename);
                 prefix.extend(fresh_prefix);
                 matrices.push(matrix);
             }
@@ -667,7 +707,7 @@ pub(super) fn prenex_quantified_cnf(
         Formula::Implies(_, _) | Formula::Iff(_, _) => {
             let Some(normalized) = to_nnf_bounded(formula, NNF_NODE_BUDGET, NNF_DEPTH_BUDGET)
             else {
-                *steps += 1;
+                *steps = steps.saturating_add(1);
                 return Err(KernelVerdict::Inconclusive(
                     "prenex normalization of a nested biconditional exceeded strict limits".into(),
                 ));
@@ -678,54 +718,56 @@ pub(super) fn prenex_quantified_cnf(
     }
 }
 
-pub(super) fn rename_formula_variable(formula: &Formula, from: VarId, to: VarId) -> Formula {
-    fn rename_term(term: &Term, from: VarId, to: VarId) -> Term {
+pub(super) fn rename_formula_variables(
+    formula: &Formula,
+    rename: &HashMap<VarId, VarId>,
+) -> Formula {
+    fn rename_term(term: &Term, rename: &HashMap<VarId, VarId>) -> Term {
         match term {
-            Term::Var(variable) if *variable == from => Term::Var(to),
-            Term::Var(variable) => Term::Var(*variable),
+            Term::Var(variable) => Term::Var(rename.get(variable).copied().unwrap_or(*variable)),
             Term::App(symbol, args) => Term::App(
                 *symbol,
-                args.iter().map(|arg| rename_term(arg, from, to)).collect(),
+                args.iter().map(|arg| rename_term(arg, rename)).collect(),
             ),
         }
     }
     match formula {
         Formula::Atom(Atom::Pred(symbol, args)) => Formula::atom(Atom::Pred(
             *symbol,
-            args.iter().map(|arg| rename_term(arg, from, to)).collect(),
+            args.iter().map(|arg| rename_term(arg, rename)).collect(),
         )),
         Formula::Atom(Atom::Eq(left, right)) => Formula::atom(Atom::Eq(
-            rename_term(left, from, to),
-            rename_term(right, from, to),
+            rename_term(left, rename),
+            rename_term(right, rename),
         )),
-        Formula::Neg(inner) => Formula::neg(rename_formula_variable(inner, from, to)),
+        Formula::Neg(inner) => Formula::neg(rename_formula_variables(inner, rename)),
         Formula::And(parts) => Formula::and(
             parts
                 .iter()
-                .map(|part| rename_formula_variable(part, from, to))
+                .map(|part| rename_formula_variables(part, rename))
                 .collect(),
         ),
         Formula::Or(parts) => Formula::or(
             parts
                 .iter()
-                .map(|part| rename_formula_variable(part, from, to))
+                .map(|part| rename_formula_variables(part, rename))
                 .collect(),
         ),
         Formula::Implies(left, right) => Formula::implies(
-            rename_formula_variable(left, from, to),
-            rename_formula_variable(right, from, to),
+            rename_formula_variables(left, rename),
+            rename_formula_variables(right, rename),
         ),
         Formula::Iff(left, right) => Formula::iff(
-            rename_formula_variable(left, from, to),
-            rename_formula_variable(right, from, to),
+            rename_formula_variables(left, rename),
+            rename_formula_variables(right, rename),
         ),
         Formula::Forall(variable, body) => Formula::forall(
-            if *variable == from { to } else { *variable },
-            rename_formula_variable(body, from, to),
+            rename.get(variable).copied().unwrap_or(*variable),
+            rename_formula_variables(body, rename),
         ),
         Formula::Exists(variable, body) => Formula::exists(
-            if *variable == from { to } else { *variable },
-            rename_formula_variable(body, from, to),
+            rename.get(variable).copied().unwrap_or(*variable),
+            rename_formula_variables(body, rename),
         ),
         Formula::True => Formula::True,
         Formula::False => Formula::False,
@@ -911,7 +953,7 @@ pub(super) fn definition_direction_clauses(
     let nnf = to_nnf_bounded(
         &definition_formula,
         limits.max_formula_nodes,
-        limits.max_term_depth,
+        NNF_DEPTH_BUDGET,
     )?;
     if cnf_expand(&nnf, &mut clauses, limits).is_complete() {
         Some(clauses)
@@ -931,7 +973,7 @@ pub(super) fn factored_definition_converse(
     let nnf = to_nnf_bounded(
         &Formula::or(negated),
         limits.max_formula_nodes,
-        limits.max_term_depth,
+        NNF_DEPTH_BUDGET,
     )?;
     let mut clauses = Vec::new();
     if cnf_expand(&nnf, &mut clauses, limits).is_complete() {
@@ -977,6 +1019,25 @@ pub(super) fn replace_definition_subformulas(
     }
 
     let mut best = preferred;
+    let specificity_order = definition_specificity_fold_order(definitions, preferred_definitions);
+    if specificity_order != goal_order && specificity_order != parent_order {
+        let specificity = fold_definitions_in_order(
+            source,
+            source_var_names,
+            definitions,
+            &specificity_order,
+            false,
+            &mut remaining_steps,
+        )?;
+        if specificity.1.iter().all(|hit| *hit) {
+            return Some(specificity);
+        }
+        if specificity.1.iter().filter(|hit| **hit).count()
+            > best.1.iter().filter(|hit| **hit).count()
+        {
+            best = specificity;
+        }
+    }
     if goal_order != parent_order {
         let parent_ordered = fold_definitions_in_order(
             source,
@@ -1027,23 +1088,22 @@ pub(super) fn fold_definitions_in_order(
     remaining_steps: &mut usize,
 ) -> Option<(Formula, Vec<bool>)> {
     let mut current = source.clone();
-    let mut hoist_passes = 0;
     let mut matched = vec![false; definitions.len()];
-    // Hoisting is only a matching aid (the normalizer re-prenexes anyway), so
-    // it has its own small budget. The definition-step budget is shared across
-    // the preferred and citation-order attempts below.
+    // Hoisting is only a matching aid (the normalizer re-prenexes anyway),
+    // and stays interleaved with replacement because folding a definition can
+    // expose further hoists. The shared definition-step budget bounds the
+    // loop; a fixed small pass cap can stop hoisting before a quantifier
+    // prefix is clear of a wide conjunction, leaving an outer definition
+    // body unmatched (LCL674+1.010 c169).
     loop {
         if *remaining_steps == 0 {
             return None;
         }
         *remaining_steps -= 1;
         let mut changed = false;
-        if hoist_passes < 16 {
-            hoist_passes += 1;
-            let (moved, moved_changed) = pull_vacuous_quantifiers_once(&current);
-            current = moved;
-            changed |= moved_changed;
-        }
+        let (moved, moved_changed) = pull_vacuous_quantifiers_once(&current);
+        current = moved;
+        changed |= moved_changed;
         // Try canonical sites (order-preserving and variable-identity
         // preserving) before the general permuting fallback. The preferred
         // pass tries every mode for one definition before the next; the final
@@ -1170,6 +1230,43 @@ pub(super) fn definition_fold_order(
     }
 
     order
+}
+
+/// Build an alternative fold order that visits the most constrained bodies
+/// before general templates with more free variables. A broad body can
+/// otherwise consume a ground/specialized subformula required to establish a
+/// distinct introduced definition. Dependency relationships still take
+/// precedence because the existing DFS is reused.
+fn definition_specificity_fold_order(
+    definitions: &[CoreDefinition],
+    preferred_definitions: &[mrs_core::SymbolId],
+) -> Vec<usize> {
+    let mut heads = HashMap::with_capacity(definitions.len());
+    for (index, definition) in definitions.iter().enumerate() {
+        if let Atom::Pred(symbol, _) = &definition.head {
+            heads.insert(*symbol, index);
+        }
+    }
+    let mut indices = preferred_definitions
+        .iter()
+        .filter_map(|symbol| heads.get(symbol).copied())
+        .collect::<Vec<_>>();
+    indices.sort_by_key(|index| {
+        (
+            definitions[*index].rhs.free_vars().len(),
+            std::cmp::Reverse(formula_size(&definitions[*index].rhs)),
+            *index,
+        )
+    });
+    indices.dedup();
+    let symbols = indices
+        .into_iter()
+        .filter_map(|index| match definitions[index].head {
+            Atom::Pred(symbol, _) => Some(symbol),
+            Atom::Eq(_, _) => None,
+        })
+        .collect::<Vec<_>>();
+    definition_fold_order(definitions, &symbols)
 }
 
 pub(super) fn collect_core_predicate_symbols_ordered(

@@ -107,6 +107,40 @@ fn detects_distributed_ac_symbols_without_gating_unary_nesting() {
 }
 
 #[test]
+fn commutativity_only_axiom_remains_a_proof_citation() {
+    let mut symbols = SymbolTable::new();
+    let add = symbols.intern("add");
+    let mut ids = ClauseIdGen::new();
+    let comm_id = ids.next();
+    let comm = Clause::new(
+        comm_id,
+        vec![Literal::pos(Atom::Eq(
+            Term::app(add, vec![Term::var(0), Term::var(1)]),
+            Term::app(add, vec![Term::var(1), Term::var(0)]),
+        ))],
+        ClauseSource::Input {
+            name: "comm".into(),
+            role: "axiom".into(),
+        },
+    );
+    let mut state = SearchState::new(
+        vec![comm],
+        ids,
+        Arc::new(SymbolConfig::default()),
+        Arc::new(symbols),
+        false,
+    );
+    let config = SearchConfig {
+        time_limit: Duration::from_secs(1),
+        ..SearchConfig::default()
+    };
+    search(&mut state, &config);
+    assert_eq!(state.comm_symbols, HashSet::from_iter([add]));
+    assert!(state.assoc_symbols.is_empty());
+    assert_eq!(state.ac_axiom_ids, vec![comm_id]);
+}
+
+#[test]
 fn imported_witness_substitution_uses_receiver_symbols() {
     let mut publisher = SymbolTable::new();
     let a = publisher.intern("a");
