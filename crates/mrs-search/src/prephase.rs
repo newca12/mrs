@@ -63,6 +63,20 @@ pub fn decide(name: &str, meta: &MetaInput, clauses: &[Clause], symbols: &Symbol
 /// configurations, in this order, is acceptable" — the slots past its end start
 /// again from the beginning rather than leaving workers idle.
 pub fn schedule_from_plan(plan: &Plan, budget: Duration, workers: usize) -> Vec<SearchConfig> {
+    schedule_from_plan_with_modulation(plan, budget, workers, true)
+}
+
+/// Build a schedule with an explicit boundary-modulation switch.
+///
+/// Production and existing library callers use [`schedule_from_plan`]. The
+/// switch exists so a same-binary paired benchmark can isolate modulation while
+/// retaining the exact same route, pre-passes, worker count, and executable.
+pub fn schedule_from_plan_with_modulation(
+    plan: &Plan,
+    budget: Duration,
+    workers: usize,
+    modulation_enabled: bool,
+) -> Vec<SearchConfig> {
     let order = &plan.strategy_order;
     assert!(
         !order.is_empty(),
@@ -81,7 +95,9 @@ pub fn schedule_from_plan(plan: &Plan, budget: Duration, workers: usize) -> Vec<
                 slice
             };
             let mut config = config_from(kind);
-            apply_boundary_modulation(&mut config, plan.modulation);
+            if modulation_enabled {
+                apply_boundary_modulation(&mut config, plan.modulation);
+            }
             config.time_limit = time;
             config
         })
@@ -713,6 +729,28 @@ mod tests {
         assert_eq!(config.max_subsumption_resolution_literals, Some(20));
         assert_eq!(config.max_condensation_literals, Some(10));
         assert_eq!(config.lrs_tuning, LrsTuning::default());
+    }
+
+    #[test]
+    fn modulation_can_be_disabled_without_changing_the_route() {
+        let plan = Plan {
+            label: "TEST/HUGE/WIDE".into(),
+            division: "FEQ".into(),
+            algorithm: Algorithm::Superposition,
+            strategy_order: vec![catalogue::s01_balanced_kbo()],
+            pre_passes: vec![],
+            modulation: BoundaryModulation {
+                max_subsumption_resolution_literals: WidthLimit::AtMost(8),
+                max_condensation_literals: WidthLimit::AtMost(4),
+                lrs: LrsModulation::Aggressive,
+            },
+            rationale: "test route".into(),
+        };
+        let control = schedule_from_plan_with_modulation(&plan, Duration::from_secs(8), 1, false);
+        assert_eq!(control[0].strategy_id, plan.strategy_order[0].id);
+        assert_eq!(control[0].max_subsumption_resolution_literals, Some(20));
+        assert_eq!(control[0].max_condensation_literals, Some(10));
+        assert_eq!(control[0].lrs_tuning, LrsTuning::default());
     }
 
     #[test]

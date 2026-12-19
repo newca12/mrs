@@ -1314,14 +1314,18 @@ fn run() {
                 process::exit(0);
             }
             if prephase_replaces_schedule {
-                let mut configs = mrs_search::prephase::schedule_from_plan(
+                let modulation_enabled =
+                    !matches!(env::var("MRS_PREPHASE_MODULATION").as_deref(), Ok("0"));
+                let mut configs = mrs_search::prephase::schedule_from_plan_with_modulation(
                     &route.plan,
                     search_budget,
                     search_workers,
+                    modulation_enabled,
                 );
                 mrs_search::prephase::apply_pre_passes(&mut configs, &route.plan);
                 info!(
-                    "% Pre-phase boundaries: {}",
+                    "% Pre-phase boundaries: enabled={} {}",
+                    modulation_enabled,
                     mrs_search::prephase::boundary_summary(&configs)
                 );
                 schedule = mrs_search::strategy::StrategySchedule {
