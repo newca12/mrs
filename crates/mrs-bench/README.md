@@ -52,9 +52,10 @@ Notes:
 | `perf_probe.sh` | Measure search throughput on this host with a fixed amount of work, then append the result to the bank in `docs/results/perf/` |
 | `enrich_codex_casc31.pl` | Stage and validate historical CASC-31 candidate-ranking SQL for an external Codex SQLite database; only `--apply` writes to the database |
 | `throughput_probe.sh` / `throughput_probe_list.txt` | Compare two `mrs` builds on clauses retired out of a fixed per-problem budget; the corpus is a fixed stride over the checked-in editions, and each row records the binary sha |
-| `setup.sh` | Download and extract supported CASC problem archives from tptp.org |
+| `setup.sh` | Download, normalize, and validate supported CASC problem archives from tptp.org |
+| `validate_corpus_layout.sh` | Offline validation of the canonical local corpus layout and list/file bijection |
 | `systems/` | Per-system `invoke.sh` scripts (add a new directory here to register a competitor) |
-| `problems/` | Extracted TPTP problems and axioms (gitignored, populated by `setup.sh`) |
+| `problems/` | Canonical local TPTP problems and axioms (gitignored, populated by `setup.sh`) |
 | `results/` | CSV output from benchmark runs (gitignored) |
 | `src/main.rs` | `bench_report` binary — summarises a `run.csv` file |
 | `proover.sh` | Per-system harness for `mrs-proover` (CSV of verdicts per proof file) |
@@ -103,14 +104,49 @@ MRS_WORKERS=8 MRS_HARDWARE=casc \
 cargo run -p mrs-bench --bin bench_report -- crates/mrs-bench/results/casc-30/<timestamp>/run.csv
 ```
 
+### Local corpus layout
+
+`setup.sh` normalizes the different upstream archive wrappers into one local
+layout, regardless of edition:
+
+```text
+problems/<edition>/
+├── Axioms/             # edition-local, except for CASC-J12
+├── <DIV>/
+│   └── <problem>.p
+└── lists/
+    └── <division>.list
+```
+
+Division directories are uppercase; list files are lowercase. Each list is
+regenerated from the files directly below its division directory, so setup
+also repairs stale or partially migrated local installations. Identical files
+from an interrupted migration are deduplicated; conflicting files make setup
+fail instead of silently choosing one version. Recreate any path-sensitive corpus
+manifest after migrating an already-installed legacy tree.
+
+The harness still accepts legacy `Problems/<DIV>/<DIV>ProblemFiles` layouts
+when a caller supplies an external corpus through `CASC_PROBLEMS_ROOT`. Only
+corpora installed by `setup.sh` are normalized in place. To check an installed
+corpus without running or downloading anything:
+
+```bash
+crates/mrs-bench/validate_corpus_layout.sh \
+  --edition casc-30 crates/mrs-bench/problems/casc-30
+```
+
+CASC-J12 is the sole axiom exception: it has no edition-local `Axioms/` and
+requires `TPTP` to point at the full matching TPTP release.
+
 ## Re-running CASC-29
 
 CASC-29 is the 2023 edition. Its official `Problems.tgz` contains 2,800
 selected problems and 2,421 axiom files. The divisions are TNE (100), TEQ
 (400), TFI (175), TFE (25), TFN (150), FNE (75), FEQ (425), FNN (100), FNQ
 (50), UEQ (300), and SLH (1,000). The archive keeps its divisions and bundled
-`Axioms/` tree under `Problems/`; the setup and benchmark tools accept that
-layout directly.
+`Axioms/` tree under `Problems/`; `setup.sh` flattens that historical wrapper to
+the canonical local layout described above. Benchmark tools also continue to
+accept an externally supplied unmodified historical archive.
 
 Install from the official site, or reuse an existing archive without copying it:
 
@@ -151,8 +187,9 @@ MRS first-order coverage.
 CASC-J12 is the 2024 edition. Its official selected set has 2,730 problems in
 TNE, TEQ, TFI, TFE, TFN, FNE, FEQ, UEQ, SLH, and ICU. Use the official
 [selected-problem archive](https://tptp.org/CASC/J12/Problems.tgz), not the
-eligible-problems list. The archive is extracted under the gitignored
-`crates/mrs-bench/problems/casc-j12/` directory:
+eligible-problems list. The archive is extracted and normalized under the
+gitignored `crates/mrs-bench/problems/casc-j12/` directory; its upstream
+`Problems/<DIV>/<DIV>ProblemFiles` wrapper is not retained locally:
 
 ```bash
 crates/mrs-bench/setup.sh --edition casc-j12
