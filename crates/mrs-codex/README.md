@@ -6,6 +6,7 @@
 * **Resumable Execution:** If the process is killed or interrupted, restarting the same command will safely skip already processed files matching the exact configuration and resume where it left off.
 * **Parallel Processing:** Leverages `rayon` to evaluate multiple problems simultaneously across available CPU cores.
 * **Strict Timeouts:** Wraps the prover execution in a wall-clock timeout using `wait-timeout` to prevent hanging on excessively hard problems.
+* **Large-Output Capture:** Drains stdout and stderr concurrently while waiting, so proofs larger than the operating-system pipe capacity cannot deadlock the child process until timeout.
 * **Hardware Auto-detection:** Uses `sysinfo` to automatically detect and log CPU brand, core count, RAM, and OS details (overridable via the `--hardware` flag).
 * **SZS Status Extraction:** Parses standard `% SZS status <Status>` output directly from the prover's stdout/stderr.
 * **Explicit Proof Verification:** Use `--verify-mode kernel` for only the independent strict proof kernel, `--verify-mode competition` (the default) for the existing local and StarExec competition checks, or `--verify-mode none` to skip proof verification. Legacy validation columns remain populated for compatibility; new `kernel_*`, `mrs_*`, `competition_*`, and `external_atp_*` columns preserve separate verdicts and timings.

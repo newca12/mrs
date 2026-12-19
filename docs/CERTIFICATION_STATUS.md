@@ -172,14 +172,24 @@ Campaign: `crates/mrs-bench/certification_campaign.sh` — runs the normal
 competition route and then replays the archived proofs through the kernel with
 a reason histogram. The `audit_casc_proofs` report is the raw data.
 
-A December 11 Codex follow-up at `0dc4c46` covered 2,641 TPTP v10.0.0 CNF/FOF
-rating-0.0 problems in the EPR/FEQ/FNE/UEQ classifications. It produced 1,951
-decisive rows: 1,944 `VerifiedGood`, seven kernel `Unknown`, and zero
-`VerifiedBad`. Relative to the retained `mrs-0.2.3-gca16b8f` rows on exactly the
-same names, the raw solve set gained 88 and lost 39 (+49 net). This is an
-unpaired cross-configuration Codex observation: the revision, invocation path,
-hardware mode, and memory policy changed, so it is not a source-only or CASC
-promotion comparison. See the [rating-0 follow-up report](reports/benchmarks/codex-tptp-v10-rating0-followup-2026-12-11.md).
+The current December 18 Codex coverage union for the 2,641 TPTP v10.0.0 CNF/FOF
+rating-0.0 names spans a complete fresh-binary 30-second system-9 run plus a fixed-runner
+240-second rerun of its 617 misses. It contains **2,434 raw refutations**,
+**2,413 problems with at least one `VerifiedGood` row**, 21 `Unknown` rows, and
+zero `VerifiedBad`. The remaining 207 rows are 173 `Timeout`, 30 `GaveUp`, and
+four `Error`. This is not one homogeneous 2,641-row campaign: the 240-second arm
+ran only the prior misses, so report it as an assembled coverage union rather
+than a single-run solve rate. The earlier December 11 `0dc4c46` result remains
+useful historical evidence but is superseded for current coverage. See the
+[pipe-fix recovery report](reports/benchmarks/codex-tptp-v10-pipefix-recovery-2026-12-18.md).
+
+The fixed-runner residual sweep also demonstrates why historical Codex timeout
+counts were not trustworthy as search-failure counts: every pre-fix row with a
+true emitted proof was at most 62,917 bytes, while the corrected runner emitted
+1,076 proof rows above 64 KiB, including a 32,621,018-byte proof, without a
+`VerifiedBad` verdict. The whole-corpus raw refutation-name union rose from 5,546
+to 7,088 across the pipe-fix campaigns; this is residual-recovery evidence, not a
+CASC promotion or an isolated speed comparison.
 
 ### Archived CASC-J13 run `casc-j13-W8J2-nosharing-20260923` (180 s, 8 workers)
 

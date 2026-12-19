@@ -37,7 +37,14 @@ the current commit and has been rerun under current controls.
 - [TPTP v10.0.0 rating-0.0 30-second rerun](benchmarks/codex-tptp-v10-rating0-30s-2026-12-14.md):
   producer-commit `999ae4d` returned 2,022 raw decisive answers and 2,020 strict
   `VerifiedGood` rows, a major **+71 net / 85 gains / 14 losses** result against
-  the preceding `g0dc4c46` 30-second run; unpaired and not a CASC-score claim.
+  the preceding `g0dc4c46` 30-second run; historical, unpaired, and not a
+  CASC-score claim.
+- [Codex pipe-fix recovery and residual resweep](benchmarks/codex-tptp-v10-pipefix-recovery-2026-12-18.md):
+  the fixed `mrs-codex` runner recovered large emitted proofs and 1,542 unique
+  refutation names across all TPTP v10.0.0 profiles; the rating-0.0 coverage
+  union is 2,434 raw / 2,413 strict, and the whole-corpus raw refutation union
+  rises from 5,546 to 7,088. This is a non-CASC residual-recovery study, not a
+  single-run or clean-HEAD score.
 - [CASC 2026-12-14/16 self-check reference](benchmarks/casc-2026-12-16-reference.md):
   the current production/self-check reference for CASC-J12, CASC-J13, and
   CASC-30, with 882 retained refutations, exact provenance, replicate controls,

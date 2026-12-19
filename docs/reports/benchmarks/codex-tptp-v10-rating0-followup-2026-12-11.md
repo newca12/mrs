@@ -7,7 +7,7 @@ v10.0.0 problems that met all of the following conditions:
 
 - current header rating exactly `0.0`;
 - declared status `Theorem`, `Unsatisfiable`, or `ContradictoryAxioms`;
-- Codex division `EPR`, `FEQ`, `FNE`, or `UEQ`;
+- Codex result division `EPR`, `EPU`, `FEQ`, `FNE`, or `UEQ`;
 - dialect `CNF` or `FOF`.
 
 The new system was recorded as `mrs-0.3.0-g0dc4c46`. It returned **1,951 decisive
@@ -27,6 +27,12 @@ code-only estimate.
 > major absolute coverage improvement, but the comparison remains unpaired and
 > configuration-changing. See the
 > [2026-12-14 30-second rerun report](codex-tptp-v10-rating0-30s-2026-12-14.md).
+>
+> **2026-12-18 update:** the fresh system-9 result plus a fixed-runner 240-second
+> rerun of its 617 misses raises the assembled rating-0 coverage union to
+> **2,434 raw / 2,413 `VerifiedGood`**, with 207 residual rows. These are not a
+> single 2,641-row campaign and should not replace a paired comparison. See the
+> [pipe-fix recovery report](codex-tptp-v10-pipefix-recovery-2026-12-18.md).
 
 ## Method
 
