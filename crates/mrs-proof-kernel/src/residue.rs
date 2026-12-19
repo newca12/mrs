@@ -2,13 +2,22 @@
 
 use super::*;
 
-/// Ceiling on the goal literals one disjunction split may distribute.
+/// Ceiling on the *optional* goal literals one disjunction split may branch on.
 ///
-/// Distributing `n` goal literals over the parts of a disjunction costs up to
-/// `2^n`, so an unbounded goal would make the check exponential in its own
-/// input rather than in the source's. The cap turns an over-wide goal into
-/// `Inconclusive`; it is never a reason to certify.
+/// Distributing `n` optional goal literals over the parts of a disjunction
+/// costs up to `2^n`, so an unbounded split would make the check exponential in
+/// its own input rather than in the source's. The cap turns an over-wide
+/// branching choice into `Inconclusive`; it is never a reason to certify.
+/// Forced literals (those only one remaining part can produce) do not branch,
+/// so they are bounded separately by [`MAX_RESIDUE_GOAL_LITERALS`].
 pub(super) const MAX_RESIDUE_LITERALS: usize = 20;
+
+/// Ceiling on the total number of goal literals a disjunction split may carry.
+///
+/// Wide clauses can still be checked linearly when every literal is forced to
+/// one part (for example ALG196+1 c3916's 56-literal clause); this bounds only
+/// the linear bookkeeping, not the branching factor above.
+pub(super) const MAX_RESIDUE_GOAL_LITERALS: usize = 256;
 
 /// Bounded state of the goal-directed residue search.
 pub(super) struct ResidueSearch<'a> {
@@ -419,15 +428,15 @@ pub(super) fn residue_distribute(
     if index == parts.len() {
         return Some(share.is_empty());
     }
+    if share.len() > MAX_RESIDUE_GOAL_LITERALS {
+        return None;
+    }
     // Every literal still unplaced must be producible by some part still
     // available. Without this the search only discovers a mis-split after it
     // has explored every way of making it, which is what turns a sixteen-literal
     // goal into a budget exhaustion.
     if !share_producible(share, &suffix[index]) {
         return Some(false);
-    }
-    if share.len() > MAX_RESIDUE_LITERALS {
-        return None;
     }
     let part = &parts[index];
     let here = search.producible_of(part, literals);
@@ -448,6 +457,9 @@ pub(super) fn residue_distribute(
         .copied()
         .filter(|entry| here[*entry] && later[*entry])
         .collect::<Vec<usize>>();
+    if optional.len() > MAX_RESIDUE_LITERALS {
+        return None;
+    }
     let mut undecided = false;
     for size in 0..=optional.len() {
         for mask in residue_masks(optional.len(), size) {

@@ -225,7 +225,10 @@ impl Default for VerificationLimits {
             max_proof_nodes: 1_000_000,
             max_formula_nodes: 100_000,
             max_clause_literals: 10_000,
-            max_term_depth: 256,
+            // Peano encodings of computed numerals routinely exceed 256
+            // (NUM284-1.014 reaches s^610(n0)); the limit bounds recursion
+            // and per-term work, not the logical calculus.
+            max_term_depth: 1_024,
             max_rewrite_steps: 64,
             max_rewrite_states: 20_000,
             max_definition_steps: 4_096,
@@ -376,6 +379,7 @@ fn verify_strict_with_source_internal(
     let mut symbols = SymbolTable::new();
     let mut proof_formulas = HashMap::with_capacity(dag.nodes.len());
     let mut proof_var_names = HashMap::with_capacity(dag.nodes.len());
+    let mut cnf_cache = CnfVerificationCache::new(limits);
     for &idx in &dag.topo {
         if limits
             .deadline
@@ -821,7 +825,7 @@ fn verify_strict_with_source_internal(
                 &dag,
                 &parent_indices,
                 &proof_var_names,
-                limits,
+                &mut cnf_cache,
             ),
             "resolution" | "resolve" => verify_resolution(&parents, conclusion, limits),
             "ac_resolution" => verify_ac_resolution(
