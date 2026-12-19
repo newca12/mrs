@@ -44,6 +44,7 @@ Question 2 is the one that decides whether the pre-phase earns its place.
 | `crates/mrs-bench/src/bin/prephase_sweep.rs` | the label: a strategy x problem outcome matrix with time-to-solution and the engine's own telemetry |
 | `mrs-tools analyze-prephase` | joins the two and reports coverage, greedy set cover, per-bucket conditional coverage, behavioral taxonomy, and feasibility |
 | `mrs-tools exact-solo-bounds` | validates archived solo matrices, applies official time caps, and exactly enumerates fixed-width strategy unions |
+| `prephase/rating_zero_misses.sh` | read-only Codex selection and same-binary control/candidate smoke on TPTP rating-0 misses matched by boundary modulation |
 
 ### Feature families
 
