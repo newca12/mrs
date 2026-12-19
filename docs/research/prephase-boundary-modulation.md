@@ -6,7 +6,7 @@ The current implementation is an uncalibrated structural prior. It is not eviden
 
 ## Design
 
-`mrs-prephase` produces semantic policy data in `BoundaryModulation`. `mrs-search::prephase::schedule_from_plan` is the only adapter that converts that data into concrete `SearchConfig` values.
+`mrs-prephase` produces semantic policy data in `BoundaryModulation`. `mrs-search::prephase::schedule_from_plan_with_modulation` is the only adapter that converts that data into concrete `SearchConfig` values; `schedule_from_plan` is its enabled-by-default wrapper.
 
 This separation matters:
 
@@ -15,6 +15,7 @@ This separation matters:
 - route-level width bounds can only tighten strategy-specific caps;
 - explicit `--schedule`, `--strategy`, and `--portfolio` runs are not modulated;
 - `MRS_PREPHASE=0` preserves the previous static behavior;
+- `MRS_PREPHASE_MODULATION=0` keeps the same routed plan and pre-passes but supplies a same-binary control arm;
 - every resolved value is printed in `% Pre-phase boundaries:` for archived runs.
 
 The policy currently adjusts only:
@@ -66,7 +67,18 @@ A route may select a stricter operational budget inside one of these envelopes, 
 
 ## Next measurement
 
-Before promotion, compare this branch with pre-phase modulation disabled under the repository's paired-campaign policy. The minimum screen is two randomized baseline/candidate pairs. Capture and compare:
+For an inexpensive first taste, use one release binary with `MRS_PREPHASE_MODULATION=0` for the control and `MRS_PREPHASE_MODULATION=1` for the candidate. Keep the route, pre-passes, worker count, corpus, binary, and wall budget identical. A minimum smoke screen is 5–10 problems, 3 repetitions per problem, and a 5–10 second budget, with run order alternated. Start with problems whose pre-phase CSV selects `early`, `aggressive`, or `retentive`, or whose maximum clause width crosses 32 or 64.
+
+```bash
+MRS_PREPHASE=1 MRS_PREPHASE_MODULATION=0 ./target/release/mrs \
+    --time 10 --workers 4 --no-self-check problem.p
+MRS_PREPHASE=1 MRS_PREPHASE_MODULATION=1 ./target/release/mrs \
+    --time 10 --workers 4 --no-self-check problem.p
+```
+
+Use `--no-self-check` only for the initial timing signal. Re-run any apparent solve gain with the default strict self-check enabled.
+
+Before promotion, compare under the repository's paired-campaign policy. The minimum screen is two randomized baseline/candidate pairs. Capture and compare:
 
 - strict solve totals by division;
 - per-problem flips and time-to-solution;
@@ -76,6 +88,21 @@ Before promotion, compare this branch with pre-phase modulation disabled under t
 - all `% Pre-phase:` and `% Pre-phase boundaries:` lines.
 
 Prefer a narrow held-out corpus first. Do not report a selected-subset result alone as a causal gain.
+
+## First local smoke observation (2026-12-19)
+
+The local 4-physical-core development host has no full CASC corpus, so this is a smoke test rather than competition evidence. A `prephase_dump --probe` pass over the checked-in problems selected one clearly relevant case: `SWW478+5` has 220 clauses and maximum term depth 19, selecting the `retentive` LRS profile. The probe processed 500 clauses and generated 24,848 within 3.1 s.
+
+Using one release binary, the same route and pre-passes, four workers, and alternating control/candidate order:
+
+| Test | Control (`MODULATION=0`) | Candidate (`MODULATION=1`) |
+|---|---:|---:|
+| Seven selected problems, 3 s, 3 repetitions | 18/21 decisive outcomes | 18/21 decisive outcomes |
+| `SWW478+5`, 10 s, 3 raw repetitions | 0/3 solves; 0:10.0–10.1 s | 3/3 solves; 3.38–4.00 s |
+
+On the 10 s `SWW478+5` runs, the standard profile discarded 110k–136k clauses while the retentive profile discarded 23,778. The candidate also generated 81k–85k clauses before solving; the control generated 164k–206k before timing out. One additional candidate run with the default self-check enabled was `Certified` in 3.30 s, with a 64 kB proof and a 37 ms strict-kernel replay.
+
+This is encouraging because it demonstrates the intended mechanism on a real checked-in problem: retaining old clauses can avoid LRS churn and expose a short proof. It is **not** a performance claim. The comparison is one selected problem on one host, and the shorter 3 s smoke showed unchanged outcomes plus mixed sub-second timing noise on the other six problems. Next, widen the problem-family set, run held-out paired repetitions, and check memory as well as solve time before changing the profile.
 
 ## Extension points
 
