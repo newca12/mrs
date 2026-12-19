@@ -78,6 +78,51 @@ MRS_PREPHASE=1 MRS_PREPHASE_MODULATION=1 ./target/release/mrs \
 
 Use `--no-self-check` only for the initial timing signal. Re-run any apparent solve gain with the default strict self-check enabled.
 
+For archived TPTP rating-0 misses, use the read-only Codex selector in `crates/mrs-bench/prephase/rating_zero_misses.sh`. It keeps one representative per division, selected modulation profile, and source domain, then alternates same-binary control/candidate order. Defaults match the supplied v10.0.0 database and require the TPTP problem tree:
+
+```bash
+OUTPUT=/tmp/opencode/rating-zero-misses \
+TIME_LIMIT=10 WORKERS=4 REPS=2 \
+crates/mrs-bench/prephase/rating_zero_misses.sh
+```
+
+To inspect only the selected cohort, run `SELECT_ONLY=1 crates/mrs-bench/prephase/rating_zero_misses.sh`.
+
+The candidate query excludes archived raw solves from the selected full-corpus system and from the 30/240-second system 9/10 reference union, and requires header rating 0.0 plus a currently modulated clause-count, width, or term-depth threshold. The current binary is still rerun as `MRS_PREPHASE_MODULATION=0`, so the report distinguishes an archived miss from a miss on this checkout.
+
+With the supplied database defaults, the selector currently yields ten representatives:
+
+| Division/profile | Problems |
+|---|---|
+| EPR early | `SWV424-1.500` |
+| EPR width-only | `SWV418-1.060`, `SYN898-1` |
+| FEQ early | `ALG196+1` |
+| FEQ retentive | `ROB014-2` |
+| FEQ width-only | `ALG035+1` |
+| FNE retentive | `LCL099-1`, `NUM284-1.014`, `SYN605-1` |
+| UEQ retentive | `ROB014-1` |
+
+All ten timed out or gave up in the selected 30-second system and remained unresolved in the system 9/30-second plus system 10/240-second union.
+
+### Rating-0 miss smoke (2026-12-19)
+
+A 10-second, two-repetition run on the ten representatives used four workers and the same release binary. Arm order alternated. Control and candidate were the current routed plan with `MRS_PREPHASE_MODULATION` respectively 0 and 1.
+
+| Arm | Solves | Runs | Mean wall time |
+|---|---:|---:|---:|
+| Control | 0 | 20 | 10.049 s |
+| Candidate | 0 | 20 | 10.048 s |
+
+There were 0 solve gains, 0 solve losses, and 19 unchanged SZS statuses across 20 pairs. One candidate `ALG196+1` run changed from `Timeout` to `GaveUp`; it did not solve. A focused 30-second screen on `SWV424-1.500`, `ALG196+1`, `LCL099-1`, and `ROB014-1` also produced 0/8 solves across both arms.
+
+The modulation did change trajectories as intended:
+
+- early `ALG196+1`: LRS discards 10,511 → 62,110, while passive clauses fell 22,029 → 13,449;
+- retentive `LCL099-1`: LRS discards 107,820 → 91,883, while passive clauses rose 23,039 → 38,755;
+- retentive `ROB014-1`: LRS discards 94,862 → 43,872, while passive clauses rose 35,385 → 86,049.
+
+No selected archived miss converted, so this screen does **not** support the current profiles as a general rating-0 remedy. It does provide a useful negative result: changing LRS retention alone is not enough for this family, despite the `SWW478+5` smoke success. The next experiment should keep the selector but vary portfolio diversity or pre-pass allocation, and should inspect memory/term-bank pressure before increasing the retentive profile's passive allowance.
+
 Before promotion, compare under the repository's paired-campaign policy. The minimum screen is two randomized baseline/candidate pairs. Capture and compare:
 
 - strict solve totals by division;
