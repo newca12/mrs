@@ -1,14 +1,21 @@
 # TPTP Rating-0 Problems Not Solved by MRS
 
-> **Status:** Snapshot research note with a candidate-driven diagnostic method.
-> The global counts below describe one Codex database snapshot and one recorded
-> MRS run; they are not a current performance baseline or a claim that the
-> problems are intrinsically easy for every prover. Section 11 adds a separate,
-> explicitly scoped follow-up on the supplied 202-problem LCL rating-0 subset.
+> **Status:** historical snapshot research note with a candidate-driven method
+> and a current December 18 coverage update. The 3,432-miss table in the original
+> analysis is the 2026-11-29 system-1 snapshot; it is not the latest score. The
+> December 18 update below is an assembled 30-second baseline plus a 240-second
+> residual-rerun union, not one homogeneous campaign. Section 11 remains the
+> separately scoped 202-problem LCL study.
 >
-> **Analysis date:** 2026-11-29
+> **Original analysis date:** 2026-11-29
+>
+> **Current coverage update:** 2026-12-18
+>
 > **Source database:** `/home/hack/CODEX/codex-tptp-v10.0.0.db`
-> **Database SHA-256:** `ede727ca94627d84d1af5e7fbf57ceccc00550265713d6497a7fd225b00446c6`
+>
+> **Original snapshot SHA-256:** `ede727ca94627d84d1af5e7fbf57ceccc00550265713d6497a7fd225b00446c6`
+>
+> **Current snapshot SHA-256:** `9324948de15a650ab5ffdbf2a0c68b8fb9ab1dea8c3f92ac296b54b0264a2e64`
 
 ## 1. Research question and scope
 
@@ -19,9 +26,10 @@ explains those misses?** This is a diagnostic study before schedule-routing ML.
 `problem_profiles.campaign_solved = 1` is an imported historical signal that a
 prior campaign reported a solve. It has no campaign/run identity and does not
 encode strict proof-audit status, so use it as a coarse history flag—not as a
-proof of certification or a complete campaign result matrix. The current
+proof of certification or a complete campaign result matrix. The original
 all-TPTP run is kept separate so a problem solved only in that run is not
-mistaken for a prior-campaign solve.
+mistaken for a prior-campaign solve; later December rows are identified by their
+system IDs rather than folded into this flag.
 
 The scope excludes higher-order THF problems. In the result-division classifier,
 these appear as `TEQ` or `TNE`; the current database has 986 rating-0 such
@@ -52,8 +60,9 @@ are not included.
 
 ## 3. Dataset and run snapshot
 
-The database contains 27,053 profiles/results. Of those, 6,730 have a stored
-rating of 0.00; 664 profiles have no parsed rating. Excluding the 986 THF
+The original snapshot contained 27,053 problem profiles and one primary result
+row per profile. Of those, 6,730 have a stored rating of 0.00; 664 profiles have
+no parsed rating. Excluding the 986 THF
 (`TEQ`/`TNE`) problems leaves **5,744** rating-0 problems in scope.
 
 The recorded run is:
@@ -67,16 +76,62 @@ The recorded run is:
 | No-conclusion statuses | `GaveUp` or `Timeout` |
 
 These are one run's observations. A `GaveUp` or `Timeout` here means no answer in
-this recorded run, not that MRS can never solve the problem.
+this recorded run, not that MRS can never solve the problem. The historical
+counts in §4 below remain pinned to this system-1 row rather than the later
+multi-system database.
 
-## 4. Rating-0 results by inferred division
+### Current classical CNF/FOF coverage (2026-12-18)
+
+The later campaigns restrict the refutation benchmark to the 2,641 names in
+`results.division` EPR, EPU, FEQ, FNE, or UEQ. A complete fresh-binary 30-second
+run (`system_id=9`) solved 2,024; the fixed-runner system 10 then reran only its
+617 misses at a 240-second external timeout and solved another 410. The resulting
+coverage union is:
+
+| Measure | Count |
+|---|---:|
+| Rating-0 CNF/FOF cohort | 2,641 |
+| Unique raw refutations (`Theorem`/`Unsatisfiable`) | **2,434 (92.16%)** |
+| Problems with a `VerifiedGood` row | **2,413 (91.37%)** |
+| Kernel `Unknown` rows | 21 |
+| `VerifiedBad` rows | 0 |
+| Still unresolved in system 10 | **207**: 173 `Timeout`, 30 `GaveUp`, 4 `Error` |
+
+This is **not** one 2,641-row 240-second campaign. It is the union of a complete
+30-second run with a 240-second rerun of only the misses. Its division split uses
+the result classifier from the run:
+
+| Division | Cohort | Raw coverage union | `VerifiedGood` union | Unresolved |
+|---|---:|---:|---:|---:|
+| EPR | 3 | 3 | 3 | 0 |
+| EPU | 907 | 849 | 846 | 58 |
+| FEQ | 463 | 439 | 422 | 24 |
+| FNE | 999 | 881 | 880 | 118 |
+| UEQ | 269 | 262 | 262 | 7 |
+
+The residual is dominated by LCL (116), SYN (34), SWV (10), ALG (8), BOO/LAT
+(7 each), and isolated small groups in other domains. Systems 11–13 did not add
+any rating-0 solve beyond this system-9/system-10 union. Two HEN rows remain under
+the default 240-second route (`HEN010-5`, `HEN011-1`); the prior HEN report also
+records `HEN010-5` as a solo-s15 refutation at about 52 seconds, so that row is a
+portfolio/default-route miss, not evidence that MRS has no solving path.
+
+The runner fix is material: old Codex solved rows with `proof_emitted=true`
+never exceeded 62,917 bytes, while the corrected runs emitted 1,076 proof rows
+above 64 KiB, reaching 32.6 MB, and recorded no `VerifiedBad`. This explains why
+many old `Timeout` rows represented an output deadlock after successful proof
+construction. It does not make every newly solved row a pipe-victim: changed
+routing, sharing, source revision and longer budgets also matter. See the
+[December 18 pipe-fix recovery report](../reports/benchmarks/codex-tptp-v10-pipefix-recovery-2026-12-18.md).
+
+## 4. Historical rating-0 results by inferred division (system 1)
 
 The table uses `results.division`, which Codex infers from the parsed problem and
 TPTP header status. It is not the same as official CASC-list membership. The
-“combined miss” column means `campaign_solved = 0` **and** the current 30-second
-run returned `GaveUp` or `Timeout`.
+“combined miss” column means `campaign_solved = 0` **and** the historical system-1
+30-second run returned `GaveUp` or `Timeout`.
 
-| Inferred division | Rating-0 problems | `campaign_solved = 1` | Current `GaveUp` | Current `Timeout` | Combined misses |
+| Inferred division | Rating-0 problems | `campaign_solved = 1` | Historical `GaveUp` | Historical `Timeout` | Combined misses |
 |---|---:|---:|---:|---:|---:|
 | EPR | 3 | 0 | 0 | 0 | 0 |
 | EPS† | 831 | 0 | 539 | 281 | 820 |
@@ -89,12 +144,13 @@ run returned `GaveUp` or `Timeout`.
 | UEQ | 367 | 1 | 109 | 14 | 123 |
 | **Total (THF excluded)** | **5,744** | **13** | **2,081** | **1,362** | **3,432** |
 
-Thus, **3,432** in-scope rating-0 problems are both not marked as solved in prior
-campaigns and had no conclusion in the current run. Another 2,299 have
-`campaign_solved = 0` but returned a non-`GaveUp`/non-`Timeout` SZS status in the
-current run; those raw statuses should not automatically be treated as certified.
+Thus, in the historical system-1 snapshot, **3,432** in-scope rating-0 problems
+were both not marked as solved in prior campaigns and had no conclusion in that
+run. Another 2,299 have
+`campaign_solved = 0` but returned a non-`GaveUp`/non-`Timeout` SZS status in that
+historical run; those raw statuses should not automatically be treated as certified.
 Conversely, 11 of the 13 problems marked campaign-solved still ended in
-`GaveUp`/`Timeout` in this particular 30-second run.
+`GaveUp`/`Timeout` in that particular historical 30-second run.
 
 † EPS, FNN, and FNQ are expected satisfiable/counter-satisfiable tasks, not
 ordinary refutation targets. They should be analyzed separately when measuring
@@ -110,7 +166,7 @@ first-order system.
 
 ## 5. Evidence limits and interpretation
 
-- The 3,432 combined misses are a useful **investigation cohort**, not a
+- The 3,432 historical combined misses remain a useful **investigation cohort**, not a
   homogeneous class of search failures. Separate early `GaveUp`, timeout,
   resource-limit, unsupported-construct, and expected-model cases.
 - The division classifier uses TPTP header status as well as formula structure.
@@ -132,8 +188,12 @@ first-order system.
 
 ## 6. Reproduction query
 
-This query reproduces the per-division totals and the combined miss count from
-the recorded Codex snapshot:
+The following query is the historical snapshot query. Run it against the
+2026-11-29 database digest, not the current multi-system file: the current
+`problem_profiles.campaign_solved` flags no longer match that snapshot, so the
+current file reproduces the system-1 raw status counts but returns 3,443 combined
+misses rather than the archived 3,432. The explicit system/timeout filter is
+still required to avoid multiplying one problem by later result rows:
 
 ```sql
 SELECT r.division,
@@ -146,7 +206,9 @@ SELECT r.division,
                 THEN 1 ELSE 0 END) AS combined_misses
 FROM results r
 JOIN problem_profiles p ON p.problem_name = r.problem_name
-WHERE p.header_rating = 0.0
+WHERE r.system_id = 1
+  AND r.timeout = 30
+  AND p.header_rating = 0.0
   AND r.division NOT IN ('TEQ', 'TNE')
 GROUP BY r.division
 ORDER BY r.division;
@@ -171,7 +233,9 @@ SELECT p.problem_name,
        r.failure_detail
 FROM results r
 JOIN problem_profiles p ON p.problem_name = r.problem_name
-WHERE p.header_rating = 0.0
+WHERE r.system_id = 1
+  AND r.timeout = 30
+  AND p.header_rating = 0.0
   AND r.division NOT IN ('TEQ', 'TNE')
   AND p.campaign_solved = 0
   AND r.status IN ('GaveUp', 'Timeout')

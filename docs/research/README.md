@@ -7,7 +7,7 @@ runtime contracts unless a current reference page explicitly adopts a result.
 |---|---|
 | [COL003-2 investigation](col003-2.md) | Diagnostic analysis of rating-0 combinatory logic miss; literal selection deadlock and duplicating rule term ordering. |
 | [Machine learning](ml.md) | Current ML implementation and evaluation policy. |
-| [TPTP rating-0 misses](rating-zero-misses.md) | Global Codex miss snapshot, LCL-202 prephase profile and strict campaign follow-up; diagnostic evidence, not a promotion baseline. |
+| [TPTP rating-0 misses](rating-zero-misses.md) | Historical miss snapshot plus the December 18 2,434/2,413 rating-0 coverage union and residual domain breakdown; diagnostic evidence, not a promotion baseline. |
 | [Condensed detachment](condensed-detachment.md) | Experimental bounded proof-producing LCL pre-pass and validation workflow. |
 | [Parent guidance experiment](parent-guidance.md) | Opt-in parent-pair prediction, trace collection, training, and pruning contract. |
 | [SAT-based subsumption and resolution](sat-subsumption-resolution.md) | Opt-in bounded CaDiCaL backend reusing match sets for subsumption and SR. |

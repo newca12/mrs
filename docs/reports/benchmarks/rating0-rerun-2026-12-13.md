@@ -1,5 +1,13 @@
 # Rating-0 timeout re-baseline on current main (2026-12-13)
 
+> **2026-12-18 update:** this was the targeted local rerun that preceded the
+> pipe-drain fix. The fixed-runner Codex follow-up now has a current assembled
+> rating-0 union of 2,434 raw / 2,413 strict refutations, with 207 residual rows;
+> HEN010-1 and HEN011-4 are independently confirmed at 139.5 s and 173.0 s.
+> See [the recovery/residual report](codex-tptp-v10-pipefix-recovery-2026-12-18.md).
+> The single-host 30-second results below remain useful diagnostics, but are not
+> the latest coverage baseline.
+
 ## Method
 
 All 690 problems recorded `Timeout`/`GaveUp` for `mrs-0.3.0-g0dc4c46` in

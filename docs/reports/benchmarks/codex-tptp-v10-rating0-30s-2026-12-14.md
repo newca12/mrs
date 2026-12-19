@@ -1,6 +1,14 @@
 # Codex TPTP v10.0.0 rating-0.0 30-second rerun (2026-12-14)
 
-> **Verdict: major coverage improvement, but not yet a causal or competition claim.**
+> **2026-12-18 status update:** this page is a historical system-4 observation,
+> not the current rating-0 coverage reference. A fresh-binary 30-second run plus
+> a fixed-runner 240-second rerun of its 617 misses now gives 2,434 unique raw
+> refutations and 2,413 strict `VerifiedGood` problems on the same 2,641 names;
+> 207 remain unresolved in that residual run. See the
+> [pipe-fix recovery and residual-resweep report](codex-tptp-v10-pipefix-recovery-2026-12-18.md).
+>
+> **Historical verdict:** major coverage improvement, but not yet a causal or
+> competition claim.
 > The new 30-second Codex run on the 2,641-problem classical CNF/FOF rating-0.0
 > cohort found **2,022 raw decisive answers**, including **2,020 rows with
 > `VerifiedGood` kernel verdicts**, with no `VerifiedBad` rows. Against the

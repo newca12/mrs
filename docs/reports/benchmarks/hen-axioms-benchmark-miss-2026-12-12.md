@@ -23,6 +23,12 @@ search weakness in the relational Henkin encoding. A follow-up
 functional-relation normalization below converts 9 of those 14 to
 finite-budget solves.
 
+> **2026-12-18 confirmation:** the fixed-runner system-10 240-second Codex rerun
+> reproduced the long full-route goals as strict `VerifiedGood`: `HEN010-1` in
+> 139.492 s and `HEN011-4` in 173.037 s. Of the rating-0 HEN names in that
+> cohort, only `HEN010-5` and `HEN011-1` remain unresolved by the default route.
+> See [the Codex recovery report](codex-tptp-v10-pipefix-recovery-2026-12-18.md).
+
 ## Reproduction
 
 Same binary, same flags (`--time 10 --workers 8 --hardware casc`),
