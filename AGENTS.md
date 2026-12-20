@@ -243,7 +243,7 @@ rules: `docs/results/perf/README.md`.
 | `--pre-phase` | — | Force-enable the default pre-phase router if `MRS_PREPHASE=0` was set. It measures the problem and — **only when no explicit `--schedule`/`--strategy`/`--portfolio` was named** — lets the routed plan replace the portfolio; `--auto-schedule` does not block it. |
 | `--pre-phase-only` | — | Analyse, print, and exit without searching. For auditing a routing decision |
 | `--pre-phase-probe` | — | Also run the bounded search-behaviour probe and print its trajectory; report-only unless probe modulation is explicitly enabled |
-| `--pre-phase-probe-modulate` | — | Run the bounded probe and let a full fixed-work queue trajectory refine only the routed LRS profile; explicit schedules remain report-only; `MRS_PREPHASE_PROBE_MODULATION=1` is equivalent |
+| `--pre-phase-probe-modulate` | — | Run the bounded probe and let a full fixed-work queue trajectory refine only the routed LRS profile; explicit schedules remain report-only; `MRS_PREPHASE_PROBE_MODULATION=1` is equivalent, and `MRS_PREPHASE_PROBE_SPREAD=uniform\|single\|alternating` controls worker distribution |
 | `--list-rules` | — | Print the pre-phase routing table, one row per rule, with each row's conditions, order and a calibrated/prior flag |
 
 Named schedules live in `mrs_search::strategy::named` (`crates/mrs-search/src/strategy/named.rs`):
@@ -765,6 +765,7 @@ report-only. Every routing rule is marked `calibrated` or `prior` in
 | Tool | Role |
 |------|------|
 | `prephase_dump` | one CSV row of features per `.p` file. `--rlimit-mb` isolates each file under an `RLIMIT_AS` ceiling, so a problem too large for the host is recorded as `resource_limit` instead of taking the run out with the OOM killer. `--probe` appends the probe's eleven columns, including whether its fixed work limit was reached |
+| `hardware_screen.sh` | pinned, sequential, strict A/B/C runs for local hardware experiments; supports static control plus uniform, single-slot, and alternating probe-refinement arms while recording CASC-mode and physical-core caveats |
 | `prephase_sweep` | the label: configuration × problem outcome matrix with time-to-solution and the engine's own telemetry. Stratified sampling, resumable |
 | `mrs-tools analyze-prephase` | joins the two; coverage, greedy set cover, per-bucket conditional coverage, behavioral taxonomy, solo-matrix portfolio simulation, and deterministic alternating-name cross-validation. `--features-only` runs the label-free corpus taxonomy |
 | `ab.sh` | cooperative A/B of the pre-phase against the shipped per-division portfolio |

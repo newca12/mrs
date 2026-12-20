@@ -22,6 +22,7 @@ WORKERS="${WORKERS:-4}"
 REPS="${REPS:-2}"
 SELECT_ONLY="${SELECT_ONLY:-0}"
 PROBE_REFINEMENT="${PROBE_REFINEMENT:-0}"
+PROBE_SPREAD="${PROBE_SPREAD:-uniform}"
 OUTPUT="${OUTPUT:-${ROOT}/results/prephase/rating0-misses-$(date +%Y%m%d-%H%M%S)}"
 
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
@@ -38,6 +39,7 @@ Environment overrides:
   WORKERS               search workers (default 4)
   REPS                  alternating arm repetitions (default 2)
   PROBE_REFINEMENT      compare probe refinement only; both arms run the probe (default 0)
+  PROBE_SPREAD          uniform, single, or alternating refined-slot distribution
   SELECT_ONLY           print the selected manifest and exit (default 0)
   OUTPUT                results directory
 EOF
@@ -54,6 +56,10 @@ if [[ "${PROBE_REFINEMENT}" != "0" && "${PROBE_REFINEMENT}" != "1" ]]; then
     echo "PROBE_REFINEMENT must be 0 or 1" >&2
     exit 1
 fi
+case "${PROBE_SPREAD}" in
+    uniform|single|alternating) ;;
+    *) echo "PROBE_SPREAD must be uniform, single, or alternating" >&2; exit 1 ;;
+esac
 if [[ "${SYSTEM_ID}" -le 0 || "${TIME_LIMIT}" -le 0 || "${WORKERS}" -le 0 || "${REPS}" -le 0 ]]; then
     echo "system, time, worker, and repetition values must be positive integers" >&2
     exit 1
@@ -153,10 +159,10 @@ if [[ "${SELECT_ONLY}" == "1" ]]; then
 fi
 
 {
-    printf 'db=%s\nsystem_id=%s\nreference_systems=%s\ntptp=%s\nbinary=%s\ntime_limit=%s\nworkers=%s\nreps=%s\nprobe_refinement=%s\n' \
+    printf 'db=%s\nsystem_id=%s\nreference_systems=%s\ntptp=%s\nbinary=%s\ntime_limit=%s\nworkers=%s\nreps=%s\nprobe_refinement=%s\nprobe_spread=%s\n' \
         "${DB_PATH}" "${SYSTEM_ID}" "${REFERENCE_SYSTEMS}" "${TPTP_ROOT}" \
         "${BINARY}" "${TIME_LIMIT}" "${WORKERS}" "${REPS}" \
-        "${PROBE_REFINEMENT}"
+        "${PROBE_REFINEMENT}" "${PROBE_SPREAD}"
     printf '\nBinary SHA-256: '
     sha256sum "${BINARY}" | awk '{print $1}'
     printf 'Git HEAD: '
@@ -217,6 +223,7 @@ run_one() {
         MRS_PREPHASE=1 \
         MRS_PREPHASE_MODULATION="${enabled}" \
         MRS_PREPHASE_PROBE_MODULATION="${probe_enabled}" \
+        MRS_PREPHASE_PROBE_SPREAD="${PROBE_SPREAD}" \
         MRS_HARDWARE=adaptive \
         MRS_WORKERS="${WORKERS}" \
         TPTP="${TPTP_ROOT}" \

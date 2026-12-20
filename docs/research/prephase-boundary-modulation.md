@@ -6,7 +6,7 @@ The current implementation is an uncalibrated structural prior. It is not eviden
 
 ## Design
 
-`mrs-prephase` produces semantic policy data in `BoundaryModulation`. `mrs-search::prephase::schedule_from_plan_with_modulation` is the only adapter that converts that data into concrete `SearchConfig` values; `schedule_from_plan` is its enabled-by-default wrapper.
+`mrs-prephase` produces semantic policy data in `BoundaryModulation`. `mrs-search::prephase::schedule_from_plan_with_modulation_spread` is the adapter that converts that data into concrete `SearchConfig` values; `schedule_from_plan` and `schedule_from_plan_with_modulation` are compatibility wrappers.
 
 This separation matters:
 
@@ -112,7 +112,7 @@ TIME_LIMIT=10 WORKERS=4 REPS=2 \
 crates/mrs-bench/prephase/rating_zero_misses.sh
 ```
 
-In probe mode the CSV keeps `probe_pressure`, `probe_from`, and `probe_to`, and `probe-refinements.csv` counts the policy transitions.
+In probe mode the CSV keeps `probe_pressure`, `probe_from`, and `probe_to`, and `probe-refinements.csv` counts the policy transitions. `MRS_PREPHASE_PROBE_SPREAD` controls distribution across workers: `uniform` applies the refinement to all slots (default), `single` refines slot 0 only, and `alternating` refines even-numbered slots. The remaining slots retain the structural LRS profile, enabling heterogeneous portfolio experiments.
 
 To inspect only the selected cohort, run `SELECT_ONLY=1 crates/mrs-bench/prephase/rating_zero_misses.sh`.
 
@@ -156,6 +156,35 @@ There were 0 solve losses, 0 proof-certification failures, and 0 SZS status flip
 Timing evidence is mixed: the candidate was faster on 9 of 16 problems and slower on 7. Its aggregate wall time was 3.8% higher; search time was 7.0% higher. The two largest mean slowdowns were `SEU354+2` (+23.9%) and `SWV287-1` (+23.3%), while several problems improved by 5–14%. With two repetitions and an oversubscribed host, these are timing signals rather than stable performance claims. There was no evident solve regression.
 
 A separate four-worker, three-repetition screen on 13 of the same solved problems also returned 39/39 `Certified` solves in both arms, with no loss or SZS change. Three other historical quick solves timed out at four workers in both static and refined modes but solved 2/2 with the canonical eight-strategy shape, confirming that worker/portfolio shape, not refinement, caused that discrepancy.
+
+### Four-physical-core heterogeneous spread screen (2026-12-20)
+
+`hardware_screen.sh` pins one logical CPU from each physical-core pair (`0,2,4,6`), runs four workers under CASC hardware mode, fixes an 18 GiB RSS ceiling, and alternates strict arm order. The host is four physical cores/eight SMT threads with 26 GB RAM, so this is a CASC-shaped local screen, not a CASC-equivalent measurement.
+
+The CASC-29 problem `SWW272+1` reaches the fixed probe work limit and changes `retentive` to `retentive-early`. Three 30-second repetitions compared static retentive, one refined slot, alternating refined slots, and all slots refined:
+
+| Arm | Certified solves | Mean wall |
+|---|---:|---:|
+| Static retentive | 2/3 | 26.10 s |
+| One refined slot | 1/3 | 27.84 s |
+| Alternating slots | 2/3 | 28.30 s |
+| Uniform refinement | 0/3 | 30.22 s |
+
+A 60-second follow-up using control, alternating, and uniform ran three strict pairs (the third pair was an added block):
+
+| Arm | Certified solves | Mean wall | Mean search |
+|---|---:|---:|---:|
+| Static retentive | 3/3 | 24.11 s | 21.62 s |
+| Alternating | 3/3 | 27.00 s | 24.14 s |
+| Uniform | 3/3 | 32.33 s | 29.09 s |
+
+The 30-second all-refined timeouts were therefore a deadline-tail effect, not a complete failure: uniform refinement eventually certified all three longer runs. The trajectory was consistently slower, however. Alternating refinement preserved the control arm's 30-second solve count while reducing the policy footprint to two of four slots, but it still showed no speed gain. Refining only slot 0 was less stable. On this sample, heterogeneous alternating spread is preferable to uniform, while static retentive remains the fastest control; neither candidate is promotion evidence yet.
+
+A neighboring CASC-29 problem, `SWV122+1`, had a terminal/short probe and therefore did not trigger refinement. It certified 3/3 under both static and probe-enabled runs (2.98 s versus 3.22 s mean wall time), supplying a no-change control with the same CASC-shaped harness.
+
+A 20-problem CASC-29 probe screen found only `SWW272+1` and `NUM926+7` eligible for retentive refinement: the other 18 stopped before the fixed-work gate and correctly remained structural. A one-repetition 30-second `NUM926+7` screen timed out in all four arms (static control, single, alternating, and uniform); the alternating and uniform runs reached the explosive gate and still produced no solve. This is one hard-miss observation, not a solve-rate estimate.
+
+An 8-worker run on all eight SMT threads is included only as a portfolio-shape stress test. Control, alternating, and uniform all timed out 0/2 at 30 s on `SWW272+1`; it is not used for timing comparison because it oversubscribes this four-core host.
 
 ### Probe-refinement rating-0 smoke (2026-12-20)
 

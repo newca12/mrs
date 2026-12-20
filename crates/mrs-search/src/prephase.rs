@@ -66,6 +66,49 @@ pub fn schedule_from_plan(plan: &Plan, budget: Duration, workers: usize) -> Vec<
     schedule_from_plan_with_modulation(plan, budget, workers, true)
 }
 
+/// How a probe-refined profile is spread across portfolio slots.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ProbeSpread {
+    /// Every slot receives the refined profile (current behavior).
+    #[default]
+    Uniform,
+    /// Only the first slot receives the refinement; all others retain the
+    /// structural profile.
+    Single,
+    /// Even-numbered slots receive the refinement; odd slots retain the
+    /// structural profile.
+    Alternating,
+}
+
+impl ProbeSpread {
+    pub fn parse(raw: &str) -> Result<Self, String> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "uniform" | "all" => Ok(Self::Uniform),
+            "single" | "one" | "first" => Ok(Self::Single),
+            "alternating" | "alternate" | "half" => Ok(Self::Alternating),
+            other => Err(format!(
+                "unknown MRS_PREPHASE_PROBE_SPREAD {other:?}; expected uniform, single, or alternating"
+            )),
+        }
+    }
+
+    fn refines_slot(self, slot: usize) -> bool {
+        match self {
+            Self::Uniform => true,
+            Self::Single => slot == 0,
+            Self::Alternating => slot.is_multiple_of(2),
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Uniform => "uniform",
+            Self::Single => "single",
+            Self::Alternating => "alternating",
+        }
+    }
+}
+
 /// Build a schedule with an explicit boundary-modulation switch.
 ///
 /// Production and existing library callers use [`schedule_from_plan`]. The
@@ -76,6 +119,26 @@ pub fn schedule_from_plan_with_modulation(
     budget: Duration,
     workers: usize,
     modulation_enabled: bool,
+) -> Vec<SearchConfig> {
+    schedule_from_plan_with_modulation_spread(
+        plan,
+        budget,
+        workers,
+        modulation_enabled,
+        ProbeSpread::Uniform,
+    )
+}
+
+/// Build a schedule while controlling how a probe refinement is distributed
+/// across portfolio slots. Structural modulation is always applied to every
+/// slot; only the difference between the structural and probe-refined LRS
+/// profile is spread selectively.
+pub fn schedule_from_plan_with_modulation_spread(
+    plan: &Plan,
+    budget: Duration,
+    workers: usize,
+    modulation_enabled: bool,
+    spread: ProbeSpread,
 ) -> Vec<SearchConfig> {
     let order = &plan.strategy_order;
     assert!(
@@ -96,7 +159,10 @@ pub fn schedule_from_plan_with_modulation(
             };
             let mut config = config_from(kind);
             if modulation_enabled {
-                apply_boundary_modulation(&mut config, plan.modulation);
+                apply_boundary_modulation(
+                    &mut config,
+                    modulation_for_slot(plan.modulation, slot, spread),
+                );
             }
             config.time_limit = time;
             config
@@ -229,6 +295,22 @@ fn lrs_tuning_for(profile: LrsModulation) -> LrsTuning {
     }
 }
 
+fn modulation_for_slot(
+    mut modulation: BoundaryModulation,
+    slot: usize,
+    spread: ProbeSpread,
+) -> BoundaryModulation {
+    if modulation.source == ModulationSource::Probe
+        && !spread.refines_slot(slot)
+        && let Some(structural_lrs) = modulation.probe_from_lrs
+    {
+        modulation.lrs = structural_lrs;
+        modulation.source = ModulationSource::Structural;
+        modulation.probe_from_lrs = None;
+    }
+    modulation
+}
+
 fn apply_boundary_modulation(config: &mut SearchConfig, modulation: BoundaryModulation) {
     config.max_subsumption_resolution_literals = tighten_width_limit(
         config.max_subsumption_resolution_literals,
@@ -267,8 +349,26 @@ pub fn boundary_summary(schedule: &[SearchConfig]) -> String {
         })
         .collect::<Vec<_>>()
         .join(";");
+    let lrs_slots = schedule
+        .iter()
+        .enumerate()
+        .map(|(slot, config)| {
+            let tuning = config.lrs_tuning;
+            format!(
+                "{slot}:interval={},floor={},active={},margin={},mem_pct={},fallback_mb={},age_pct={}",
+                tuning.maintenance_interval,
+                tuning.target_floor,
+                tuning.active_threshold,
+                tuning.prune_margin,
+                tuning.memory_pressure_percent,
+                tuning.unbounded_memory_threshold_mb,
+                tuning.age_reserve_percent,
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(";");
     format!(
-        "lrs{{interval={},floor={},active={},margin={},mem_pct={},fallback_mb={},age_pct={}}} slots[{}]",
+        "lrs{{interval={},floor={},active={},margin={},mem_pct={},fallback_mb={},age_pct={}}} slots[{}] lrs_slots[{}]",
         lrs.maintenance_interval,
         lrs.target_floor,
         lrs.active_threshold,
@@ -277,6 +377,7 @@ pub fn boundary_summary(schedule: &[SearchConfig]) -> String {
         lrs.unbounded_memory_threshold_mb,
         lrs.age_reserve_percent,
         slots,
+        lrs_slots,
     )
 }
 
@@ -538,6 +639,7 @@ pub fn refine_modulation_from_probe(decision: &mut Decision) -> Option<ProbeRefi
     }
     decision.plan.modulation.lrs = to;
     decision.plan.modulation.source = ModulationSource::Probe;
+    decision.plan.modulation.probe_from_lrs = Some(from);
     Some(ProbeRefinement {
         pressure,
         from,
@@ -851,6 +953,7 @@ mod tests {
                 max_condensation_literals: WidthLimit::AtMost(4),
                 lrs: LrsModulation::Aggressive,
                 source: ModulationSource::Structural,
+                probe_from_lrs: None,
             },
             rationale: "test route".into(),
         };
@@ -866,6 +969,67 @@ mod tests {
         assert_eq!(schedule[1].max_condensation_literals, Some(4));
         assert!(boundary_summary(&schedule).contains("interval=25,floor=1000"));
         assert!(boundary_summary(&schedule).contains("1:sr=0,condense=4"));
+    }
+
+    #[test]
+    fn probe_spread_names_are_bounded_and_stable() {
+        assert_eq!(ProbeSpread::parse("uniform"), Ok(ProbeSpread::Uniform));
+        assert_eq!(ProbeSpread::parse("single"), Ok(ProbeSpread::Single));
+        assert_eq!(
+            ProbeSpread::parse("alternating"),
+            Ok(ProbeSpread::Alternating)
+        );
+        assert!(ProbeSpread::parse("everywhere").is_err());
+    }
+
+    #[test]
+    fn probe_spread_preserves_structural_slots() {
+        let plan = Plan {
+            label: "TEST/PROBE".into(),
+            division: "FEQ".into(),
+            algorithm: Algorithm::Superposition,
+            strategy_order: catalogue::all(),
+            pre_passes: vec![],
+            modulation: BoundaryModulation {
+                max_subsumption_resolution_literals: WidthLimit::Inherited,
+                max_condensation_literals: WidthLimit::Inherited,
+                lrs: LrsModulation::RetentiveEarly,
+                source: ModulationSource::Probe,
+                probe_from_lrs: Some(LrsModulation::Retentive),
+            },
+            rationale: "test spread".into(),
+        };
+        let single = schedule_from_plan_with_modulation_spread(
+            &plan,
+            Duration::from_secs(16),
+            4,
+            true,
+            ProbeSpread::Single,
+        );
+        assert_eq!(single[0].lrs_tuning.maintenance_interval, 100);
+        assert!(
+            single[1..]
+                .iter()
+                .all(|config| config.lrs_tuning.maintenance_interval == 200)
+        );
+
+        let alternating = schedule_from_plan_with_modulation_spread(
+            &plan,
+            Duration::from_secs(16),
+            4,
+            true,
+            ProbeSpread::Alternating,
+        );
+        assert_eq!(
+            alternating
+                .iter()
+                .map(|config| config.lrs_tuning.maintenance_interval)
+                .collect::<Vec<_>>(),
+            vec![100, 200, 100, 200]
+        );
+        let summary = boundary_summary(&alternating);
+        assert!(summary.contains("lrs_slots[0:interval=100"));
+        assert!(summary.contains(";1:interval=200"));
     }
 
     #[test]
@@ -890,6 +1054,7 @@ mod tests {
                 max_condensation_literals: WidthLimit::AtMost(4),
                 lrs: LrsModulation::Aggressive,
                 source: ModulationSource::Structural,
+                probe_from_lrs: None,
             },
             rationale: "test route".into(),
         };
@@ -938,7 +1103,7 @@ mod tests {
             decision
                 .plan
                 .summary()
-                .contains("lrs=retentive-early (probe-refined)")
+                .contains("lrs=retentive-early (probe-refined from retentive)")
         );
 
         let config = schedule_from_plan(&decision.plan, Duration::from_secs(8), 1)[0].clone();
