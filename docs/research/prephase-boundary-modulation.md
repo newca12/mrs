@@ -184,6 +184,20 @@ A neighboring CASC-29 problem, `SWV122+1`, had a terminal/short probe and theref
 
 A 20-problem CASC-29 probe screen found only `SWW272+1` and `NUM926+7` eligible for retentive refinement: the other 18 stopped before the fixed-work gate and correctly remained structural. A one-repetition 30-second `NUM926+7` screen timed out in all four arms (static control, single, alternating, and uniform); the alternating and uniform runs reached the explosive gate and still produced no solve. This is one hard-miss observation, not a solve-rate estimate.
 
+A broader 60-second confirmation followed. Seven CASC-29 retentive hard misses were screened first (`SWW180+1`, `SCT152+1`, `NUM697+4`, `NUM701+4`, `SWW470+2`, `NUM653+4`, `NUM703+4`), then a held-out set of four (`NUM924+7`, `SWW284+1`, `SWW473+1`, `SCT170+2`). Every problem had two alternating-order runs under each of static control, alternating refinement, and uniform refinement. Ten of the eleven problems passed the fixed-work gate in all four candidate runs; `NUM924+7` missed that gate during this paired block and therefore supplies no spread comparison there.
+
+The matched table excludes `NUM924+7` so every listed candidate run actually applied a refinement:
+
+| Arm | Runs | Certified solves | Valid refined runs | Mean wall | Mean passive | Mean LRS discarded |
+|---|---:|---:|---:|---:|---:|---:|
+| Static control | 20 | 0 | 0 | 60.229 s | 70,176 | 743,228 |
+| Alternating | 20 | 0 | 20 | 60.279 s | 49,398 | 758,885 |
+| Uniform | 20 | 0 | 20 | 60.264 s | 40,415 | 754,409 |
+
+All 66 runs timed out at approximately the 60-second cap. `NUM924+7` contributed the other six runs outside this matched table; its four candidate runs missed the fixed-work gate. Refinement changed the intended trajectory—alternating and uniform left 30% and 42% fewer passive clauses, respectively—but converted no hard miss and changed no SZS status. The earlier `SWW272+1` result remains the only deadline-sensitive solve signal in this physical-core screen, and its static arm was faster. On the broader corpus the mechanism is observable but the coverage hypothesis is not supported.
+
+`NUM926+7` was also run at 60 seconds as a separate two-pair hard-miss check and was 0/2 in all arms; it is excluded from the table because its candidate probes subsequently missed the fixed-work gate. A 60-second `SWV763-1` experiment on the full TPTP tree independently certified 3/3 with all-refined `retentive-early`, but it did not include a paired static control and is not used as a spread result.
+
 An 8-worker run on all eight SMT threads is included only as a portfolio-shape stress test. Control, alternating, and uniform all timed out 0/2 at 30 s on `SWW272+1`; it is not used for timing comparison because it oversubscribes this four-core host.
 
 ### Probe-refinement rating-0 smoke (2026-12-20)
