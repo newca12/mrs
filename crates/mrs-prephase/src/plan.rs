@@ -239,7 +239,9 @@ impl Signature {
                     && analysis.n_goal_clauses == 1
                     && (1..=2).contains(&analysis.n_predicates)
                     && analysis.max_pred_arity == 1
-                    && analysis.n_functions >= 2
+                    // One binary connective is sufficient (equivalential logic),
+                    // and the CD matcher is deliberately functor-agnostic.
+                    && analysis.n_functions >= 1
                     && analysis.max_fun_arity == 2
                     && analysis.n_width_1 >= 2
                     && analysis.n_width_3 >= 1
@@ -986,6 +988,18 @@ pub fn rules() -> &'static [Rule] {
             calibrated: false,
             evidence: "prior: casc_ueq, whose order came from a solo sweep",
         },
+        Rule {
+            name: "peq-superposition",
+            // PEQ is equality-only but non-unit: it needs superposition rather
+            // than the unit-equality completion label, while retaining the
+            // equality-focused priority order and complementary goal transforms.
+            when: &[(Condition::Class(L, "PEQ"))],
+            algorithm: Superposition,
+            order: &[4, 8, 12, 11, 2, 14, 15, 1, 5],
+            pre_passes: &[GoalTransform],
+            calibrated: false,
+            evidence: "uncalibrated prior: equality-only non-unit clause sets use the established equality priority order while interleaving goal-subterm transforms. A 4-core 120 s LCL109-3 screen timed out under both this route and its prior hyper-resolution order, so this is not promotion evidence",
+        },
         // EPS comes before the general EPR row because the two are different
         // jobs: with no conjecture the question is whether saturation closes,
         // which rewards the configurations that close fast, while a conjecture
@@ -1215,12 +1229,12 @@ pub fn route(analysis: &Analysis) -> Plan {
         .iter()
         .map(|id| strategy_by_id(*id))
         .collect::<Vec<_>>();
-    let pre_passes = if matches!(rule.name, "ueq-completion") {
+    let strategies = if matches!(rule.name, "ueq-completion" | "peq-superposition") {
         with_goal_transform(strategies)
     } else {
         strategies
     };
-    plan_from(rule, analysis, pre_passes, rule.evidence)
+    plan_from(rule, analysis, strategies, rule.evidence)
 }
 
 fn plan_from(rule: &Rule, analysis: &Analysis, strategies: Vec<StrategyKind>, why: &str) -> Plan {
@@ -1616,6 +1630,18 @@ mod tests {
                 .contains("compact-condensed-detachment")
         );
 
+        // Equivalential and other single-connective theoremhood encodings have
+        // one binary connective, not the implication/negation pair carried by
+        // some variants. The matcher is generic over that binary functor.
+        analysis = compact_cd_analysis();
+        analysis.n_functions = 1;
+        assert!(Signature::CompactCondensedDetachment.matches(&analysis));
+        assert!(
+            route(&analysis)
+                .rationale
+                .contains("compact-condensed-detachment")
+        );
+
         analysis.n_predicates = 3;
         assert!(!Signature::CompactCondensedDetachment.matches(&analysis));
 
@@ -1818,6 +1844,35 @@ mod tests {
             transforms[0], transforms[1],
             "adjacent slots must not run the same goal transformation twice"
         );
+    }
+
+    #[test]
+    fn non_unit_equality_only_input_uses_equality_superposition() {
+        let plan = route(&Analysis {
+            n_clauses: 15,
+            logic_class: LogicClass::PropositionalEquality,
+            shape_class: ShapeClass::Horn,
+            scale_class: ScaleClass::Tiny,
+            goal_class: GoalClass::Tight,
+            dual_horn_ratio: 1.0,
+            goal_negative_equality: true,
+            label: "PEQ/HORN/TINY/TIGHT/CONNECTED".to_string(),
+            ..Analysis::default()
+        });
+        assert!(plan.rationale.contains("rule `peq-superposition`"));
+        assert_eq!(plan.algorithm, Algorithm::Superposition);
+        assert_eq!(
+            plan.strategy_order.iter().map(|s| s.id).collect::<Vec<_>>(),
+            vec![4, 8, 12, 11, 2, 14, 15, 1, 5]
+        );
+        let transforms: Vec<GoalTransform> = plan
+            .strategy_order
+            .iter()
+            .map(|strategy| strategy.goal_transform)
+            .collect();
+        assert!(transforms.contains(&GoalTransform::None));
+        assert!(transforms.contains(&GoalTransform::RecursiveSubterms));
+        assert!(transforms.contains(&GoalTransform::MaximalSubterms));
     }
 
     #[test]

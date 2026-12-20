@@ -47,10 +47,16 @@ impl SineItem for Clause {
         syms
     }
     fn is_conjecture(&self) -> bool {
+        // Clausified FOF goals carry an inference source (`cnf_transformation`),
+        // so their original role is intentionally represented by distance zero.
+        if self.distance == 0 {
+            return true;
+        }
         match &self.source {
             ClauseSource::Input { role, .. } => {
                 role == "conjecture" || role == "negated_conjecture"
             }
+            ClauseSource::Inference { rule, .. } => *rule == "negated_conjecture",
             _ => false,
         }
     }
@@ -455,6 +461,72 @@ mod tests {
         assert!(filtered_ids.contains(&1));
         assert!(filtered_ids.contains(&2));
         assert!(!filtered_ids.contains(&3));
+    }
+
+    #[test]
+    fn clausified_goal_distance_seeds_sine() {
+        let mut syms = SymbolTable::new();
+        let goal_signal = syms.intern("goal_signal");
+        let first_wire = syms.intern("wire_0");
+        let mut clauses = Vec::new();
+        for i in 0..200 {
+            clauses.push(Clause::new(
+                ClauseId(i + 1),
+                vec![Literal::pos(Atom::pred(
+                    syms.intern(&format!("wire_{i}")),
+                    vec![],
+                ))],
+                ClauseSource::Input {
+                    name: format!("ax{i}"),
+                    role: "axiom".into(),
+                },
+            ));
+        }
+        clauses.push(Clause::new(
+            ClauseId(10_000),
+            vec![
+                Literal::neg(Atom::pred(goal_signal, vec![])),
+                Literal::pos(Atom::pred(first_wire, vec![])),
+            ],
+            ClauseSource::Input {
+                name: "goal_link".into(),
+                role: "axiom".into(),
+            },
+        ));
+        clauses.push(
+            Clause::new(
+                ClauseId(10_001),
+                vec![Literal::pos(Atom::pred(goal_signal, vec![]))],
+                ClauseSource::Inference {
+                    rule: "cnf_transformation",
+                    parents: vec![ClauseId(10_002)].into(),
+                },
+            )
+            .with_distance(0),
+        );
+
+        let application = apply_sine_filter(&clauses, 2.0, Some(3), &SinePolicy::default());
+        assert!(application.applied);
+        assert_eq!(application.seeds, 1);
+        assert_eq!(application.kept, 3);
+        assert!(
+            application
+                .items
+                .iter()
+                .any(|clause| clause.id == ClauseId(10_001))
+        );
+        assert!(
+            application
+                .items
+                .iter()
+                .any(|clause| clause.id == ClauseId(10_000))
+        );
+        assert!(
+            application
+                .items
+                .iter()
+                .any(|clause| clause.id == ClauseId(1))
+        );
     }
 
     /// Builds `axioms` unrelated axiom clauses plus one conjecture clause whose
