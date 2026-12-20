@@ -15,4 +15,4 @@ runtime contracts unless a current reference page explicitly adopts a result.
 | [RNG013-6 and SYN072-1 studies](rating0-rng013-syn072.md) | Distributed-AC normalization fix and EPR grounding-exhaustion fallback, with strict proof evidence. |
 | [Competition selection](competition-selection.md) | TPTP/CASC corpus selection and permutation studies. |
 | [Hardware](hardware.md) | Historical hardware, ISA, and scaling measurements. |
-| [Pre-phase boundary modulation](prephase-boundary-modulation.md) | Structural plans that select bounded reduction and LRS policies while preserving hard safety and certification limits. |
+| [Pre-phase boundary modulation](prephase-boundary-modulation.md) | Opt-in structural plans that select bounded reduction and LRS policies while preserving hard safety and certification limits. |

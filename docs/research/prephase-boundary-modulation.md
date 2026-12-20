@@ -2,11 +2,11 @@
 
 This experiment lets a structural pre-phase plan adjust **working bounds** used by the search. It does not let the pre-phase change hard safety limits, protocol limits, proof-kernel limits, or limits shared between producers and checkers.
 
-The current implementation is an uncalibrated structural prior. It is not evidence that the selected values improve CASC coverage.
+The current implementation is an uncalibrated structural prior and is **disabled by default**. It is not evidence that the selected values improve CASC coverage. Experimental structural policies require `MRS_PREPHASE_MODULATION=1`; `--pre-phase-probe-modulate` or `MRS_PREPHASE_PROBE_MODULATION=1` enables the structural envelope automatically for that run.
 
 ## Design
 
-`mrs-prephase` produces semantic policy data in `BoundaryModulation`. `mrs-search::prephase::schedule_from_plan_with_modulation_spread` is the adapter that converts that data into concrete `SearchConfig` values; `schedule_from_plan` and `schedule_from_plan_with_modulation` are compatibility wrappers.
+`mrs-prephase` produces semantic policy data in `BoundaryModulation`. `mrs-search::prephase::schedule_from_plan_with_modulation_spread` is the explicit opt-in adapter that converts that data into concrete `SearchConfig` values. `schedule_from_plan` preserves historical search boundaries; `schedule_from_plan_with_modulation` exposes an explicit boolean switch.
 
 This separation matters:
 
@@ -15,7 +15,8 @@ This separation matters:
 - route-level width bounds can only tighten strategy-specific caps;
 - explicit `--schedule`, `--strategy`, and `--portfolio` runs are not modulated;
 - `MRS_PREPHASE=0` preserves the previous static behavior;
-- `MRS_PREPHASE_MODULATION=0` keeps the same routed plan and pre-passes but supplies a same-binary control arm;
+- `MRS_PREPHASE_MODULATION=1` explicitly enables the structural policy; unset or `0` preserves the historical search boundaries;
+- probe modulation automatically enables that policy for the run, while explicit schedules remain report-only;
 - every resolved value is printed in `% Pre-phase boundaries:` for archived runs.
 
 The policy currently adjusts only:
@@ -28,7 +29,7 @@ These choices can make the search abandon more work, but they cannot produce an 
 
 ## Optional probe refinement
 
-`--pre-phase-probe` remains report-only. `--pre-phase-probe-modulate` (or `MRS_PREPHASE_PROBE_MODULATION=1`) runs the same fixed-work reference probe and may refine only the LRS profile. It leaves strategy order, pre-passes, width caps, proof limits, and hard resource ceilings unchanged.
+`--pre-phase-probe` remains report-only. `--pre-phase-probe-modulate` (or `MRS_PREPHASE_PROBE_MODULATION=1`) enables structural boundary modulation for that run, runs the same fixed-work reference probe, and may refine only the LRS profile. It leaves strategy order, pre-passes, width caps, proof limits, and hard resource ceilings unchanged. The enabling request takes precedence over `MRS_PREPHASE_MODULATION=0`; explicit schedules still remain report-only.
 
 A probe supplies evidence only when it reached its fixed 2,000-processed-clause ceiling with a live passive queue of at least 2,000 clauses. A wall timeout, terminal trajectory, or low-backlog trajectory therefore leaves the structural profile untouched; the probe never exposes its terminal verdict. The current prior is:
 
