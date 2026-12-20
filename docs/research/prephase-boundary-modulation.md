@@ -132,6 +132,31 @@ With the supplied database defaults, the selector currently yields ten represent
 
 All ten timed out or gave up in the selected 30-second system and remained unresolved in the system 9/30-second plus system 10/240-second union.
 
+### Verified Codex solve regression smoke (2026-12-20)
+
+To check for an evident regression on problems MRS had already solved, the Codex system-13 snapshot was filtered to FOF/CNF rows with status `Theorem`/`Unsatisfiable`, `kernel_validated=VerifiedGood`, `time_to_solve <= 5 s`, and a static boundary-modulation trigger (large clause count, wide clauses, or term depth ≥ 7). This yielded 48 candidates.
+
+All 48 were pre-phase-probe screened. Sixteen reached the fixed 2,000-clause probe ceiling with a live backlog and changed LRS policy. Those sixteen were run as a same-binary, alternating-order A/B with strict self-check enabled:
+
+- control: static modulation + diagnostic probe;
+- candidate: the same static modulation + probe-driven LRS refinement;
+- 8-worker CASC portfolio shape, 10-second budget, two repetitions.
+
+The sixteen names were `SEU354+2`, `SWV286-1`, `SWV287-1`, `SWV313-1`, `SWV331-1`, `SWV341-1`, `SWV345-1`, `SWV346-1`, `SWV347-1`, `SWV353-1`, `SWV360-1`, `SWV362-1`, `SWW216+1`, `SWW271+1`, `SWW272+1`, and `SWW288+1`.
+
+The local host has four physical cores, so the eight-worker run is an oversubscribed CASC-shape screen, not a hardware-faithful CASC measurement.
+
+| Arm | Certified solves | Runs | Mean wall time | Mean search time |
+|---|---:|---:|---:|---:|
+| Control | 32 | 32 | 2.570 s | 1.197 s |
+| Candidate | 32 | 32 | 2.668 s | 1.281 s |
+
+There were 0 solve losses, 0 proof-certification failures, and 0 SZS status flips across 32 pairs. All 64 emitted results were strict `Certified`.
+
+Timing evidence is mixed: the candidate was faster on 9 of 16 problems and slower on 7. Its aggregate wall time was 3.8% higher; search time was 7.0% higher. The two largest mean slowdowns were `SEU354+2` (+23.9%) and `SWV287-1` (+23.3%), while several problems improved by 5–14%. With two repetitions and an oversubscribed host, these are timing signals rather than stable performance claims. There was no evident solve regression.
+
+A separate four-worker, three-repetition screen on 13 of the same solved problems also returned 39/39 `Certified` solves in both arms, with no loss or SZS change. Three other historical quick solves timed out at four workers in both static and refined modes but solved 2/2 with the canonical eight-strategy shape, confirming that worker/portfolio shape, not refinement, caused that discrepancy.
+
 ### Probe-refinement rating-0 smoke (2026-12-20)
 
 A 10-second, one-repetition screen paid the same bounded probe cost in both arms. The control kept static modulation while the candidate applied a refinement only when the probe reached its fixed work ceiling with a live backlog.
