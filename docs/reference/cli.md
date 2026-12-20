@@ -23,7 +23,8 @@ memory-aware count based on physical CPUs.
 | `--auto-schedule` | Detect the division as a fallback hint. With default pre-phase routing, the detected division does not block active replacement; with `MRS_PREPHASE=0`, select `casc_ueq`, `casc_epr`, `casc_fne`, or `casc_feq`. An explicit `--schedule` wins. |
 | `--pre-phase` | Force-enable structural routing, overriding `MRS_PREPHASE=0` for that invocation. It is already on by default. |
 | `--pre-phase-only` | Analyze and print the routed plan, then exit without search. |
-| `--pre-phase-probe` | Also run the bounded pre-phase behavior probe. |
+| `--pre-phase-probe` | Also run the bounded pre-phase behavior probe and print its trajectory. It remains report-only unless probe modulation is explicitly enabled. |
+| `--pre-phase-probe-modulate` | Run the probe and let a full fixed-work passive-queue trajectory refine only the routed plan's LRS profile. No effect on explicit schedules. `MRS_PREPHASE_PROBE_MODULATION=1` has the same effect. |
 | `--strategy N` | Run one base strategy for the full budget. Valid IDs are 1 through 15 and require a CASC schedule. |
 | `--portfolio IDS` | Run an explicit cooperative portfolio such as `12,11,10,6,8,1,4,13`; supply one ID per worker. |
 | `--list-schedules` | Print registered schedule names and exit. |
@@ -86,6 +87,9 @@ for the profile that motivated it and the measured rates.
 | Environment variable | Effect |
 |---|---|
 | `MRS_PREPHASE=0` | Disable the default structural router and use the static schedule. Explicit schedules remain authoritative either way. |
+| `MRS_PREPHASE_MODULATION=0` | Keep the routed plan and pre-passes but suppress static boundary modulation; intended for same-binary controls. |
+| `MRS_PREPHASE_PROBE_MODULATION=1` | Run the bounded probe and allow it to refine only the routed LRS profile when the trajectory shows live passive-queue pressure. |
+| `MRS_PREPHASE_PROBE_MODULATION=0` | Keep `--pre-phase-probe` diagnostic-only; this is the control-arm default. |
 | `MRS_CONDENSED_DETACHMENT=1` | Force-enable the bounded, proof-producing pre-pass for compact theoremhood encodings. It recognizes the single `is_a_theorem` shape and the two-predicate `axiom`/`theorem` shape, including proof-backed expansion of a definitional `implies(X,Y) = or(not(X),Y)`. It remains disabled as a global override by default, but the default structural route requests it for matched compact FNE and FEQ inputs. |
 
 When the pre-pass runs it prints one line to stderr, whether or not it finds

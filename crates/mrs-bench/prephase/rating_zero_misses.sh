@@ -21,6 +21,7 @@ TIME_LIMIT="${TIME_LIMIT:-10}"
 WORKERS="${WORKERS:-4}"
 REPS="${REPS:-2}"
 SELECT_ONLY="${SELECT_ONLY:-0}"
+PROBE_REFINEMENT="${PROBE_REFINEMENT:-0}"
 OUTPUT="${OUTPUT:-${ROOT}/results/prephase/rating0-misses-$(date +%Y%m%d-%H%M%S)}"
 
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
@@ -36,6 +37,7 @@ Environment overrides:
   TIME_LIMIT            seconds per problem (default 10)
   WORKERS               search workers (default 4)
   REPS                  alternating arm repetitions (default 2)
+  PROBE_REFINEMENT      compare probe refinement only; both arms run the probe (default 0)
   SELECT_ONLY           print the selected manifest and exit (default 0)
   OUTPUT                results directory
 EOF
@@ -46,6 +48,10 @@ if [[ ! "${SYSTEM_ID}" =~ ^[0-9]+$ ||
       ! "${TIME_LIMIT}" =~ ^[0-9]+$ ||
       ! "${WORKERS}" =~ ^[0-9]+$ || ! "${REPS}" =~ ^[0-9]+$ ]]; then
     echo "system, time, worker, and repetition values must be positive integers" >&2
+    exit 1
+fi
+if [[ "${PROBE_REFINEMENT}" != "0" && "${PROBE_REFINEMENT}" != "1" ]]; then
+    echo "PROBE_REFINEMENT must be 0 or 1" >&2
     exit 1
 fi
 if [[ "${SYSTEM_ID}" -le 0 || "${TIME_LIMIT}" -le 0 || "${WORKERS}" -le 0 || "${REPS}" -le 0 ]]; then
@@ -147,9 +153,10 @@ if [[ "${SELECT_ONLY}" == "1" ]]; then
 fi
 
 {
-    printf 'db=%s\nsystem_id=%s\nreference_systems=%s\ntptp=%s\nbinary=%s\ntime_limit=%s\nworkers=%s\nreps=%s\n' \
+    printf 'db=%s\nsystem_id=%s\nreference_systems=%s\ntptp=%s\nbinary=%s\ntime_limit=%s\nworkers=%s\nreps=%s\nprobe_refinement=%s\n' \
         "${DB_PATH}" "${SYSTEM_ID}" "${REFERENCE_SYSTEMS}" "${TPTP_ROOT}" \
-        "${BINARY}" "${TIME_LIMIT}" "${WORKERS}" "${REPS}"
+        "${BINARY}" "${TIME_LIMIT}" "${WORKERS}" "${REPS}" \
+        "${PROBE_REFINEMENT}"
     printf '\nBinary SHA-256: '
     sha256sum "${BINARY}" | awk '{print $1}'
     printf 'Git HEAD: '
@@ -161,11 +168,16 @@ fi
             printf 'Git tree: clean\n'
         fi
     fi
+    if [[ "${PROBE_REFINEMENT}" == "1" ]]; then
+        printf '\nComparison: control=static modulation + diagnostic probe; candidate=probe-refined LRS\n'
+    else
+        printf '\nComparison: control=unmodulated route; candidate=static boundary modulation\n'
+    fi
     printf '\nRelevant environment:\n'
     env | awk -F= '$1 ~ /^MRS_/ || $1 == "TPTP" {print}' | sort
 } >"${OUTPUT}/experiment.txt"
 
-printf 'problem,division,profile,expected,rep,arm,status,run_ms,search_ms,processed,generated,passive,lrs_discarded,weight_discarded,resource_reason\n' >"${RUN_CSV}"
+printf 'problem,division,profile,expected,rep,arm,status,run_ms,search_ms,processed,generated,passive,lrs_discarded,weight_discarded,resource_reason,probe_pressure,probe_from,probe_to\n' >"${RUN_CSV}"
 
 run_one() {
     local canonical="$1"
@@ -174,11 +186,24 @@ run_one() {
     local expected="$4"
     local rep="$5"
     local arm="$6"
-    local enabled
-    if [[ "${arm}" == control ]]; then
+    local enabled probe_enabled
+    local -a probe_args=()
+    if [[ "${PROBE_REFINEMENT}" == "1" ]]; then
+        # Both arms pay the same probe cost. Only applying the resulting
+        # refinement differs.
+        enabled=1
+        probe_args=(--pre-phase-probe)
+        if [[ "${arm}" == candidate ]]; then
+            probe_enabled=1
+        else
+            probe_enabled=0
+        fi
+    elif [[ "${arm}" == control ]]; then
         enabled=0
+        probe_enabled=0
     else
         enabled=1
+        probe_enabled=0
     fi
 
     local problem="${TPTP_ROOT}/Problems/${canonical}"
@@ -191,6 +216,7 @@ run_one() {
     env \
         MRS_PREPHASE=1 \
         MRS_PREPHASE_MODULATION="${enabled}" \
+        MRS_PREPHASE_PROBE_MODULATION="${probe_enabled}" \
         MRS_HARDWARE=adaptive \
         MRS_WORKERS="${WORKERS}" \
         TPTP="${TPTP_ROOT}" \
@@ -198,13 +224,17 @@ run_one() {
         --time "${TIME_LIMIT}" \
         --workers "${WORKERS}" \
         --no-self-check \
+        "${probe_args[@]}" \
         "${problem}" >"${stdout}" 2>"${stderr}"
     end="$(date +%s%3N)"
     run_ms=$((end - start))
     status="$(awk '/^% SZS status / {print $4; exit}' "${stdout}" "${stderr}")"
     detail="$(awk '/^% SZS detail / {sub(/^% SZS detail /, ""); print; exit}' "${stdout}" "${stderr}")"
+    local refinement
+    refinement="$(awk '/^% Pre-phase probe refinement: pressure=/{sub(/^% Pre-phase probe refinement: /, ""); print; exit}' "${stderr}")"
 
     local search_ms=0 processed=0 generated=0 passive=0 lrs=0 weight=0 reason=''
+    local probe_pressure='' probe_from='' probe_to=''
     local token key value
     for token in ${detail}; do
         key="${token%%=*}"
@@ -219,11 +249,24 @@ run_one() {
             resource_reason) reason="${value}" ;;
         esac
     done
+    for token in ${refinement}; do
+        key="${token%%=*}"
+        value="${token#*=}"
+        value="${value%,}"
+        case "${key}" in
+            pressure) probe_pressure="${value}" ;;
+            lrs)
+                probe_from="${value%%->*}"
+                probe_to="${value#*->}"
+                ;;
+        esac
+    done
 
-    printf '%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n' \
+    printf '%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n' \
         "${canonical}" "${division}" "${modulation}" "${expected}" "${rep}" \
         "${arm}" "${status}" "${run_ms}" "${search_ms}" "${processed}" \
-        "${generated}" "${passive}" "${lrs}" "${weight}" "${reason}" >>"${RUN_CSV}"
+        "${generated}" "${passive}" "${lrs}" "${weight}" "${reason}" \
+        "${probe_pressure}" "${probe_from}" "${probe_to}" >>"${RUN_CSV}"
 }
 
 for ((rep = 1; rep <= REPS; rep++)); do
@@ -303,9 +346,30 @@ awk -F, '
     }
 ' "${OUTPUT}/pairs.csv" >"${OUTPUT}/paired-summary.csv"
 
+{
+    printf 'pressure,from,to,count\n'
+    awk -F, '
+        NR == 1 { next }
+        $6 == "candidate" && $16 != "" {
+            key = $16 SUBSEP $17 SUBSEP $18;
+            count[key]++;
+        }
+        END {
+            for (key in count) {
+                split(key, part, SUBSEP);
+                print part[1] "," part[2] "," part[3] "," count[key];
+            }
+        }
+    ' "${RUN_CSV}" | sort
+} >"${OUTPUT}/probe-refinements.csv"
+
 printf '\n[rating0] candidates: %s\n' "${MANIFEST}"
 printf '[rating0] raw results: %s\n' "${RUN_CSV}"
 printf '[rating0] summary:\n'
 cat "${OUTPUT}/summary.csv"
 printf '[rating0] paired summary:\n'
 cat "${OUTPUT}/paired-summary.csv"
+if [[ "${PROBE_REFINEMENT}" == "1" ]]; then
+    printf '[rating0] probe refinements:\n'
+    cat "${OUTPUT}/probe-refinements.csv"
+fi

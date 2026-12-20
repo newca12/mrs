@@ -56,6 +56,13 @@ fn resolve_prephase_enabled(cli_requested: bool, env_value: Result<String, env::
     cli_requested || !matches!(env_value, Ok(ref value) if value == "0")
 }
 
+fn resolve_prephase_probe_modulation(
+    cli_requested: bool,
+    env_value: Result<String, env::VarError>,
+) -> bool {
+    cli_requested || matches!(env_value, Ok(ref value) if value == "1")
+}
+
 fn run_time_budget(mode: mrs_search::HardwareMode, seconds: u64, factor: f64) -> Duration {
     if mode != mrs_search::HardwareMode::CascSim {
         return Duration::from_secs(seconds);
@@ -84,6 +91,20 @@ mod budget_tests {
         assert!(resolve_prephase_enabled(false, Ok("1".into())));
         assert!(!resolve_prephase_enabled(false, Ok("0".into())));
         assert!(resolve_prephase_enabled(true, Ok("0".into())));
+    }
+
+    #[test]
+    fn probe_modulation_is_explicitly_opt_in() {
+        assert!(!resolve_prephase_probe_modulation(
+            false,
+            Err(env::VarError::NotPresent)
+        ));
+        assert!(!resolve_prephase_probe_modulation(false, Ok("0".into())));
+        assert!(resolve_prephase_probe_modulation(false, Ok("1".into())));
+        assert!(resolve_prephase_probe_modulation(
+            true,
+            Err(env::VarError::NotPresent)
+        ));
     }
 
     #[test]
@@ -280,6 +301,7 @@ fn run() {
     let mut pre_phase = false;
     let mut pre_phase_only = false;
     let mut pre_phase_probe = false;
+    let mut pre_phase_probe_modulate = false;
     let mut proof_bytes_limit: Option<usize> = None;
     #[cfg(feature = "ml")]
     let mut ml_premise_weights: Option<String> = None;
@@ -572,6 +594,11 @@ fn run() {
                 pre_phase = true;
                 pre_phase_probe = true;
             }
+            "--pre-phase-probe-modulate" => {
+                pre_phase = true;
+                pre_phase_probe = true;
+                pre_phase_probe_modulate = true;
+            }
             "--proof-bytes-limit" => {
                 let val = args.next().unwrap_or_else(|| {
                     eprintln!("Error: --proof-bytes-limit requires a byte count");
@@ -629,13 +656,21 @@ fn run() {
             _ => {
                 if path.is_some() {
                     eprintln!(
-                        "Usage: mrs [--time <seconds>] [--schedule NAME] [--workers N] [--strategy N|--portfolio IDS] [--selection SELECTOR] [--goal-transform MODE] [--certify-ordered] [--pre-phase] [--proof-bytes-limit N] [--no-bce] [--no-ple] [--no-instgen] [--no-lrs] [--no-sharing] [--self-check|--no-self-check] [--stats|--profile] [--profile-json] [--include-root DIR] <file.p>"
+                        "Usage: mrs [--time <seconds>] [--schedule NAME] [--workers N] [--strategy N|--portfolio IDS] [--selection SELECTOR] [--goal-transform MODE] [--certify-ordered] [--pre-phase] [--pre-phase-probe-modulate] [--proof-bytes-limit N] [--no-bce] [--no-ple] [--no-instgen] [--no-lrs] [--no-sharing] [--self-check|--no-self-check] [--stats|--profile] [--profile-json] [--include-root DIR] <file.p>"
                     );
                     process::exit(1);
                 }
                 path = Some(arg);
             }
         }
+    }
+    pre_phase_probe_modulate = resolve_prephase_probe_modulation(
+        pre_phase_probe_modulate,
+        env::var("MRS_PREPHASE_PROBE_MODULATION"),
+    );
+    if pre_phase_probe_modulate {
+        pre_phase = true;
+        pre_phase_probe = true;
     }
     // Default 32 MiB accommodates useful certificates such as the measured
     // 13.38 MB HWV078-1 EPR proof while keeping output explicitly bounded. The
@@ -649,7 +684,7 @@ fn run() {
             });
     let Some(path) = path else {
         eprintln!(
-            "Usage: mrs [--time <seconds>] [--schedule NAME] [--workers N] [--strategy N|--portfolio IDS] [--selection SELECTOR] [--goal-transform MODE] [--certify-ordered] [--pre-phase] [--proof-bytes-limit N] [--no-bce] [--no-ple] [--no-instgen] [--no-lrs] [--no-sharing] [--self-check|--no-self-check] [--stats|--profile] [--profile-json] [--include-root DIR] <file.p>"
+            "Usage: mrs [--time <seconds>] [--schedule NAME] [--workers N] [--strategy N|--portfolio IDS] [--selection SELECTOR] [--goal-transform MODE] [--certify-ordered] [--pre-phase] [--pre-phase-probe-modulate] [--proof-bytes-limit N] [--no-bce] [--no-ple] [--no-instgen] [--no-lrs] [--no-sharing] [--self-check|--no-self-check] [--stats|--profile] [--profile-json] [--include-root DIR] <file.p>"
         );
         eprintln!("  An automated theorem prover for TPTP problems.");
         eprintln!(
@@ -1272,6 +1307,8 @@ fn run() {
         // A/B of this feature unreadable.
         let mut decision: Option<mrs_search::prephase::Decision> = None;
         if prephase_enabled {
+            let modulation_enabled =
+                !matches!(env::var("MRS_PREPHASE_MODULATION").as_deref(), Ok("0"));
             let mut route = mrs_search::prephase::decide(
                 problem_name,
                 &prephase_meta,
@@ -1290,6 +1327,25 @@ fn run() {
                     .map(|probe| probe.summary())
                     .unwrap_or_default();
                 info!("% Pre-phase probe: {summary}");
+                if pre_phase_probe_modulate && modulation_enabled && prephase_replaces_schedule {
+                    if let Some(refinement) =
+                        mrs_search::prephase::refine_modulation_from_probe(&mut route)
+                    {
+                        info!("% Pre-phase probe refinement: {}", refinement.summary());
+                    } else {
+                        info!(
+                            "% Pre-phase probe refinement: unchanged \
+                             (insufficient fixed-work queue-pressure evidence)"
+                        );
+                    }
+                } else if pre_phase_probe_modulate && !modulation_enabled {
+                    info!("% Pre-phase probe refinement: disabled by MRS_PREPHASE_MODULATION=0");
+                } else if pre_phase_probe_modulate {
+                    info!(
+                        "% Pre-phase probe refinement: report-only because an explicit schedule \
+                         was requested"
+                    );
+                }
             }
             info!("% Pre-phase: {}", route.plan.summary());
             info!(
@@ -1314,8 +1370,6 @@ fn run() {
                 process::exit(0);
             }
             if prephase_replaces_schedule {
-                let modulation_enabled =
-                    !matches!(env::var("MRS_PREPHASE_MODULATION").as_deref(), Ok("0"));
                 let mut configs = mrs_search::prephase::schedule_from_plan_with_modulation(
                     &route.plan,
                     search_budget,
