@@ -53,10 +53,9 @@ and the [LCL-202 campaign report](../reports/benchmarks/lcl-202-condensed-detach
 
 ## Bounds and availability
 
-- At most 20,000 distinct theorem facts and 500,000 counted resolution steps.
-- Maximum three seconds per problem and 15 seconds total per process, so a
-  long-lived process handling multiple problems cannot repeatedly pay a fresh
-  pre-pass ceiling.
+- Historical fallback: at most 20,000 distinct theorem facts, 500,000 counted resolution steps, and three seconds per problem. With opt-in pre-phase modulation, the compact one-/two-predicate signature can instead request 50,000–100,000 facts, 1,000,000–2,000,000 inferences, and 5–10% of the total schedule budget, capped at 15,000 ms. See [Pre-phase boundary modulation](prephase-boundary-modulation.md).
+- A 15-second process-wide ceiling remains, so a long-lived process handling
+  multiple problems cannot repeatedly pay a fresh pre-pass ceiling.
 - A derived formula may not exceed the largest input/goal formula plus 18 term
   nodes, with a minimum ceiling of 36; `MRS_CD_MAX_WEIGHT` can override it.
 - Disabled as a global override unless `MRS_CONDENSED_DETACHMENT=1` is set, but
@@ -72,14 +71,14 @@ and the [LCL-202 campaign report](../reports/benchmarks/lcl-202-condensed-detach
 
 The wall budgets and structural bounds are overridable —
 `MRS_CD_BUDGET_MS`, `MRS_CD_PROCESS_MS`, `MRS_CD_MAX_FACTS`,
-`MRS_CD_MAX_INFERENCES`, and `MRS_CD_MAX_WEIGHT`, listed with their defaults in
-`docs/reference/cli.md` —
-for exactly one purpose: telling "the closure cannot close this fragment" apart
-from "the bound stopped it first". A malformed or zero value falls back to the
-default rather than taking effect, because zero would turn a bounded pre-pass
-into unbounded closure. Widening them spends portfolio budget, so it is a
-measurement action, and `crates/mrs-bench/cd_bound_probe.sh` is the harness for
-doing it.
+`MRS_CD_MAX_INFERENCES`, and `MRS_CD_MAX_WEIGHT`, listed in
+`docs/reference/cli.md` — for exactly one purpose: telling "the closure cannot
+close this fragment" apart from "the bound stopped it first". A valid positive
+environment override wins over the opt-in modulated `SearchConfig` value; when
+neither is present, the historical fallback applies. A malformed or zero value
+falls through to that next bounded value rather than taking effect. Widening
+these limits spends portfolio budget, so it is a measurement action, and
+`crates/mrs-bench/cd_bound_probe.sh` is the harness for doing it.
 
 ## The pre-pass reports why it stopped
 

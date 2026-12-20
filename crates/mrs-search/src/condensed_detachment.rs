@@ -27,6 +27,7 @@ use mrs_core::symbol::{SymbolId, SymbolTable};
 use mrs_core::term::{Term, VarId};
 use mrs_proof::tstp::format_tstp_with_limit;
 
+pub const BUDGET: Duration = Duration::from_millis(3_000);
 pub const MAX_FACTS: usize = 20_000;
 pub const MAX_INFERENCES: u64 = 500_000;
 

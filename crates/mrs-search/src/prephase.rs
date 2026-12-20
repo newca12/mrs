@@ -164,6 +164,7 @@ pub fn schedule_from_plan_with_modulation_spread(
                 apply_boundary_modulation(
                     &mut config,
                     modulation_for_slot(plan.modulation, slot, spread),
+                    budget,
                 );
             }
             config.time_limit = time;
@@ -313,7 +314,28 @@ fn modulation_for_slot(
     modulation
 }
 
-fn apply_boundary_modulation(config: &mut SearchConfig, modulation: BoundaryModulation) {
+fn condensed_detachment_budget_ms(
+    total_budget: Duration,
+    modulation: mrs_prephase::plan::CondensedDetachmentModulation,
+) -> Option<u64> {
+    let pct = u128::from(modulation.budget_pct?.min(100));
+    if pct == 0 || total_budget.is_zero() {
+        return None;
+    }
+    let calculated = total_budget.as_millis().saturating_mul(pct) / 100;
+    let capped = match modulation.budget_cap_ms {
+        Some(0) => return None,
+        Some(cap) => calculated.min(u128::from(cap)),
+        None => calculated,
+    };
+    Some(u64::try_from(capped).unwrap_or(u64::MAX).max(1))
+}
+
+fn apply_boundary_modulation(
+    config: &mut SearchConfig,
+    modulation: BoundaryModulation,
+    total_budget: Duration,
+) {
     config.max_subsumption_resolution_literals = tighten_width_limit(
         config.max_subsumption_resolution_literals,
         modulation.max_subsumption_resolution_literals,
@@ -323,6 +345,10 @@ fn apply_boundary_modulation(config: &mut SearchConfig, modulation: BoundaryModu
         modulation.max_condensation_literals,
     );
     config.lrs_tuning = lrs_tuning_for(modulation.lrs);
+    config.cd_max_facts = modulation.condensed_detachment.max_facts;
+    config.cd_max_inferences = modulation.condensed_detachment.max_inferences;
+    config.cd_budget_ms =
+        condensed_detachment_budget_ms(total_budget, modulation.condensed_detachment);
 }
 
 fn describe_limit(limit: Option<usize>) -> String {
@@ -338,7 +364,17 @@ pub fn boundary_summary(schedule: &[SearchConfig]) -> String {
     if schedule.is_empty() {
         return "empty".to_string();
     }
-    let lrs = schedule[0].lrs_tuning;
+    let first = &schedule[0];
+    let lrs = first.lrs_tuning;
+    let cd_facts = first
+        .cd_max_facts
+        .map_or_else(|| "default".to_string(), |value| value.to_string());
+    let cd_inferences = first
+        .cd_max_inferences
+        .map_or_else(|| "default".to_string(), |value| value.to_string());
+    let cd_budget_ms = first
+        .cd_budget_ms
+        .map_or_else(|| "default".to_string(), |value| value.to_string());
     let slots = schedule
         .iter()
         .enumerate()
@@ -370,7 +406,9 @@ pub fn boundary_summary(schedule: &[SearchConfig]) -> String {
         .collect::<Vec<_>>()
         .join(";");
     format!(
-        "lrs{{interval={},floor={},active={},margin={},mem_pct={},fallback_mb={},age_pct={}}} slots[{}] lrs_slots[{}]",
+        "lrs{{interval={},floor={},active={},margin={},mem_pct={},fallback_mb={},age_pct={}}} \
+         cd{{facts={cd_facts},inferences={cd_inferences},budget_ms={cd_budget_ms}}} \
+         slots[{}] lrs_slots[{}]",
         lrs.maintenance_interval,
         lrs.target_floor,
         lrs.active_threshold,
@@ -954,6 +992,12 @@ mod tests {
                 max_subsumption_resolution_literals: WidthLimit::AtMost(8),
                 max_condensation_literals: WidthLimit::AtMost(4),
                 lrs: LrsModulation::Aggressive,
+                condensed_detachment: mrs_prephase::plan::CondensedDetachmentModulation {
+                    max_facts: Some(100_000),
+                    max_inferences: Some(2_000_000),
+                    budget_pct: Some(10),
+                    budget_cap_ms: Some(15_000),
+                },
                 source: ModulationSource::Structural,
                 probe_from_lrs: None,
             },
@@ -965,12 +1009,38 @@ mod tests {
         assert_eq!(schedule[0].max_condensation_literals, Some(4));
         assert_eq!(schedule[0].lrs_tuning.maintenance_interval, 25);
         assert_eq!(schedule[0].lrs_tuning.target_floor, 1_000);
+        assert_eq!(schedule[0].cd_max_facts, Some(100_000));
+        assert_eq!(schedule[0].cd_max_inferences, Some(2_000_000));
+        assert_eq!(schedule[0].cd_budget_ms, Some(800));
         // Strategy s16 deliberately disabled generated SR with a zero width cap;
         // route-level tightening must not widen that strategy-specific setting.
         assert_eq!(schedule[1].max_subsumption_resolution_literals, Some(0));
         assert_eq!(schedule[1].max_condensation_literals, Some(4));
-        assert!(boundary_summary(&schedule).contains("interval=25,floor=1000"));
-        assert!(boundary_summary(&schedule).contains("1:sr=0,condense=4"));
+        let summary = boundary_summary(&schedule);
+        assert!(summary.contains("interval=25,floor=1000"));
+        assert!(summary.contains("1:sr=0,condense=4"));
+        assert!(summary.contains("cd{facts=100000,inferences=2000000,budget_ms=800}"));
+    }
+
+    #[test]
+    fn condensed_detachment_budget_tracks_total_schedule_budget() {
+        let modulation = mrs_prephase::plan::CondensedDetachmentModulation {
+            budget_pct: Some(10),
+            budget_cap_ms: Some(15_000),
+            ..Default::default()
+        };
+        assert_eq!(
+            condensed_detachment_budget_ms(Duration::from_secs(30), modulation),
+            Some(3_000)
+        );
+        assert_eq!(
+            condensed_detachment_budget_ms(Duration::from_secs(60), modulation),
+            Some(6_000)
+        );
+        assert_eq!(
+            condensed_detachment_budget_ms(Duration::from_secs(240), modulation),
+            Some(15_000)
+        );
     }
 
     #[test]
@@ -996,6 +1066,7 @@ mod tests {
                 max_subsumption_resolution_literals: WidthLimit::Inherited,
                 max_condensation_literals: WidthLimit::Inherited,
                 lrs: LrsModulation::RetentiveEarly,
+                condensed_detachment: mrs_prephase::plan::CondensedDetachmentModulation::default(),
                 source: ModulationSource::Probe,
                 probe_from_lrs: Some(LrsModulation::Retentive),
             },
@@ -1041,6 +1112,9 @@ mod tests {
         assert_eq!(config.max_subsumption_resolution_literals, Some(20));
         assert_eq!(config.max_condensation_literals, Some(10));
         assert_eq!(config.lrs_tuning, LrsTuning::default());
+        assert_eq!(config.cd_max_facts, None);
+        assert_eq!(config.cd_max_inferences, None);
+        assert_eq!(config.cd_budget_ms, None);
     }
 
     #[test]
@@ -1055,6 +1129,7 @@ mod tests {
                 max_subsumption_resolution_literals: WidthLimit::AtMost(8),
                 max_condensation_literals: WidthLimit::AtMost(4),
                 lrs: LrsModulation::Aggressive,
+                condensed_detachment: mrs_prephase::plan::CondensedDetachmentModulation::default(),
                 source: ModulationSource::Structural,
                 probe_from_lrs: None,
             },
@@ -1065,6 +1140,9 @@ mod tests {
         assert_eq!(control[0].max_subsumption_resolution_literals, Some(20));
         assert_eq!(control[0].max_condensation_literals, Some(10));
         assert_eq!(control[0].lrs_tuning, LrsTuning::default());
+        assert_eq!(control[0].cd_max_facts, None);
+        assert_eq!(control[0].cd_max_inferences, None);
+        assert_eq!(control[0].cd_budget_ms, None);
 
         let enabled = schedule_from_plan_with_modulation(&plan, Duration::from_secs(8), 1, true);
         assert_eq!(enabled[0].max_subsumption_resolution_literals, Some(8));

@@ -28,6 +28,30 @@ fn condensed_detachment_remains_opt_in() {
     assert!(condensed_detachment_enabled(None, true));
 }
 
+#[test]
+fn mrs_cd_max_facts_environment_value_precedes_modulation() {
+    assert_eq!(
+        resolve_condensed_detachment_bound(Some("75000"), Some(100_000), 20_000),
+        75_000
+    );
+    assert_eq!(
+        resolve_condensed_detachment_bound(None, Some(100_000), 20_000),
+        100_000
+    );
+    assert_eq!(
+        resolve_condensed_detachment_bound(Some("invalid"), Some(100_000), 20_000),
+        100_000
+    );
+    assert_eq!(
+        resolve_condensed_detachment_bound(Some("0"), Some(100_000), 20_000),
+        100_000
+    );
+    assert_eq!(
+        resolve_condensed_detachment_bound(None, None, 20_000),
+        20_000
+    );
+}
+
 /// A receiver that records every submission as `(strategy_idx, strategy_id)`
 /// and optionally accepts the first candidate, answering `certified_result`
 /// with it — the coordinator contract the pre-passes submit through.

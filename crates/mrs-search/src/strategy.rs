@@ -9,8 +9,6 @@
 
 pub mod named;
 
-/// Per-problem wall ceiling for the condensed-detachment pre-pass.
-const CONDENSED_DETACHMENT_BUDGET_MS: u64 = 3_000;
 /// Process-wide wall ceiling for long-lived processes that handle multiple
 /// problems, so they cannot repeatedly pay a fresh per-problem cap.
 const CONDENSED_DETACHMENT_PROCESS_MS: u64 = 15_000;
@@ -68,17 +66,35 @@ fn condensed_detachment_process_elapsed() -> Duration {
         .elapsed()
 }
 
-/// Reads a bound override, falling back to the production value.
+/// Resolves one pre-pass bound using environment, modulated, then historical
+/// defaults, in that order.
 ///
-/// A malformed or zero value falls back rather than disabling the bound: a zero
-/// would turn "bounded pre-pass" into "unbounded closure", which is the one
-/// thing these bounds exist to prevent.
-fn condensed_detachment_env_bound(name: &str, default: u64) -> u64 {
-    std::env::var(name)
-        .ok()
+/// A malformed or zero environment value falls through to the modulated value:
+/// a zero must not turn a bounded pre-pass into an unbounded closure.
+fn resolve_condensed_detachment_bound(
+    environment: Option<&str>,
+    modulated: Option<u64>,
+    default: u64,
+) -> u64 {
+    environment
         .and_then(|value| value.trim().parse::<u64>().ok())
         .filter(|value| *value > 0)
+        .or_else(|| modulated.filter(|value| *value > 0))
         .unwrap_or(default)
+}
+
+fn condensed_detachment_env_bound(name: &str, default: u64) -> u64 {
+    let environment = std::env::var(name).ok();
+    resolve_condensed_detachment_bound(environment.as_deref(), None, default)
+}
+
+fn condensed_detachment_modulated_env_bound(
+    name: &str,
+    modulated: Option<u64>,
+    default: u64,
+) -> u64 {
+    let environment = std::env::var(name).ok();
+    resolve_condensed_detachment_bound(environment.as_deref(), modulated, default)
 }
 
 fn condensed_detachment_lemma_handoff_config(
@@ -1344,9 +1360,9 @@ pub fn run_schedule_with_candidate_receiver(
     // A process-wide ceiling ensures concurrent benchmark jobs do not
     // repeatedly pay this diagnostic cap for every input problem.
     //
-    // All three bounds are overridable so a measurement can tell "the closure
-    // cannot close this fragment" apart from "the bound stopped it first".
-    // Widening them spends portfolio budget, so it stays a diagnostic action:
+    // All three bounds resolve in this order: explicit `MRS_CD_*`, opt-in
+    // pre-phase-modulated values, then the historical fallback. Widening them
+    // spends portfolio budget, so it stays a diagnostic action:
     // see docs/research/condensed-detachment.md. MRS_CD_* spells the short
     // names because MRS_CONDENSED_DETACHMENT_BUDGET_MS is unwieldy in a shell.
     let cd_process_ceiling = Duration::from_millis(condensed_detachment_env_bound(
@@ -1362,23 +1378,37 @@ pub fn run_schedule_with_candidate_receiver(
         && condensed_detachment_process_elapsed() < cd_process_ceiling
     {
         let mut cd_id_gen = id_gen.clone();
+        let cd_modulated_budget_ms = actual_configs.iter().find_map(|config| config.cd_budget_ms);
+        let cd_budget_ms = condensed_detachment_modulated_env_bound(
+            "MRS_CD_BUDGET_MS",
+            cd_modulated_budget_ms,
+            crate::condensed_detachment::BUDGET.as_millis() as u64,
+        );
         let cd_budget = schedule_total_budget
-            .min(Duration::from_millis(condensed_detachment_env_bound(
-                "MRS_CD_BUDGET_MS",
-                CONDENSED_DETACHMENT_BUDGET_MS,
-            )))
+            .min(Duration::from_millis(cd_budget_ms))
             .min(cd_process_ceiling.saturating_sub(condensed_detachment_process_elapsed()));
         let cd_budget = cd_budget.min(
             remaining_schedule_budget(schedule_total_budget, schedule_start.elapsed())
                 .unwrap_or_default(),
         );
+        let cd_modulated_max_facts = actual_configs.iter().find_map(|config| {
+            config
+                .cd_max_facts
+                .map(|value| u64::try_from(value).unwrap_or(u64::MAX))
+        });
+        let cd_modulated_max_inferences = actual_configs
+            .iter()
+            .find_map(|config| config.cd_max_inferences);
+        let cd_max_facts = condensed_detachment_modulated_env_bound(
+            "MRS_CD_MAX_FACTS",
+            cd_modulated_max_facts,
+            crate::condensed_detachment::MAX_FACTS as u64,
+        );
         let cd_limits = crate::condensed_detachment::Limits {
-            max_facts: condensed_detachment_env_bound(
-                "MRS_CD_MAX_FACTS",
-                crate::condensed_detachment::MAX_FACTS as u64,
-            ) as usize,
-            max_inferences: condensed_detachment_env_bound(
+            max_facts: usize::try_from(cd_max_facts).unwrap_or(usize::MAX),
+            max_inferences: condensed_detachment_modulated_env_bound(
                 "MRS_CD_MAX_INFERENCES",
+                cd_modulated_max_inferences,
                 crate::condensed_detachment::MAX_INFERENCES,
             ),
         };

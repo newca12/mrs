@@ -23,7 +23,8 @@ The policy currently adjusts only:
 
 1. the width ceiling for classical subsumption resolution;
 2. the width ceiling for condensation;
-3. LRS cadence, target floor, queue-growth threshold, pruning margin, memory-pressure threshold, and age reserve.
+3. LRS cadence, target floor, queue-growth threshold, pruning margin, memory-pressure threshold, and age reserve;
+4. condensed-detachment fact, inference, and wall-budget working ceilings.
 
 These choices can make the search abandon more work, but they cannot produce an unsound refutation. A positive saturation result remains unavailable after LRS discards under the existing completeness audit.
 
@@ -52,7 +53,20 @@ The thresholds below are intentionally named in `mrs-prephase` and separate from
 | Clause count > 2,048, or maximum width ≥ 64 | `early` LRS |
 | Clause count > 16,384, or pre-phase analysis capped | `aggressive` LRS |
 | Maximum term depth ≥ 7, when the above size profiles do not apply | `retentive` LRS |
+| Compact condensed-detachment signature | See the pre-pass table below |
 | Otherwise | historical strategy boundaries and LRS defaults |
+
+The condensed-detachment signature is the existing structural route predicate: non-equational or equational Horn logic, at most 32 clauses, one goal clause, one or two unary predicate symbols, at least two functions with maximum arity two, at least two unit clauses and one ternary clause, and maximum width three. It does not use a problem name or source domain.
+
+| Compact-CD shape | Facts | Inferences | Budget | Absolute budget cap |
+|---|---:|---:|---:|---:|
+| One predicate | 100,000 | 2,000,000 | 10% of total schedule | 15,000 ms |
+| Two predicates | 50,000 | 1,000,000 | 5% of total schedule | 15,000 ms |
+| Any other input | historical default | historical default | 3,000 ms fallback | existing schedule/process caps |
+
+`mrs-search` resolves the percentage into `SearchConfig.cd_budget_ms` when the schedule is constructed. At execution time the precedence is: a valid positive `MRS_CD_*` environment value, the modulated `SearchConfig` value, then `condensed_detachment::BUDGET`, `MAX_FACTS`, or `MAX_INFERENCES`. The existing total-schedule, remaining-time, and process-wide ceilings still apply, so pre-phase modulation cannot extend the run or bypass them.
+
+The `% Pre-phase boundaries:` line records the resolved configuration as `cd{facts=…,inferences=…,budget_ms=…}`. `default` means no modulated value was supplied and the strategy fallback will be used. A run of the pre-pass reports the final environment/modulation-resolved values in its existing `max_facts` and `max_inferences` telemetry fields and the actual bounded `budget_ms` allocation.
 
 Concrete LRS profiles are:
 
@@ -79,7 +93,7 @@ The pre-phase cannot modulate:
 - finite-model table entry ceilings;
 - ML feature dimensions or schema versions.
 
-A route may select a stricter operational budget inside one of these envelopes, but it must not raise the envelope.
+Condensed-detachment modulation changes only the pre-pass's bounded working allocation. The shared schedule deadline, remaining-time check, process-wide condensed-detachment ceiling, memory watchdog, proof-byte ceilings, and verifier budgets remain unchanged. A route may select a stricter or wider operational allocation only inside these hard envelopes; it must not raise those envelopes.
 
 ## Next measurement
 

@@ -40,6 +40,11 @@ const WIDE_CLAUSE_WIDTH: usize = 32;
 const LARGE_CLAUSE_COUNT: usize = 2_048;
 const HUGE_CLAUSE_COUNT: usize = 16_384;
 const DEEP_TERM_DEPTH: usize = 7;
+const CD_SINGLE_PREDICATE_MAX_FACTS: usize = 100_000;
+const CD_SINGLE_PREDICATE_MAX_INFERENCES: u64 = 2_000_000;
+const CD_TWO_PREDICATE_MAX_FACTS: usize = 50_000;
+const CD_TWO_PREDICATE_MAX_INFERENCES: u64 = 1_000_000;
+const CD_BUDGET_CAP_MS: u64 = 15_000;
 
 /// Which clause-selection policy the passive-queue pop uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -348,6 +353,39 @@ impl ModulationSource {
     }
 }
 
+/// Working limits for the proof-producing condensed-detachment pre-pass.
+///
+/// All values are optional so an unmodulated plan retains the historical
+/// constants. `budget_pct` is resolved against the schedule's total wall budget
+/// by `mrs-search`; `budget_cap_ms` bounds the resulting absolute request.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CondensedDetachmentModulation {
+    pub max_facts: Option<usize>,
+    pub max_inferences: Option<u64>,
+    pub budget_pct: Option<u8>,
+    pub budget_cap_ms: Option<u64>,
+}
+
+impl CondensedDetachmentModulation {
+    fn summary(self) -> Option<String> {
+        let mut parts = Vec::new();
+        if let Some(max_facts) = self.max_facts {
+            parts.push(format!("cd_facts={max_facts}"));
+        }
+        if let Some(max_inferences) = self.max_inferences {
+            parts.push(format!("cd_inferences={max_inferences}"));
+        }
+        if let Some(budget_pct) = self.budget_pct {
+            parts.push(format!("cd_budget={budget_pct}%"));
+        }
+        if let Some(budget_cap_ms) = self.budget_cap_ms {
+            parts.push(format!("cd_budget_cap_ms={budget_cap_ms}"));
+        }
+        (!parts.is_empty()).then(|| parts.join(","))
+    }
+}
+
 /// Problem-sensitive boundaries applied after the base strategy is selected.
 ///
 /// This is deliberately narrower than the catalogue: it only changes work
@@ -359,6 +397,8 @@ pub struct BoundaryModulation {
     pub max_subsumption_resolution_literals: WidthLimit,
     pub max_condensation_literals: WidthLimit,
     pub lrs: LrsModulation,
+    #[serde(default)]
+    pub condensed_detachment: CondensedDetachmentModulation,
     #[serde(default)]
     pub source: ModulationSource,
     /// Structural LRS profile before a probe refinement. `None` for purely
@@ -391,22 +431,47 @@ impl BoundaryModulation {
         } else {
             LrsModulation::Standard
         };
+        let condensed_detachment = if Signature::CompactCondensedDetachment.matches(analysis) {
+            if analysis.n_predicates == 1 {
+                CondensedDetachmentModulation {
+                    max_facts: Some(CD_SINGLE_PREDICATE_MAX_FACTS),
+                    max_inferences: Some(CD_SINGLE_PREDICATE_MAX_INFERENCES),
+                    budget_pct: Some(10),
+                    budget_cap_ms: Some(CD_BUDGET_CAP_MS),
+                }
+            } else {
+                CondensedDetachmentModulation {
+                    max_facts: Some(CD_TWO_PREDICATE_MAX_FACTS),
+                    max_inferences: Some(CD_TWO_PREDICATE_MAX_INFERENCES),
+                    budget_pct: Some(5),
+                    budget_cap_ms: Some(CD_BUDGET_CAP_MS),
+                }
+            }
+        } else {
+            CondensedDetachmentModulation::default()
+        };
         Self {
             max_subsumption_resolution_literals,
             max_condensation_literals,
             lrs,
+            condensed_detachment,
             source: ModulationSource::Structural,
             probe_from_lrs: None,
         }
     }
 
-    pub fn summary(self) -> String {
+    pub fn summary(&self) -> String {
         let source = self.probe_from_lrs.map_or_else(
             || self.source.summary().to_string(),
             |before| format!("{} from {}", self.source.summary(), before.as_str()),
         );
+        let condensed_detachment = self
+            .condensed_detachment
+            .summary()
+            .map(|summary| format!(",{summary}"))
+            .unwrap_or_default();
         format!(
-            "sr={},condense={},lrs={} ({source})",
+            "sr={},condense={},lrs={}{condensed_detachment} ({source})",
             self.max_subsumption_resolution_literals.summary(),
             self.max_condensation_literals.summary(),
             self.lrs.as_str(),
@@ -1557,6 +1622,65 @@ mod tests {
         analysis = compact_cd_analysis();
         analysis.logic_class = LogicClass::PropositionalEquality;
         assert!(!Signature::CompactCondensedDetachment.matches(&analysis));
+    }
+
+    #[test]
+    fn condensed_detachment_modulation_is_opt_in_semantic_data() {
+        assert_eq!(
+            BoundaryModulation::default().condensed_detachment,
+            CondensedDetachmentModulation::default()
+        );
+        assert!(
+            BoundaryModulation::default()
+                .condensed_detachment
+                .summary()
+                .is_none()
+        );
+
+        let single_predicate = BoundaryModulation::for_analysis(&compact_cd_analysis());
+        assert_eq!(
+            single_predicate.condensed_detachment,
+            CondensedDetachmentModulation {
+                max_facts: Some(CD_SINGLE_PREDICATE_MAX_FACTS),
+                max_inferences: Some(CD_SINGLE_PREDICATE_MAX_INFERENCES),
+                budget_pct: Some(10),
+                budget_cap_ms: Some(CD_BUDGET_CAP_MS),
+            }
+        );
+        let summary = single_predicate.summary();
+        assert!(summary.contains("cd_facts=100000"));
+        assert!(summary.contains("cd_budget=10%"));
+
+        let mut two_predicate_analysis = compact_cd_analysis();
+        two_predicate_analysis.n_predicates = 2;
+        two_predicate_analysis.logic_class = LogicClass::Equational;
+        let two_predicate = BoundaryModulation::for_analysis(&two_predicate_analysis);
+        assert_eq!(
+            two_predicate.condensed_detachment,
+            CondensedDetachmentModulation {
+                max_facts: Some(CD_TWO_PREDICATE_MAX_FACTS),
+                max_inferences: Some(CD_TWO_PREDICATE_MAX_INFERENCES),
+                budget_pct: Some(5),
+                budget_cap_ms: Some(CD_BUDGET_CAP_MS),
+            }
+        );
+    }
+
+    #[test]
+    fn condensed_detachment_modulation_round_trips_through_json() {
+        let modulation = BoundaryModulation::for_analysis(&compact_cd_analysis());
+        let json = serde_json::to_string(&modulation).expect("serialize boundary modulation");
+        let decoded: BoundaryModulation =
+            serde_json::from_str(&json).expect("deserialize boundary modulation");
+        assert_eq!(decoded, modulation);
+
+        let legacy = r#"{"max_subsumption_resolution_literals":"Inherited","max_condensation_literals":"Inherited","lrs":"Standard","source":"Structural","probe_from_lrs":null}"#;
+        let decoded: BoundaryModulation =
+            serde_json::from_str(legacy).expect("deserialize legacy boundary modulation");
+        assert_eq!(
+            decoded.condensed_detachment,
+            CondensedDetachmentModulation::default()
+        );
     }
 
     #[test]

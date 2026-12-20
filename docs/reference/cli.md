@@ -144,17 +144,20 @@ literature.
 
 | Environment variable | Default | Effect |
 |---|---|---|
-| `MRS_CD_BUDGET_MS` | `3000` | Per-problem wall budget for the pre-pass. |
-| `MRS_CD_PROCESS_MS` | `15000` | Process-wide wall budget shared across repeated calls in a long-lived process. |
-| `MRS_CD_MAX_FACTS` | `20000` | Total theorem-fact bound, including derived facts. |
-| `MRS_CD_MAX_INFERENCES` | `500000` | Resolution-step bound. |
+| `MRS_CD_BUDGET_MS` | `3000` fallback | Per-problem wall budget. Overrides any opt-in pre-phase-modulated value. |
+| `MRS_CD_PROCESS_MS` | `15000` | Process-wide wall budget shared across repeated calls in a long-lived process. This still caps modulated allocations. |
+| `MRS_CD_MAX_FACTS` | `20000` fallback | Total theorem-fact bound, including derived facts. Overrides any opt-in pre-phase-modulated value. |
+| `MRS_CD_MAX_INFERENCES` | `500000` fallback | Resolution-step bound. Overrides any opt-in pre-phase-modulated value. |
 | `MRS_CD_MAX_WEIGHT` | `auto` (largest input/goal formula plus 18 term nodes, minimum 36) | Maximum term-node weight of a derived formula. |
 | `MRS_CD_ONLY=1` | — | Diagnostic harness mode: stop after the condensed-detachment attempt and return `GaveUp` if it did not refute, so a later portfolio result cannot be misattributed to the pre-pass. |
 
 These exist so a measurement can tell "the closure cannot close this fragment"
-apart from "the bound stopped it first". A malformed or zero value falls back to
-the default rather than taking effect: zero would turn a bounded pre-pass into
-unbounded closure, which is what the bounds exist to prevent.
+apart from "the bound stopped it first". Precedence is a valid positive
+environment override, then the opt-in pre-phase-modulated `SearchConfig` value,
+then the fallback above. A malformed or zero environment value therefore falls
+through to the modulated value or fallback rather than taking effect: zero would
+turn a bounded pre-pass into unbounded closure, which is what the bounds exist
+to prevent.
 
 Widening them spends portfolio budget — the pre-pass runs first and
 `total_budget` shrinks by whatever it used — so it is a measurement action, not
