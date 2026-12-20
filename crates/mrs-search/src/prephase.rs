@@ -208,15 +208,6 @@ fn lrs_tuning_for(profile: LrsModulation) -> LrsTuning {
             unbounded_memory_threshold_mb: 1_024,
             age_reserve_percent: 25,
         },
-        LrsModulation::RetentiveEarly => LrsTuning {
-            maintenance_interval: 100,
-            target_floor: 4_000,
-            active_threshold: 10_000,
-            prune_margin: 1_000,
-            memory_pressure_percent: 80,
-            unbounded_memory_threshold_mb: 1_024,
-            age_reserve_percent: 25,
-        },
         LrsModulation::Aggressive => LrsTuning {
             maintenance_interval: 25,
             target_floor: 1_000,
@@ -498,10 +489,12 @@ fn refined_lrs_profile(current: LrsModulation, pressure: ProbePressure) -> LrsMo
     match (pressure, current) {
         (ProbePressure::Backlog, LrsModulation::Standard) => LrsModulation::Early,
         (ProbePressure::Backlog, LrsModulation::Early) => LrsModulation::Aggressive,
-        (ProbePressure::Backlog, LrsModulation::Retentive) => LrsModulation::RetentiveEarly,
         (ProbePressure::Explosive, LrsModulation::Standard) => LrsModulation::Aggressive,
         (ProbePressure::Explosive, LrsModulation::Early) => LrsModulation::Aggressive,
-        (ProbePressure::Explosive, LrsModulation::Retentive) => LrsModulation::RetentiveEarly,
+        // The long-solve regression screen found that earlier pruning on the
+        // deep-term profile can trade queue churn for a deadline loss. Preserve
+        // this profile until matched evidence supports a separate retentive
+        // tuning; the probe may still refine standard and early profiles.
         _ => current,
     }
 }
@@ -916,35 +909,30 @@ mod tests {
     }
 
     #[test]
-    fn probe_refines_retentive_lrs_without_erasing_age_diversity() {
+    fn probe_does_not_retime_the_retentive_profile() {
         let mut decision = decision_with_probe(
             LrsModulation::Retentive,
             Probe {
-                iterations: 500,
-                processed: 500,
+                iterations: 2_000,
+                processed: 2_000,
                 generated: 10_000,
                 passive: 10_000,
                 work_limit_reached: true,
                 ..Probe::default()
             },
         );
-        let refinement = refine_modulation_from_probe(&mut decision).expect("probe pressure");
-        assert_eq!(refinement.pressure, ProbePressure::Explosive);
-        assert_eq!(refinement.from, LrsModulation::Retentive);
-        assert_eq!(refinement.to, LrsModulation::RetentiveEarly);
-        assert_eq!(decision.plan.modulation.lrs, LrsModulation::RetentiveEarly);
-        assert_eq!(decision.plan.modulation.source, ModulationSource::Probe);
+        assert!(refine_modulation_from_probe(&mut decision).is_none());
+        assert_eq!(decision.plan.modulation.lrs, LrsModulation::Retentive);
+        assert_eq!(
+            decision.plan.modulation.source,
+            ModulationSource::Structural
+        );
         assert!(
             decision
                 .plan
                 .summary()
-                .contains("lrs=retentive-early (probe-refined)")
+                .contains("lrs=retentive (structural prior)")
         );
-
-        let config = schedule_from_plan(&decision.plan, Duration::from_secs(8), 1)[0].clone();
-        assert_eq!(config.lrs_tuning.maintenance_interval, 100);
-        assert_eq!(config.lrs_tuning.target_floor, 4_000);
-        assert_eq!(config.lrs_tuning.age_reserve_percent, 25);
     }
 
     #[test]
