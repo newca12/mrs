@@ -45,11 +45,33 @@ Question 2 is the one that decides whether the pre-phase earns its place.
 | `mrs-tools analyze-prephase` | joins the two and reports coverage, greedy set cover, per-bucket conditional coverage, behavioral taxonomy, and feasibility |
 | `mrs-tools exact-solo-bounds` | validates archived solo matrices, applies official time caps, and exactly enumerates fixed-width strategy unions |
 | `prephase/rating_zero_misses.sh` | read-only Codex selection and same-binary control/candidate smoke on TPTP rating-0 misses; `PROBE_REFINEMENT=1` isolates probe-refined LRS behavior |
+| `prephase/hardware_screen.sh` | pinned, single-process, CASC-shaped A/B/C screening with static, uniform, single-slot, and alternating probe-refinement arms |
 
 When `prephase_dump --probe` is enabled, the eleven appended fields end with
 `probe_work_limit_reached`. That bit distinguishes a full fixed-work trajectory
 from a terminal or wall-time stop; only full-work trajectories are eligible for
 probe boundary refinement.
+
+For a local host screen, supply a tab-separated manifest of absolute problem
+paths, CASC divisions, and expected SZS statuses to `hardware_screen.sh`:
+
+```bash
+cat > /tmp/casc-problems.tsv <<'EOF'
+/mnt/data/EDLA/problems/casc-29/FEQ/SWW272+1.p<TAB>FEQ<TAB>Theorem
+EOF
+
+OUTPUT=/tmp/opencode/casc-physical \
+TIME_LIMIT=30 REPS=5 WORKERS=4 CPU_SET=0,2,4,6 SELF_CHECK=1 \
+ARMS=control,single,alternating,uniform \
+crates/mrs-bench/prephase/hardware_screen.sh /tmp/casc-problems.tsv
+```
+
+Replace `<TAB>` with literal tabs. The default pins one logical CPU from each of
+four physical cores; `WORKERS=4` is the primary hardware-faithful arm. Change to
+`WORKERS=8 CPU_SET=0-7` only for an explicitly oversubscribed portfolio-shape
+screen. The tool alternates control, uniform refinement, single-slot refinement,
+and alternating refinement while recording strict certification, RSS, queue
+telemetry, and the probe transition.
 
 ### Feature families
 

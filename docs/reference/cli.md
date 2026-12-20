@@ -89,6 +89,7 @@ for the profile that motivated it and the measured rates.
 | `MRS_PREPHASE=0` | Disable the default structural router and use the static schedule. Explicit schedules remain authoritative either way. |
 | `MRS_PREPHASE_MODULATION=0` | Keep the routed plan and pre-passes but suppress static boundary modulation; intended for same-binary controls. |
 | `MRS_PREPHASE_PROBE_MODULATION=1` | Run the bounded probe and allow it to refine only the routed LRS profile when the trajectory shows live passive-queue pressure. |
+| `MRS_PREPHASE_PROBE_SPREAD=uniform\|single\|alternating` | Spread a probe-refined profile to all slots, only slot 0, or alternating even slots while the remaining slots preserve the structural profile. Applies only when probe modulation is active. |
 | `MRS_PREPHASE_PROBE_MODULATION=0` | Keep `--pre-phase-probe` diagnostic-only; this is the control-arm default. |
 | `MRS_CONDENSED_DETACHMENT=1` | Force-enable the bounded, proof-producing pre-pass for compact theoremhood encodings. It recognizes the single `is_a_theorem` shape and the two-predicate `axiom`/`theorem` shape, including proof-backed expansion of a definitional `implies(X,Y) = or(not(X),Y)`. It remains disabled as a global override by default, but the default structural route requests it for matched compact FNE and FEQ inputs. |
 

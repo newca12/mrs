@@ -361,6 +361,12 @@ pub struct BoundaryModulation {
     pub lrs: LrsModulation,
     #[serde(default)]
     pub source: ModulationSource,
+    /// Structural LRS profile before a probe refinement. `None` for purely
+    /// structural plans. Retained so a heterogeneous experiment can give
+    /// selected slots the refined profile while preserving the original profile
+    /// on the remaining slots.
+    #[serde(default)]
+    pub probe_from_lrs: Option<LrsModulation>,
 }
 
 impl BoundaryModulation {
@@ -390,16 +396,20 @@ impl BoundaryModulation {
             max_condensation_literals,
             lrs,
             source: ModulationSource::Structural,
+            probe_from_lrs: None,
         }
     }
 
     pub fn summary(self) -> String {
+        let source = self.probe_from_lrs.map_or_else(
+            || self.source.summary().to_string(),
+            |before| format!("{} from {}", self.source.summary(), before.as_str()),
+        );
         format!(
-            "sr={},condense={},lrs={} ({})",
+            "sr={},condense={},lrs={} ({source})",
             self.max_subsumption_resolution_literals.summary(),
             self.max_condensation_literals.summary(),
             self.lrs.as_str(),
-            self.source.summary(),
         )
     }
 }
