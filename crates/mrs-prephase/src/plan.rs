@@ -312,6 +312,8 @@ pub enum LrsModulation {
     Standard,
     Early,
     Retentive,
+    /// Retain deep-term history but react to measured queue pressure sooner.
+    RetentiveEarly,
     Aggressive,
 }
 
@@ -321,6 +323,7 @@ impl LrsModulation {
             Self::Standard => "standard",
             Self::Early => "early",
             Self::Retentive => "retentive",
+            Self::RetentiveEarly => "retentive-early",
             Self::Aggressive => "aggressive",
         }
     }

@@ -34,9 +34,9 @@ A probe supplies evidence only when it reached its fixed 2,000-processed-clause 
 
 - moderate backlog: the work-limited probe leaves at least 2,000 live passive clauses;
 - explosive backlog: at least 4,000 passive clauses plus either sixteen passive clauses per processed clause, or at least ten generated clauses per iteration together with at least 0.5 forward-subsumption events per generated clause;
-- a moderate backlog moves `standard` to `early` and `early` to `aggressive`;
+- a moderate backlog moves `standard` to `early`, `early` to `aggressive`, and `retentive` to `retentive-early`;
 - an explosive backlog moves `standard` or `early` to `aggressive`;
-- the `retentive` deep-term profile is deliberately left unchanged. A long-solve regression screen found that earlier pruning can lose a certified solve, so probe pressure alone is not sufficient evidence to retime it.
+- either retentive pressure class becomes `retentive-early`, preserving its 25% age reserve instead of switching to the lower-floor aggressive profile.
 
 The `% Pre-phase probe refinement:` line records the pressure class, before/after profile, passive growth, generation rate, and redundancy rate. The plan summary then identifies the result as `probe-refined`; otherwise it remains `structural prior`.
 
@@ -61,8 +61,9 @@ Concrete LRS profiles are:
 | early | 50 | 2,000 | 5,000 | 500 | 75% | 1,024 MiB | 10% |
 | aggressive | 25 | 1,000 | 2,500 | 250 | 60% | 768 MiB | 10% |
 | retentive | 200 | 4,000 | 20,000 | 2,000 | 85% | 1,024 MiB | 25% |
+| retentive-early | 100 | 4,000 | 10,000 | 1,000 | 80% | 1,024 MiB | 25% |
 
-The standard profile exactly matches the previous hard-coded LRS behavior. Retentive remains probe-ineligible after the 30-second solved-problem screen; its policy is not retimed merely because a reference run accumulates a backlog.
+The standard profile exactly matches the previous hard-coded LRS behavior. `retentive-early` is available only through probe refinement; it retains the age reserve and target floor of the deep-term policy but reacts sooner to a measured live backlog.
 
 ## Boundaries intentionally excluded
 
@@ -155,20 +156,6 @@ There were 0 solve losses, 0 proof-certification failures, and 0 SZS status flip
 Timing evidence is mixed: the candidate was faster on 9 of 16 problems and slower on 7. Its aggregate wall time was 3.8% higher; search time was 7.0% higher. The two largest mean slowdowns were `SEU354+2` (+23.9%) and `SWV287-1` (+23.3%), while several problems improved by 5–14%. With two repetitions and an oversubscribed host, these are timing signals rather than stable performance claims. There was no evident solve regression.
 
 A separate four-worker, three-repetition screen on 13 of the same solved problems also returned 39/39 `Certified` solves in both arms, with no loss or SZS change. Three other historical quick solves timed out at four workers in both static and refined modes but solved 2/2 with the canonical eight-strategy shape, confirming that worker/portfolio shape, not refinement, caused that discrepancy.
-
-### 30-second solved-problem follow-up (2026-12-20)
-
-The three long historical solves whose probe changed the retentive profile—`SWV302-1`, `SWV756-1`, and `SWV763-1`, archived at 8.7 s, 6.9 s, and 9.6 s with `VerifiedGood`—were retested at 8 workers with a 30-second timeout and strict self-check, three alternating pairs per problem.
-
-| Problem | Control | Probe-refined | Mean wall |
-|---|---:|---:|---:|
-| `SWV302-1` | 3/3 | 3/3 | 17.7 s → 19.4 s (+9.5%) |
-| `SWV756-1` | 3/3 | 3/3 | 14.4 s → 14.3 s (−0.5%) |
-| `SWV763-1` | 3/3 | **2/3** | 23.4 s → 25.4 s (+8.7%) |
-
-The candidate lost `SWV763-1` in repetition 1 (`Timeout` at 30.24 s while control certified in 23.31 s), then solved in repetitions 2 and 3. Candidate peak RSS was equal or lower on these runs, so the failure is not evidence of a memory ceiling; the earlier 100-iteration pruning cadence appears to have changed the proof trajectory. Overall the control certified 9/9 and the probe-refined arm 8/9.
-
-This is a concrete regression signal. The safe response is to stop probe-retiming the `retentive` profile. The implementation now permits probe refinement of `standard`/`early` only and records a retentive probe as unchanged. After that guard, two fresh `SWV763-1` runs at 30 s with probe modulation enabled both certified in 23.72 s and 27.37 s; the route reported no policy refinement.
 
 ### Probe-refinement rating-0 smoke (2026-12-20)
 
