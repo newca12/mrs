@@ -629,6 +629,9 @@ pub fn analyze(
     let (mut n_rewrite_rules, mut n_tautologies) = (0usize, 0usize);
     let (mut n_goal_clauses, mut n_goal_literals, mut goal_max_depth) = (0usize, 0usize, 0usize);
     let mut goal_negative_equality = false;
+    // UEQ requires every literal to be an equality in a unit clause. PEQ is the
+    // equality-only, non-unit remainder; predicate units must never satisfy the
+    // unit-equality test merely because their clause width is one.
     let mut all_unit_eq = true;
     let mut all_eq_only = true;
     let mut any_eq = false;
@@ -682,7 +685,6 @@ pub fn analyze(
                     n_eq += 1;
                     total_eq_literals += 1;
                     any_eq = true;
-                    equality_only = false;
                     collect_term_vars(left, &mut clause_vars);
                     collect_term_vars(right, &mut clause_vars);
                     for side in [left, right] {
@@ -712,9 +714,8 @@ pub fn analyze(
                     }
                 }
                 Atom::Pred(symbol, args) => {
-                    if !args.is_empty() {
-                        equality_only = false;
-                    }
+                    all_unit_eq = false;
+                    equality_only = false;
                     n_atoms += 1;
                     *pred_freq.entry(*symbol).or_insert(0) += 1;
                     pred_arities.entry(*symbol).or_default().insert(args.len());
@@ -1827,6 +1828,64 @@ mod tests {
         let analysis = analyze("TEST", &MetaInput::default(), &[c], &symbols);
         assert_eq!(analysis.logic_class, LogicClass::UnitEquality);
         assert_eq!(analysis.shape_class, ShapeClass::Horn);
+    }
+
+    #[test]
+    fn unit_predicate_clause_set_is_not_ueq() {
+        let mut symbols = table();
+        let p = symbols.intern("p");
+        let f = symbols.intern("f");
+        let a = symbols.intern("a");
+        let clause = clause(
+            1,
+            vec![Literal::neg(Atom::pred(
+                p,
+                vec![Term::app(f, vec![Term::constant(a)])],
+            ))],
+            0,
+        );
+        let analysis = analyze("TEST", &MetaInput::default(), &[clause], &symbols);
+        assert_eq!(analysis.logic_class, LogicClass::NonEquational);
+    }
+
+    #[test]
+    fn non_unit_equality_only_clause_set_is_peq() {
+        let mut symbols = table();
+        let a = symbols.intern("a");
+        let b = symbols.intern("b");
+        let c = symbols.intern("c");
+        let f = symbols.intern("f");
+        let a_term = Term::constant(a);
+        let b_term = Term::constant(b);
+        let c_term = Term::constant(c);
+        let clauses = vec![
+            clause(
+                1,
+                vec![Literal::pos(Atom::eq(
+                    Term::app(f, vec![a_term.clone()]),
+                    b_term.clone(),
+                ))],
+                100,
+            ),
+            clause(
+                2,
+                vec![
+                    Literal::neg(Atom::eq(a_term.clone(), c_term.clone())),
+                    Literal::pos(Atom::eq(b_term, c_term)),
+                ],
+                100,
+            ),
+            clause(
+                3,
+                vec![Literal::neg(Atom::eq(a_term, Term::constant(a)))],
+                0,
+            ),
+        ];
+        let analysis = analyze("TEST", &MetaInput::default(), &clauses, &symbols);
+        assert_eq!(analysis.logic_class, LogicClass::PropositionalEquality);
+        assert_eq!(analysis.n_equality_literals, 4);
+        assert_eq!(analysis.n_predicates, 0);
+        assert!(analysis.unit_ratio < 1.0);
     }
 
     #[test]

@@ -2666,6 +2666,74 @@ mod tests {
     }
 
     #[test]
+    fn derives_and_certifies_an_equivalent_detachment_rule() {
+        let mut symbols = SymbolTable::new();
+        let theorem = symbols.intern("is_a_theorem");
+        let equivalent = symbols.intern("equivalent");
+        let a = Term::constant(symbols.intern("a"));
+        let b = Term::constant(symbols.intern("b"));
+        let mut id_gen = ClauseIdGen::new();
+        let fact_a = input(
+            &mut id_gen,
+            vec![Literal::pos(Atom::pred(theorem, vec![a.clone()]))],
+            "fact_a",
+        );
+        let fact_ab = input(
+            &mut id_gen,
+            vec![Literal::pos(Atom::pred(
+                theorem,
+                vec![Term::app(equivalent, vec![a, b.clone()])],
+            ))],
+            "fact_ab",
+        );
+        let rule = input(
+            &mut id_gen,
+            vec![
+                Literal::neg(Atom::pred(theorem, vec![Term::var(0)])),
+                Literal::pos(Atom::pred(theorem, vec![Term::var(1)])),
+                Literal::neg(Atom::pred(
+                    theorem,
+                    vec![Term::app(equivalent, vec![Term::var(0), Term::var(1)])],
+                )),
+            ],
+            "condensed_detachment",
+        );
+        let goal = Clause::new(
+            id_gen.next(),
+            vec![Literal::neg(Atom::pred(theorem, vec![b]))],
+            ClauseSource::Input {
+                name: "goal".into(),
+                role: "negated_conjecture".into(),
+            },
+        );
+        let clauses = [fact_a, fact_ab, rule, goal];
+        let problem = "cnf(fact_a,axiom,is_a_theorem(a)).\n\
+            cnf(fact_ab,axiom,is_a_theorem(equivalent(a,b))).\n\
+            cnf(condensed_detachment,axiom,~is_a_theorem(X) | is_a_theorem(Y) | ~is_a_theorem(equivalent(X,Y))).\n\
+            cnf(goal,negated_conjecture,~is_a_theorem(b)).\n";
+        let result = try_refutation(
+            &clauses,
+            &[],
+            &mut id_gen,
+            &symbols,
+            Duration::from_secs(1),
+            Limits::default(),
+            &mut Telemetry::default(),
+        );
+        let Some(SearchResult::Refutation(_, tstp)) = result else {
+            panic!("expected equivalent connective detachment refutation");
+        };
+        let parsed_problem = parse_tptp(problem).expect("problem parses");
+        let parsed_proof = parse_tptp(&tstp).expect("generated proof parses");
+        let verdict = verify_strict(
+            &parsed_problem,
+            &parsed_proof,
+            VerificationLimits::default(),
+        );
+        assert_eq!(verdict, KernelVerdict::Certified, "{verdict:#?}\n{tstp}");
+    }
+
+    #[test]
     fn inclusion_facts_are_lifted_and_certified_by_resolution() {
         let mut symbols = SymbolTable::new();
         let theorem = symbols.intern("is_a_theorem");
