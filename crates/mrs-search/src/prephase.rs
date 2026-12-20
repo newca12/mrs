@@ -16,13 +16,13 @@ use std::time::Duration;
 
 use crate::{
     GoalTransformMode, LiteralSelection, LrsPolicy, LrsTuning, PrecedenceScheme, QueueType,
-    SearchConfig, SelectionStrategy, SymbolWeightScheme, TermOrdering,
+    SearchConfig, SearchResult, SelectionStrategy, SymbolWeightScheme, TermOrdering,
 };
 use mrs_core::SymbolTable;
 use mrs_core::clause::Clause;
 use mrs_prephase::plan::{
-    Algorithm, BoundaryModulation, LrsModulation, Plan, PrePass, Selection, StrategyKind, WeightFn,
-    WidthLimit, route,
+    Algorithm, BoundaryModulation, LrsModulation, ModulationSource, Plan, PrePass, Selection,
+    StrategyKind, WeightFn, WidthLimit, route,
 };
 use mrs_prephase::{Analysis, MetaInput};
 
@@ -208,6 +208,15 @@ fn lrs_tuning_for(profile: LrsModulation) -> LrsTuning {
             unbounded_memory_threshold_mb: 1_024,
             age_reserve_percent: 25,
         },
+        LrsModulation::RetentiveEarly => LrsTuning {
+            maintenance_interval: 100,
+            target_floor: 4_000,
+            active_threshold: 10_000,
+            prune_margin: 1_000,
+            memory_pressure_percent: 80,
+            unbounded_memory_threshold_mb: 1_024,
+            age_reserve_percent: 25,
+        },
         LrsModulation::Aggressive => LrsTuning {
             maintenance_interval: 25,
             target_floor: 1_000,
@@ -361,6 +370,10 @@ pub struct Probe {
     pub weight_discarded: u64,
     /// Passive queue size at the end of the probe.
     pub passive: u64,
+    /// The reference search reached its fixed processed-clause ceiling. A wall
+    /// timeout or terminal trajectory is deliberately not treated as fixed-work
+    /// evidence, because its stopping point depends on the host.
+    pub work_limit_reached: bool,
     /// Wall-clock milliseconds the probe took.
     pub elapsed_ms: u64,
 }
@@ -375,9 +388,9 @@ impl Probe {
         self.generated as f64 / self.iterations as f64
     }
 
-    /// Fraction of generated clauses that redundancy elimination removed. High
-    /// means the search is re-deriving what it already has, which is the
-    /// signature of a weight function that is not steering.
+    /// Forward-subsumption events per generated clause. The counter can exceed
+    /// the generator count because redundancy work also applies to selected and
+    /// newly admitted clauses. A high ratio means substantial repeated work.
     pub fn redundancy_rate(&self) -> f64 {
         if self.generated == 0 {
             return 0.0;
@@ -395,22 +408,144 @@ impl Probe {
         self.processed as f64 / self.elapsed_ms as f64
     }
 
+    /// Final live passive clauses per processed clause. A large value says the
+    /// reference search is accumulating a backlog faster than it consumes it.
+    pub fn passive_growth_rate(&self) -> f64 {
+        if self.processed == 0 {
+            return 0.0;
+        }
+        self.passive as f64 / self.processed as f64
+    }
+
+    /// Generated clauses rejected by the term-weight cap per generated clause.
+    pub fn weight_discard_rate(&self) -> f64 {
+        if self.generated == 0 {
+            return 0.0;
+        }
+        self.weight_discarded as f64 / self.generated as f64
+    }
+
     /// One-line summary for the log.
     pub fn summary(&self) -> String {
         format!(
             "iterations={} generated={} processed={} subsumed={} weight_dropped={} \
-             passive={} gen_rate={:.2} redundancy={:.2} per_ms={:.0}",
+             passive={} work_limit_reached={} gen_rate={:.2} redundancy={:.2} \
+             passive_growth={:.2} weight_discard_rate={:.2} per_ms={:.0}",
             self.iterations,
             self.generated,
             self.processed,
             self.forward_subsumed,
             self.weight_discarded,
             self.passive,
+            self.work_limit_reached,
             self.generation_rate(),
             self.redundancy_rate(),
+            self.passive_growth_rate(),
+            self.weight_discard_rate(),
             self.throughput_per_ms()
         )
     }
+}
+
+const PROBE_MIN_PASSIVE_FOR_REFINEMENT: u64 = 2_000;
+const PROBE_EXPLOSIVE_BACKLOG_RATIO: f64 = 16.0;
+const PROBE_HIGH_GENERATION_RATE: f64 = 10.0;
+const PROBE_HIGH_REDUNDANCY_RATE: f64 = 0.5;
+const PROBE_EXPLOSIVE_PASSIVE: u64 = 4_000;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProbePressure {
+    Backlog,
+    Explosive,
+}
+
+impl ProbePressure {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Backlog => "backlog",
+            Self::Explosive => "explosive",
+        }
+    }
+}
+
+/// The auditable result of replacing a structural LRS profile with a
+/// probe-refined one. No strategy, pre-pass, or hard resource ceiling changes.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ProbeRefinement {
+    pub pressure: ProbePressure,
+    pub from: LrsModulation,
+    pub to: LrsModulation,
+    pub passive_growth: f64,
+    pub generation_rate: f64,
+    pub redundancy_rate: f64,
+}
+
+impl ProbeRefinement {
+    pub fn summary(self) -> String {
+        format!(
+            "pressure={} lrs={}->{}, passive_growth={:.2} generation={:.2} redundancy={:.2}",
+            self.pressure.as_str(),
+            self.from.as_str(),
+            self.to.as_str(),
+            self.passive_growth,
+            self.generation_rate,
+            self.redundancy_rate,
+        )
+    }
+}
+
+fn refined_lrs_profile(current: LrsModulation, pressure: ProbePressure) -> LrsModulation {
+    match (pressure, current) {
+        (ProbePressure::Backlog, LrsModulation::Standard) => LrsModulation::Early,
+        (ProbePressure::Backlog, LrsModulation::Early) => LrsModulation::Aggressive,
+        (ProbePressure::Backlog, LrsModulation::Retentive) => LrsModulation::RetentiveEarly,
+        (ProbePressure::Explosive, LrsModulation::Standard) => LrsModulation::Aggressive,
+        (ProbePressure::Explosive, LrsModulation::Early) => LrsModulation::Aggressive,
+        (ProbePressure::Explosive, LrsModulation::Retentive) => LrsModulation::RetentiveEarly,
+        _ => current,
+    }
+}
+
+/// Refine the plan's LRS profile from an opt-in bounded probe.
+///
+/// The probe is allowed to react only to a live passive backlog after reaching
+/// the fixed-work ceiling. A terminal or wall-time stop is deliberately treated
+/// as no evidence, not as permission to claim a routing verdict. Width caps and
+/// strategy selection remain structural.
+pub fn refine_modulation_from_probe(decision: &mut Decision) -> Option<ProbeRefinement> {
+    let probe = decision.probe?;
+    if !probe.work_limit_reached || probe.passive < PROBE_MIN_PASSIVE_FOR_REFINEMENT {
+        return None;
+    }
+
+    let passive_growth = probe.passive_growth_rate();
+    let generation_rate = probe.generation_rate();
+    let redundancy_rate = probe.redundancy_rate();
+    let explosive = probe.passive >= PROBE_EXPLOSIVE_PASSIVE
+        && (passive_growth >= PROBE_EXPLOSIVE_BACKLOG_RATIO
+            || (generation_rate >= PROBE_HIGH_GENERATION_RATE
+                && redundancy_rate >= PROBE_HIGH_REDUNDANCY_RATE));
+    let pressure = if explosive {
+        ProbePressure::Explosive
+    } else {
+        ProbePressure::Backlog
+    };
+
+    let from = decision.plan.modulation.lrs;
+    let to = refined_lrs_profile(from, pressure);
+    if to == from {
+        return None;
+    }
+    decision.plan.modulation.lrs = to;
+    decision.plan.modulation.source = ModulationSource::Probe;
+    Some(ProbeRefinement {
+        pressure,
+        from,
+        to,
+        passive_growth,
+        generation_rate,
+        redundancy_rate,
+    })
 }
 
 /// The probe's CSV columns, in order. The dumper writes exactly these after the
@@ -427,6 +562,7 @@ pub fn probe_columns() -> &'static [&'static str] {
         "probe_generation_rate",
         "probe_redundancy_rate",
         "probe_throughput_per_ms",
+        "probe_work_limit_reached",
     ]
 }
 
@@ -514,7 +650,15 @@ fn probe_inner(
         config.weight_fn.clone(),
     );
     // The verdict is discarded on purpose: the probe's job is the trajectory.
-    let _ = crate::given_clause::search(&mut state, &config);
+    // Retain only whether it exhausted the fixed processed-clause ceiling; this
+    // distinguishes a full-work trajectory from a wall-time or terminal stop
+    // without publishing a verdict from the diagnostic probe.
+    let result = crate::given_clause::search(&mut state, &config);
+    let work_limit_reached = matches!(
+        result,
+        SearchResult::ResourceOut(crate::ResourceReason::MaxProcessed { .. })
+    );
+    let passive = state.unprocessed.active_count() as u64;
     let stats = state.stats.clone();
     Probe {
         iterations: stats.iterations,
@@ -522,7 +666,8 @@ fn probe_inner(
         processed: stats.processed,
         forward_subsumed: stats.forward_subsumed,
         weight_discarded: stats.weight_discarded,
-        passive: stats.passive_size,
+        passive,
+        work_limit_reached,
         elapsed_ms: started.elapsed().as_millis() as u64,
     }
 }
@@ -705,6 +850,7 @@ mod tests {
                 max_subsumption_resolution_literals: WidthLimit::AtMost(8),
                 max_condensation_literals: WidthLimit::AtMost(4),
                 lrs: LrsModulation::Aggressive,
+                source: ModulationSource::Structural,
             },
             rationale: "test route".into(),
         };
@@ -743,6 +889,7 @@ mod tests {
                 max_subsumption_resolution_literals: WidthLimit::AtMost(8),
                 max_condensation_literals: WidthLimit::AtMost(4),
                 lrs: LrsModulation::Aggressive,
+                source: ModulationSource::Structural,
             },
             rationale: "test route".into(),
         };
@@ -751,6 +898,142 @@ mod tests {
         assert_eq!(control[0].max_subsumption_resolution_literals, Some(20));
         assert_eq!(control[0].max_condensation_literals, Some(10));
         assert_eq!(control[0].lrs_tuning, LrsTuning::default());
+    }
+
+    fn decision_with_probe(lrs: LrsModulation, probe: Probe) -> Decision {
+        let analysis = Analysis {
+            n_clauses: 1,
+            label: "TEST".into(),
+            ..Analysis::default()
+        };
+        let mut plan = route(&analysis);
+        plan.modulation.lrs = lrs;
+        Decision {
+            analysis,
+            plan,
+            probe: Some(probe),
+        }
+    }
+
+    #[test]
+    fn probe_refines_retentive_lrs_without_erasing_age_diversity() {
+        let mut decision = decision_with_probe(
+            LrsModulation::Retentive,
+            Probe {
+                iterations: 500,
+                processed: 500,
+                generated: 10_000,
+                passive: 10_000,
+                work_limit_reached: true,
+                ..Probe::default()
+            },
+        );
+        let refinement = refine_modulation_from_probe(&mut decision).expect("probe pressure");
+        assert_eq!(refinement.pressure, ProbePressure::Explosive);
+        assert_eq!(refinement.from, LrsModulation::Retentive);
+        assert_eq!(refinement.to, LrsModulation::RetentiveEarly);
+        assert_eq!(decision.plan.modulation.lrs, LrsModulation::RetentiveEarly);
+        assert_eq!(decision.plan.modulation.source, ModulationSource::Probe);
+        assert!(
+            decision
+                .plan
+                .summary()
+                .contains("lrs=retentive-early (probe-refined)")
+        );
+
+        let config = schedule_from_plan(&decision.plan, Duration::from_secs(8), 1)[0].clone();
+        assert_eq!(config.lrs_tuning.maintenance_interval, 100);
+        assert_eq!(config.lrs_tuning.target_floor, 4_000);
+        assert_eq!(config.lrs_tuning.age_reserve_percent, 25);
+    }
+
+    #[test]
+    fn a_work_limited_live_queue_is_moderate_backlog_evidence() {
+        let mut decision = decision_with_probe(
+            LrsModulation::Standard,
+            Probe {
+                iterations: 2_000,
+                processed: 2_000,
+                generated: 100,
+                passive: 2_000,
+                work_limit_reached: true,
+                ..Probe::default()
+            },
+        );
+        let refinement = refine_modulation_from_probe(&mut decision).expect("probe backlog");
+        assert_eq!(refinement.pressure, ProbePressure::Backlog);
+        assert_eq!(refinement.to, LrsModulation::Early);
+    }
+
+    #[test]
+    fn probe_uses_redundancy_to_escalate_a_standard_profile() {
+        let mut decision = decision_with_probe(
+            LrsModulation::Standard,
+            Probe {
+                iterations: 500,
+                processed: 500,
+                generated: 5_000,
+                forward_subsumed: 4_000,
+                passive: 4_000,
+                work_limit_reached: true,
+                ..Probe::default()
+            },
+        );
+        let refinement = refine_modulation_from_probe(&mut decision).expect("probe pressure");
+        assert_eq!(refinement.pressure, ProbePressure::Explosive);
+        assert_eq!(refinement.to, LrsModulation::Aggressive);
+    }
+
+    #[test]
+    fn an_empty_or_small_probe_queue_is_not_modulation_evidence() {
+        for passive in [0, 1_999] {
+            let mut decision = decision_with_probe(
+                LrsModulation::Retentive,
+                Probe {
+                    iterations: 500,
+                    processed: 500,
+                    generated: 100_000,
+                    forward_subsumed: 1,
+                    passive,
+                    work_limit_reached: true,
+                    ..Probe::default()
+                },
+            );
+            assert!(refine_modulation_from_probe(&mut decision).is_none());
+            assert_eq!(decision.plan.modulation.lrs, LrsModulation::Retentive);
+            assert_eq!(
+                decision.plan.modulation.source,
+                ModulationSource::Structural
+            );
+        }
+    }
+
+    #[test]
+    fn a_terminal_probe_does_not_trigger_queue_refinement() {
+        let mut decision = decision_with_probe(
+            LrsModulation::Standard,
+            Probe {
+                iterations: 500,
+                processed: 500,
+                generated: 20_000,
+                passive: 10_000,
+                work_limit_reached: false,
+                ..Probe::default()
+            },
+        );
+        assert!(refine_modulation_from_probe(&mut decision).is_none());
+        assert_eq!(decision.plan.modulation.lrs, LrsModulation::Standard);
+    }
+
+    #[test]
+    fn probe_rates_are_finite_at_the_degenerate_values() {
+        let probe = Probe::default();
+        assert_eq!(probe.generation_rate(), 0.0);
+        assert_eq!(probe.redundancy_rate(), 0.0);
+        assert_eq!(probe.passive_growth_rate(), 0.0);
+        assert_eq!(probe.weight_discard_rate(), 0.0);
+        assert_eq!(probe.throughput_per_ms(), 0.0);
+        assert!(probe.summary().contains("gen_rate=0.00"));
     }
 
     #[test]
@@ -889,15 +1172,6 @@ mod tests {
                 .any(|config| config.goal_transformation.is_some()),
             "the UEQ plan interleaves goal transformation and it must reach the engine"
         );
-    }
-
-    #[test]
-    fn probe_rates_are_finite_at_the_degenerate_values() {
-        let probe = Probe::default();
-        assert_eq!(probe.generation_rate(), 0.0);
-        assert_eq!(probe.redundancy_rate(), 0.0);
-        assert_eq!(probe.throughput_per_ms(), 0.0);
-        assert!(probe.summary().contains("gen_rate=0.00"));
     }
 
     #[test]

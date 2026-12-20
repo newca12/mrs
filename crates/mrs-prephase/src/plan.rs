@@ -312,6 +312,8 @@ pub enum LrsModulation {
     Standard,
     Early,
     Retentive,
+    /// Retain deep-term history but react to measured queue pressure sooner.
+    RetentiveEarly,
     Aggressive,
 }
 
@@ -321,7 +323,27 @@ impl LrsModulation {
             Self::Standard => "standard",
             Self::Early => "early",
             Self::Retentive => "retentive",
+            Self::RetentiveEarly => "retentive-early",
             Self::Aggressive => "aggressive",
+        }
+    }
+}
+
+/// Where a boundary policy came from.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ModulationSource {
+    /// Static problem-shape policy selected by [`BoundaryModulation::for_analysis`].
+    #[default]
+    Structural,
+    /// Static policy refined by the bounded search-behavior probe.
+    Probe,
+}
+
+impl ModulationSource {
+    pub fn summary(self) -> &'static str {
+        match self {
+            Self::Structural => "structural prior",
+            Self::Probe => "probe-refined",
         }
     }
 }
@@ -330,14 +352,15 @@ impl LrsModulation {
 ///
 /// This is deliberately narrower than the catalogue: it only changes work
 /// already bounded by the engine and preserves each strategy's catalogue floor.
-/// The profile is derived from static structural evidence for the first
-/// experiment; a future probe-aware revision can refine it using measured
-/// passive-queue growth.
+/// Static structural evidence supplies the initial profile. A separate opt-in
+/// behavior probe may refine only the LRS profile while retaining that envelope.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BoundaryModulation {
     pub max_subsumption_resolution_literals: WidthLimit,
     pub max_condensation_literals: WidthLimit,
     pub lrs: LrsModulation,
+    #[serde(default)]
+    pub source: ModulationSource,
 }
 
 impl BoundaryModulation {
@@ -366,15 +389,17 @@ impl BoundaryModulation {
             max_subsumption_resolution_literals,
             max_condensation_literals,
             lrs,
+            source: ModulationSource::Structural,
         }
     }
 
     pub fn summary(self) -> String {
         format!(
-            "sr={},condense={},lrs={} (structural prior)",
+            "sr={},condense={},lrs={} ({})",
             self.max_subsumption_resolution_literals.summary(),
             self.max_condensation_literals.summary(),
             self.lrs.as_str(),
+            self.source.summary(),
         )
     }
 }

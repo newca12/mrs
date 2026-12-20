@@ -493,7 +493,7 @@ fn analyze_file(path: &Path) -> Row {
 
 fn probe_columns_row(probe: &mrs_search::prephase::Probe) -> String {
     format!(
-        "{},{},{},{},{},{},{},{:.4},{:.4},{:.2}",
+        "{},{},{},{},{},{},{},{:.4},{:.4},{:.2},{}",
         probe.iterations,
         probe.generated,
         probe.processed,
@@ -504,6 +504,7 @@ fn probe_columns_row(probe: &mrs_search::prephase::Probe) -> String {
         probe.generation_rate(),
         probe.redundancy_rate(),
         probe.throughput_per_ms(),
+        probe.work_limit_reached,
     )
 }
 
@@ -526,13 +527,13 @@ mod tests {
 
     #[test]
     fn probe_columns_are_separated_from_the_analysis_label() {
-        let csv = append_probe_columns("problem,label", Some("1,2,3,4,5,6,7,8,9,10"), true);
+        let csv = append_probe_columns("problem,label", Some("1,2,3,4,5,6,7,8,9,10,true"), true);
         let fields: Vec<_> = csv.split(',').collect();
 
         assert_eq!(fields.len(), 2 + probe_columns().len());
         assert_eq!(fields[1], "label");
         assert_eq!(fields[2], "1");
-        assert_eq!(fields.last(), Some(&"10"));
+        assert_eq!(fields.last(), Some(&"true"));
     }
 
     #[test]

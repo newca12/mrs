@@ -26,6 +26,20 @@ The policy currently adjusts only:
 
 These choices can make the search abandon more work, but they cannot produce an unsound refutation. A positive saturation result remains unavailable after LRS discards under the existing completeness audit.
 
+## Optional probe refinement
+
+`--pre-phase-probe` remains report-only. `--pre-phase-probe-modulate` (or `MRS_PREPHASE_PROBE_MODULATION=1`) runs the same fixed-work reference probe and may refine only the LRS profile. It leaves strategy order, pre-passes, width caps, proof limits, and hard resource ceilings unchanged.
+
+A probe supplies evidence only when it reached its fixed 2,000-processed-clause ceiling with a live passive queue of at least 2,000 clauses. A wall timeout, terminal trajectory, or low-backlog trajectory therefore leaves the structural profile untouched; the probe never exposes its terminal verdict. The current prior is:
+
+- moderate backlog: the work-limited probe leaves at least 2,000 live passive clauses;
+- explosive backlog: at least 4,000 passive clauses plus either sixteen passive clauses per processed clause, or at least ten generated clauses per iteration together with at least 0.5 forward-subsumption events per generated clause;
+- a moderate backlog moves `standard` to `early`, `early` to `aggressive`, and `retentive` to `retentive-early`;
+- an explosive backlog moves `standard` or `early` to `aggressive`;
+- either retentive pressure class becomes `retentive-early`, preserving its 25% age reserve instead of switching to the lower-floor aggressive profile.
+
+The `% Pre-phase probe refinement:` line records the pressure class, before/after profile, passive growth, generation rate, and redundancy rate. The plan summary then identifies the result as `probe-refined`; otherwise it remains `structural prior`.
+
 ## Structural profiles
 
 The thresholds below are intentionally named in `mrs-prephase` and separate from the main routing-rule calibration.
@@ -47,8 +61,9 @@ Concrete LRS profiles are:
 | early | 50 | 2,000 | 5,000 | 500 | 75% | 1,024 MiB | 10% |
 | aggressive | 25 | 1,000 | 2,500 | 250 | 60% | 768 MiB | 10% |
 | retentive | 200 | 4,000 | 20,000 | 2,000 | 85% | 1,024 MiB | 25% |
+| retentive-early | 100 | 4,000 | 10,000 | 1,000 | 80% | 1,024 MiB | 25% |
 
-The standard profile exactly matches the previous hard-coded LRS behavior.
+The standard profile exactly matches the previous hard-coded LRS behavior. `retentive-early` is available only through probe refinement; it retains the age reserve and target floor of the deep-term policy but reacts sooner to a measured live backlog.
 
 ## Boundaries intentionally excluded
 
@@ -74,6 +89,12 @@ MRS_PREPHASE=1 MRS_PREPHASE_MODULATION=0 ./target/release/mrs \
     --time 10 --workers 4 --no-self-check problem.p
 MRS_PREPHASE=1 MRS_PREPHASE_MODULATION=1 ./target/release/mrs \
     --time 10 --workers 4 --no-self-check problem.p
+
+# Isolate probe refinement while paying the same probe cost in both arms:
+MRS_PREPHASE=1 MRS_PREPHASE_MODULATION=1 MRS_PREPHASE_PROBE_MODULATION=0 \
+    ./target/release/mrs --time 10 --workers 4 --no-self-check --pre-phase-probe problem.p
+MRS_PREPHASE=1 MRS_PREPHASE_MODULATION=1 MRS_PREPHASE_PROBE_MODULATION=1 \
+    ./target/release/mrs --time 10 --workers 4 --no-self-check --pre-phase-probe problem.p
 ```
 
 Use `--no-self-check` only for the initial timing signal. Re-run any apparent solve gain with the default strict self-check enabled.
@@ -84,7 +105,14 @@ For archived TPTP rating-0 misses, use the read-only Codex selector in `crates/m
 OUTPUT=/tmp/opencode/rating-zero-misses \
 TIME_LIMIT=10 WORKERS=4 REPS=2 \
 crates/mrs-bench/prephase/rating_zero_misses.sh
+
+# Isolate the newly added probe refinement; both arms run the same probe:
+PROBE_REFINEMENT=1 OUTPUT=/tmp/opencode/rating-zero-probe \
+TIME_LIMIT=10 WORKERS=4 REPS=2 \
+crates/mrs-bench/prephase/rating_zero_misses.sh
 ```
+
+In probe mode the CSV keeps `probe_pressure`, `probe_from`, and `probe_to`, and `probe-refinements.csv` counts the policy transitions.
 
 To inspect only the selected cohort, run `SELECT_ONLY=1 crates/mrs-bench/prephase/rating_zero_misses.sh`.
 
@@ -103,6 +131,22 @@ With the supplied database defaults, the selector currently yields ten represent
 | UEQ retentive | `ROB014-1` |
 
 All ten timed out or gave up in the selected 30-second system and remained unresolved in the system 9/30-second plus system 10/240-second union.
+
+### Probe-refinement rating-0 smoke (2026-12-20)
+
+A 10-second, one-repetition screen paid the same bounded probe cost in both arms. The control kept static modulation while the candidate applied a refinement only when the probe reached its fixed work ceiling with a live backlog.
+
+| Arm | Solves | Runs | Mean wall time |
+|---|---:|---:|---:|
+| Static + probe | 0 | 10 | 10.037 s |
+| Probe-refined | 0 | 10 | 10.036 s |
+
+There were 0 gains, 0 losses, and 10 unchanged SZS statuses. Only two probes reached the full-work gate and changed policy:
+
+- `SWV424-1.500`: `early` → `aggressive`; candidate passive clauses 10,421 → 5,341 and LRS discards 42,408 → 46,900;
+- `SWV418-1.060`: `standard` → `early`; candidate passive clauses 13,757 → 11,194 and LRS discards 12,042 → 19,639.
+
+The other eight probes produced large-looking intermediate queues but did not reach 2,000 fixed-work iterations, so they correctly remained structural rather than becoming host-wall-clock evidence. Probe refinement changed queue trajectories but found no additional refutation in this cohort. This is a useful gate check, not promotion evidence.
 
 ### Rating-0 miss smoke (2026-12-19)
 
@@ -151,6 +195,6 @@ This is encouraging because it demonstrates the intended mechanism on a real che
 
 ## Extension points
 
-The next implementation step should add optional probe-driven refinement after the current static policy. Candidate signals are generation rate, redundancy rate, passive-queue growth, and weight-discard rate. A probe must remain a bounded trajectory measurement and must not emit a verdict.
+Probe-driven LRS refinement is implemented as an explicit opt-in. It uses generation, redundancy, and passive-queue growth; weight-discard rate is recorded for diagnosis but does not yet change a boundary because the probe does not identify which portfolio slot should receive a looser term cap. The probe remains a bounded trajectory measurement and does not expose a verdict.
 
 After width and LRS behavior have paired-campaign evidence, the next safe candidates are per-strategy pre-pass budgets and SAT-simplification query budgets. Correctness-sensitive limits should remain fixed.
