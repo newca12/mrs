@@ -243,7 +243,7 @@ rules: `docs/results/perf/README.md`.
 | `--pre-phase` | — | Force-enable the default pre-phase router if `MRS_PREPHASE=0` was set. It measures the problem and — **only when no explicit `--schedule`/`--strategy`/`--portfolio` was named** — lets the routed plan replace the portfolio; `--auto-schedule` does not block it. |
 | `--pre-phase-only` | — | Analyse, print, and exit without searching. For auditing a routing decision |
 | `--pre-phase-probe` | — | Also run the bounded search-behaviour probe and print its trajectory; report-only unless probe modulation is explicitly enabled |
-| `--pre-phase-probe-modulate` | — | Run the bounded probe and let a full fixed-work queue trajectory refine only the routed LRS profile; explicit schedules remain report-only; `MRS_PREPHASE_PROBE_MODULATION=1` is equivalent, and `MRS_PREPHASE_PROBE_SPREAD=uniform\|single\|alternating` controls worker distribution |
+| `--pre-phase-probe-modulate` | — | Enable experimental structural boundary modulation for this run, then let a full fixed-work queue trajectory refine only the routed LRS profile; explicit schedules remain report-only; `MRS_PREPHASE_PROBE_MODULATION=1` is equivalent, and `MRS_PREPHASE_PROBE_SPREAD=uniform\|single\|alternating` controls worker distribution |
 | `--list-rules` | — | Print the pre-phase routing table, one row per rule, with each row's conditions, order and a calibrated/prior flag |
 
 Named schedules live in `mrs_search::strategy::named` (`crates/mrs-search/src/strategy/named.rs`):

@@ -63,6 +63,13 @@ fn resolve_prephase_probe_modulation(
     cli_requested || matches!(env_value, Ok(ref value) if value == "1")
 }
 
+fn resolve_prephase_modulation(
+    probe_modulation_enabled: bool,
+    env_value: Result<String, env::VarError>,
+) -> bool {
+    probe_modulation_enabled || matches!(env_value, Ok(ref value) if value == "1")
+}
+
 fn run_time_budget(mode: mrs_search::HardwareMode, seconds: u64, factor: f64) -> Duration {
     if mode != mrs_search::HardwareMode::CascSim {
         return Duration::from_secs(seconds);
@@ -105,6 +112,21 @@ mod budget_tests {
             true,
             Err(env::VarError::NotPresent)
         ));
+    }
+
+    #[test]
+    fn boundary_modulation_is_opt_in_and_probe_enabled() {
+        assert!(!resolve_prephase_modulation(
+            false,
+            Err(env::VarError::NotPresent)
+        ));
+        assert!(!resolve_prephase_modulation(false, Ok("0".into())));
+        assert!(resolve_prephase_modulation(false, Ok("1".into())));
+        assert!(resolve_prephase_modulation(
+            true,
+            Err(env::VarError::NotPresent)
+        ));
+        assert!(resolve_prephase_modulation(true, Ok("0".into())));
     }
 
     #[test]
@@ -1307,8 +1329,10 @@ fn run() {
         // A/B of this feature unreadable.
         let mut decision: Option<mrs_search::prephase::Decision> = None;
         if prephase_enabled {
-            let modulation_enabled =
-                !matches!(env::var("MRS_PREPHASE_MODULATION").as_deref(), Ok("0"));
+            let modulation_enabled = resolve_prephase_modulation(
+                pre_phase_probe_modulate,
+                env::var("MRS_PREPHASE_MODULATION"),
+            );
             let probe_spread = mrs_search::prephase::ProbeSpread::parse(
                 &env::var("MRS_PREPHASE_PROBE_SPREAD").unwrap_or_else(|_| "uniform".into()),
             )
@@ -1345,8 +1369,6 @@ fn run() {
                              (insufficient fixed-work queue-pressure evidence)"
                         );
                     }
-                } else if pre_phase_probe_modulate && !modulation_enabled {
-                    info!("% Pre-phase probe refinement: disabled by MRS_PREPHASE_MODULATION=0");
                 } else if pre_phase_probe_modulate {
                     info!(
                         "% Pre-phase probe refinement: report-only because an explicit schedule \

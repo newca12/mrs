@@ -52,7 +52,7 @@ pub fn decide(name: &str, meta: &MetaInput, clauses: &[Clause], symbols: &Symbol
     }
 }
 
-/// Build a schedule from a plan.
+/// Build a schedule from a plan with historical search boundaries.
 ///
 /// `workers` strategies are laid out, one per worker, taking the plan's priority
 /// order cyclically: slot `i` runs entry `i % order.len()`. Each gets an equal
@@ -61,9 +61,11 @@ pub fn decide(name: &str, meta: &MetaInput, clauses: &[Clause], symbols: &Symbol
 ///
 /// A plan shorter than the worker count is legal and means "any of these
 /// configurations, in this order, is acceptable" — the slots past its end start
-/// again from the beginning rather than leaving workers idle.
+/// again from the beginning rather than leaving workers idle. Experimental
+/// boundary modulation remains disabled unless a caller explicitly selects the
+/// corresponding `with_modulation` adapter.
 pub fn schedule_from_plan(plan: &Plan, budget: Duration, workers: usize) -> Vec<SearchConfig> {
-    schedule_from_plan_with_modulation(plan, budget, workers, true)
+    schedule_from_plan_with_modulation(plan, budget, workers, false)
 }
 
 /// How a probe-refined profile is spread across portfolio slots.
@@ -111,9 +113,9 @@ impl ProbeSpread {
 
 /// Build a schedule with an explicit boundary-modulation switch.
 ///
-/// Production and existing library callers use [`schedule_from_plan`]. The
-/// switch exists so a same-binary paired benchmark can isolate modulation while
-/// retaining the exact same route, pre-passes, worker count, and executable.
+/// Production callers use this adapter only after resolving an explicit
+/// opt-in. The switch lets a same-binary paired benchmark isolate modulation
+/// while retaining the exact same route, pre-passes, worker count, and executable.
 pub fn schedule_from_plan_with_modulation(
     plan: &Plan,
     budget: Duration,
@@ -957,7 +959,7 @@ mod tests {
             },
             rationale: "test route".into(),
         };
-        let schedule = schedule_from_plan(&plan, Duration::from_secs(8), 2);
+        let schedule = schedule_from_plan_with_modulation(&plan, Duration::from_secs(8), 2, true);
 
         assert_eq!(schedule[0].max_subsumption_resolution_literals, Some(8));
         assert_eq!(schedule[0].max_condensation_literals, Some(4));
@@ -1058,11 +1060,16 @@ mod tests {
             },
             rationale: "test route".into(),
         };
-        let control = schedule_from_plan_with_modulation(&plan, Duration::from_secs(8), 1, false);
+        let control = schedule_from_plan(&plan, Duration::from_secs(8), 1);
         assert_eq!(control[0].strategy_id, plan.strategy_order[0].id);
         assert_eq!(control[0].max_subsumption_resolution_literals, Some(20));
         assert_eq!(control[0].max_condensation_literals, Some(10));
         assert_eq!(control[0].lrs_tuning, LrsTuning::default());
+
+        let enabled = schedule_from_plan_with_modulation(&plan, Duration::from_secs(8), 1, true);
+        assert_eq!(enabled[0].max_subsumption_resolution_literals, Some(8));
+        assert_eq!(enabled[0].max_condensation_literals, Some(4));
+        assert_eq!(enabled[0].lrs_tuning.maintenance_interval, 25);
     }
 
     fn decision_with_probe(lrs: LrsModulation, probe: Probe) -> Decision {
@@ -1106,7 +1113,9 @@ mod tests {
                 .contains("lrs=retentive-early (probe-refined from retentive)")
         );
 
-        let config = schedule_from_plan(&decision.plan, Duration::from_secs(8), 1)[0].clone();
+        let config =
+            schedule_from_plan_with_modulation(&decision.plan, Duration::from_secs(8), 1, true)[0]
+                .clone();
         assert_eq!(config.lrs_tuning.maintenance_interval, 100);
         assert_eq!(config.lrs_tuning.target_floor, 4_000);
         assert_eq!(config.lrs_tuning.age_reserve_percent, 25);
