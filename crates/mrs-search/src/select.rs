@@ -28,7 +28,7 @@ pub enum QueueType {
 }
 
 /// A clause selection strategy.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum SelectionStrategy {
     /// First-in, first-out (breadth-first search).
     Fifo,

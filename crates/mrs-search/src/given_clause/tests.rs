@@ -6,6 +6,65 @@ use mrs_core::{Atom, Literal, SymbolTable, Term};
 use std::sync::Arc;
 
 #[test]
+fn online_controller_records_and_applies_live_window_redirects() {
+    let mut symbols = SymbolTable::new();
+    let p = symbols.intern("p");
+    let q = symbols.intern("q");
+    let a = symbols.intern("a");
+    let mut ids = ClauseIdGen::new();
+    let clauses = [p, q]
+        .into_iter()
+        .enumerate()
+        .map(|(index, predicate)| {
+            Clause::new(
+                ids.next(),
+                vec![Literal::pos(Atom::pred(predicate, vec![Term::constant(a)]))],
+                ClauseSource::Input {
+                    name: format!("c{index}"),
+                    role: "axiom".into(),
+                },
+            )
+        })
+        .collect();
+    let mut state = SearchState::new(
+        clauses,
+        ids,
+        Arc::new(SymbolConfig::default()),
+        Arc::new(symbols),
+        false,
+    );
+    let config = SearchConfig {
+        online_control: crate::OnlineControlConfig {
+            mode: crate::OnlineControlMode::Active,
+            observation_interval: 1,
+            max_redirects: 4,
+        },
+        selection: crate::SelectionStrategy::AgeWeight(5),
+        lrs_policy: crate::LrsPolicy::Disabled,
+        use_avatar: false,
+        ..SearchConfig::default()
+    };
+
+    search(&mut state, &config);
+
+    assert_eq!(
+        state.stats.online_mode,
+        Some(crate::OnlineControlMode::Active)
+    );
+    assert_eq!(state.stats.online_observations, 2);
+    assert_eq!(state.stats.online_redirects, 1);
+    assert_eq!(
+        state.stats.online_last_regime,
+        Some(crate::OnlineRegime::Stalled)
+    );
+    assert_eq!(state.stats.online_events.len(), 1);
+    assert_eq!(
+        state.stats.online_events[0].action,
+        crate::OnlineAction::BiasAgeSelection
+    );
+}
+
+#[test]
 fn detects_distributed_ac_symbols_without_gating_unary_nesting() {
     let mut symbols = SymbolTable::new();
     let add = symbols.intern("add");

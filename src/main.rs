@@ -70,6 +70,22 @@ fn resolve_prephase_modulation(
     probe_modulation_enabled || matches!(env_value, Ok(ref value) if value == "1")
 }
 
+fn resolve_online_control_mode(
+    cli_requested: Option<mrs_search::OnlineControlMode>,
+    env_value: Result<String, env::VarError>,
+) -> Result<mrs_search::OnlineControlMode, String> {
+    if let Some(mode) = cli_requested {
+        return Ok(mode);
+    }
+    match env_value {
+        Ok(value) => mrs_search::OnlineControlMode::parse(&value),
+        Err(env::VarError::NotPresent) => Ok(mrs_search::OnlineControlMode::Disabled),
+        Err(env::VarError::NotUnicode(value)) => Err(format!(
+            "MRS_ONLINE_CONTROL requires a valid mode, got {value:?}"
+        )),
+    }
+}
+
 fn run_time_budget(mode: mrs_search::HardwareMode, seconds: u64, factor: f64) -> Duration {
     if mode != mrs_search::HardwareMode::CascSim {
         return Duration::from_secs(seconds);
@@ -112,6 +128,33 @@ mod budget_tests {
             true,
             Err(env::VarError::NotPresent)
         ));
+    }
+
+    #[test]
+    fn online_control_is_opt_in_and_cli_wins() {
+        assert_eq!(
+            resolve_online_control_mode(None, Err(env::VarError::NotPresent)),
+            Ok(mrs_search::OnlineControlMode::Disabled)
+        );
+        assert_eq!(
+            resolve_online_control_mode(None, Ok("observe".into())),
+            Ok(mrs_search::OnlineControlMode::Observe)
+        );
+        assert_eq!(
+            resolve_online_control_mode(
+                Some(mrs_search::OnlineControlMode::Active),
+                Ok("off".into())
+            ),
+            Ok(mrs_search::OnlineControlMode::Active)
+        );
+        assert_eq!(
+            resolve_online_control_mode(
+                Some(mrs_search::OnlineControlMode::Disabled),
+                Ok("active".into())
+            ),
+            Ok(mrs_search::OnlineControlMode::Disabled)
+        );
+        assert!(resolve_online_control_mode(None, Ok("sometimes".into())).is_err());
     }
 
     #[test]
@@ -324,6 +367,7 @@ fn run() {
     let mut pre_phase_only = false;
     let mut pre_phase_probe = false;
     let mut pre_phase_probe_modulate = false;
+    let mut online_control_mode: Option<mrs_search::OnlineControlMode> = None;
     let mut proof_bytes_limit: Option<usize> = None;
     #[cfg(feature = "ml")]
     let mut ml_premise_weights: Option<String> = None;
@@ -621,6 +665,15 @@ fn run() {
                 pre_phase_probe = true;
                 pre_phase_probe_modulate = true;
             }
+            "--online-control" => {
+                online_control_mode = Some(mrs_search::OnlineControlMode::Active);
+            }
+            "--online-control-observe" => {
+                online_control_mode = Some(mrs_search::OnlineControlMode::Observe);
+            }
+            "--no-online-control" => {
+                online_control_mode = Some(mrs_search::OnlineControlMode::Disabled);
+            }
             "--proof-bytes-limit" => {
                 let val = args.next().unwrap_or_else(|| {
                     eprintln!("Error: --proof-bytes-limit requires a byte count");
@@ -678,7 +731,7 @@ fn run() {
             _ => {
                 if path.is_some() {
                     eprintln!(
-                        "Usage: mrs [--time <seconds>] [--schedule NAME] [--workers N] [--strategy N|--portfolio IDS] [--selection SELECTOR] [--goal-transform MODE] [--certify-ordered] [--pre-phase] [--pre-phase-probe-modulate] [--proof-bytes-limit N] [--no-bce] [--no-ple] [--no-instgen] [--no-lrs] [--no-sharing] [--self-check|--no-self-check] [--stats|--profile] [--profile-json] [--include-root DIR] <file.p>"
+                        "Usage: mrs [--time <seconds>] [--schedule NAME] [--workers N] [--strategy N|--portfolio IDS] [--selection SELECTOR] [--goal-transform MODE] [--certify-ordered] [--pre-phase] [--pre-phase-probe-modulate] [--online-control|--online-control-observe|--no-online-control] [--proof-bytes-limit N] [--no-bce] [--no-ple] [--no-instgen] [--no-lrs] [--no-sharing] [--self-check|--no-self-check] [--stats|--profile] [--profile-json] [--include-root DIR] <file.p>"
                     );
                     process::exit(1);
                 }
@@ -694,6 +747,12 @@ fn run() {
         pre_phase = true;
         pre_phase_probe = true;
     }
+    let online_control_mode =
+        resolve_online_control_mode(online_control_mode, env::var("MRS_ONLINE_CONTROL"))
+            .unwrap_or_else(|error| {
+                eprintln!("Error: {error}");
+                process::exit(1);
+            });
     // Default 32 MiB accommodates useful certificates such as the measured
     // 13.38 MB HWV078-1 EPR proof while keeping output explicitly bounded. The
     // environment supplies a run-wide default; a valid CLI value takes
@@ -706,7 +765,7 @@ fn run() {
             });
     let Some(path) = path else {
         eprintln!(
-            "Usage: mrs [--time <seconds>] [--schedule NAME] [--workers N] [--strategy N|--portfolio IDS] [--selection SELECTOR] [--goal-transform MODE] [--certify-ordered] [--pre-phase] [--pre-phase-probe-modulate] [--proof-bytes-limit N] [--no-bce] [--no-ple] [--no-instgen] [--no-lrs] [--no-sharing] [--self-check|--no-self-check] [--stats|--profile] [--profile-json] [--include-root DIR] <file.p>"
+            "Usage: mrs [--time <seconds>] [--schedule NAME] [--workers N] [--strategy N|--portfolio IDS] [--selection SELECTOR] [--goal-transform MODE] [--certify-ordered] [--pre-phase] [--pre-phase-probe-modulate] [--online-control|--online-control-observe|--no-online-control] [--proof-bytes-limit N] [--no-bce] [--no-ple] [--no-instgen] [--no-lrs] [--no-sharing] [--self-check|--no-self-check] [--stats|--profile] [--profile-json] [--include-root DIR] <file.p>"
         );
         eprintln!("  An automated theorem prover for TPTP problems.");
         eprintln!(
@@ -1435,6 +1494,18 @@ fn run() {
             decision = Some(route);
         }
         let _ = &decision;
+        if online_control_mode != mrs_search::OnlineControlMode::Disabled {
+            let online_control = mrs_search::OnlineControlConfig::enabled(online_control_mode);
+            for (config, _) in &mut schedule.strategies {
+                config.online_control = online_control;
+            }
+            info!(
+                "% Online control: mode={} interval={} max_redirects={}",
+                online_control_mode.as_str(),
+                online_control.observation_interval,
+                online_control.max_redirects,
+            );
+        }
         if let Some(selection) = &selection_override {
             let selector = mrs_search::select::format_selection_strategy(selection);
             info!("% Experimental selection override: {selector}");
