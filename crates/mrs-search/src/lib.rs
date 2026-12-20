@@ -1085,6 +1085,15 @@ pub struct SearchConfig {
     /// Normally selected by the pre-phase for a recognized compact-Horn shape;
     /// disabled by default and independent of the legacy environment opt-in.
     pub enable_condensed_detachment_prepass: bool,
+    /// Optional pre-phase-modulated fact ceiling for condensed detachment.
+    /// `None` preserves the pre-pass's historical default.
+    pub cd_max_facts: Option<usize>,
+    /// Optional pre-phase-modulated inference ceiling for condensed detachment.
+    /// `None` preserves the pre-pass's historical default.
+    pub cd_max_inferences: Option<u64>,
+    /// Optional pre-phase-resolved total-budget allocation for condensed
+    /// detachment. `None` preserves the pre-pass's historical budget.
+    pub cd_budget_ms: Option<u64>,
     /// Run the bounded combinator ground-congruence pre-pass before this
     /// schedule. Selected by the pre-phase for tiny applicative shapes;
     /// independent of the legacy environment opt-in.
@@ -1210,6 +1219,9 @@ impl Default for SearchConfig {
             lrs_policy: LrsPolicy::WallClock,
             lrs_tuning: LrsTuning::default(),
             enable_condensed_detachment_prepass: false,
+            cd_max_facts: None,
+            cd_max_inferences: None,
+            cd_budget_ms: None,
             enable_combinator_reduction_prepass: false,
             // Default: no cross-strategy clause sharing. Sharing stays
             // available opt-in via `MRS_SHARED_POOL_INTERVAL=<N>` or an
