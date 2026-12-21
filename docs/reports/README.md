@@ -60,6 +60,10 @@ the current commit and has been rerun under current controls.
   one same-host supplemental run with active `ueq-completion`, 149/400 strictly
   verified refutations, and 11 gains / 6 losses against the November 23 run;
   descriptive evidence only, not a paired routing estimate.
+- [CASC-J13 UEQ duplicate-s8 paired screen](benchmarks/ueq-j13-dups8-paired-2026-12-17.md):
+  replacing s2 with a duplicate s8 in the active 8-worker route lost 8 and 7
+  certified solves in two randomized pairs; four gains repeated, while twelve
+  baseline solves did not, including eleven lattice `GaveUp` regressions.
 - [CASC-30 FNE active pre-phase comparison](benchmarks/fne-casc30-prephase-active-2026-12-10.md):
   two sequential same-host active-routing runs observed 42/100 to 46/100 after
   preserving `casc_fne` ahead of generic chaining/hyper-resolution rules; all
