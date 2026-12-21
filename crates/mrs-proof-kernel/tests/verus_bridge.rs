@@ -368,6 +368,50 @@ fn fof_multi_parent_cnf_transformation_replays_candidate_sets() {
 
 #[test]
 #[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
+fn goal_guided_condensation_replays_independent_identifications() {
+    let cfg = config();
+    let limits = VerificationLimits::default();
+    let problem = mrs_tptp::parse_tptp(
+        "cnf(src,axiom,~a(X0,X1)|~a(X2,X3)|~a(X4,X5)|~b(X1)|~c(X3)|~c(X1)|~b(X3)|~d(X6,X0)). \
+         cnf(a1,axiom,a(k,l)). cnf(a2,axiom,a(m,n)). cnf(b,axiom,b(l)). \
+         cnf(c,axiom,c(l)). cnf(d,axiom,d(o,k)).",
+    )
+    .unwrap();
+    let text = "cnf(src,axiom,~a(X0,X1)|~a(X2,X3)|~a(X4,X5)|~b(X1)|~c(X3)|~c(X1)|~b(X3)|~d(X6,X0),file('input',src)).
+        cnf(a1,axiom,a(k,l),file('input',a1)).
+        cnf(a2,axiom,a(m,n),file('input',a2)).
+        cnf(b,axiom,b(l),file('input',b)).
+        cnf(c,axiom,c(l),file('input',c)).
+        cnf(d,axiom,d(o,k),file('input',d)).
+        cnf(cond,plain,~a(X3,X2)|~a(X5,X6)|~b(X2)|~c(X2)|~c(X2)|~b(X2)|~d(X4,X3),inference(condensation,[status(thm)],[src])).
+        cnf(r1,plain,~a(X5,X6)|~b(l)|~c(l)|~d(X4,k),inference(resolution,[status(thm)],[cond,a1])).
+        cnf(r2,plain,~b(l)|~c(l)|~d(X4,k),inference(resolution,[status(thm)],[r1,a2])).
+        cnf(r3,plain,~c(l)|~d(X4,k),inference(resolution,[status(thm)],[r2,b])).
+        cnf(r4,plain,~d(X4,k),inference(resolution,[status(thm)],[r3,c])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[r4,d])).";
+    let proof = mrs_tptp::parse_tptp(text).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(report.checked_nodes, 15, "fresh-goal alpha transport");
+
+    for forged in [
+        text.replace("~c(X2)|~c(X2)|~b(X2)", "~c(X2)|~r(X2)|~b(X2)"),
+        text.replace(
+            "~a(X5,X6)|~b(l)|~c(l)|~d(X4,k)",
+            "~a(X5,X6)|~b(l)|~r(l)|~d(X4,k)",
+        ),
+    ] {
+        let proof = mrs_tptp::parse_tptp(&forged).unwrap();
+        let (strict, report) =
+            verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+        assert_ne!(strict, KernelVerdict::Certified, "{forged}: {report:?}");
+        assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{forged}");
+    }
+}
+
+#[test]
+#[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
 fn avatar_split_branches_elaborate_and_forged_structure_fails_closed() {
     let cfg = config();
     let limits = VerificationLimits::default();

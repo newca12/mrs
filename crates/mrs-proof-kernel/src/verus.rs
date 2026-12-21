@@ -1117,8 +1117,13 @@ fn resolution_certificate_with_fuel(
             if if allow_avatar_transport {
                 !avatar_clause_transportable(&expected, goal, limits)
             } else {
-                expected.len() != goal.len()
-                    || !clause_alpha_permutation_match_with_fuel(&expected, goal, fuel)?
+                let matches_exact = expected.len() == goal.len()
+                    && clause_alpha_permutation_match_with_fuel(&expected, goal, fuel)?;
+                // The producer may omit the contraction of an exact resolvent's
+                // duplicate literals. Admit the resolution candidate only when
+                // that second edge has its own checked condensation certificate;
+                // conclusion normalization below emits that edge separately.
+                !matches_exact && condensation_certificate(&expected, goal, limits).is_err()
             } {
                 continue;
             }
@@ -2789,6 +2794,169 @@ fn instantiation_certificate(
     })
 }
 
+fn goal_guided_condensation_certificate(
+    parent: &[Literal],
+    goal: &[Literal],
+    limits: VerificationLimits,
+) -> Result<Option<CondensationCertificate>, String> {
+    #[derive(Clone)]
+    struct State {
+        substitution: HashMap<VarId, Term>,
+        inclusions: Vec<usize>,
+        covered: Vec<bool>,
+    }
+
+    if parent.len() > 64 || goal.len() > 64 || goal.is_empty() || goal.len() > parent.len() {
+        return Ok(None);
+    }
+    // Search is host-side witness discovery only. The result is replayed as a
+    // verified Condensation node with the complete substitution and one goal
+    // inclusion per parent literal, never as a trusted clause transport.
+    let mut order: Vec<_> = (0..parent.len()).collect();
+    order.sort_by_key(|parent_index| {
+        goal.iter()
+            .filter(|goal_literal| {
+                parent[*parent_index].positive == goal_literal.positive
+                    && match (&parent[*parent_index].atom, &goal_literal.atom) {
+                        (
+                            Atom::Pred(left_symbol, left_args),
+                            Atom::Pred(right_symbol, right_args),
+                        ) => left_symbol == right_symbol && left_args.len() == right_args.len(),
+                        (Atom::Eq(_, _), Atom::Eq(_, _)) => true,
+                        _ => false,
+                    }
+            })
+            .count()
+    });
+    let mut fuel = limits.max_comparison_steps.min(200_000);
+    let mut states = vec![State {
+        substitution: HashMap::new(),
+        inclusions: vec![usize::MAX; parent.len()],
+        covered: vec![false; goal.len()],
+    }];
+    for (position, parent_index) in order.iter().copied().enumerate() {
+        let parent_literal = &parent[parent_index];
+        let mut next = Vec::new();
+        for state in states {
+            for (goal_index, goal_literal) in goal.iter().enumerate() {
+                if parent_literal.positive != goal_literal.positive {
+                    continue;
+                }
+                let mut substitution = state.substitution.clone();
+                if consume_search_fuel(&mut fuel).is_err() {
+                    return Ok(None);
+                }
+                let Ok(matched) = bounded_match_atoms_into(
+                    &parent_literal.atom,
+                    &goal_literal.atom,
+                    &mut substitution,
+                    &mut fuel,
+                ) else {
+                    continue;
+                };
+                if !matched {
+                    continue;
+                }
+                let mut covered = state.covered.clone();
+                covered[goal_index] = true;
+                let remaining = parent.len() - position - 1;
+                if remaining < covered.iter().filter(|covered| !**covered).count() {
+                    continue;
+                }
+                let mut inclusions = state.inclusions.clone();
+                inclusions[parent_index] = goal_index;
+                let candidate = State {
+                    substitution,
+                    inclusions,
+                    covered,
+                };
+                if !next.iter().any(|known: &State| {
+                    known.substitution == candidate.substitution
+                        && known.inclusions == candidate.inclusions
+                        && known.covered == candidate.covered
+                }) {
+                    next.push(candidate);
+                    // The comparison-fuel bound limits work, while this
+                    // independent frontier cap keeps hostile clauses from
+                    // retaining a large set of cloned substitutions.
+                    if next.len() > 4_096 {
+                        return Ok(None);
+                    }
+                }
+            }
+        }
+        states = next;
+        if states.is_empty() {
+            return Ok(None);
+        }
+    }
+    for state in states {
+        if !state.covered.iter().all(|covered| *covered) || state.inclusions.contains(&usize::MAX) {
+            continue;
+        }
+        let mut substitution = Vec::new();
+        let mut resolved = true;
+        for (variable, term) in &state.substitution {
+            match instance(term, &state.substitution, &mut fuel, 0) {
+                Ok(term) => substitution.push((*variable, term)),
+                Err(_) => {
+                    resolved = false;
+                    break;
+                }
+            }
+        }
+        if !resolved {
+            continue;
+        }
+        let normalized: HashMap<VarId, Term> = substitution.iter().cloned().collect();
+        let mut valid = true;
+        for (parent_literal, goal_index) in parent.iter().zip(&state.inclusions) {
+            match instantiate(parent_literal, &normalized, &mut fuel) {
+                Ok(instantiated) if instantiated == goal[*goal_index] => {}
+                _ => {
+                    valid = false;
+                    break;
+                }
+            }
+        }
+        if !valid {
+            continue;
+        }
+        substitution.sort_by_key(|(variable, _)| *variable);
+        return Ok(Some(CondensationCertificate {
+            parent: parent.to_vec(),
+            substitution,
+            inclusions: state.inclusions,
+            conclusion: goal.to_vec(),
+        }));
+    }
+    Ok(None)
+}
+
+fn fresh_condensation_plan(
+    parent: &[Literal],
+    goal: &[Literal],
+    limits: VerificationLimits,
+) -> Result<Option<(CondensationCertificate, Vec<Literal>)>, String> {
+    let mut next = max_var_clause(parent)
+        .max(max_var_clause(goal))
+        .checked_add(1)
+        .ok_or("variable-id overflow")?;
+    // A proof clause's variables can collide numerically with its parent's.
+    // Reassign the goal before witness discovery, then the surrounding node
+    // normalization elaborates the checked alpha-permutation edge back to the
+    // exact proof conclusion.
+    let (fresh_goal, _) = freshen(goal, &mut next)?;
+    let Ok(certificate) = condensation_certificate(parent, &fresh_goal, limits) else {
+        return Ok(None);
+    };
+    let mut fuel = limits.max_comparison_steps;
+    let Some(_) = alpha_permutation_witness_with_fuel(&fresh_goal, goal, &mut fuel)? else {
+        return Err("fresh condensation conclusion has no checked alpha witness".into());
+    };
+    Ok(Some((certificate, fresh_goal)))
+}
+
 fn condensation_certificate(
     parent: &[Literal],
     goal: &[Literal],
@@ -2799,6 +2967,9 @@ fn condensation_certificate(
     }
     if goal.len() > parent.len() {
         return Err("condensation conclusion larger than parent".into());
+    }
+    if let Some(certificate) = goal_guided_condensation_certificate(parent, goal, limits)? {
+        return Ok(certificate);
     }
 
     let mut fuel = limits.max_comparison_steps.min(200_000);
@@ -6002,8 +6173,14 @@ fn dag_request(
                 Some("condensation")
                 | Some("remove_duplicate_literals")
                 | Some("duplicate_literal_removal") => {
-                    let c = condensation_certificate(parent, &raw, limits)?;
-                    let conclusion = c.conclusion.clone();
+                    let (c, conclusion) = match condensation_certificate(parent, &raw, limits) {
+                        Ok(c) => {
+                            let conclusion = c.conclusion.clone();
+                            (c, conclusion)
+                        }
+                        Err(_) => fresh_condensation_plan(parent, &raw, limits)?
+                            .ok_or_else(|| "no supported condensation certificate".to_owned())?,
+                    };
                     (Kind::Condensation(c), conclusion, parents)
                 }
                 Some("equality_factoring") => {
@@ -6450,8 +6627,8 @@ fn dag_request(
                         inverse,
                     },
                 ))
-            } else if avatar_ancestor
-                && let Ok(certificate) = condensation_certificate(&current, &raw_conclusion, limits)
+            } else if let Ok(certificate) =
+                condensation_certificate(&current, &raw_conclusion, limits)
             {
                 Some((raw_conclusion.clone(), Kind::Condensation(certificate)))
             } else if avatar_ancestor
