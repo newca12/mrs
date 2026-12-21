@@ -982,7 +982,11 @@ pub fn rules() -> &'static [Rule] {
             algorithm: UnitEqualityCompletion,
             // The three goal-transform variants are interleaved across slots by
             // `with_goal_transform`, which is a per-slot choice rather than a
-            // property of the strategy.
+            // property of the strategy. A two-pair 2026-12-17 CASC-J13 screen
+            // duplicated s8 in s2's slot: certified deltas were -8 and -7,
+            // including twelve repeated baseline-only LAT losses. Retain s2's
+            // distinct SmallestFirst/KBO/no-cap trajectory until a replacement
+            // passes a cooperative paired screen.
             order: &[4, 8, 12, 11, 2, 14, 15, 1, 5],
             pre_passes: &[GoalTransform],
             calibrated: false,

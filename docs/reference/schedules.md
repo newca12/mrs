@@ -86,6 +86,15 @@ These orders are candidate portfolios derived from solo sweeps. They are not a
 claim that their solo union equals cooperative coverage. Use the cooperative
 benchmark workflow before changing them.
 
+The fifth `casc_ueq` slot is evidence-sensitive: a complete two-pair CASC-J13
+screen replaced strategy 2 with a duplicate strategy 8, yielding certified
+deltas of **−8** and **−7**. Four candidate gains repeated across both pairs,
+but twelve baseline solves did not; eleven became `GaveUp` in the lattice
+family. This is a portfolio-diversity result, not an isolated no-cap test (s12
+and s15 remain uncapped). Keep s2 in that slot pending a different cooperative
+candidate with held-out coverage. See the
+[duplicate-s8 report](../reports/benchmarks/ueq-j13-dups8-paired-2026-12-17.md).
+
 ## Explicit portfolios
 
 An explicit portfolio must use a CASC schedule name, one valid base ID per

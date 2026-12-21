@@ -29,6 +29,15 @@ configurations. Re-measure before promotion claims.
 > `LAT157-1` `Unknown`, so preserve the qualification from the new report.
 > None of these runs is an official CASC score. See the
 > [2026-12-14/16 reference report](../reports/benchmarks/casc-2026-12-16-reference.md).
+>
+> **UEQ paired schedule guard (2026-12-17):** replacing the 8-worker route's s2
+> slot with a duplicate s8 produced certified CASC-J13 UEQ deltas of **−8** and
+> **−7** over two randomized 400-problem pairs (133/135 candidate versus
+> 141/142 baseline). Four candidate gains repeated, but twelve baseline solves
+> were lost in both pairs; eleven of those losses became candidate `GaveUp`
+> results. All 551 emitted refutations across the four arms verified strictly.
+> The candidate is rejected and does not revise the reference score. See the
+> [duplicate-s8 paired report](../reports/benchmarks/ueq-j13-dups8-paired-2026-12-17.md).
 
 | Reference campaign | Edition | Rows | Raw decisive refutations | Adopted strict `VerifiedGood` |
 |:---|:---|---:|---:|:---:|

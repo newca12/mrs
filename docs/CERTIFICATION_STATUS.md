@@ -1222,6 +1222,27 @@ and 6 November-only, for +5 net. This is a descriptive high-water observation,
 not a paired estimate of pre-phase or any single implementation change. See the
 [active pre-phase UEQ report](reports/benchmarks/ueq-j13-prephase-active-2026-12-09.md).
 
+### CASC-J13 UEQ duplicate-s8 paired screen (2026-12-17; rejected)
+
+The two-pair campaign
+`/home/hack/results/paired-ueq-dups8-20261217` compared the current
+8-worker `ueq-completion` prefix with a candidate that duplicated s8 in the s2
+slot. The baseline/candidate strict results were **141/133** in pair 1 and
+**142/135** in pair 2, so the certified candidate deltas were **−8** and **−7**
+(mean −7.5). Four candidate-only solves repeated, while twelve baseline solves
+were lost in both pairs; eleven repeatedly lost lattice rows ended as candidate
+`GaveUp` results. All 551 refutations emitted across the four arms were
+`VerifiedGood`, with 0 `VerifiedBad`, 0 `Unknown`, and 0 proof omissions.
+
+All four arms ran on `mtsdev04` with eight physical cores, no sharing, and the
+official 180-second UEQ limit. The host had 81,573 MB effective memory against
+the 128-GiB `casc` allowance. Both frozen binaries reported dirty commit
+`30f498172a9b0be2444bf2a85f2a784e00f9ffa8`; exact source attribution is therefore
+limited, although all rows record the intended strategy-vector difference. The
+candidate is rejected: keep the existing s2 slot until a different cooperative
+portfolio retains this lattice coverage in randomized pairs. See the
+[duplicate-s8 paired report](reports/benchmarks/ueq-j13-dups8-paired-2026-12-17.md).
+
 ### CASC-J13 UEQ explicit-portfolio experiment (2026-11-04)
 
 The complete 400-problem UEQ campaign
