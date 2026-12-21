@@ -973,6 +973,82 @@ fn consume_search_fuel(fuel: &mut usize) -> Result<(), String> {
     Ok(())
 }
 
+fn avatar_condensation_transport(
+    actual: &[Literal],
+    goal: &[Literal],
+    limits: VerificationLimits,
+) -> Option<(CondensationCertificate, Vec<Literal>)> {
+    let mut fuel = limits.max_comparison_steps.min(200_000);
+    for first in 0..actual.len() {
+        for second in (first + 1)..actual.len() {
+            if actual[first].positive != actual[second].positive {
+                continue;
+            }
+            let substitutions = if let Ok(Some(substitution)) =
+                bounded_unify_atoms(&actual[first].atom, &actual[second].atom, &mut fuel)
+            {
+                vec![substitution]
+            } else if let (Atom::Eq(left, right), Atom::Eq(other_left, other_right)) =
+                (&actual[first].atom, &actual[second].atom)
+            {
+                bounded_unify_atoms(
+                    &Atom::Eq(left.clone(), right.clone()),
+                    &Atom::Eq(other_right.clone(), other_left.clone()),
+                    &mut fuel,
+                )
+                .ok()
+                .flatten()
+                .into_iter()
+                .collect()
+            } else {
+                Vec::new()
+            };
+            for substitution in substitutions {
+                let Ok(instantiated) = actual
+                    .iter()
+                    .map(|literal| instantiate(literal, &substitution, &mut fuel))
+                    .collect::<Result<Vec<_>, _>>()
+                else {
+                    continue;
+                };
+                let conclusion = condense_clause(&instantiated);
+                if conclusion.len() == actual.len() || conclusion.len() != goal.len() {
+                    continue;
+                }
+                let mut comparison_fuel = limits.max_comparison_steps;
+                if !clause_alpha_permutation_match_with_fuel(
+                    &conclusion,
+                    goal,
+                    &mut comparison_fuel,
+                )
+                .ok()
+                .is_some_and(|matches| matches)
+                {
+                    continue;
+                }
+                if let Ok(certificate) = condensation_certificate(actual, &conclusion, limits) {
+                    return Some((certificate, conclusion));
+                }
+            }
+        }
+    }
+    None
+}
+
+fn avatar_clause_transportable(
+    actual: &[Literal],
+    goal: &[Literal],
+    limits: VerificationLimits,
+) -> bool {
+    let mut fuel = limits.max_comparison_steps.min(200_000);
+    clause_alpha_permutation_match_with_fuel(actual, goal, &mut fuel)
+        .ok()
+        .is_some_and(|matches| matches)
+        || condensation_certificate(actual, goal, limits).is_ok()
+        || weakening_certificate(actual, goal).is_ok()
+        || avatar_condensation_transport(actual, goal, limits).is_some()
+}
+
 fn resolution_certificate(
     left: &[Literal],
     right: &[Literal],
@@ -980,7 +1056,17 @@ fn resolution_certificate(
     limits: VerificationLimits,
 ) -> Result<ResolutionCertificate, String> {
     let mut fuel = limits.max_comparison_steps.min(200_000);
-    resolution_certificate_with_fuel(left, right, goal, limits, &mut fuel)
+    resolution_certificate_with_fuel(left, right, goal, limits, &mut fuel, false)
+}
+
+fn avatar_resolution_certificate(
+    left: &[Literal],
+    right: &[Literal],
+    goal: &[Literal],
+    limits: VerificationLimits,
+) -> Result<ResolutionCertificate, String> {
+    let mut fuel = limits.max_comparison_steps.min(200_000);
+    resolution_certificate_with_fuel(left, right, goal, limits, &mut fuel, true)
 }
 
 fn resolution_certificate_with_fuel(
@@ -989,6 +1075,7 @@ fn resolution_certificate_with_fuel(
     goal: &[Literal],
     limits: VerificationLimits,
     fuel: &mut usize,
+    allow_avatar_transport: bool,
 ) -> Result<ResolutionCertificate, String> {
     let mut next = max_var_clause(left)
         .max(max_var_clause(right))
@@ -1027,10 +1114,12 @@ fn resolution_certificate_with_fuel(
                     .map(|(_, lit)| instantiate(lit, &subst, fuel))
                     .collect::<Result<Vec<_>, _>>()?,
             );
-            if expected.len() != goal.len() {
-                continue;
-            }
-            if !clause_alpha_permutation_match_with_fuel(&expected, goal, fuel)? {
+            if if allow_avatar_transport {
+                !avatar_clause_transportable(&expected, goal, limits)
+            } else {
+                expected.len() != goal.len()
+                    || !clause_alpha_permutation_match_with_fuel(&expected, goal, fuel)?
+            } {
                 continue;
             }
             let mut unifier: Vec<_> = subst
@@ -1362,6 +1451,7 @@ fn subsumption_resolution_certificate(
     p1: &[Literal],
     goal: &[Literal],
     limits: VerificationLimits,
+    allow_unordered_goal: bool,
 ) -> Result<(SubsumptionResolutionCertificate, bool, Vec<Vec<Literal>>), String> {
     let mut fuel = limits.max_comparison_steps.min(200_000);
     for (target, active, flipped) in [(p0, p1, false), (p1, p0, true)] {
@@ -1374,12 +1464,18 @@ fn subsumption_resolution_certificate(
             if expected.len() != goal.len() {
                 continue;
             }
-            let (mut forward, mut backward) = (HashMap::new(), HashMap::new());
-            if !expected.iter().zip(goal).all(|(a, b)| {
-                a.positive == b.positive
-                    && atom_alpha_equiv(&a.atom, &b.atom, &mut forward, &mut backward)
-            }) {
-                continue;
+            if allow_unordered_goal {
+                if !clause_alpha_permutation_match_with_fuel(&expected, goal, &mut fuel)? {
+                    continue;
+                }
+            } else {
+                let (mut forward, mut backward) = (HashMap::new(), HashMap::new());
+                if !expected.iter().zip(goal).all(|(left, right)| {
+                    left.positive == right.positive
+                        && atom_alpha_equiv(&left.atom, &right.atom, &mut forward, &mut backward)
+                }) {
+                    continue;
+                }
             }
             let mut next = max_var_clause(target)
                 .max(max_var_clause(active))
@@ -3604,6 +3700,78 @@ struct WireNode {
     kind: Kind,
 }
 type CnfTransformationTransport = (Kind, Vec<Literal>, Vec<usize>);
+type AvatarMarkerEnvironment = HashMap<mrs_core::symbol::SymbolId, Vec<Literal>>;
+
+fn erase_avatar_markers(
+    clause: &[Literal],
+    replacements: &AvatarMarkerEnvironment,
+    symbols: &SymbolTable,
+    freshen_replacements: bool,
+) -> Result<Vec<Literal>, String> {
+    let mut referenced = BTreeSet::new();
+    for literal in clause {
+        if let Atom::Pred(symbol, arguments) = &literal.atom
+            && arguments.is_empty()
+            && parse_avatar_var(symbols.resolve(*symbol)).is_some()
+        {
+            referenced.insert(*symbol);
+        }
+    }
+
+    let mut renaming = HashMap::new();
+    if freshen_replacements {
+        let mut replacement_variables = BTreeSet::new();
+        for marker in &referenced {
+            let replacement = replacements
+                .get(marker)
+                .ok_or_else(|| format!("undefined AVATAR marker `{}`", symbols.resolve(*marker)))?;
+            replacement_variables.extend(
+                replacement
+                    .iter()
+                    .flat_map(|literal| atom_vars(&literal.atom)),
+            );
+        }
+        let mut next = replacement_variables
+            .iter()
+            .copied()
+            .fold(max_var_clause(clause), Ord::max)
+            .checked_add(1)
+            .ok_or("AVATAR variable-id overflow")?;
+        for variable in replacement_variables {
+            let fresh = next;
+            next = next.checked_add(1).ok_or("AVATAR variable-id overflow")?;
+            renaming.insert(variable, Term::Var(fresh));
+        }
+    }
+
+    let mut erased = Vec::new();
+    for literal in clause {
+        let Atom::Pred(symbol, arguments) = &literal.atom else {
+            erased.push(literal.clone());
+            continue;
+        };
+        if !arguments.is_empty() || parse_avatar_var(symbols.resolve(*symbol)).is_none() {
+            erased.push(literal.clone());
+            continue;
+        }
+        if literal.positive {
+            return Err("positive AVATAR marker outside split clause".into());
+        }
+        let replacement = replacements
+            .get(symbol)
+            .ok_or_else(|| format!("undefined AVATAR marker `{}`", symbols.resolve(*symbol)))?;
+        erased.extend(
+            replacement
+                .iter()
+                .map(|literal| apply_substitution_literal(literal, &renaming)),
+        );
+    }
+    if referenced.is_empty() {
+        Ok(erased)
+    } else {
+        Ok(condense_clause(&erased))
+    }
+}
 
 fn cnf_transformation_candidate(
     nodes: &[WireNode],
@@ -3907,10 +4075,13 @@ fn find_all_resolvents(
     let mut steps = Vec::new();
     for (lp, l) in left.iter().enumerate() {
         for (rp, r) in right.iter().enumerate() {
+            if !l.positive || r.positive {
+                continue;
+            }
             if consume_search_fuel(fuel).is_err() {
                 return steps;
             }
-            if l.positive && !r.positive && resolution_atoms_match(&l.atom, &r.atom) {
+            if resolution_atoms_match(&l.atom, &r.atom) {
                 let expected: Vec<_> = left
                     .iter()
                     .enumerate()
@@ -3934,10 +4105,13 @@ fn find_all_resolvents(
     }
     for (rp, r) in right.iter().enumerate() {
         for (lp, l) in left.iter().enumerate() {
+            if !r.positive || l.positive {
+                continue;
+            }
             if consume_search_fuel(fuel).is_err() {
                 return steps;
             }
-            if r.positive && !l.positive && resolution_atoms_match(&r.atom, &l.atom) {
+            if resolution_atoms_match(&r.atom, &l.atom) {
                 let expected: Vec<_> = right
                     .iter()
                     .enumerate()
@@ -4186,6 +4360,128 @@ fn find_resolution_chain(
     None
 }
 
+fn find_avatar_resolution_saturation(
+    parents: &[usize],
+    nodes: &[WireNode],
+    limits: VerificationLimits,
+) -> Option<Vec<ChainStep>> {
+    #[derive(Clone)]
+    struct SearchClause {
+        clause: Vec<Literal>,
+        source: ChainParent,
+    }
+
+    let mut fuel = limits.max_comparison_steps.min(2_000_000);
+    let max_states = 4096usize;
+    let mut clauses: Vec<SearchClause> = Vec::new();
+    let mut pending: Vec<usize> = Vec::new();
+    let mut steps: Vec<ChainStep> = Vec::new();
+    for &parent in parents {
+        clauses.push(SearchClause {
+            clause: nodes[parent].clause.clone(),
+            source: ChainParent::Original(parent),
+        });
+        pending.push(clauses.len() - 1);
+    }
+    let mut active: Vec<usize> = Vec::new();
+
+    while let Some((position, _)) = pending
+        .iter()
+        .enumerate()
+        .min_by_key(|(_, index)| clauses[**index].clause.len())
+    {
+        let given_index = pending.remove(position);
+        for &other_index in &active {
+            for step in find_all_resolvents(
+                &clauses[other_index].clause,
+                &clauses[given_index].clause,
+                clauses[other_index].source,
+                clauses[given_index].source,
+                &mut fuel,
+            ) {
+                consume_search_fuel(&mut fuel).ok()?;
+                if clauses_alpha_equiv(&step.conclusion, &[]) {
+                    steps.push(step);
+                    return compact_resolution_chain(steps);
+                }
+                let duplicate = clauses.iter().any(|known| {
+                    if known.clause == step.conclusion {
+                        return true;
+                    }
+                    if known.clause.len() != step.conclusion.len() {
+                        return false;
+                    }
+                    let mut comparison_fuel = fuel.min(10_000);
+                    clause_alpha_permutation_match_with_fuel(
+                        &known.clause,
+                        &step.conclusion,
+                        &mut comparison_fuel,
+                    )
+                    .ok()
+                    .is_some_and(|matched| matched)
+                });
+                if duplicate {
+                    continue;
+                }
+                let step_index = steps.len();
+                steps.push(step.clone());
+                let clause_index = clauses.len();
+                clauses.push(SearchClause {
+                    clause: step.conclusion,
+                    source: ChainParent::Step(step_index),
+                });
+                pending.push(clause_index);
+                if clauses.len() >= max_states {
+                    return None;
+                }
+            }
+        }
+        active.push(given_index);
+    }
+    None
+}
+
+fn materialize_avatar_resolution_chain(
+    nodes: &mut Vec<WireNode>,
+    steps: &[ChainStep],
+) -> Result<(Kind, Vec<Literal>, Vec<usize>), String> {
+    let mut intermediate = Vec::new();
+    for (position, step) in steps.iter().enumerate() {
+        let left = match step.left {
+            ChainParent::Original(index) => index,
+            ChainParent::Step(index) => intermediate
+                .get(index)
+                .copied()
+                .ok_or_else(|| format!("invalid AVATAR resolution step {index}"))?,
+        };
+        let right = match step.right {
+            ChainParent::Original(index) => index,
+            ChainParent::Step(index) => intermediate
+                .get(index)
+                .copied()
+                .ok_or_else(|| format!("invalid AVATAR resolution step {index}"))?,
+        };
+        if position + 1 == steps.len() {
+            return Ok((
+                step.kind.clone(),
+                step.conclusion.clone(),
+                vec![left, right],
+            ));
+        }
+        let index = nodes.len();
+        if index >= MAX_NODES {
+            return Err("expanded DAG node ceiling".into());
+        }
+        nodes.push(WireNode {
+            clause: step.conclusion.clone(),
+            parents: vec![left, right],
+            kind: step.kind.clone(),
+        });
+        intermediate.push(index);
+    }
+    Err("empty AVATAR resolution chain".into())
+}
+
 fn dag_request(
     problem: &mrs_tptp::TPTPProblem<'_>,
     proof: &mrs_tptp::TPTPProblem<'_>,
@@ -4207,6 +4503,54 @@ fn dag_request(
     }
     let mut signatures = HashMap::new();
     let dag = build_dag(proof, limits).map_err(|v| v.to_string())?;
+    if dag.nodes.iter().any(|node| {
+        matches!(
+            node.rule,
+            Some(
+                "avatar_split_clause"
+                    | "avatar_component_clause"
+                    | "avatar_branch_refutation"
+                    | "avatar_sat_refutation"
+            )
+        )
+    }) {
+        check_avatar_structure(problem, proof, limits).map_err(|verdict| verdict.to_string())?;
+    }
+    let mut avatar_pending: Vec<_> = dag
+        .nodes
+        .iter()
+        .enumerate()
+        .filter_map(|(index, node)| (node.rule == Some("avatar_sat_refutation")).then_some(index))
+        .collect();
+    let mut avatar_ancestors = HashSet::new();
+    while let Some(index) = avatar_pending.pop() {
+        if !avatar_ancestors.insert(index) {
+            continue;
+        }
+        avatar_pending.extend(
+            dag.nodes[index]
+                .parents
+                .iter()
+                .filter_map(|parent| dag.by_name.get(parent.name).copied()),
+        );
+    }
+    if let Some(node) = dag.nodes.iter().enumerate().find_map(|(index, node)| {
+        (matches!(
+            node.rule,
+            Some(
+                "avatar_split_clause"
+                    | "avatar_component_clause"
+                    | "avatar_branch_refutation"
+                    | "avatar_sat_refutation"
+            )
+        ) && !avatar_ancestors.contains(&index))
+        .then_some(node)
+    }) {
+        return Err(format!(
+            "AVATAR node `{}` is disconnected from every AVATAR SAT root",
+            node.name
+        ));
+    }
     let mut symbols = SymbolTable::new();
     let mut inputs = Vec::new();
     // Clausified clause positions per problem formula, in problem
@@ -4301,6 +4645,10 @@ fn dag_request(
     // because a definition parent was substituted. These may be removed when
     // the root does not depend on them.
     let mut synthetic_definition_nodes: HashSet<usize> = HashSet::new();
+    // Original AVATAR SAT-root ancestors may be redundant in the synthesized
+    // ordinary DAG. Track only that source-proof closure for pruning; genuine
+    // disconnected nodes remain and are rejected by the Verus DAG contract.
+    let mut synthetic_avatar_nodes: HashSet<usize> = HashSet::new();
     // A non-clause FOF leaf expands into one IndexedInput node per
     // clausified clause. Keep the expansion groups explicit so an unused
     // sibling can be pruned only when another clause from the same genuine
@@ -4310,10 +4658,14 @@ fn dag_request(
     // their transformation chains (fof_nnf_transformation /
     // skolemisation / negated_conjecture alias their parent's set).
     let mut clause_sets: HashMap<String, Vec<usize>> = HashMap::new();
+    let mut raw_clauses: HashMap<String, Vec<Literal>> = HashMap::new();
+    let mut avatar_environments: HashMap<String, AvatarMarkerEnvironment> = HashMap::new();
     let mut nodes: Vec<WireNode> = Vec::new();
     let mut indices = HashMap::new();
     for index in &dag.topo {
         let node = &dag.nodes[*index];
+        let avatar_ancestor = avatar_ancestors.contains(index);
+        let avatar_node_start = nodes.len();
         // The parser-owned input is immutable for the duration of this call;
         // Rust's shared borrow prevents concurrent mutation while the adapter
         // validates and lowers this node.
@@ -4437,6 +4789,9 @@ fn dag_request(
                     kind: Kind::IndexedInput(input_idx),
                 });
             }
+            if avatar_ancestor {
+                synthetic_avatar_nodes.extend(wire_indices.iter().copied());
+            }
             synthetic_input_groups.push(wire_indices.clone());
             let first = *wire_indices
                 .first()
@@ -4484,6 +4839,9 @@ fn dag_request(
                     });
                 }
                 synthetic_definition_nodes.extend(wire_indices.iter().copied());
+                if avatar_ancestor {
+                    synthetic_avatar_nodes.extend(wire_indices.iter().copied());
+                }
                 synthetic_input_groups.push(wire_indices.clone());
                 let first = *wire_indices
                     .first()
@@ -4556,6 +4914,129 @@ fn dag_request(
             let mut fuel = limits.max_formula_nodes;
             substitute_defined_clause(&raw, &defined, &mut fuel)?
         };
+        raw_clauses.insert(node.name.to_owned(), raw.clone());
+
+        match node.rule {
+            Some("avatar_split_clause") => {
+                let info = node
+                    .formula
+                    .annotations()
+                    .and_then(|annotations| annotations.avatar_split())
+                    .ok_or_else(|| {
+                        format!("node `{}`: missing AVATAR split metadata", node.name)
+                    })?;
+                let source_name = node
+                    .parents
+                    .first()
+                    .ok_or_else(|| format!("node `{}`: AVATAR split lacks a parent", node.name))?
+                    .name;
+                let source_raw = raw_clauses.get(source_name).ok_or_else(|| {
+                    format!("node `{}`: AVATAR source has no raw clause", node.name)
+                })?;
+                let source_environment = avatar_environments
+                    .get(source_name)
+                    .cloned()
+                    .unwrap_or_default();
+                let mut ordinary_index = 0;
+                let ordinary_mask: Vec<_> = source_raw
+                    .iter()
+                    .map(|literal| {
+                        if is_avatar_split_literal(literal, &symbols) {
+                            None
+                        } else {
+                            let index = ordinary_index;
+                            ordinary_index += 1;
+                            Some(index)
+                        }
+                    })
+                    .collect();
+                let mut split_environment = source_environment.clone();
+                for component in &info.components {
+                    let marker = symbols.resolve_name(component.sat_var).ok_or_else(|| {
+                        format!(
+                            "node `{}`: AVATAR marker `{}` was not interned",
+                            node.name, component.sat_var
+                        )
+                    })?;
+                    let component_indices: HashSet<_> =
+                        component.literal_indices.iter().copied().collect();
+                    let complement: Vec<_> = source_raw
+                        .iter()
+                        .zip(&ordinary_mask)
+                        .filter(|(literal, ordinary_index)| {
+                            is_avatar_split_literal(literal, &symbols)
+                                || ordinary_index
+                                    .is_some_and(|index| !component_indices.contains(&index))
+                        })
+                        .map(|(literal, _)| literal.clone())
+                        .collect();
+                    split_environment.insert(
+                        marker,
+                        erase_avatar_markers(&complement, &source_environment, &symbols, false)?,
+                    );
+                }
+                avatar_environments.insert(node.name.to_owned(), split_environment);
+                let output = parents[0];
+                indices.insert(node.name, output);
+                clause_sets.insert(node.name.to_owned(), vec![output]);
+                collect_all_symbols(node_formula, &mut known_symbols);
+                continue;
+            }
+            Some("avatar_component_clause") => {
+                let environment = avatar_environments
+                    .get(node.parents[0].name)
+                    .cloned()
+                    .ok_or_else(|| {
+                        format!(
+                            "node `{}`: AVATAR component split has no marker environment",
+                            node.name
+                        )
+                    })?;
+                avatar_environments.insert(node.name.to_owned(), environment);
+                let output = parents[0];
+                indices.insert(node.name, output);
+                clause_sets.insert(node.name.to_owned(), vec![output]);
+                collect_all_symbols(node_formula, &mut known_symbols);
+                continue;
+            }
+            Some("avatar_branch_refutation") => {
+                if parents.len() != 1 {
+                    return Err(format!(
+                        "node `{}`: AVATAR branch refutation requires one parent",
+                        node.name
+                    ));
+                }
+                let environment = avatar_environments
+                    .get(node.parents[0].name)
+                    .cloned()
+                    .unwrap_or_default();
+                avatar_environments.insert(node.name.to_owned(), environment);
+                let output = parents[0];
+                indices.insert(node.name, output);
+                clause_sets.insert(node.name.to_owned(), vec![output]);
+                collect_all_symbols(node_formula, &mut known_symbols);
+                continue;
+            }
+            _ => {}
+        }
+
+        let mut marker_environment = AvatarMarkerEnvironment::new();
+        for parent in &node.parents {
+            let Some(parent_environment) = avatar_environments.get(parent.name) else {
+                continue;
+            };
+            for (marker, replacement) in parent_environment {
+                // The strict AVATAR validator establishes global component
+                // equivalence for reused marker names. The first branch-local
+                // complement is enough for host discovery; every resulting
+                // ordinary step still has to replay as a checked DAG node.
+                marker_environment
+                    .entry(*marker)
+                    .or_insert_with(|| replacement.clone());
+            }
+        }
+        avatar_environments.insert(node.name.to_owned(), marker_environment.clone());
+        let raw = erase_avatar_markers(&raw, &marker_environment, &symbols, true)?;
         let raw_conclusion = raw.clone();
         for l in &raw {
             register_signatures(&Formula::Atom(l.atom.clone()), &mut signatures)?;
@@ -4645,6 +5126,18 @@ fn dag_request(
                 raw.clone(),
                 vec![parent_idx],
             )
+        } else if node.rule == Some("avatar_sat_refutation") {
+            let mut candidate_parents: Vec<_> = synthetic_avatar_nodes.iter().copied().collect();
+            candidate_parents.sort_unstable();
+            candidate_parents.dedup();
+            let steps = find_avatar_resolution_saturation(&candidate_parents, &nodes, limits)
+                .ok_or_else(|| {
+                    format!(
+                        "node `{}`: no supported AVATAR marker-erasure resolution chain",
+                        node.name
+                    )
+                })?;
+            materialize_avatar_resolution_chain(&mut nodes, &steps)?
         } else if node.rule == Some("ac_normalization") && parents.len() >= 2 {
             if parents[1..]
                 .iter()
@@ -5322,10 +5815,18 @@ fn dag_request(
                             parents
                         };
                         (Kind::Resolution(lp, rp), raw, parents)
-                    } else if let Ok(c) = resolution_certificate(left, right, &raw, limits) {
+                    } else if let Ok(c) = if avatar_ancestor {
+                        avatar_resolution_certificate(left, right, &raw, limits)
+                    } else {
+                        resolution_certificate(left, right, &raw, limits)
+                    } {
                         let conclusion = c.conclusion.clone();
                         (Kind::FirstOrderResolution(c), conclusion, parents)
-                    } else if let Ok(c) = resolution_certificate(right, left, &raw, limits) {
+                    } else if let Ok(c) = if avatar_ancestor {
+                        avatar_resolution_certificate(right, left, &raw, limits)
+                    } else {
+                        resolution_certificate(right, left, &raw, limits)
+                    } {
                         let conclusion = c.conclusion.clone();
                         (
                             Kind::FirstOrderResolution(c),
@@ -5340,9 +5841,14 @@ fn dag_request(
                     }
                 }
                 Some("subsumption_resolution") => {
-                    let (c, flipped, symmetry_steps) =
-                        subsumption_resolution_certificate(left, right, &raw, limits)
-                            .map_err(|error| format!("node `{}`: {error}", node.name))?;
+                    let (c, flipped, symmetry_steps) = subsumption_resolution_certificate(
+                        left,
+                        right,
+                        &raw,
+                        limits,
+                        avatar_ancestor,
+                    )
+                    .map_err(|error| format!("node `{}`: {error}", node.name))?;
                     let conclusion = c.conclusion.clone();
                     let (target_idx, mut active_idx) = if flipped {
                         (parents[1], parents[0])
@@ -5914,26 +6420,53 @@ fn dag_request(
             parents,
             kind,
         });
-        let output_index = if nodes[inference_index].clause != raw_conclusion {
+        let mut output_index = inference_index;
+        for _ in 0..16 {
+            if nodes[output_index].clause == raw_conclusion {
+                break;
+            }
+            let current = nodes[output_index].clause.clone();
             let mut normalization_fuel = limits.max_comparison_steps;
-            let normalization_kind = if let Some((order, inverse)) =
+            let normalization = if let Some((order, inverse)) =
                 literal_permutation_witness_with_fuel(
-                    &nodes[inference_index].clause,
+                    &current,
                     &raw_conclusion,
                     &mut normalization_fuel,
                 )? {
-                Kind::LiteralPermutation { order, inverse }
+                Some((
+                    raw_conclusion.clone(),
+                    Kind::LiteralPermutation { order, inverse },
+                ))
             } else if let Some((swaps, order, inverse)) = alpha_permutation_witness_with_fuel(
-                &nodes[inference_index].clause,
+                &current,
                 &raw_conclusion,
                 &mut normalization_fuel,
             )? {
-                Kind::AlphaPermutation {
-                    swaps,
-                    order,
-                    inverse,
-                }
+                Some((
+                    raw_conclusion.clone(),
+                    Kind::AlphaPermutation {
+                        swaps,
+                        order,
+                        inverse,
+                    },
+                ))
+            } else if avatar_ancestor
+                && let Ok(certificate) = condensation_certificate(&current, &raw_conclusion, limits)
+            {
+                Some((raw_conclusion.clone(), Kind::Condensation(certificate)))
+            } else if avatar_ancestor
+                && let Some((certificate, conclusion)) =
+                    avatar_condensation_transport(&current, &raw_conclusion, limits)
+            {
+                Some((conclusion, Kind::Condensation(certificate)))
+            } else if avatar_ancestor
+                && let Ok(certificate) = weakening_certificate(&current, &raw_conclusion)
+            {
+                Some((raw_conclusion.clone(), Kind::Weakening(certificate)))
             } else {
+                None
+            };
+            let Some((clause, kind)) = normalization else {
                 return Err(format!(
                     "node `{}` conclusion requires an unsupported or unverified transport",
                     node.name,
@@ -5944,14 +6477,21 @@ fn dag_request(
             }
             let normalization_index = nodes.len();
             nodes.push(WireNode {
-                clause: raw_conclusion,
-                parents: vec![inference_index],
-                kind: normalization_kind,
+                clause,
+                parents: vec![output_index],
+                kind,
             });
-            normalization_index
-        } else {
-            inference_index
-        };
+            output_index = normalization_index;
+        }
+        if nodes[output_index].clause != raw_conclusion {
+            return Err(format!(
+                "node `{}` conclusion requires an unsupported or unverified transport",
+                node.name,
+            ));
+        }
+        if avatar_ancestor {
+            synthetic_avatar_nodes.extend(avatar_node_start..nodes.len());
+        }
         indices.insert(node.name, output_index);
         clause_sets.insert(node.name.to_string(), vec![output_index]);
         if is_definition || identity_from_synthetic_definition {
@@ -6001,6 +6541,14 @@ fn dag_request(
             return Err(format!(
                 "synthetic definition node index {idx} is out of range"
             ));
+        }
+        if !ancestors.contains(&idx) {
+            prunable.insert(idx);
+        }
+    }
+    for idx in synthetic_avatar_nodes {
+        if idx >= nodes.len() {
+            return Err(format!("synthetic AVATAR node index {idx} is out of range"));
         }
         if !ancestors.contains(&idx) {
             prunable.insert(idx);
