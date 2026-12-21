@@ -2,7 +2,7 @@
 
 <!-- Generated from formal-claims.json by `mrs-tools audit-formal-claims --write-summary`. Do not edit by hand. -->
 
-Ledger updated: `2026-12-18`.
+Ledger updated: `2026-12-21`.
 
 This is a current evidence index, not a proof artifact or self-authenticating attestation. The checker verifies the pinned files, declarations, manifest assertions, gate-log markers, and corpus digests. Only `proved + integrated` and `proved standalone` statuses carry formal proof evidence; runtime checks and finite corpora do not establish universal soundness.
 
@@ -577,6 +577,16 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Checked source paths:** 20
 - **Gate configuration:** Detected physical cores: 8; Verus and mutation workers: 8; RHEL 8 direct-Cargo fallback with Rust 1.100.1; GLIBC 2.41 loader/tool wrapper for the pinned Verus executable; First-order core SMT rlimit: 60; slow closure-composition runtime mutation rlimit: 240; compile ceiling: 900 seconds; Single complete dirty-parent gate; exact checked sources subsequently committed as 1af8f98; all 17 ignored bridge tests passed separately
 - **Qualification:** Adapter-only dirty-parent gate at 7ef4b10e4bef392bf794e0a888e8b568042a2867 for multi-parent FOF cnf_transformation candidate transport; the exact checked sources were subsequently committed as 1af8f98e5836aa2f2ec51e021a3046aa0ddab292. Every cited source/definition parent must have a clausified candidate set; the bounded union is connected to the exported clause only through an existing checked IndexedInput transport, literal/alpha permutation, or weakening node. Synthetic definition-input aliases are pruned only when disconnected, while genuine retained ancestry remains fail-closed. The pinned core passes module counts 5 / 729 / 5 / 5, reproducible runtime/DAG regressions, and 76 verifier-negative plus 57 compiled-runtime mutations. All 17 ignored bridge tests and the exact 14-case corpus pass. V12 moves 16 of 34 multi-parent CNF rows to certification: 270/888 proofs certify, 30 genuine disconnected/proof-context rows reject, and 588 remain Unknown. Independent-runner reproduction was not run.
+
+### pinned-verus-release-2026-12-21-avatar-split
+
+- **Result:** passed (pinned_verus_gate)
+- **Source commit:** `80c5603e89e5549191906353c4869ee7f8eb1564` (the exact checked files are separately identity-bound)
+- **Log:** [`docs/results/verus-release-20261221-avatar-split/verus-verification.log`](../../docs/results/verus-release-20261221-avatar-split/verus-verification.log) — SHA-256 `9fab1b0f1a27b6b382a6ec03614b7b21560736d4e406380703643c1061f88bae`
+- **Source identity file:** [`docs/results/verus-release-20261221-avatar-split/source-identities.sha256`](../../docs/results/verus-release-20261221-avatar-split/source-identities.sha256) — SHA-256 `ac5631e1bc3aeae882016224882f3acd741b3f9094169c508d6039669e171515`
+- **Checked source paths:** 20
+- **Gate configuration:** Detected physical cores: 8; Verus and mutation workers: 8; RHEL 8 direct-Cargo fallback with Rust 1.100.1; GLIBC-compatible loader/linker wrapper for the pinned Verus executable; First-order core SMT rlimit: 60; slow closure-composition runtime mutation rlimit: 240; compile ceiling: 900 seconds; Single complete dirty-parent gate; exact implementation/tests committed as 4f6365f1; all 18 ignored bridge tests passed separately
+- **Qualification:** Adapter-only dirty-parent gate for explicit AVATAR split/component/branch/SAT elaboration. check_avatar_structure remains the trusted metadata and SAT-structure authority. Marker erasure is branch-local, ordinary steps are emitted only as existing checked DAG rules, and the final SAT roll-up is bounded resolution saturation over the original AVATAR ancestor closure. No n-ary AVATAR rule or wire extension is introduced. The pinned core passes module counts 5 / 729 / 5 / 5, reproducible runtime/DAG regressions, and 76 verifier-negative plus 57 compiled-runtime mutations. All 18 ignored bridge tests and the exact 14-case corpus pass. V13 moves 10 of 28 avatar_split_clause rows to certification: 280/888 eligible proofs certify, 30 genuine disconnected/proof-context rows reject, and 578 remain Unknown. Independent-runner reproduction was not run.
 
 ## Exact corpus identities
 

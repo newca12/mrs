@@ -897,3 +897,70 @@ The multi-parent CNF layer is cleared (34 → 0). The former generic 53-row
 `avatar_split_clause` first failures plus unrelated downstream AVATAR-free
 reasons. AVATAR splitting is not generalized into the Verus core in this slice;
 the bridge remains fail-closed at that semantic boundary.
+
+## Addendum 2026-12-21 — AVATAR branch elaboration
+
+The 28-row AVATAR slice is handled only in the trusted adapter. It first runs
+`check_avatar_structure`, preserving the strict host gate for split metadata,
+component variable independence, marker reuse, branch context and SAT evidence.
+No AVATAR or SAT rule is added to Verus or wire v1.
+
+For a validated proof, marker names carry branch-local component complements.
+Split/component/branch wrappers alias their checked ordinary source ancestry;
+later marker occurrences are erased into fresh ordinary clauses. Ordinary
+resolution and subsumption steps replay with the existing checked DAG rules,
+while duplicate AVATAR residual contexts use checked condensation, weakening,
+literal/alpha permutation or other existing one-parent transports. The final
+SAT root is discharged by bounded resolution saturation over the original
+AVATAR SAT-root ancestor closure. Any component, marker, branch inference or
+final roll-up that cannot be replayed fails closed.
+
+Pruning remains narrow. Only synthetic ordinary nodes whose original ancestry is
+inside an AVATAR SAT root may be removed when the synthesized refutation makes
+them redundant. Any AVATAR node disconnected from every SAT root is rejected;
+genuine disconnected ordinary proof nodes remain in the checked DAG for the
+root-closure contract to reject. Reused marker names are compared by the strict
+AVATAR component validator, and marker expansion uses a fresh variable map per
+ordinary clause so identities remain consistent across multiple markers in that
+clause.
+
+The focused ignored regression certifies a complete two-branch discharge and a
+reused-marker case (8 checked nodes), then rejects forged split markers, forged
+component clauses, missing SAT branches, disconnected AVATAR splits and
+disconnected ordinary inputs. All 18 ignored bridge tests, 369 kernel tests, the
+full direct-Cargo battery and the exact pinned gate pass. The latter records
+`5 / 729 / 5 / 5`, a reproducible runtime, and all 76 verifier-negative plus 57
+compiled-runtime mutations rejected.
+
+The 8-worker raw rerun has 887 strict `VerifiedGood` and 5 `Unknown`; the known
+J12 `ALG049+1` contention outlier was rerun alone at 1200 s and returned strict
+`VerifiedGood` with formal-Unknown at a downstream demodulation step. Restoring
+that solo row gives the comparable 888-proof eligible set. Build identities are:
+
+- release `mrs-proover` SHA-256
+  `b61089a1f50a1011fd2777860e1bbedcfcecd6dcda8226725696b73363466f10`
+- formal runtime SHA-256
+  `b42ed67996ffe40b87ab8cf64a978ce811dda83cc7990afafc3552b67853ceaa`
+- exact implementation/test commit `4f6365f155068c224594571914667c0caaebdecd`
+
+Raw v13 results are
+`docs/results/formal-shadow-baseline-20261217/audit-v13.tsv` (SHA-256
+`1b49e2a3c289fd16f5cb1804aff307e0403cfc8575ba75d3673ce943f8026eb6`). Across
+888 eligible proofs, v13 is **280 `certified_dag_ir`, 30 `rejected_ir`, 578
+`unknown`**: +10 certifications, 10 fewer unknown rows, and no rejected-row or
+certification regressions versus v12. All 10 changes are former
+`avatar_split_clause` first failures:
+
+- CASC-30 FNE: `LCL370+2`, `LCL373+2`, `LCL390+2`, `LCL403+2`
+- CASC-J12 FEQ: `SWV237+1`
+- CASC-J13 FNE: `CSR113+30`, `CSR113+4`, `CSR114+8`, `LCL373+2`, `LCL390+2`
+
+The remaining 18 AVATAR rows move downstream rather than being accepted blindly:
+five reach superposition/paramodulation discovery, four demodulation discovery,
+two ordinary AC-superposition replay, five fixed conclusion-transport points,
+one the bounded marker-erasure roll-up, and one ordinary factoring discovery
+(`SYO605+1`). The solo strict-eligible `ALG049+1` rerun is one of the four
+demodulation cases. The full 28-row slice
+therefore has no remaining `avatar_split_clause` first failure. The bridge does
+not claim n-ary AVATAR theorem support, and the remaining ordinary barriers are
+separate follow-up slices.
