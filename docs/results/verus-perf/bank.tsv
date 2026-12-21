@@ -1,0 +1,1 @@
+date	run_id	host_slug	cpu_model	physical_cores	logical_cpus	ram_total_mb	kernel	arch	commit	dirty	verus_version	verus_sha256	mode	phase	workers	wall_s	cpu_pct	peak_rss_mb	rss_per_worker_mb	status	repeat	spread_pct	raw_dir
