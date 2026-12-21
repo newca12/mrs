@@ -58,6 +58,36 @@ dual-check mode. The latter certifies only when both independent paths accept.
 Crashes, timeouts, unsupported syntax, malformed/version-mismatched responses,
 hash mismatches and disagreements suppress certification in that gate.
 
+### Trusted AVATAR bridge boundary (2026-12-21)
+
+The TPTP bridge now recognizes the producer's explicit
+`avatar_split_clause`, `avatar_component_clause`, `avatar_branch_refutation` and
+`avatar_sat_refutation` nodes without adding an AVATAR node kind to wire v1 or to
+the Verus core. Before lowering, it runs the strict host-side
+`check_avatar_structure` gate, which remains the authority for split metadata,
+component variable independence, branch-local SAT contexts, marker reuse and the
+SAT refutation. That structural check is trusted host logic, not a Verus theorem.
+
+After that gate, the adapter carries a branch-local marker-to-component-complement
+environment through the cited proof ancestry. Split/component/branch wrappers
+alias their already-checked ordinary source clauses; marker occurrences in later
+ordinary conclusions are expanded and freshened only in host memory. Those
+ordinary steps must then replay as existing checked resolution, subsumption
+resolution, condensation, weakening, permutation or other supported DAG nodes.
+The final SAT roll-up is attempted with bounded resolution saturation over the
+original AVATAR SAT-root ancestor closure. Any unexplained component, marker,
+branch, inference or roll-up fails closed. No n-ary AVATAR theorem, SAT trace or
+marker semantics are sent across the wire.
+
+Pruning is deliberately narrower than marker erasure: only ordinary wire nodes
+elaborated from the original AVATAR SAT-root ancestry are eligible for removal
+when an independently found refutation makes them redundant. A proof node that
+is disconnected from every AVATAR SAT root is rejected, and genuine non-AVATAR
+disconnected nodes remain in the checked DAG for the root-closure contract to
+reject. This extends decoded-IR coverage only for the explicitly replayed
+ordinary DAG; TPTP lowering, marker erasure, branch-environment selection and SAT
+metadata validation remain trusted.
+
 The mathematical theorem still covers **decoded IR**, not the TPTP bytes.
 Production parsing, syntax lowering, symbol assignment, host equality-orientation
 discovery, alpha/permutation witness discovery, certificate discovery and
