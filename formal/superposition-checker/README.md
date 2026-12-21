@@ -132,6 +132,24 @@ remains stable. The full command remains the release gate; focused profile runs
 are development evidence, not substitutes for the complete mutation inventory.
 See [`PERFORMANCE_STUDY.md`](PERFORMANCE_STUDY.md) for the comparison protocol.
 
+## Compare hardware
+
+[`bench_hardware.sh`](bench_hardware.sh) runs a fixed, pinned Verus workload
+and banks the result in [`docs/results/verus-perf/`](../../docs/results/verus-perf/README.md)
+for cross-host comparison:
+
+```sh
+nix develop .#verus -c formal/superposition-checker/bench_hardware.sh
+```
+
+The default probe runs the single-core SMT baseline and the fixed 8-mutation
+verifier-negative subset at one worker and at all detected physical cores, then
+reports wall time, speedup, parallel efficiency, CPU utilization and peak
+session RSS. `--full` runs the complete `verify.sh` gate instead, and
+`--workers 1,2,4,8` produces a scaling curve. The pinned Verus SHA-256 and
+source commit are recorded with every row; rows are comparable only within the
+same mode, phase and Verus release.
+
 **RHEL 8 note:** the 2026-11-13 local verification ran on RHEL 8.10 (glibc
 2.28), which cannot load the pinned Verus ELF requiring glibc 2.39. The local
 workaround used a temporary, interpreter/RPATH-adjusted copy of the

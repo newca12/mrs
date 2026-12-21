@@ -9,6 +9,7 @@ Two different questions need two different tools:
 |---|---|
 | How many TPTP problems does `mrs` solve? | `casc.sh` (below) |
 | How fast does `mrs` search on *this* machine? | [`perf_probe.sh`](../results/perf/README.md) |
+| How fast does Verus verify the checker on *this* machine, and how does it scale across cores? | [`bench_hardware.sh`](../../formal/superposition-checker/bench_hardware.sh) → [`docs/results/verus-perf/`](../results/verus-perf/README.md) |
 
 A solved count is the objective the schedules were tuned for. Throughput is a
 diagnostic: it explains *why* a run is slow on a given box, and it is the only
