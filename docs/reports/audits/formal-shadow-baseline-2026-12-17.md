@@ -1013,3 +1013,44 @@ There are no certification regressions or new `rejected_ir` rows. The
 `HWV107-1` experiment moves from resolution-certificate discovery to the later
 `c1697755: clause width ceiling`: its 65-literal intermediate still exceeds the
 64-literal wire limit, so it remains Unknown and is not credited.
+
+## Addendum 2026-12-21 — ordinary symmetry/alpha conclusion transport
+
+Ordinary inference conclusions are sometimes the result of one equality
+orientation flip followed by alpha/literal permutation. The host bridge now
+discovers this as two explicit ordinary DAG edges: one exact `Symmetry` node and
+one existing kind-19 or kind-20 permutation node. The symmetry witness search is
+bounded by the 64-literal wire width and the existing comparison budget; if no
+exact single-literal flip followed by a checked alpha/permutation exists, the
+bridge fails closed. It never rewrites the conclusion directly in trusted host
+code. The multi-parent `ac_normalization` and `ac_superposition` labels remain on
+their dedicated replay paths and are excluded from this one-edge transport.
+
+The focused ignored bridge regression certifies a superposition result whose
+producer conclusion is equality-reversed and alpha-renamed, then rejects a forged
+conclusion, wrong cited parents and a genuinely disconnected input. All 20
+ignored bridge tests, 369 kernel tests, the exact pinned formal gate, and the full
+direct-Cargo battery pass. The pinned core remains `5 / 729 / 5 / 5` with all 76
+verifier-negative and 57 compiled-runtime mutations rejected.
+
+The exact implementation/test commit is
+`d00a5ca257b93d9e7218f3be9f896863f1e3a923`. The release audit binary is
+`mrs-proover` SHA-256
+`010e7fa9f2774cf2fec85292210081fc55c5ac037a41d2e4647ebf592bf730a4`. Raw v15
+results are `docs/results/formal-shadow-baseline-20261217/audit-v15.tsv`
+(SHA-256 `fb45ee870029d7cf179ce9362ffbe55110a84f477c7d63167199a943771a5e74`).
+The 892-row rerun retains 887 strict `VerifiedGood` and 5 `Unknown`. Under the
+same 888-proof eligibility convention as v14, v15 is **295 `certified_dag_ir`,
+30 `rejected_ir`, 563 `unknown`**, versus v14's 283 / 30 / 575. The 12 new
+certifications are:
+
+- CASC-30 FEQ: `LCL896+1`, `LCL901+1`
+- CASC-30 UEQ: `GRP508-1`, `GRP654-12`, `GRP655-11`, `LCL109-2`
+- CASC-J12 UEQ: `GRP655-11`, `LCL109-2`, `LCL138-1`
+- CASC-J13 FEQ: `LCL901+1`
+- CASC-J13 UEQ: `GRP654-12`, `LCL109-2`
+
+There are no certification regressions or new `rejected_ir` rows. The other
+ordinary rows in the transport bucket move to later fail-closed barriers; the
+six remaining transport failures are multi-parent AC cases and stay excluded
+from this slice.
