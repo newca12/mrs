@@ -1,0 +1,321 @@
+verification_source_commit=eae89235237609f53b000de1ac9594019b912059
+verus_binary_sha256=37c9eeca4eadd8543fc44b315ed8d6883bc7e577337efed42033d81faa1b830c
+rust_toolchain_requested=1.100.1-x86_64-unknown-linux-gnu
+rust_toolchain_effective=1.100.1-x86_64-unknown-linux-gnu
+first_order_core_smt_rlimit=60
+available_physical_cores=8
+verus_num_threads=8
+verus_mutation_workers=8
+Verus
+  Version: 0.2026.12.06.d8ac11a
+  Profile: release
+  Platform: linux_x86_64
+  Toolchain: 1.100.1-x86_64-unknown-linux-gnu (overridden by environment variable RUSTUP_TOOLCHAIN)
+
+verify_phase_ms=77 phase=1 status=0 command=/tmp/opencode/verus-rhel-runtime/verus
+verus_version=0.2026.12.06.d8ac11a
+effective_rust_toolchain=1.100.1-x86_64-unknown-linux-gnu
+verus_binary_sha256=37c9eeca4eadd8543fc44b315ed8d6883bc7e577337efed42033d81faa1b830c
+verify_phase_ms=563 phase=2 status=0 command=mrs_tools
+verify_phase_ms=100 phase=3 status=0 command=mrs_tools
+verify_phase_ms=18 phase=4 status=0 command=mrs_tools
+verification results:: 5 verified, 0 errors
+verify_phase_ms=2431 phase=5 status=0 command=/tmp/opencode/verus-rhel-runtime/verus
+verification results:: 729 verified, 0 errors
+verify_phase_ms=145872 phase=6 status=0 command=/tmp/opencode/verus-rhel-runtime/verus
+verification results:: 5 verified, 0 errors
+verify_phase_ms=2241 phase=7 status=0 command=/tmp/opencode/verus-rhel-runtime/verus
+verification results:: 5 verified, 0 errors
+verify_phase_ms=2358 phase=8 status=0 command=/tmp/opencode/verus-rhel-runtime/verus
+verus_timing_ms=148578 case=runtime_compile_pass_1
+verus_timing_ms=148749 case=runtime_compile_pass_2
+verified_runtime_sha256=b42ed67996ffe40b87ab8cf64a978ce811dda83cc7990afafc3552b67853ceaa
+verus_timing_ms=1139 case=runtime_dag_regression
+reproducible verified runtime and DAG regressions passed
+verify_phase_ms=301109 phase=9 status=0 command=mrs_tools
+runtime_mutation_smt_rlimit=240 case=first_order_core_resets_work_after_dag_closure
+runtime_mutation_smt_rlimit=60 case=first_order_core_resets_work_at_dag_condensation
+runtime_mutation_smt_rlimit=60 case=first_order_core_resets_work_at_dag_equality_factoring
+runtime_mutation_smt_rlimit=60 case=first_order_core_resets_work_at_dag_excluded_middle
+runtime_mutation_smt_rlimit=60 case=first_order_core_resets_work_at_dag_first_order_resolution
+runtime_mutation_smt_rlimit=60 case=first_order_core_resets_work_at_dag_nullary_resolution
+runtime_mutation_smt_rlimit=60 case=first_order_core_resets_work_at_dag_superposition
+runtime_mutation_smt_rlimit=60 case=first_order_core_resets_work_at_dag_tautology
+runtime_mutation_smt_rlimit=60 case=first_order_core_resets_work_before_replay
+runtime_mutation_smt_rlimit=60 case=first_order_core_without_clause_deletion_charge
+runtime_mutation_smt_rlimit=60 case=first_order_core_without_clause_literal_charge
+runtime_mutation_smt_rlimit=60 case=first_order_core_without_equality_factoring_pivot_charge
+runtime_mutation_smt_rlimit=60 case=first_order_core_without_excluded_middle_atom_charge
+runtime_mutation_smt_rlimit=60 case=first_order_core_without_freshening_materialization_charge
+runtime_mutation_smt_rlimit=60 case=first_order_core_without_input_compare_charge
+runtime_mutation_smt_rlimit=60 case=first_order_core_without_transitivity_term_charge
+runtime_mutation_smt_rlimit=60 case=first_order_core_without_indexed_input_charge
+mutation rejected: Verus --no-cheating rejects a valid assumption probe
+verus_timing_ms=21423 case=verifier_mutation: literal polarity comparison
+verus_timing_ms=21765 case=verifier_mutation: DAG clause factoring skips rule replay
+verus_timing_ms=21864 case=verifier_mutation: equality resolution ignores pivot polarity
+verus_timing_ms=22123 case=verifier_mutation: exact resolution ignores atom identity
+verus_timing_ms=22505 case=verifier_mutation: DAG node validation skips superposition replay
+verus_timing_ms=22629 case=verifier_mutation: tokenizer span correspondence omits inductive decimal append lemma
+verus_timing_ms=22727 case=verifier_mutation: demodulation ignores equality positive polarity
+verus_timing_ms=23902 case=verifier_mutation: first-order resolution ignores pivot polarity
+verus_timing_ms=21647 case=verifier_mutation: selected term-position lookup
+verus_timing_ms=21891 case=verifier_mutation: equality resolution ignores unified terms equality
+verus_timing_ms=22347 case=verifier_mutation: equality factoring ignores premise literal positive polarity
+verus_timing_ms=21887 case=verifier_mutation: certifier skips node validation
+verus_timing_ms=22699 case=verifier_mutation: exact resolution ignores pivot polarity
+verus_timing_ms=22735 case=verifier_mutation: demodulation ignores unified term equality
+verus_timing_ms=23288 case=verifier_mutation: first-order resolution ignores unified atom equality
+verus_timing_ms=22271 case=verifier_mutation: DAG first-order resolution skips rule replay
+verus_timing_ms=21806 case=verifier_mutation: DAG equality resolution skips rule replay
+verus_timing_ms=22511 case=verifier_mutation: superposition resolvent drops the target clause
+verus_timing_ms=21549 case=verifier_mutation: equality factoring ignores unified term equality
+verus_timing_ms=22434 case=verifier_mutation: input validator forges membership
+verus_timing_ms=22803 case=verifier_mutation: freshening ignores forbidden variable images
+verus_timing_ms=22221 case=verifier_mutation: DAG demodulation skips rule replay
+verus_timing_ms=22177 case=verifier_mutation: clause factoring ignores polarity agreement
+verus_timing_ms=22158 case=verifier_mutation: clause factoring ignores unified atom equality
+verus_timing_ms=21849 case=verifier_mutation: DAG equality factoring skips rule replay
+verus_timing_ms=22001 case=verifier_mutation: DAG step skips verified replay
+verus_timing_ms=22360 case=verifier_mutation: node validator admits forward parents
+verus_timing_ms=21716 case=verifier_mutation: literal substitution
+verus_timing_ms=21848 case=verifier_mutation: instantiation ignores conclusion agreement
+verus_timing_ms=23985 case=verifier_mutation: subsumption resolution ignores pivot atom equality
+verus_timing_ms=21669 case=verifier_mutation: DAG tautology skips rule replay
+verus_timing_ms=22671 case=verifier_mutation: DAG step ignores cited source parent
+verus_timing_ms=22117 case=verifier_mutation: DAG subsumption resolution skips rule replay
+verus_timing_ms=21463 case=verifier_mutation: semantic carrier silently restricted to singleton
+verus_timing_ms=21869 case=verifier_mutation: DAG instantiation skips rule replay
+verus_timing_ms=22271 case=verifier_mutation: certifier accepts a nonempty root
+verus_timing_ms=24353 case=verifier_mutation: subsumption resolution ignores pivot polarity
+verus_timing_ms=22643 case=verifier_mutation: resolution checker accepts a forged conclusion
+verus_timing_ms=22570 case=verifier_mutation: subsumption resolution ignores non-pivot literal match
+verus_timing_ms=22554 case=verifier_mutation: resolution checker ignores oriented polarity
+verus_timing_ms=22419 case=verifier_mutation: weakening ignores literal agreement
+verus_timing_ms=21878 case=verifier_mutation: DAG weakening skips rule replay
+verus_timing_ms=22172 case=verifier_mutation: CNF literal drops explicit negation of inequality
+verus_timing_ms=22211 case=verifier_mutation: condensation ignores literal agreement
+verus_timing_ms=21929 case=verifier_mutation: resolution checker ignores predicate identity
+verus_timing_ms=22029 case=verifier_mutation: DAG resolution skips rule replay
+verus_timing_ms=22025 case=verifier_mutation: DAG transitivity skips rule replay
+verus_timing_ms=22105 case=verifier_mutation: CNF symbol binding push omits ID-collision premise
+verus_timing_ms=22288 case=verifier_mutation: single CNF axiom role ignores a byte
+verus_timing_ms=21784 case=verifier_mutation: reflexivity ignores identical terms
+verus_timing_ms=22196 case=verifier_mutation: annotated CNF swaps source name and role
+verus_timing_ms=22360 case=verifier_mutation: DAG resolution checks a parent instead of the conclusion
+verus_timing_ms=22278 case=verifier_mutation: DAG condensation skips rule replay
+verus_timing_ms=22485 case=verifier_mutation: congruence ignores function symbol or argument agreement
+verus_timing_ms=22503 case=verifier_mutation: symmetry ignores valid commuted orientation
+verus_timing_ms=22206 case=verifier_mutation: CNF variable binding push omits ID-collision premise
+verus_timing_ms=22542 case=verifier_mutation: literal permutation accepts a forged witness
+verus_timing_ms=23053 case=verifier_mutation: CNF dollar-false token accepts altered keyword bytes
+verus_timing_ms=22633 case=verifier_mutation: nested congruence ignores unchanged binary sibling
+verus_timing_ms=23329 case=verifier_mutation: CNF symbol interning ignores arity conflicts
+verus_timing_ms=23581 case=verifier_mutation: transitivity ignores valid chained orientation
+verus_timing_ms=24807 case=verifier_mutation: single CNF axiom certifies unrelated decoded input
+verus_timing_ms=22904 case=verifier_mutation: DAG symmetry skips rule replay
+verus_timing_ms=21831 case=verifier_mutation: alpha transposition loses its inverse image
+verus_timing_ms=22201 case=verifier_mutation: excluded middle ignores opposite polarity or atom agreement
+verus_timing_ms=21709 case=verifier_mutation: DAG congruence skips rule replay
+verus_timing_ms=22273 case=verifier_mutation: nested congruence ignores inner unary function symbol
+verus_timing_ms=21789 case=verifier_mutation: DAG excluded middle skips rule replay
+verus_timing_ms=22592 case=verifier_mutation: CNF variable interning splits repeated variable identity
+verus_timing_ms=22080 case=verifier_mutation: indexed input accepts the wrong clause at the cited position
+verus_timing_ms=23025 case=verifier_mutation: CNF dollar-false token omits word boundary
+verus_timing_ms=22941 case=verifier_mutation: CNF document parser may skip trailing statements
+verus_timing_ms=21144 case=verifier_mutation: tautology skips clause validation
+verus_timing_ms=21941 case=verifier_mutation: CNF axiom document admits non-axiom statements
+verus_timing_ms=21676 case=verifier_mutation: CNF axiom document ignores exact input binding
+verus_timing_ms=21885 case=verifier_mutation: CNF name comparator ignores differing bytes
+mutation rejected: exact resolution ignores atom identity
+mutation rejected: exact resolution ignores pivot polarity
+mutation rejected: freshening ignores forbidden variable images
+mutation rejected: literal substitution
+mutation rejected: literal polarity comparison
+mutation rejected: selected term-position lookup
+mutation rejected: superposition resolvent drops the target clause
+mutation rejected: DAG step skips verified replay
+mutation rejected: DAG step ignores cited source parent
+mutation rejected: DAG node validation skips superposition replay
+mutation rejected: certifier skips node validation
+mutation rejected: input validator forges membership
+mutation rejected: node validator admits forward parents
+mutation rejected: certifier accepts a nonempty root
+mutation rejected: resolution checker accepts a forged conclusion
+mutation rejected: resolution checker ignores predicate identity
+mutation rejected: resolution checker ignores oriented polarity
+mutation rejected: DAG resolution skips rule replay
+mutation rejected: DAG resolution checks a parent instead of the conclusion
+mutation rejected: tokenizer span correspondence omits inductive decimal append lemma
+mutation rejected: first-order resolution ignores unified atom equality
+mutation rejected: first-order resolution ignores pivot polarity
+mutation rejected: DAG first-order resolution skips rule replay
+mutation rejected: equality resolution ignores pivot polarity
+mutation rejected: equality resolution ignores unified terms equality
+mutation rejected: DAG equality resolution skips rule replay
+mutation rejected: clause factoring ignores polarity agreement
+mutation rejected: clause factoring ignores unified atom equality
+mutation rejected: DAG clause factoring skips rule replay
+mutation rejected: equality factoring ignores premise literal positive polarity
+mutation rejected: equality factoring ignores unified term equality
+mutation rejected: DAG equality factoring skips rule replay
+mutation rejected: subsumption resolution ignores pivot polarity
+mutation rejected: subsumption resolution ignores pivot atom equality
+mutation rejected: subsumption resolution ignores non-pivot literal match
+mutation rejected: DAG subsumption resolution skips rule replay
+mutation rejected: weakening ignores literal agreement
+mutation rejected: DAG weakening skips rule replay
+mutation rejected: demodulation ignores equality positive polarity
+mutation rejected: demodulation ignores unified term equality
+mutation rejected: DAG demodulation skips rule replay
+mutation rejected: instantiation ignores conclusion agreement
+mutation rejected: DAG instantiation skips rule replay
+mutation rejected: condensation ignores literal agreement
+mutation rejected: DAG condensation skips rule replay
+mutation rejected: reflexivity ignores identical terms
+mutation rejected: transitivity ignores valid chained orientation
+mutation rejected: DAG transitivity skips rule replay
+mutation rejected: symmetry ignores valid commuted orientation
+mutation rejected: DAG symmetry skips rule replay
+mutation rejected: excluded middle ignores opposite polarity or atom agreement
+mutation rejected: DAG excluded middle skips rule replay
+mutation rejected: congruence ignores function symbol or argument agreement
+mutation rejected: nested congruence ignores unchanged binary sibling
+mutation rejected: nested congruence ignores inner unary function symbol
+mutation rejected: DAG congruence skips rule replay
+mutation rejected: tautology skips clause validation
+mutation rejected: DAG tautology skips rule replay
+mutation rejected: semantic carrier silently restricted to singleton
+mutation rejected: CNF literal drops explicit negation of inequality
+mutation rejected: annotated CNF swaps source name and role
+mutation rejected: CNF symbol interning ignores arity conflicts
+mutation rejected: CNF variable interning splits repeated variable identity
+mutation rejected: CNF dollar-false token accepts altered keyword bytes
+mutation rejected: CNF dollar-false token omits word boundary
+mutation rejected: CNF name comparator ignores differing bytes
+mutation rejected: CNF symbol binding push omits ID-collision premise
+mutation rejected: CNF variable binding push omits ID-collision premise
+mutation rejected: literal permutation accepts a forged witness
+mutation rejected: alpha transposition loses its inverse image
+mutation rejected: indexed input accepts the wrong clause at the cited position
+mutation rejected: single CNF axiom role ignores a byte
+mutation rejected: single CNF axiom certifies unrelated decoded input
+mutation rejected: CNF document parser may skip trailing statements
+mutation rejected: CNF axiom document admits non-axiom statements
+mutation rejected: CNF axiom document ignores exact input binding
+runtime mutation rejected: first_order_core_resets_work_at_dag_equality_factoring
+verus_timing_ms=132698 case=runtime_mutation: first_order_core_resets_work_at_dag_equality_factoring
+runtime mutation rejected: first_order_core_resets_work_at_dag_weakening
+verus_timing_ms=145758 case=runtime_mutation: first_order_core_resets_work_at_dag_weakening
+runtime mutation rejected: first_order_core_without_subsumption_literal_charge
+verus_timing_ms=147626 case=runtime_mutation: first_order_core_without_subsumption_literal_charge
+runtime mutation rejected: first_order_core_resets_work_at_dag_superposition
+verus_timing_ms=154490 case=runtime_mutation: first_order_core_resets_work_at_dag_superposition
+runtime mutation rejected: first_order_core_without_equality_factoring_pivot_charge
+verus_timing_ms=168581 case=runtime_mutation: first_order_core_without_equality_factoring_pivot_charge
+runtime mutation rejected: first_order_core_without_atom_comparison_charge
+verus_timing_ms=170055 case=runtime_mutation: first_order_core_without_atom_comparison_charge
+runtime mutation rejected: first_order_core_resets_work_at_dag_nullary_resolution
+verus_timing_ms=174092 case=runtime_mutation: first_order_core_resets_work_at_dag_nullary_resolution
+mutation rejected at compile: first_order_core_accepts_duplicate_node_ids
+verus_timing_ms=187022 case=runtime_mutation: first_order_core_accepts_duplicate_node_ids
+mutation rejected at compile: first_order_core_accepts_nondecimal
+verus_timing_ms=23321 case=runtime_mutation: first_order_core_accepts_nondecimal
+runtime mutation rejected: first_order_core_resets_work_at_dag_equality_resolution
+verus_timing_ms=148240 case=runtime_mutation: first_order_core_resets_work_at_dag_equality_resolution
+runtime mutation rejected: first_order_core_resets_work_before_replay
+verus_timing_ms=142680 case=runtime_mutation: first_order_core_resets_work_before_replay
+runtime mutation rejected: first_order_core_resets_work_at_dag_symmetry
+verus_timing_ms=139889 case=runtime_mutation: first_order_core_resets_work_at_dag_symmetry
+runtime mutation rejected: first_order_core_without_clause_deletion_charge
+verus_timing_ms=166766 case=runtime_mutation: first_order_core_without_clause_deletion_charge
+runtime mutation rejected: first_order_core_without_symmetry_term_charge
+verus_timing_ms=192107 case=runtime_mutation: first_order_core_without_symmetry_term_charge
+runtime mutation rejected: first_order_core_resets_work_at_dag_reflexivity
+verus_timing_ms=171903 case=runtime_mutation: first_order_core_resets_work_at_dag_reflexivity
+runtime mutation rejected: first_order_core_resets_work_after_dag_closure
+verus_timing_ms=193158 case=runtime_mutation: first_order_core_resets_work_after_dag_closure
+runtime mutation rejected: first_order_core_without_excluded_middle_atom_charge
+verus_timing_ms=259243 case=runtime_mutation: first_order_core_without_excluded_middle_atom_charge
+runtime mutation rejected: first_order_core_resets_work_at_dag_exact_resolution
+verus_timing_ms=167744 case=runtime_mutation: first_order_core_resets_work_at_dag_exact_resolution
+runtime mutation rejected: first_order_core_resets_work_for_dag_nodes
+verus_timing_ms=166964 case=runtime_mutation: first_order_core_resets_work_for_dag_nodes
+runtime mutation rejected: first_order_core_resets_work_at_dag_tautology
+verus_timing_ms=187986 case=runtime_mutation: first_order_core_resets_work_at_dag_tautology
+runtime mutation rejected: first_order_core_without_target_freshening_guard
+verus_timing_ms=183108 case=runtime_mutation: first_order_core_without_target_freshening_guard
+runtime mutation rejected: first_order_core_resets_work_at_dag_subsumption
+verus_timing_ms=222127 case=runtime_mutation: first_order_core_resets_work_at_dag_subsumption
+runtime mutation rejected: first_order_core_without_clause_literal_charge
+verus_timing_ms=245103 case=runtime_mutation: first_order_core_without_clause_literal_charge
+runtime mutation rejected: first_order_core_without_freshening_lookup_charge
+verus_timing_ms=170122 case=runtime_mutation: first_order_core_without_freshening_lookup_charge
+runtime mutation rejected: first_order_core_resets_work_after_dag_structure
+verus_timing_ms=194491 case=runtime_mutation: first_order_core_resets_work_after_dag_structure
+runtime mutation rejected: first_order_core_resets_work_at_dag_excluded_middle
+verus_timing_ms=152626 case=runtime_mutation: first_order_core_resets_work_at_dag_excluded_middle
+runtime mutation rejected: first_order_core_resets_work_at_dag_transitivity
+verus_timing_ms=154435 case=runtime_mutation: first_order_core_resets_work_at_dag_transitivity
+runtime mutation rejected: first_order_core_resets_work_at_dag_first_order_resolution
+verus_timing_ms=194315 case=runtime_mutation: first_order_core_resets_work_at_dag_first_order_resolution
+runtime mutation rejected: first_order_core_without_tautology_atom_charge
+verus_timing_ms=193186 case=runtime_mutation: first_order_core_without_tautology_atom_charge
+runtime mutation rejected: first_order_core_resets_work_at_dag_factoring
+verus_timing_ms=168600 case=runtime_mutation: first_order_core_resets_work_at_dag_factoring
+runtime mutation rejected: first_order_core_resets_work_at_dag_condensation
+verus_timing_ms=144448 case=runtime_mutation: first_order_core_resets_work_at_dag_condensation
+runtime mutation rejected: first_order_core_without_congruence_term_charge
+verus_timing_ms=165612 case=runtime_mutation: first_order_core_without_congruence_term_charge
+runtime mutation rejected: first_order_core_resets_work_at_dag_instantiation
+verus_timing_ms=148937 case=runtime_mutation: first_order_core_resets_work_at_dag_instantiation
+runtime mutation rejected: first_order_core_without_freshening_materialization_charge
+verus_timing_ms=184121 case=runtime_mutation: first_order_core_without_freshening_materialization_charge
+runtime mutation rejected: first_order_core_without_dag_preflight_parent_compare_charge
+verus_timing_ms=174741 case=runtime_mutation: first_order_core_without_dag_preflight_parent_compare_charge
+runtime mutation rejected: first_order_core_without_reflexivity_term_charge
+verus_timing_ms=212684 case=runtime_mutation: first_order_core_without_reflexivity_term_charge
+runtime mutation rejected: first_order_core_without_transitivity_term_charge
+verus_timing_ms=168709 case=runtime_mutation: first_order_core_without_transitivity_term_charge
+runtime mutation rejected: first_order_core_without_clause_permutation_inverse_scan_charge
+verus_timing_ms=169903 case=runtime_mutation: first_order_core_without_clause_permutation_inverse_scan_charge
+runtime mutation rejected: first_order_core_without_input_compare_charge
+verus_timing_ms=166215 case=runtime_mutation: first_order_core_without_input_compare_charge
+mutation rejected at compile: first_order_core_identifier_classifier_accepts_invalid_start
+verus_timing_ms=22914 case=runtime_mutation: first_order_core_identifier_classifier_accepts_invalid_start
+runtime mutation rejected: first_order_core_resets_work_at_dag_congruence
+verus_timing_ms=212333 case=runtime_mutation: first_order_core_resets_work_at_dag_congruence
+mutation rejected at compile: first_order_core_identifier_classifier_accepts_midword_suffix
+verus_timing_ms=27803 case=runtime_mutation: first_order_core_identifier_classifier_accepts_midword_suffix
+runtime mutation rejected: first_order_core_without_path_sequence_charge
+verus_timing_ms=217936 case=runtime_mutation: first_order_core_without_path_sequence_charge
+mutation rejected at compile: first_order_core_cnf_lexer_accepts_non_equal_inequality
+verus_timing_ms=27921 case=runtime_mutation: first_order_core_cnf_lexer_accepts_non_equal_inequality
+runtime mutation rejected: first_order_core_without_replay_comparison_charge
+verus_timing_ms=161929 case=runtime_mutation: first_order_core_without_replay_comparison_charge
+mutation rejected at compile: first_order_core_cnf_lexer_accepts_unsupported_byte
+verus_timing_ms=28631 case=runtime_mutation: first_order_core_cnf_lexer_accepts_unsupported_byte
+runtime mutation rejected: first_order_core_without_transitivity_fallback_scan_charge
+verus_timing_ms=258758 case=runtime_mutation: first_order_core_without_transitivity_fallback_scan_charge
+runtime mutation rejected: first_order_core_without_replay_substitution_meter
+verus_timing_ms=221122 case=runtime_mutation: first_order_core_without_replay_substitution_meter
+runtime mutation rejected: first_order_core_without_root_closure
+verus_timing_ms=163497 case=runtime_mutation: first_order_core_without_root_closure
+runtime mutation rejected: first_order_core_without_unifier_term_charge
+verus_timing_ms=189282 case=runtime_mutation: first_order_core_without_unifier_term_charge
+runtime mutation rejected: first_order_core_resets_work_at_dag_demodulation
+verus_timing_ms=150207 case=runtime_mutation: first_order_core_resets_work_at_dag_demodulation
+runtime mutation rejected: first_order_core_without_replay_target_replacement_charge
+verus_timing_ms=159670 case=runtime_mutation: first_order_core_without_replay_target_replacement_charge
+runtime mutation rejected: first_order_core_resets_work_at_dag_literal_permutation
+verus_timing_ms=146786 case=runtime_mutation: first_order_core_resets_work_at_dag_literal_permutation
+runtime mutation rejected: first_order_core_without_replay_conclusion_build_charge
+verus_timing_ms=167980 case=runtime_mutation: first_order_core_without_replay_conclusion_build_charge
+runtime mutation rejected: first_order_core_without_alpha_swap_charge
+verus_timing_ms=141083 case=runtime_mutation: first_order_core_without_alpha_swap_charge
+runtime mutation rejected: first_order_core_without_selected_term_charge
+verus_timing_ms=151324 case=runtime_mutation: first_order_core_without_selected_term_charge
+runtime mutation rejected: first_order_core_without_indexed_input_charge
+verus_timing_ms=147589 case=runtime_mutation: first_order_core_without_indexed_input_charge
+mutation gate passed: verifier_negative=76 compiled_runtime=57
+verify_phase_ms=1423479 phase=10 status=0 command=mrs_tools

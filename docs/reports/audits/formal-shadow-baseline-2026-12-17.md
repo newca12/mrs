@@ -964,3 +964,52 @@ demodulation cases. The full 28-row slice
 therefore has no remaining `avatar_split_clause` first failure. The bridge does
 not claim n-ary AVATAR theorem support, and the remaining ordinary barriers are
 separate follow-up slices.
+
+## Addendum 2026-12-21 — goal-guided condensation transport
+
+The remaining three `no supported condensation certificate` first failures are
+handled only in the trusted adapter. The host now searches for a simultaneous
+substitution that maps every parent literal to some conclusion literal while
+covering every conclusion occurrence. Discovery is bounded by the existing
+comparison budget and a 4,096-state frontier; the only emitted evidence is the
+existing Condensation certificate with the complete substitution and explicit
+inclusion map. A freshened goal is used when separately lowered variable IDs
+collide, and the exact producer conclusion is restored by an independently
+checked alpha/permutation node. Neither Verus nor wire v1 gains a rule.
+
+The ordinary resolution path likewise accepts a candidate pivot when the exact
+resolvent and the stored conclusion are connected by an existing checked
+Condensation certificate. The bridge emits the exact `FirstOrderResolution` node
+first, then emits the separate Condensation normalization; it does not trust the
+producer's `resolution` label to cover both operations. Forged conclusion
+mutations therefore remain fail-closed, and the existing genuine disconnected-
+node regressions remain unchanged.
+
+The focused ignored bridge regression covers a source condensation with
+independent literal identifications, a resolution whose exact resolvent contains
+contractible duplicates, fresh-goal alpha transport, and forged condensation and
+resolution conclusions. All 19 ignored bridge tests, 369 kernel tests, the exact
+pinned formal gate, and the direct-Cargo battery pass. The pinned core remains
+`5 / 729 / 5 / 5` with all 76 verifier-negative and 57 compiled-runtime
+mutations rejected.
+
+The exact implementation/test commit is
+`8d96b440c2a0d12024bcb416d4745e5e11b3e030`. The 8-worker release audit is bound
+to `mrs-proover` SHA-256
+`bd4a82369f4c023d1982e0e37a5d980a646c5b7edacd962c70f5b866b341ee55`. Raw v14
+results are
+`docs/results/formal-shadow-baseline-20261217/audit-v14.tsv` (SHA-256
+`30aa91cb2da9a75997744f4c18ff687ab1207bd3a8fa5774c1924b19732ce3e3`). The
+raw 892-row rerun retains 887 strict `VerifiedGood` and 5 `Unknown`. Under the
+same 888-proof eligibility convention as v13, v14 is **283
+`certified_dag_ir`, 30 `rejected_ir`, 575 `unknown`**, versus v13's 280 / 30 /
+578. The only status changes are:
+
+- CASC-30 FNE `CSR115+6` — 34 checked nodes
+- CASC-30 FNE `CSR115+98` — 41 checked nodes
+- CASC-J12 FNE `CSR115+3` — 39 checked nodes
+
+There are no certification regressions or new `rejected_ir` rows. The
+`HWV107-1` experiment moves from resolution-certificate discovery to the later
+`c1697755: clause width ceiling`: its 65-literal intermediate still exceeds the
+64-literal wire limit, so it remains Unknown and is not credited.
