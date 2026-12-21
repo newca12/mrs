@@ -88,6 +88,26 @@ reject. This extends decoded-IR coverage only for the explicitly replayed
 ordinary DAG; TPTP lowering, marker erasure, branch-environment selection and SAT
 metadata validation remain trusted.
 
+### Trusted condensation transport boundary (2026-12-21)
+
+Clause condensation remains an existing verified DAG rule. The adapter may now
+perform bounded goal-guided witness discovery for a simultaneous parent
+substitution and one goal inclusion for every parent literal. It validates that
+normalization locally, but it is still host logic: the certificate is sent to the
+existing decoded-IR Condensation checker, which independently replays the whole
+parent instance and inclusion map. A 4,096-state frontier, the bounded comparison
+meter and the 64-literal wire ceiling fail closed when discovery cannot finish.
+
+When a producer's resolution conclusion is the condensation of the exact
+resolvent, the adapter emits the verified exact first-order resolution node
+first and a separate checked Condensation node. It does not treat the TPTP
+resolution label as evidence for both operations. Separately lowered variable
+IDs can collide; in that case the adapter freshens the goal and the exact producer
+conclusion is restored by an explicit checked alpha/permutation node. This work
+extends host witness discovery only. Original TPTP lowering, goal selection,
+freshening and certificate search remain trusted, and no rule or wire extension
+is introduced.
+
 The mathematical theorem still covers **decoded IR**, not the TPTP bytes.
 Production parsing, syntax lowering, symbol assignment, host equality-orientation
 discovery, alpha/permutation witness discovery, certificate discovery and
