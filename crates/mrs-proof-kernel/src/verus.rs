@@ -3754,6 +3754,31 @@ mod alpha_permutation_witness_tests {
     }
 }
 
+fn equality_symmetry_alpha_transport(
+    parent: &[Literal],
+    conclusion: &[Literal],
+    limits: VerificationLimits,
+) -> Result<Option<Vec<Literal>>, String> {
+    if parent.len() != conclusion.len() || parent.is_empty() || parent.len() > 64 {
+        return Ok(None);
+    }
+    // Discovery is host-side. The caller emits the exact flipped clause as a
+    // checked Symmetry node, then the next normalization iteration must supply
+    // a checked literal/alpha witness to reach the producer conclusion.
+    for index in 0..parent.len() {
+        let Atom::Eq(left, right) = &parent[index].atom else {
+            continue;
+        };
+        let mut candidate = parent.to_vec();
+        candidate[index].atom = Atom::Eq(right.clone(), left.clone());
+        let mut fuel = limits.max_comparison_steps;
+        if alpha_permutation_witness_with_fuel(&candidate, conclusion, &mut fuel)?.is_some() {
+            return Ok(Some(candidate));
+        }
+    }
+    Ok(None)
+}
+
 fn clause_single_equality_symmetry(parent: &[Literal], conclusion: &[Literal]) -> bool {
     if parent.len() != conclusion.len() || parent.is_empty() {
         return false;
@@ -6598,6 +6623,12 @@ fn dag_request(
             kind,
         });
         let mut output_index = inference_index;
+        // The ordinary output transport can be decomposed into checked
+        // one-literal symmetry and alpha/permutation edges. Keep the
+        // multi-parent AC labels on their dedicated replay path instead of
+        // treating their n-ary normalization as this bridge-only sequence.
+        let ordinary_symmetry_transport =
+            !matches!(node.rule, Some("ac_normalization" | "ac_superposition"));
         for _ in 0..16 {
             if nodes[output_index].clause == raw_conclusion {
                 break;
@@ -6627,6 +6658,15 @@ fn dag_request(
                         inverse,
                     },
                 ))
+            } else if ordinary_symmetry_transport
+                && clause_single_equality_symmetry(&current, &raw_conclusion)
+            {
+                Some((raw_conclusion.clone(), Kind::Symmetry))
+            } else if ordinary_symmetry_transport
+                && let Some(symmetry) =
+                    equality_symmetry_alpha_transport(&current, &raw_conclusion, limits)?
+            {
+                Some((symmetry, Kind::Symmetry))
             } else if let Ok(certificate) =
                 condensation_certificate(&current, &raw_conclusion, limits)
             {

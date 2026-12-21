@@ -412,6 +412,56 @@ fn goal_guided_condensation_replays_independent_identifications() {
 
 #[test]
 #[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
+fn symmetry_alpha_conclusion_transport_replays_checked_edges() {
+    let cfg = config();
+    let limits = VerificationLimits::default();
+    let problem = mrs_tptp::parse_tptp(
+        "cnf(src,axiom,f(X)=a). \
+         cnf(target,axiom,g(f(X),Y)=h(Y)). \
+         cnf(neg,axiom,h(Z)!=g(a,Z)).",
+    )
+    .unwrap();
+    let proof_text = "cnf(src,axiom,f(X)=a,file('input',src)).
+        cnf(target,axiom,g(f(X),Y)=h(Y),file('input',target)).
+        cnf(neg,axiom,h(Z)!=g(a,Z),file('input',neg)).
+        cnf(step,plain,h(Z)=g(a,Z),inference(superposition,[status(thm)],[src,target])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[step,neg])).";
+    let proof = mrs_tptp::parse_tptp(proof_text).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(report.checked_nodes, 7, "symmetry plus alpha transport");
+
+    for forged in [
+        proof_text.replace("h(Z)=g(a,Z)", "h(Z)=g(b,Z)"),
+        proof_text.replace("[src,target]", "[src,neg]"),
+    ] {
+        let proof = mrs_tptp::parse_tptp(&forged).unwrap();
+        let (strict, report) =
+            verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+        assert_ne!(strict, KernelVerdict::Certified, "{forged}: {report:?}");
+        assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{forged}");
+    }
+
+    let disconnected_problem = mrs_tptp::parse_tptp(
+        "cnf(src,axiom,f(X)=a). \
+         cnf(target,axiom,g(f(X),Y)=h(Y)). \
+         cnf(neg,axiom,h(Z)!=g(a,Z)). \
+         cnf(extra,axiom,f(c)=d).",
+    )
+    .unwrap();
+    let disconnected = format!("{proof_text}\ncnf(extra,axiom,f(c)=d,file('input',extra)).");
+    let proof = mrs_tptp::parse_tptp(&disconnected).unwrap();
+    assert_eq!(
+        verify_strict_with_source(&disconnected_problem, &proof, Some("input"), limits),
+        KernelVerdict::Certified
+    );
+    let report = check_tptp_dag(&disconnected_problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(report.verdict, ShadowVerdict::RejectedIr, "{report:?}");
+}
+
+#[test]
+#[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
 fn avatar_split_branches_elaborate_and_forged_structure_fails_closed() {
     let cfg = config();
     let limits = VerificationLimits::default();
