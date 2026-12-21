@@ -1054,3 +1054,40 @@ There are no certification regressions or new `rejected_ir` rows. The other
 ordinary rows in the transport bucket move to later fail-closed barriers; the
 six remaining transport failures are multi-parent AC cases and stay excluded
 from this slice.
+
+## Addendum 2026-12-21 — definition-collapsed demodulation residuals
+
+Equational-definition substitution can make a producer-labelled demodulation
+step collapse before the verified DAG is constructed. The bridge now handles two
+existing-rule residuals. If the substituted conclusion is an instance of one
+non-synthetic cited parent, it emits a checked parent freshening followed by the
+existing `Instantiation` rule. If every cited parent is synthetic definition
+ancestry and the substituted conclusion is a unit reflexivity, it emits the
+existing zero-parent `Reflexivity` rule. The latter nodes stay in the narrow
+synthetic-definition pruning set; a genuine disconnected ordinary node remains
+in the DAG and is rejected by root closure.
+
+The focused ignored bridge regression covers both residual forms, then rejects
+forged conclusions, wrong cited parents and a genuinely disconnected input. All
+21 ignored bridge tests, 369 kernel tests, the exact pinned formal gate, and the
+full direct-Cargo battery pass. The pinned core remains `5 / 729 / 5 / 5` with
+all 76 verifier-negative and 57 compiled-runtime mutations rejected.
+
+The exact implementation/test commit is
+`87698d05624af80ecedd3ad70c20fbec5e8177fe`. The release audit binary is
+`mrs-proover` SHA-256
+`10720787eadd2ae732686948c05abb2975cc140c49aa77373901bf06b681ecc0`. Raw v16
+results are `docs/results/formal-shadow-baseline-20261217/audit-v16.tsv`
+(SHA-256 `fbc0d8b157bd273345c9e39eeb0c0ad4d62da40ce501c84a3d1a569f1037d65e`).
+The 892-row rerun retains 887 strict `VerifiedGood` and 5 `Unknown`. Under the
+same 888-proof eligibility convention as v15, v16 is **300 `certified_dag_ir`,
+30 `rejected_ir`, 558 `unknown`**, versus v15's 295 / 30 / 563. The five new
+certifications are:
+
+- CASC-J12 UEQ: `GRP470-1` (321 checked nodes), `GRP479-1` (249),
+  `REL042-1` (238)
+- CASC-J13 UEQ: `REL012-2` (243), `REL042-1` (476)
+
+There are no certification regressions or new `rejected_ir` rows. The two
+`GRP422-1` copies move past their former failure to a later unsupported
+multi-parent demodulation chain; they are not credited.

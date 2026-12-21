@@ -125,6 +125,25 @@ from this decomposition and continue through their dedicated replay paths. No
 n-ary AC rule, output transport theorem or wire extension is introduced. Original
 TPTP lowering and all host witness discovery remain trusted.
 
+### Trusted definition-collapsed demodulation boundary (2026-12-21)
+
+After the existing equational-definition substitution, a producer demodulation
+step can collapse into an existing checked rule without a real rewrite remaining
+in decoded IR. If one cited non-synthetic parent instantiates the substituted
+conclusion, the adapter emits the existing `Instantiation` rule, using an
+explicit checked alpha-permutation edge when freshening is required. If every
+cited parent belongs to synthetic definition ancestry and the substituted
+conclusion is exactly a positive unit reflexivity, the adapter emits the existing
+zero-parent `Reflexivity` rule and tracks that output in the synthetic-definition
+pruning set.
+
+This is host witness selection, not a new Verus theorem. The verified checker
+replays the emitted instantiation or reflexivity node. Synthetic pruning remains
+restricted to these tracked definition-elimination outputs that are absent from
+the final root closure; genuine ordinary disconnected nodes are retained and
+rejected. No new inference rule or wire extension is introduced, and original
+TPTP lowering plus definition substitution remain trusted.
+
 The mathematical theorem still covers **decoded IR**, not the TPTP bytes.
 Production parsing, syntax lowering, symbol assignment, host equality-orientation
 discovery, alpha/permutation witness discovery, certificate discovery and
