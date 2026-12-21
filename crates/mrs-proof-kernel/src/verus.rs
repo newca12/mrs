@@ -5268,6 +5268,18 @@ fn dag_request(
         let identity_from_synthetic_definition = identity_parent
             .as_ref()
             .is_some_and(|(parent, _, _)| synthetic_definition_nodes.contains(parent));
+        let collapsed_definition_reflexivity =
+            matches!(node.rule, Some("demodulation" | "equality_normalization"))
+                && parents.iter().all(|index| {
+                    definition_nodes.contains(index) || synthetic_definition_nodes.contains(index)
+                })
+                && matches!(
+                    raw.as_slice(),
+                    [Literal {
+                        positive: true,
+                        atom: Atom::Eq(left, right),
+                    }] if left == right
+                );
         let (kind, clause, parents) = if parents.is_empty() {
             if is_definition {
                 // Self-substitution turns `d = rhs` (either orientation)
@@ -5322,6 +5334,11 @@ fn dag_request(
                 raw.clone(),
                 vec![parent_idx],
             )
+        } else if collapsed_definition_reflexivity {
+            // Definition substitution can collapse a cited rewrite chain into
+            // a reflexive equality. Re-emit the zero-parent verified rule rather
+            // than depending on the now-reflexive synthetic definition aliases.
+            (Kind::Reflexivity, raw, Vec::new())
         } else if node.rule == Some("avatar_sat_refutation") {
             let mut candidate_parents: Vec<_> = synthetic_avatar_nodes.iter().copied().collect();
             candidate_parents.sort_unstable();
@@ -5808,29 +5825,76 @@ fn dag_request(
                         vec![prev_target_idx],
                     )
                 }
-            } else if parents.len() == 2 {
-                let (left, right) = (&nodes[parents[0]].clause, &nodes[parents[1]].clause);
-                if let Ok(c) = certificate(left, right, &raw, false, limits) {
+            } else {
+                let mut instantiation = None;
+                let has_synthetic_definition_parent = parents.iter().any(|index| {
+                    definition_nodes.contains(index) || synthetic_definition_nodes.contains(index)
+                });
+                if has_synthetic_definition_parent {
+                    // Definition substitution can turn the producer-labelled
+                    // rewrite into a plain instance of an ordinary cited parent.
+                    // Keep the parent citation as a checked Instantiation edge;
+                    // the synthetic definition aliases remain only candidates
+                    // for pruning, not a source for this certificate.
+                    for parent_idx in &parents {
+                        if definition_nodes.contains(parent_idx)
+                            || synthetic_definition_nodes.contains(parent_idx)
+                        {
+                            continue;
+                        }
+                        if let Some((fresh, alpha, c)) =
+                            fresh_instantiation_plan(&nodes[*parent_idx].clause, &raw, limits)?
+                        {
+                            instantiation = Some((*parent_idx, fresh, alpha, c));
+                            break;
+                        }
+                    }
+                }
+                if let Some((parent_idx, fresh, alpha, c)) = instantiation {
+                    let parent_idx = if let Some((swaps, order, inverse)) = alpha {
+                        let fresh_idx = nodes.len();
+                        if fresh_idx >= MAX_NODES {
+                            return Err("expanded DAG node ceiling".into());
+                        }
+                        nodes.push(WireNode {
+                            clause: fresh,
+                            parents: vec![parent_idx],
+                            kind: Kind::AlphaPermutation {
+                                swaps,
+                                order,
+                                inverse,
+                            },
+                        });
+                        fresh_idx
+                    } else {
+                        parent_idx
+                    };
                     let conclusion = c.conclusion.clone();
-                    (Kind::Superposition(c), conclusion, parents)
-                } else if let Ok(c) = certificate(right, left, &raw, false, limits) {
-                    let conclusion = c.conclusion.clone();
-                    (
-                        Kind::Superposition(c),
-                        conclusion,
-                        vec![parents[1], parents[0]],
-                    )
+                    (Kind::Instantiation(c), conclusion, vec![parent_idx])
+                } else if parents.len() == 2 {
+                    let (left, right) = (&nodes[parents[0]].clause, &nodes[parents[1]].clause);
+                    if let Ok(c) = certificate(left, right, &raw, false, limits) {
+                        let conclusion = c.conclusion.clone();
+                        (Kind::Superposition(c), conclusion, parents)
+                    } else if let Ok(c) = certificate(right, left, &raw, false, limits) {
+                        let conclusion = c.conclusion.clone();
+                        (
+                            Kind::Superposition(c),
+                            conclusion,
+                            vec![parents[1], parents[0]],
+                        )
+                    } else {
+                        return Err(format!(
+                            "node `{}`: no supported demodulation certificate",
+                            node.name
+                        ));
+                    }
                 } else {
                     return Err(format!(
-                        "node `{}`: no supported demodulation certificate",
+                        "node `{}`: no supported demodulation chain",
                         node.name
                     ));
                 }
-            } else {
-                return Err(format!(
-                    "node `{}`: no supported demodulation chain",
-                    node.name
-                ));
             }
         } else if node.rule == Some("cnf_transformation") && parents.len() > 1 {
             let mut candidate_indices = Vec::new();
@@ -6711,7 +6775,7 @@ fn dag_request(
         }
         indices.insert(node.name, output_index);
         clause_sets.insert(node.name.to_string(), vec![output_index]);
-        if is_definition || identity_from_synthetic_definition {
+        if is_definition || identity_from_synthetic_definition || collapsed_definition_reflexivity {
             synthetic_definition_nodes.insert(inference_index);
             synthetic_definition_nodes.insert(output_index);
         }

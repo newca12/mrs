@@ -234,6 +234,78 @@ fn equational_definition_eliminates_and_certifies() {
 
 #[test]
 #[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
+fn definition_collapsed_demodulation_replays_instantiation_and_reflexivity() {
+    let cfg = config();
+    let limits = VerificationLimits::default();
+
+    let problem =
+        mrs_tptp::parse_tptp("cnf(rule,axiom,h(X)=q(X)). cnf(neg,axiom,h(a)!=q(a)).").unwrap();
+    let text = "cnf(rule,axiom,h(X)=q(X),file('input',rule)).
+        cnf(neg,axiom,h(a)!=q(a),file('input',neg)).
+        cnf(d1,definition,d=h(a),introduced(definition,[new_symbols(definition,[d])])).
+        cnf(step,plain,d=q(a),inference(demodulation,[status(thm),demodulation_steps(rule(1,0,[1]))],[d1,rule])).
+        cnf(nstep,plain,d!=q(a),inference(demodulation,[status(thm),demodulation_steps(rule(1,0,[0]))],[neg,d1])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[step,nstep])).";
+    let proof = mrs_tptp::parse_tptp(text).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(
+        report.checked_nodes, 6,
+        "definition-free instantiation path"
+    );
+
+    for forged in [
+        text.replace("d=q(a)", "d=q(b)"),
+        text.replace("[d1,rule]", "[d1,neg]"),
+    ] {
+        let proof = mrs_tptp::parse_tptp(&forged).unwrap();
+        let (strict, report) =
+            verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+        assert_ne!(strict, KernelVerdict::Certified, "{forged}: {report:?}");
+        assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{forged}");
+    }
+
+    let reflexive_problem = mrs_tptp::parse_tptp("cnf(neg,axiom,f(a)!=f(a)).").unwrap();
+    let reflexive_text = "cnf(neg,axiom,f(a)!=f(a),file('input',neg)).
+        cnf(d1,definition,d1=a,introduced(definition,[new_symbols(definition,[d1])])).
+        cnf(d2,definition,f(d1)=d2,introduced(definition,[new_symbols(definition,[d2])])).
+        cnf(step,plain,f(a)=d2,inference(demodulation,[status(thm),demodulation_steps(rule(1,0,[0,0]))],[d2,d1])).
+        cnf(nstep,plain,f(a)!=d2,inference(demodulation,[status(thm),demodulation_steps(rule(2,0,[1,0]),rule(1,0,[1]))],[neg,d2,d1])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[step,nstep])).";
+    let proof = mrs_tptp::parse_tptp(reflexive_text).unwrap();
+    let (strict, report) =
+        verify_with_verus_gate(&reflexive_problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(
+        report.checked_nodes, 5,
+        "synthetic reflexivity chain prunes"
+    );
+
+    let forged = reflexive_text.replace("f(a)=d2", "f(b)=d2");
+    let proof = mrs_tptp::parse_tptp(&forged).unwrap();
+    let (strict, report) =
+        verify_with_verus_gate(&reflexive_problem, &proof, Some("input"), limits, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+
+    let disconnected_problem = mrs_tptp::parse_tptp(
+        "cnf(rule,axiom,h(X)=q(X)). cnf(neg,axiom,h(a)!=q(a)). cnf(extra,axiom,p).",
+    )
+    .unwrap();
+    let disconnected = format!("{text}\ncnf(extra,axiom,p,file('input',extra)).");
+    let proof = mrs_tptp::parse_tptp(&disconnected).unwrap();
+    assert_eq!(
+        verify_strict_with_source(&disconnected_problem, &proof, Some("input"), limits),
+        KernelVerdict::Certified
+    );
+    let report = check_tptp_dag(&disconnected_problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(report.verdict, ShadowVerdict::RejectedIr, "{report:?}");
+}
+
+#[test]
+#[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
 fn fof_problem_clausifies_and_chain_certifies() {
     let cfg = config();
     let limits = VerificationLimits::default();
