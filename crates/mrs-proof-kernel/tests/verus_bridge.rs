@@ -368,6 +368,118 @@ fn fof_multi_parent_cnf_transformation_replays_candidate_sets() {
 
 #[test]
 #[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
+fn avatar_split_branches_elaborate_and_forged_structure_fails_closed() {
+    let cfg = config();
+    let limits = VerificationLimits::default();
+    let problem =
+        mrs_tptp::parse_tptp("cnf(top,axiom,p|q). cnf(np,axiom,~p). cnf(nq,axiom,~q).").unwrap();
+    let proof_text = "cnf(top,axiom,p|q,file('input',top)).
+        cnf(np,axiom,~p,file('input',np)).
+        cnf(nq,axiom,~q,file('input',nq)).
+        cnf(split,plain,spl0_1|spl0_2,inference(avatar_split_clause,[status(esa),avatar_split([branch(0,spl0_1,[0]),branch(1,spl0_2,[1])],[])],[top])).
+        cnf(cp,plain,p|~spl0_1,inference(avatar_component_clause,[status(esa),avatar_component(split,0,spl0_1)],[split])).
+        cnf(cq,plain,q|~spl0_2,inference(avatar_component_clause,[status(esa),avatar_component(split,1,spl0_2)],[split])).
+        cnf(ep,plain,~spl0_1,inference(resolution,[status(thm)],[cp,np])).
+        cnf(eq,plain,~spl0_2,inference(resolution,[status(thm)],[cq,nq])).
+        cnf(bp,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_context([spl0_1])],[ep])).
+        cnf(bq,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_context([spl0_2])],[eq])).
+        cnf(bot,plain,$false,inference(avatar_sat_refutation,[status(thm),avatar_sat_refutation([split],[bp,bq])],[split,bp,bq])).";
+    let proof = mrs_tptp::parse_tptp(proof_text).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(report.checked_nodes, 5, "{report:?}");
+
+    for forged in [
+        proof_text.replace("branch(1,spl0_2,[1])", "branch(1,spl0_1,[1])"),
+        proof_text.replace("plain,p|~spl0_1", "plain,q|~spl0_1"),
+        proof_text
+            .replace(
+                "avatar_sat_refutation([split],[bp,bq])",
+                "avatar_sat_refutation([split],[bp])",
+            )
+            .replace("[split,bp,bq]", "[split,bp]"),
+    ] {
+        let proof = mrs_tptp::parse_tptp(&forged).unwrap();
+        let report = check_tptp_dag(&problem, &proof, Some("input"), limits, &cfg);
+        assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{forged}");
+    }
+
+    let reused_problem = mrs_tptp::parse_tptp(
+        "cnf(top1,axiom,p(X)|f(X)=a|f(X)=a|q). \
+         cnf(top2,axiom,p(Y)|f(Y)=a|a=f(Y)|r). \
+         cnf(np,axiom,~p(X)). cnf(nfa,axiom,f(X)!=a). \
+         cnf(nq,axiom,~q). cnf(nr,axiom,~r).",
+    )
+    .unwrap();
+    let reused_text = "cnf(top1,axiom,p(X)|f(X)=a|f(X)=a|q,file('input',top1)).
+        cnf(top2,axiom,p(Y)|f(Y)=a|a=f(Y)|r,file('input',top2)).
+        cnf(np,axiom,~p(X),file('input',np)).
+        cnf(nfa,axiom,f(X)!=a,file('input',nfa)).
+        cnf(nq,axiom,~q,file('input',nq)).
+        cnf(nr,axiom,~r,file('input',nr)).
+        cnf(s1,plain,spl0_1|spl0_2,inference(avatar_split_clause,[status(esa),avatar_split([branch(0,spl0_1,[0,1,2]),branch(1,spl0_2,[3])],[])],[top1])).
+        cnf(s2,plain,spl0_1|spl0_3,inference(avatar_split_clause,[status(esa),avatar_split([branch(0,spl0_1,[0,1,2]),branch(1,spl0_3,[3])],[])],[top2])).
+        cnf(c1,plain,p(X)|f(X)=a|~spl0_1,inference(avatar_component_clause,[status(esa),avatar_component(s1,0,spl0_1)],[s1])).
+        cnf(c2,plain,q|~spl0_2,inference(avatar_component_clause,[status(esa),avatar_component(s1,1,spl0_2)],[s1])).
+        cnf(c3,plain,r|~spl0_3,inference(avatar_component_clause,[status(esa),avatar_component(s2,1,spl0_3)],[s2])).
+        cnf(r1,plain,f(X)=a|~spl0_1,inference(resolution,[status(thm)],[c1,np])).
+        cnf(r2,plain,~spl0_1,inference(resolution,[status(thm)],[r1,nfa])).
+        cnf(r3,plain,~spl0_2,inference(resolution,[status(thm)],[c2,nq])).
+        cnf(r4,plain,~spl0_3,inference(resolution,[status(thm)],[c3,nr])).
+        cnf(b1,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_context([spl0_1])],[r2])).
+        cnf(b2,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_context([spl0_2])],[r3])).
+        cnf(b3,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_context([spl0_3])],[r4])).
+        cnf(bot,plain,$false,inference(avatar_sat_refutation,[status(thm),avatar_sat_refutation([s1,s2],[b1,b2,b3])],[s1,s2,b1,b2,b3])).";
+    let reused = mrs_tptp::parse_tptp(reused_text).unwrap();
+    let (strict, report) =
+        verify_with_verus_gate(&reused_problem, &reused, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(report.checked_nodes, 8, "reused marker freshening");
+
+    let forged_reuse = reused_text.replace("branch(0,spl0_1,[0,1,2])", "branch(0,spl0_1,[0])");
+    let proof = mrs_tptp::parse_tptp(&forged_reuse).unwrap();
+    assert_ne!(
+        check_tptp_dag(&reused_problem, &proof, Some("input"), limits, &cfg).verdict,
+        ShadowVerdict::CertifiedDagIr
+    );
+
+    let disconnected_avatar = proof_text.replace(
+        "cnf(bot,plain,$false",
+        "cnf(orphan_split,plain,spl0_10|spl0_11,inference(avatar_split_clause,[status(esa),avatar_split([branch(0,spl0_10,[0]),branch(1,spl0_11,[1])],[])],[top])).\ncnf(bot,plain,$false",
+    );
+    let proof = mrs_tptp::parse_tptp(&disconnected_avatar).unwrap();
+    assert_eq!(
+        verify_strict_with_source(&problem, &proof, Some("input"), limits),
+        KernelVerdict::Certified
+    );
+    assert_ne!(
+        check_tptp_dag(&problem, &proof, Some("input"), limits, &cfg).verdict,
+        ShadowVerdict::CertifiedDagIr
+    );
+
+    let disconnected_problem = mrs_tptp::parse_tptp(
+        "cnf(top,axiom,p|q). cnf(np,axiom,~p). cnf(nq,axiom,~q). cnf(extra,axiom,r).",
+    )
+    .unwrap();
+    let disconnected = proof_text.replace(
+        "cnf(bot,plain,$false",
+        "cnf(extra,axiom,r,file('input',extra)).\ncnf(bot,plain,$false",
+    );
+    let proof = mrs_tptp::parse_tptp(&disconnected).unwrap();
+    assert_eq!(
+        verify_strict_with_source(&disconnected_problem, &proof, Some("input"), limits),
+        KernelVerdict::Certified
+    );
+    assert_eq!(
+        check_tptp_dag(&disconnected_problem, &proof, Some("input"), limits, &cfg,).verdict,
+        ShadowVerdict::RejectedIr
+    );
+}
+
+#[test]
+#[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
 fn subsumption_resolution_replays_symmetric_equalities() {
     let cfg = config();
     let limits = VerificationLimits::default();
