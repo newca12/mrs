@@ -79,6 +79,25 @@ Exact artifact hashes, audit qualifications, residual resource rows, and the
 December 11 deltas are recorded in
 [`reports/benchmarks/casc-2026-12-16-reference.md`](reports/benchmarks/casc-2026-12-16-reference.md).
 
+## CASC-29 complete archive (2026-12-18)
+
+The separate historical CASC-29 campaign completed all 2,800 rows on producer
+commit `9c5e1b96aab16cd40cdac5bb852c06fc03dac0e1` (dirty). Its supported
+refutational subset produced **300/800 results: FEQ 111/425, FNE 37/75, and
+UEQ 152/300**. All 300 emitted proofs passed the bundled strict audit, with 0
+`VerifiedBad`, 0 `Unknown`, 0 omissions, and 0 verifier timeouts. The remaining
+2,000 rows cover typed/higher-order and countermodel divisions outside the
+ordinary MRS first-order refutation path; they yielded no decisive certified
+answer.
+
+The run also exposed 35 THF parse errors (16 TEQ and 19 SLH) and 22 final
+fail-closed self-check rejections; it did not emit those candidates as solves.
+It used eight workers on a 16-physical-core host with less effective memory than
+the 128-GiB allowance, so it is not a canonical CASC measurement or a
+replacement for the December 14/16 reference. See the complete
+[CASC-29 campaign report](reports/benchmarks/casc-29-20261218.md) for the
+identity-bound division table, timing, and scope observations.
+
 Two questions, kept separate on purpose:
 
 - **ProoVer 2026** — how well does the *verifier* score against a fixed corpus

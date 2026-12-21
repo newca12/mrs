@@ -45,6 +45,10 @@ the current commit and has been rerun under current controls.
   union is 2,434 raw / 2,413 strict, and the whole-corpus raw refutation union
   rises from 5,546 to 7,088. This is a non-CASC residual-recovery study, not a
   single-run or clean-HEAD score.
+- [CASC-29 complete all-division campaign](benchmarks/casc-29-20261218.md):
+  2,800 completed rows with 300 FEQ/FNE/UEQ refutations, all strictly verified;
+  records THF/typed/model-finding scope limits, 35 parse errors, and fail-closed
+  self-check outcomes without treating unsupported divisions as a score.
 - [CASC 2026-12-14/16 self-check reference](benchmarks/casc-2026-12-16-reference.md):
   the current production/self-check reference for CASC-J12, CASC-J13, and
   CASC-30, with 882 retained refutations, exact provenance, replicate controls,

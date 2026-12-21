@@ -30,6 +30,15 @@ configurations. Re-measure before promotion claims.
 > None of these runs is an official CASC score. See the
 > [2026-12-14/16 reference report](../reports/benchmarks/casc-2026-12-16-reference.md).
 >
+> **CASC-29 historical archive (2026-12-18):** the complete 2,800-row run
+> produced 300 supported-division refutations: FEQ 111/425, FNE 37/75, and UEQ
+> 152/300. All 300 passed the bundled strict audit. The remaining 2,000 rows are
+> typed/higher-order or countermodel divisions and are reported as scope/parser
+> observations, not folded into the first-order score. The run used a dirty
+> producer and eight workers on a 16-physical-core host, so it does not replace
+> the December 14/16 reference set. See the
+> [CASC-29 campaign report](../reports/benchmarks/casc-29-20261218.md).
+>
 > **UEQ paired schedule guard (2026-12-17):** replacing the 8-worker route's s2
 > slot with a duplicate s8 produced certified CASC-J13 UEQ deltas of **−8** and
 > **−7** over two randomized 400-problem pairs (133/135 candidate versus

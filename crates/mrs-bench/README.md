@@ -180,7 +180,11 @@ MRS_WORKERS=8 MRS_HARDWARE=casc \
 
 MRS supports the FNE/FEQ/UEQ paths directly; THF, TFF arithmetic, and model
 finding coverage should be reported separately rather than counted as ordinary
-MRS first-order coverage.
+MRS first-order coverage. The complete 2026-12-18 archive is documented in the
+[CASC-29 campaign report](../../docs/reports/benchmarks/casc-29-20261218.md):
+2,800 rows completed, with 111 FEQ, 37 FNE, and 152 UEQ refutations, all strict
+`VerifiedGood`, plus parser and fail-closed self-check observations for the
+unsupported divisions.
 
 ## Re-running CASC-J12
 
