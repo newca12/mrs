@@ -108,6 +108,23 @@ extends host witness discovery only. Original TPTP lowering, goal selection,
 freshening and certificate search remain trusted, and no rule or wire extension
 is introduced.
 
+### Trusted symmetry/alpha output transport boundary (2026-12-21)
+
+For ordinary inference labels, a replayed conclusion may differ from the
+producer clause by one equality orientation plus a checked variable/literal
+permutation. The bridge can search for one exact equality flip whose resulting
+clause is alpha/permutation-equivalent to the producer conclusion. It emits the
+exact flipped clause as the existing verified `Symmetry` node, then a separate
+kind-19 or kind-20 checked permutation node to the exact producer clause. This
+search is host-side, bounded by the wire width and comparison meter, and never
+rewrites the conclusion directly in trusted host code. The verified checker
+replays both edges.
+
+The multi-parent `ac_normalization` and `ac_superposition` labels remain excluded
+from this decomposition and continue through their dedicated replay paths. No
+n-ary AC rule, output transport theorem or wire extension is introduced. Original
+TPTP lowering and all host witness discovery remain trusted.
+
 The mathematical theorem still covers **decoded IR**, not the TPTP bytes.
 Production parsing, syntax lowering, symbol assignment, host equality-orientation
 discovery, alpha/permutation witness discovery, certificate discovery and
