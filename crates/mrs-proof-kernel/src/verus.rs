@@ -2105,6 +2105,7 @@ fn find_recorded_demod_chain(
     target: &[Literal],
     parent_indices: &[usize],
     nodes: &[WireNode],
+    definition_ancestry: (&HashSet<usize>, &HashSet<usize>),
     goal: &[Literal],
     steps: &[mrs_tptp::proover::DemodStepRef],
     limits: VerificationLimits,
@@ -2112,6 +2113,7 @@ fn find_recorded_demod_chain(
     if steps.is_empty() || steps.len() > limits.max_equivalence_steps {
         return Ok(None);
     }
+    let (definition_nodes, synthetic_definition_nodes) = definition_ancestry;
     let mut fuel = limits.max_comparison_steps.min(200_000);
     let mut states = vec![(target.to_vec(), Vec::<DemodStepInfo>::new())];
     for step in steps {
@@ -2120,6 +2122,22 @@ fn find_recorded_demod_chain(
         }
         let equality_parent = parent_indices[step.rule_parent];
         let equality = &nodes[equality_parent].clause;
+        // Definition substitution can collapse a recorded rewrite into a
+        // reflexive equality. Only synthetic definition ancestry may be
+        // omitted; an ordinary reflexive citation must remain represented and
+        // therefore fail through the root-closure contract if disconnected.
+        if (definition_nodes.contains(&equality_parent)
+            || synthetic_definition_nodes.contains(&equality_parent))
+            && matches!(
+                equality.as_slice(),
+                [Literal {
+                    positive: true,
+                    atom: Atom::Eq(left, right),
+                }] if left == right
+            )
+        {
+            continue;
+        }
         let mut next_states = Vec::new();
         for (current, chain) in states {
             for intermediate in recorded_demod_rewrites_at(
@@ -2152,7 +2170,8 @@ fn find_recorded_demod_chain(
         states = next_states;
     }
     Ok(states.into_iter().find_map(|(conclusion, chain)| {
-        clause_matches_bridge_normalization(&conclusion, goal, limits).then_some(chain)
+        (!chain.is_empty() && clause_matches_bridge_normalization(&conclusion, goal, limits))
+            .then_some(chain)
     }))
 }
 
@@ -5703,6 +5722,7 @@ fn dag_request(
                     &nodes[parents[0]].clause,
                     &parents,
                     &nodes,
+                    (&definition_nodes, &synthetic_definition_nodes),
                     &raw,
                     &recorded,
                     limits,
