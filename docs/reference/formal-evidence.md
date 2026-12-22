@@ -2,7 +2,7 @@
 
 <!-- Generated from formal-claims.json by `mrs-tools audit-formal-claims --write-summary`. Do not edit by hand. -->
 
-Ledger updated: `2026-12-21`.
+Ledger updated: `2026-12-22`.
 
 This is a current evidence index, not a proof artifact or self-authenticating attestation. The checker verifies the pinned files, declarations, manifest assertions, gate-log markers, and corpus digests. Only `proved + integrated` and `proved standalone` statuses carry formal proof evidence; runtime checks and finite corpora do not establish universal soundness.
 
@@ -627,6 +627,16 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Checked source paths:** 20
 - **Gate configuration:** Detected physical cores: 8; Verus and mutation workers: 8; RHEL 8 direct-Cargo fallback with Rust 1.100.1; GLIBC-compatible loader/linker wrapper for the pinned Verus executable; First-order core SMT rlimit: 60; slow closure-composition runtime mutation rlimit: 240; compile ceiling: 900 seconds; Single complete dirty-parent gate; exact implementation/tests committed as 1466a075; all 22 ignored bridge tests passed separately
 - **Qualification:** Adapter-only dirty-parent gate at c0965f284abf91254794c32b67ae900868b170d4 for exact Superposition certificates whose producer conclusion is reached through the existing checked Condensation rule. The exact checked sources were subsequently committed as 1466a075fee0bd8559d02ab5455ed71b585e463b. The bridge emits the exact Superposition node first and a separate Condensation node; it does not trust the TSTP label to cover both operations. No Verus rule or wire extension is introduced. The pinned core passes module counts 5 / 729 / 5 / 5, reproducible runtime/DAG regressions, and 76 verifier-negative plus 57 compiled-runtime mutations. All 22 ignored bridge tests and the exact 14-case corpus pass. V17 adds two superposition-condensation certifications: 302/888 eligible proofs certify, 30 genuine disconnected/proof-context rows reject, and 556 remain Unknown. Independent-runner reproduction was not run.
+
+### pinned-verus-release-2026-12-22-ac-citation-ancestry
+
+- **Result:** passed (pinned_verus_gate)
+- **Source commit:** `58a3bc28c8dc0b18cd08fa539a0db6854d61a086` (the exact checked files are separately identity-bound)
+- **Log:** [`docs/results/verus-release-20261222-ac-citation-ancestry/verus-verification.log`](../../docs/results/verus-release-20261222-ac-citation-ancestry/verus-verification.log) — SHA-256 `03d02b6f201828c4832d0292f26bb20e4652584d21839fe674eb3e2c95edb6bc`
+- **Source identity file:** [`docs/results/verus-release-20261222-ac-citation-ancestry/source-identities.sha256`](../../docs/results/verus-release-20261222-ac-citation-ancestry/source-identities.sha256) — SHA-256 `402696c73f27811dd36fb2f99f85d57ba826cfd31e37498ea120bcb8bd85144f`
+- **Checked source paths:** 20
+- **Gate configuration:** Detected physical cores: 8; Verus and mutation workers: 8; RHEL 8 direct-Cargo fallback with Rust 1.100.1; GLIBC-compatible loader/linker wrapper for the pinned Verus executable; First-order core SMT rlimit: 60; slow closure-composition runtime mutation rlimit: 240; compile ceiling: 900 seconds; Single complete dirty-parent gate; exact implementation/tests committed as f882f4e9; all 23 ignored bridge tests passed separately
+- **Qualification:** Adapter-only dirty-parent gate at 58a3bc28c8dc0b18cd08fa539a0db6854d61a086 for symmetry/alpha transport of exact multi-parent AC replays that retain every cited parent. The exact checked sources were subsequently committed as f882f4e96c2178df9e1ee6594d7dc22c0ea64b09. The bridge permits the existing checked Symmetry and permutation edges only when a host-side ancestry walk covers all original citations; uncovered citations remain fail-closed. No Verus rule or wire extension is introduced. The pinned core passes module counts 5 / 729 / 5 / 5, reproducible runtime/DAG regressions, and 76 verifier-negative plus 57 compiled-runtime mutations. All 23 ignored bridge tests and the exact 14-case corpus pass. V18 adds one ancestry-preserving AC transport certification: 303/888 eligible proofs certify, 30 genuine disconnected/proof-context rows reject, and 555 remain Unknown. Independent-runner reproduction was not run.
 
 ## Exact corpus identities
 
