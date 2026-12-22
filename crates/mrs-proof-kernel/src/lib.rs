@@ -681,8 +681,16 @@ fn verify_strict_with_source_internal(
             continue;
         }
 
-        let rule = match node.rule {
-            Some(rule) => rule,
+        let (rule, inferred_bare_copy) = match node.rule {
+            Some(rule) => (rule, false),
+            // E and several historical producers serialize an unchanged
+            // one-parent step with its bare node name as the annotated source:
+            // `cnf(next, negated_conjecture, F, previous).`  The source grammar
+            // itself denotes a copy. Replay that as an identity rather than
+            // declining the proof for lack of an explicit `inference(copy,...)`
+            // wrapper; a changed formula still fails the same alpha-identity
+            // check as an explicitly named copy.
+            None if node.parents.len() == 1 => ("copy", true),
             None => {
                 return KernelVerdict::Inconclusive(format!(
                     "node `{}` has no inference rule",
@@ -827,7 +835,7 @@ fn verify_strict_with_source_internal(
                 &proof_var_names,
                 &mut cnf_cache,
             ),
-            "resolution" | "resolve" => verify_resolution(&parents, conclusion, limits),
+            "resolution" | "resolve" | "res" => verify_resolution(&parents, conclusion, limits),
             "ac_resolution" => verify_ac_resolution(
                 &parents,
                 conclusion,
@@ -836,7 +844,14 @@ fn verify_strict_with_source_internal(
                 &background_associative,
                 ac_witness.as_ref(),
             ),
-            "subsumption_resolution" => verify_subsumption_resolution(&parents, conclusion, limits),
+            // SPASS names its subsumption/sort-simplification reductions
+            // `ssi` and its matching replacement resolution `mrr`. Both are
+            // accepted only through the same conservative target-literal
+            // deletion check as subsumption_resolution.
+            "subsumption_resolution" | "ssi" | "mrr" => {
+                verify_subsumption_resolution(&parents, conclusion, limits)
+            }
+            "unit_conflict" | "unc" => verify_resolution(&parents, conclusion, limits),
             "factoring" | "factor" => verify_factoring(&parents, conclusion, limits),
             "equality_resolution" | "destructive_equality_resolution" => {
                 verify_equality_resolution(&parents, conclusion, limits)
@@ -844,7 +859,7 @@ fn verify_strict_with_source_internal(
             "ac_normalization" => verify_ac_normalization(&parents, conclusion, limits),
             "equality_factoring" => verify_equality_factoring(&parents, conclusion, limits),
             "equality_normalization" => verify_equality_normalization(&parents, conclusion, limits),
-            "condensation" => verify_condensation(&parents, conclusion, limits),
+            "condensation" | "con" => verify_condensation(&parents, conclusion, limits),
             "demodulation" => {
                 let recorded = node
                     .formula
@@ -1032,7 +1047,8 @@ fn verify_strict_with_source_internal(
                 node.name
             )),
         };
-        if let Some(expected_status) = expected_status(rule)
+        if !inferred_bare_copy
+            && let Some(expected_status) = expected_status(rule)
             && node.status() != Some(expected_status)
         {
             return KernelVerdict::Rejected(format!(
@@ -1188,7 +1204,12 @@ fn expected_status(rule: &str) -> Option<&'static str> {
         | "clausify"
         | "resolution"
         | "resolve"
+        | "res"
         | "subsumption_resolution"
+        | "mrr"
+        | "ssi"
+        | "unit_conflict"
+        | "unc"
         | "factoring"
         | "factor"
         | "equality_resolution"
@@ -1196,6 +1217,7 @@ fn expected_status(rule: &str) -> Option<&'static str> {
         | "equality_factoring"
         | "equality_normalization"
         | "condensation"
+        | "con"
         | "demodulation"
         | "goal_transformation"
         | "ac_normalization"

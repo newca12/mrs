@@ -5618,6 +5618,50 @@ fn certifies_condensation_retaining_duplicates() {
 }
 
 #[test]
+fn certifies_spass_rule_aliases() {
+    let problem = "cnf(a, axiom, p(X) | p(a)).\n\
+                       cnf(n, axiom, ~p(a)).";
+    let proof = "cnf(a, axiom, p(X) | p(a), file('problem.p', a)).\
+                     cnf(n, axiom, ~p(a), file('problem.p', n)).\
+                     cnf(c, plain, p(a), inference(con, [status(thm)], [a])).\
+                     cnf(bot, plain, $false, inference(mrr, [status(thm)], [n, c])).";
+    assert_eq!(check(problem, proof), KernelVerdict::Certified);
+}
+
+#[test]
+fn certifies_spass_resolution_alias() {
+    let problem = "cnf(a, axiom, p(X)).\n\
+                       cnf(n, axiom, ~p(a)).";
+    let proof = "cnf(a, axiom, p(X), file('problem.p', a)).\
+                     cnf(n, axiom, ~p(a), file('problem.p', n)).\
+                     cnf(bot, plain, $false, inference(res, [status(thm)], [a, n])).";
+    assert_eq!(check(problem, proof), KernelVerdict::Certified);
+}
+
+#[test]
+fn rejects_forged_spass_aliases() {
+    let problem = "cnf(a, axiom, p(X) | p(a)).\n\
+                       cnf(n, axiom, ~p(a)).";
+    let forged_con = "cnf(a, axiom, p(X) | p(a), file('problem.p', a)).\
+                      cnf(n, axiom, ~p(a), file('problem.p', n)).\
+                      cnf(c, plain, p(b), inference(con, [status(thm)], [a])).\
+                      cnf(bot, plain, $false, inference(res, [status(thm)], [c, n])).";
+    assert!(matches!(
+        check(problem, forged_con),
+        KernelVerdict::Rejected(_)
+    ));
+
+    let forged_mrr = "cnf(a, axiom, p(X) | q(X), file('problem.p', a)).\
+                      cnf(n, axiom, ~p(a), file('problem.p', n)).\
+                      cnf(c, plain, q(X), inference(mrr, [status(thm)], [a, n])).\
+                      cnf(bot, plain, $false, inference(res, [status(thm)], [c, n])).";
+    assert!(matches!(
+        check(problem, forged_mrr),
+        KernelVerdict::Rejected(_)
+    ));
+}
+
+#[test]
 fn rejects_forged_condensation_conclusion() {
     let problem = "fof(a, axiom, p(X) | p(a) | q(X)).";
     let proof = "fof(a, axiom, p(X) | p(a) | q(X), file('problem.p', a)).\
@@ -6474,6 +6518,26 @@ fn rejects_explicit_avatar_certificate_with_duplicate_branch_context() {
                      fof(bot, plain, $false,\
                          inference(avatar_sat_refutation,\
                            [status(thm)], [split, branch_p, branch_p2])).";
+    assert!(matches!(check(problem, proof), KernelVerdict::Rejected(_)));
+}
+
+#[test]
+fn certifies_bare_single_parent_source_as_copy() {
+    let problem = "cnf(a, axiom, p).\ncnf(b, axiom, ~p).";
+    let proof = "cnf(a, axiom, p, file('problem.p', a)).\n\
+                 cnf(b, axiom, ~p, file('problem.p', b)).\n\
+                 cnf(a_copy, plain, p, a).\n\
+                 cnf(bot, plain, $false, inference(resolution, [status(thm)], [a_copy, b])).";
+    assert_eq!(check(problem, proof), KernelVerdict::Certified);
+}
+
+#[test]
+fn rejects_mutated_bare_single_parent_source() {
+    let problem = "cnf(a, axiom, p).\ncnf(b, axiom, ~p).";
+    let proof = "cnf(a, axiom, p, file('problem.p', a)).\n\
+                 cnf(b, axiom, ~p, file('problem.p', b)).\n\
+                 cnf(a_copy, plain, q, a).\n\
+                 cnf(bot, plain, $false, inference(resolution, [status(thm)], [a_copy, b])).";
     assert!(matches!(check(problem, proof), KernelVerdict::Rejected(_)));
 }
 

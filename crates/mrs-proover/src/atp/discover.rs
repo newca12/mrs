@@ -8,6 +8,10 @@ pub fn find_eprover() -> Option<PathBuf> {
         "eprover",
         &[
             // crates/mrs-bench/systems/eprover/bin/eprover, relative to the binary CWD
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../crates/mrs-bench/systems/eprover/bin/eprover"
+            ),
             "crates/mrs-bench/systems/eprover/bin/eprover",
             "mrs-bench/systems/eprover/bin/eprover",
             "systems/eprover/bin/eprover",
@@ -23,6 +27,10 @@ pub fn find_vampire() -> Option<PathBuf> {
     find_binary(
         "vampire",
         &[
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../crates/mrs-bench/systems/vampire/bin/vampire"
+            ),
             "crates/mrs-bench/systems/vampire/bin/vampire",
             "mrs-bench/systems/vampire/bin/vampire",
             "systems/vampire/bin/vampire",

@@ -612,19 +612,6 @@ fn ac_alpha_equiv(
     formula_eq(f1, f2, &mut left, &mut right, &mut depth, symbols)
 }
 
-fn is_truth_role(r: FormulaRole) -> bool {
-    matches!(
-        r,
-        FormulaRole::Axiom
-            | FormulaRole::Hypothesis
-            | FormulaRole::Assumption
-            | FormulaRole::Definition
-            | FormulaRole::Lemma
-            | FormulaRole::Theorem
-            | FormulaRole::Corollary
-    )
-}
-
 /// True iff the lowered formula is logically `$false` (a contradiction on
 /// its own). Used to keep an anti-spoofing `Unsound` for anonymous leaves
 /// that claim the problem asserts `$false`. A legitimate problem axiom is
@@ -641,8 +628,12 @@ fn is_trivially_false(f: &mrs_core::Formula) -> bool {
 }
 
 fn roles_compatible(proof_role: FormulaRole, prob_role: FormulaRole) -> bool {
-    if is_truth_role(proof_role) || proof_role == FormulaRole::Plain {
-        is_truth_role(prob_role)
+    if proof_role == FormulaRole::Plain || proof_role.is_premise() {
+        // A refutation producer may re-label a supplied negated-conjecture
+        // clause as an axiom or plain premise. Both are assumptions in the
+        // clause problem; the formula and name checks still bind the leaf to
+        // that exact clause. This matches the strict kernel's leaf-role rule.
+        prob_role.is_premise() || prob_role == FormulaRole::NegatedConjecture
     } else {
         proof_role == prob_role
     }
