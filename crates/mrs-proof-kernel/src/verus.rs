@@ -4020,6 +4020,18 @@ fn cnf_transformation_candidate(
     Ok(None)
 }
 
+fn wire_node_covers_citations(nodes: &[WireNode], candidate: usize, citations: &[usize]) -> bool {
+    let mut seen = HashSet::new();
+    let mut pending = vec![candidate];
+    while let Some(index) = pending.pop() {
+        if index >= nodes.len() || !seen.insert(index) {
+            continue;
+        }
+        pending.extend(nodes[index].parents.iter().copied());
+    }
+    citations.iter().all(|index| seen.contains(index))
+}
+
 fn is_tautology_clause(clause: &[Literal]) -> bool {
     for (i, lit) in clause.iter().enumerate() {
         if lit.positive && matches!(&lit.atom, Atom::Eq(s, t) if s == t) {
@@ -4899,6 +4911,7 @@ fn dag_request(
                     .ok_or_else(|| "missing/forward parent".into())
             })
             .collect::<Result<_, String>>()?;
+        let cited_parents = parents.clone();
         // FOF transformation-chain nodes carry no clause content beyond
         // their parent's clausification (the clausifier already applied
         // NNF, skolemization, and conjecture negation when the leaf
@@ -6687,11 +6700,13 @@ fn dag_request(
         });
         let mut output_index = inference_index;
         // The ordinary output transport can be decomposed into checked
-        // one-literal symmetry and alpha/permutation edges. Keep the
-        // multi-parent AC labels on their dedicated replay path instead of
-        // treating their n-ary normalization as this bridge-only sequence.
+        // one-literal symmetry and alpha/permutation edges. A multi-parent AC
+        // label can use symmetry transport only when its exact replay node
+        // transitively retains every cited parent; otherwise the extra
+        // citation would become a disconnected premise in the checked DAG.
         let ordinary_symmetry_transport =
-            !matches!(node.rule, Some("ac_normalization" | "ac_superposition"));
+            !matches!(node.rule, Some("ac_normalization" | "ac_superposition"))
+                || wire_node_covers_citations(&nodes, inference_index, &cited_parents);
         for _ in 0..16 {
             if nodes[output_index].clause == raw_conclusion {
                 break;

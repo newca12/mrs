@@ -542,6 +542,77 @@ fn superposition_condensation_replays_exact_then_contracted_conclusion() {
 
 #[test]
 #[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
+fn ac_superposition_symmetry_transport_requires_citation_ancestry() {
+    let cfg = config();
+    let limits = VerificationLimits::default();
+    let problem = mrs_tptp::parse_tptp(
+        "cnf(src,axiom,join(a,b)=c). \
+         cnf(comm,axiom,join(X,Y)=join(Y,X)). \
+         cnf(other,axiom,meet(X,Y)=meet(Y,X)). \
+         cnf(neg,axiom,join(b,a)!=c).",
+    )
+    .unwrap();
+    let text = "cnf(src,axiom,join(a,b)=c,file('input',src)).
+        cnf(comm,axiom,join(X,Y)=join(Y,X),file('input',comm)).
+        cnf(neg,axiom,join(b,a)!=c,file('input',neg)).
+        cnf(comm2,plain,join(X,Y)=join(Y,X),inference(symmetry,[status(thm)],[comm])).
+        cnf(step,plain,join(b,a)=c,inference(ac_superposition,[status(thm)],[src,comm2,comm])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[step,neg])).";
+    let proof = mrs_tptp::parse_tptp(text).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(report.checked_nodes, 7, "AC ancestry-preserving transport");
+
+    let uncovered = text
+        .replace(
+            "cnf(neg,",
+            "cnf(other,axiom,meet(X,Y)=meet(Y,X),file('input',other)).\n        cnf(neg,",
+        )
+        .replace("[src,comm2,comm]", "[src,comm2,other]");
+    let proof = mrs_tptp::parse_tptp(&uncovered).unwrap();
+    assert_eq!(
+        verify_strict_with_source(&problem, &proof, Some("input"), limits),
+        KernelVerdict::Certified
+    );
+    let report = check_tptp_dag(&problem, &proof, Some("input"), limits, &cfg);
+    assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert!(matches!(report.verdict, ShadowVerdict::Unknown(_)));
+    assert_eq!(
+        report.checked_nodes, 0,
+        "uncovered citation fails before IR"
+    );
+
+    for forged in [
+        text.replace("join(b,a)=c", "join(a,b)=c"),
+        text.replace("[src,comm2,comm]", "[src,neg,neg]"),
+    ] {
+        let proof = mrs_tptp::parse_tptp(&forged).unwrap();
+        let (strict, report) =
+            verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+        assert_ne!(strict, KernelVerdict::Certified, "{forged}: {report:?}");
+        assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{forged}");
+    }
+
+    let disconnected_problem = mrs_tptp::parse_tptp(
+        "cnf(src,axiom,join(a,b)=c). \
+         cnf(comm,axiom,join(X,Y)=join(Y,X)). \
+         cnf(other,axiom,meet(X,Y)=meet(Y,X)). \
+         cnf(neg,axiom,join(b,a)!=c). cnf(extra,axiom,q).",
+    )
+    .unwrap();
+    let disconnected = format!("{text}\ncnf(extra,axiom,q,file('input',extra)).");
+    let proof = mrs_tptp::parse_tptp(&disconnected).unwrap();
+    assert_eq!(
+        verify_strict_with_source(&disconnected_problem, &proof, Some("input"), limits),
+        KernelVerdict::Certified
+    );
+    let report = check_tptp_dag(&disconnected_problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(report.verdict, ShadowVerdict::RejectedIr, "{report:?}");
+}
+
+#[test]
+#[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
 fn symmetry_alpha_conclusion_transport_replays_checked_edges() {
     let cfg = config();
     let limits = VerificationLimits::default();
