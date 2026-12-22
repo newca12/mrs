@@ -121,14 +121,23 @@ rewrites the conclusion directly in trusted host code. The verified checker
 replays both edges.
 
 The multi-parent `ac_normalization` and `ac_superposition` labels continue
-through their dedicated replay paths. After one of those paths finds an exact
-ordinary decoded-IR replay, the bridge may use the checked symmetry/alpha output
-transport only if that replay node transitively contains every original cited
-parent. The citation-ancestry test is trusted host-side work: omitting a citation
-remains fail-closed, while a replay that preserves it sends separate checked
-`Symmetry` and permutation edges over wire v1. No n-ary AC rule, output transport
-theorem or wire extension is introduced. Original TPTP lowering, ancestry
-selection and all host witness discovery remain trusted.
+through their dedicated replay paths. For `ac_normalization`, the bridge may
+search for an exact ordinary demodulation chain using the cited commutativity and
+associativity axioms. A host-computed canonical-structure distance only orders
+states; every retained transition must have an existing checked Demodulation
+certificate. Search is bounded by 64 rewrites, 4,096 states and 4,000,000
+rewrite-work units, and acceptance still requires the exact producer conclusion
+through checked transport. The search score, AC-symbol classification and witness
+selection are trusted host logic.
+
+After either dedicated AC path finds an exact ordinary decoded-IR replay, the
+bridge may use the checked symmetry/alpha output transport only if that replay
+node transitively contains every original cited parent. The citation-ancestry test
+is trusted host-side work: omitting or failing to use a cited parent remains
+fail-closed, while a replay that preserves it sends separate checked `Symmetry`
+and permutation edges over wire v1. No n-ary AC rule, output transport theorem or
+wire extension is introduced. Original TPTP lowering, ancestry selection and all
+host witness discovery remain trusted.
 
 ### Trusted definition-collapsed demodulation boundary (2026-12-21)
 
