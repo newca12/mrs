@@ -796,14 +796,13 @@ fn certificate(
                             })
                             .collect::<Result<Vec<_>, _>>()?,
                     );
-                    // Bound the bridge's conclusion-equivalence discovery by
-                    // the same search fuel used for unification and replay.
-                    // Any alpha/permutation transport is emitted separately;
-                    // contraction and folded demodulation remain unsupported.
-                    if expected.len() != goal.len() {
-                        continue;
-                    }
-                    if !clause_alpha_permutation_match_with_fuel(&expected, goal, &mut fuel)? {
+                    // Admit the exact resolvent even when the producer stored
+                    // its condensation. The surrounding DAG normalization
+                    // emits the separate checked Condensation edge.
+                    let matches_exact = expected.len() == goal.len()
+                        && clause_alpha_permutation_match_with_fuel(&expected, goal, &mut fuel)?;
+                    if !matches_exact && condensation_certificate(&expected, goal, limits).is_err()
+                    {
                         continue;
                     }
                     let mut unifier: Vec<_> = subst
