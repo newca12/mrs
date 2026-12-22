@@ -688,6 +688,87 @@ fn superposition_condensation_replays_exact_then_contracted_conclusion() {
 
 #[test]
 #[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
+fn ac_normalization_search_elaborates_checked_demodulation_chain() {
+    let cfg = config();
+    let limits = VerificationLimits::default();
+    let problem = mrs_tptp::parse_tptp(
+        "cnf(comm,axiom,f(X,Y)=f(Y,X)). \
+         cnf(assoc,axiom,f(f(X,Y),Z)=f(X,f(Y,Z))). \
+         cnf(other,axiom,g(X,Y)=g(Y,X)). \
+         cnf(src,axiom,f(f(a,b),f(c,d))=z). \
+         cnf(neg,axiom,f(d,f(c,f(b,a)))!=z).",
+    )
+    .unwrap();
+    let proof_text = "cnf(comm,axiom,f(X,Y)=f(Y,X),file('input',comm)).
+        cnf(assoc,axiom,f(f(X,Y),Z)=f(X,f(Y,Z)),file('input',assoc)).
+        cnf(src,axiom,f(f(a,b),f(c,d))=z,file('input',src)).
+        cnf(neg,axiom,f(d,f(c,f(b,a)))!=z,file('input',neg)).
+        cnf(step,plain,f(d,f(c,f(b,a)))=z,inference(ac_normalization,[status(thm)],[src,comm,assoc])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[step,neg])).";
+    let proof = mrs_tptp::parse_tptp(proof_text).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(report.checked_nodes, 9, "four checked AC rewrites");
+
+    for bounded in [
+        VerificationLimits {
+            max_comparison_steps: 0,
+            ..limits
+        },
+        VerificationLimits {
+            max_rewrite_states: 0,
+            ..limits
+        },
+    ] {
+        let report = check_tptp_dag(&problem, &proof, Some("input"), bounded, &cfg);
+        assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    }
+
+    let uncovered = proof_text
+        .replace(
+            "cnf(src,",
+            "cnf(other,axiom,g(X,Y)=g(Y,X),file('input',other)).\n        cnf(src,",
+        )
+        .replace("[src,comm,assoc]", "[src,comm,other,assoc]");
+    let proof = mrs_tptp::parse_tptp(&uncovered).unwrap();
+    assert_eq!(
+        verify_strict_with_source(&problem, &proof, Some("input"), limits),
+        KernelVerdict::Certified
+    );
+    let report = check_tptp_dag(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(report.verdict, ShadowVerdict::RejectedIr, "{report:?}");
+
+    for forged in [
+        proof_text.replace("f(d,f(c,f(b,a)))=z", "f(d,f(c,f(a,b)))=z"),
+        proof_text.replace("[src,comm,assoc]", "[src,neg,assoc]"),
+    ] {
+        let proof = mrs_tptp::parse_tptp(&forged).unwrap();
+        let (strict, report) =
+            verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+        assert_ne!(strict, KernelVerdict::Certified, "{forged}: {report:?}");
+        assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{forged}");
+    }
+
+    let disconnected_problem = mrs_tptp::parse_tptp(
+        "cnf(comm,axiom,f(X,Y)=f(Y,X)). \
+         cnf(assoc,axiom,f(f(X,Y),Z)=f(X,f(Y,Z))). \
+         cnf(src,axiom,f(f(a,b),f(c,d))=z). \
+         cnf(neg,axiom,f(d,f(c,f(b,a)))!=z). cnf(extra,axiom,r).",
+    )
+    .unwrap();
+    let disconnected = format!("{proof_text}\ncnf(extra,axiom,r,file('input',extra)).");
+    let proof = mrs_tptp::parse_tptp(&disconnected).unwrap();
+    assert_eq!(
+        verify_strict_with_source(&disconnected_problem, &proof, Some("input"), limits),
+        KernelVerdict::Certified
+    );
+    let report = check_tptp_dag(&disconnected_problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(report.verdict, ShadowVerdict::RejectedIr, "{report:?}");
+}
+
+#[test]
+#[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
 fn ac_superposition_symmetry_transport_requires_citation_ancestry() {
     let cfg = config();
     let limits = VerificationLimits::default();

@@ -19,6 +19,9 @@ const MAX_BYTES: usize = 256 * 1024 * 1024;
 const MAX_NODES: usize = 1_048_576;
 const MAX_ALPHA_RENAMING_SWAPS: usize = 512;
 const MAX_DEFINITION_EXPANSION_DEPTH: usize = 512;
+const MAX_AC_NORMALIZATION_DEPTH: usize = 64;
+const MAX_AC_NORMALIZATION_STATES: usize = 4096;
+const MAX_AC_NORMALIZATION_WORK: usize = 4_000_000;
 const MAX_RUNTIME_EVIDENCE_BYTES: usize = 1024 * 1024;
 const WORK: u64 = 1_000_000_000;
 const CHILD_MEMORY_BYTES: u64 = 4 * 1024 * 1024 * 1024;
@@ -1977,6 +1980,199 @@ fn ac_normalization_goal_match(
 type SymmetricGoal = Option<Vec<Literal>>;
 type DemodChain = (Vec<DemodStepInfo>, Vec<Literal>, SymmetricGoal);
 
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+enum AcTermKey {
+    Var(VarId),
+    App(mrs_core::symbol::SymbolId, Vec<AcTermKey>),
+}
+
+fn flatten_ac_term_with_depth<'a>(
+    term: &'a Term,
+    symbol: mrs_core::symbol::SymbolId,
+    depth: usize,
+    output: &mut Vec<(&'a Term, usize)>,
+) {
+    match term {
+        Term::App(found, args) if *found == symbol && args.len() == 2 => {
+            flatten_ac_term_with_depth(&args[0], symbol, depth + 1, output);
+            flatten_ac_term_with_depth(&args[1], symbol, depth + 1, output);
+        }
+        _ => output.push((term, depth)),
+    }
+}
+
+fn ac_term_key(
+    term: &Term,
+    commutative: &HashSet<mrs_core::symbol::SymbolId>,
+    associative: &HashSet<mrs_core::symbol::SymbolId>,
+) -> AcTermKey {
+    match term {
+        Term::Var(var) => AcTermKey::Var(*var),
+        Term::App(symbol, args) => {
+            let mut operands: Vec<AcTermKey> = if associative.contains(symbol) && args.len() == 2 {
+                let mut flattened = Vec::new();
+                flatten_ac_term_with_depth(term, *symbol, 0, &mut flattened);
+                flattened
+                    .into_iter()
+                    .map(|(operand, _)| ac_term_key(operand, commutative, associative))
+                    .collect()
+            } else {
+                args.iter()
+                    .map(|arg| ac_term_key(arg, commutative, associative))
+                    .collect()
+            };
+            if commutative.contains(symbol) {
+                operands.sort();
+            }
+            AcTermKey::App(*symbol, operands)
+        }
+    }
+}
+
+fn ac_term_shape_distance(
+    left: &Term,
+    right: &Term,
+    commutative: &HashSet<mrs_core::symbol::SymbolId>,
+    associative: &HashSet<mrs_core::symbol::SymbolId>,
+) -> usize {
+    if left == right {
+        return 0;
+    }
+    match (left, right) {
+        (Term::Var(_), Term::Var(_)) => return 1,
+        (Term::App(left_symbol, _), Term::App(right_symbol, _))
+            if left_symbol == right_symbol && associative.contains(left_symbol) =>
+        {
+            let mut left_operands = Vec::new();
+            let mut right_operands = Vec::new();
+            flatten_ac_term_with_depth(left, *left_symbol, 0, &mut left_operands);
+            flatten_ac_term_with_depth(right, *right_symbol, 0, &mut right_operands);
+            if left_operands.len() == right_operands.len() {
+                let mut remaining: BTreeMap<AcTermKey, Vec<(usize, &Term, usize)>> =
+                    BTreeMap::new();
+                for (index, (operand, depth)) in right_operands.into_iter().enumerate() {
+                    remaining
+                        .entry(ac_term_key(operand, commutative, associative))
+                        .or_default()
+                        .push((index, operand, depth));
+                }
+                let mut score = 0usize;
+                let mut matched = true;
+                for (left_index, (left_operand, left_depth)) in
+                    left_operands.into_iter().enumerate()
+                {
+                    let key = ac_term_key(left_operand, commutative, associative);
+                    let Some(candidates) = remaining.get_mut(&key) else {
+                        matched = false;
+                        break;
+                    };
+                    let Some((right_index, right_operand, right_depth)) = candidates.pop() else {
+                        matched = false;
+                        break;
+                    };
+                    score = score
+                        .saturating_add(left_index.abs_diff(right_index))
+                        .saturating_add(left_depth.abs_diff(right_depth))
+                        .saturating_add(ac_term_shape_distance(
+                            left_operand,
+                            right_operand,
+                            commutative,
+                            associative,
+                        ));
+                }
+                if matched && remaining.values().all(Vec::is_empty) {
+                    return score.max(1);
+                }
+            }
+            return term_size(left).saturating_add(term_size(right));
+        }
+        (Term::App(left_symbol, left_args), Term::App(right_symbol, right_args))
+            if left_symbol == right_symbol && left_args.len() == right_args.len() =>
+        {
+            let direct: usize = left_args
+                .iter()
+                .zip(right_args)
+                .map(|(a, b)| ac_term_shape_distance(a, b, commutative, associative))
+                .sum();
+            let direct_or_swapped = if commutative.contains(left_symbol) && left_args.len() == 2 {
+                direct.min(
+                    ac_term_shape_distance(&left_args[0], &right_args[1], commutative, associative)
+                        + ac_term_shape_distance(
+                            &left_args[1],
+                            &right_args[0],
+                            commutative,
+                            associative,
+                        ),
+                )
+            } else {
+                direct
+            };
+            return direct_or_swapped.max(1);
+        }
+        _ => {}
+    }
+    term_size(left).saturating_add(term_size(right))
+}
+
+fn ac_atom_shape_distance(
+    left: &Atom,
+    right: &Atom,
+    commutative: &HashSet<mrs_core::symbol::SymbolId>,
+    associative: &HashSet<mrs_core::symbol::SymbolId>,
+) -> usize {
+    match (left, right) {
+        (Atom::Pred(left_symbol, left_args), Atom::Pred(right_symbol, right_args))
+            if left_symbol == right_symbol && left_args.len() == right_args.len() =>
+        {
+            left_args
+                .iter()
+                .zip(right_args)
+                .map(|(a, b)| ac_term_shape_distance(a, b, commutative, associative))
+                .sum()
+        }
+        (Atom::Eq(left_a, left_b), Atom::Eq(right_a, right_b)) => {
+            let direct = ac_term_shape_distance(left_a, right_a, commutative, associative)
+                + ac_term_shape_distance(left_b, right_b, commutative, associative);
+            let reversed = ac_term_shape_distance(left_a, right_b, commutative, associative)
+                + ac_term_shape_distance(left_b, right_a, commutative, associative);
+            direct.min(reversed)
+        }
+        _ => 1 + atom_term_size(left).saturating_add(atom_term_size(right)),
+    }
+}
+
+fn ac_clause_shape_distance(
+    clause: &[Literal],
+    goal: &[Literal],
+    commutative: &HashSet<mrs_core::symbol::SymbolId>,
+    associative: &HashSet<mrs_core::symbol::SymbolId>,
+) -> usize {
+    if clause.len() != goal.len() {
+        return usize::MAX;
+    }
+    let mut used = vec![false; goal.len()];
+    let mut score = 0usize;
+    for literal in clause {
+        let mut best = None;
+        for (index, candidate) in goal.iter().enumerate() {
+            if used[index] || literal.positive != candidate.positive {
+                continue;
+            }
+            let distance =
+                ac_atom_shape_distance(&literal.atom, &candidate.atom, commutative, associative);
+            if best.is_none_or(|(_, best_distance)| distance < best_distance) {
+                best = Some((index, distance));
+            }
+        }
+        let Some((index, distance)) = best else {
+            return usize::MAX;
+        };
+        used[index] = true;
+        score = score.saturating_add(distance);
+    }
+    score
+}
+
 fn find_subset_demod_chain(
     target: &[Literal],
     equalities: &[(usize, &[Literal])],
@@ -1989,22 +2185,59 @@ fn find_subset_demod_chain(
     if let Some(symmetric_goal) = ac_normalization_goal_match(target, goal, limits) {
         return Some((Vec::new(), target.to_vec(), symmetric_goal));
     }
-    let max_depth = limits.max_rewrite_steps.min(16);
-    let max_states = limits.max_rewrite_states.min(1024);
+    let max_depth = limits.max_rewrite_steps.min(MAX_AC_NORMALIZATION_DEPTH);
+    let max_states = limits.max_rewrite_states.min(MAX_AC_NORMALIZATION_STATES);
     if max_depth == 0 || max_states == 0 || equalities.is_empty() {
         return None;
     }
-    let mut fuel = limits.max_comparison_steps.min(200_000);
-    let mut queue = std::collections::VecDeque::new();
-    let mut visited = vec![target.to_vec()];
-    queue.push_back((target.to_vec(), Vec::<DemodStepInfo>::new()));
+    let mut fuel = limits
+        .max_comparison_steps
+        .saturating_mul(20)
+        .min(MAX_AC_NORMALIZATION_WORK);
+    let mut commutative = HashSet::new();
+    let mut associative = HashSet::new();
+    for (_, equality) in equalities {
+        if let [
+            Literal {
+                positive: true,
+                atom: Atom::Eq(left, right),
+            },
+        ] = *equality
+            && let Some((symbol, kind)) = classify_ac_axiom(left, right)
+        {
+            match kind {
+                AcAxiomKind::Commutative => {
+                    commutative.insert(symbol);
+                }
+                AcAxiomKind::Associative => {
+                    associative.insert(symbol);
+                }
+            }
+        }
+    }
+    let mut variants = vec![DemodVariant {
+        clause: target.to_vec(),
+        chain: Vec::new(),
+    }];
+    let mut queue = std::collections::BinaryHeap::new();
+    queue.push(std::cmp::Reverse((
+        ac_clause_shape_distance(target, goal, &commutative, &associative),
+        0usize,
+        0usize,
+    )));
 
-    while let Some((current, chain)) = queue.pop_front() {
+    while let Some(std::cmp::Reverse((_score, depth, index))) = queue.pop() {
+        let current = variants[index].clause.clone();
+        let chain = variants[index].chain.clone();
+        if chain.len() != depth {
+            continue;
+        }
         if chain.len() >= max_depth {
             continue;
         }
         for (eq_parent_idx, equality) in equalities {
-            for next in find_demod_rewrites(&current, equality, limits, &mut fuel).ok()? {
+            let rewrites = find_demod_rewrites(&current, equality, limits, &mut fuel).ok()?;
+            for next in rewrites {
                 let mut next_chain = chain.clone();
                 next_chain.push(DemodStepInfo {
                     eq_parent_idx: *eq_parent_idx,
@@ -2013,9 +2246,21 @@ fn find_subset_demod_chain(
                 if let Some(symmetric_goal) = ac_normalization_goal_match(&next, goal, limits) {
                     return Some((next_chain, next, symmetric_goal));
                 }
-                if visited.len() < max_states && !visited.contains(&next) {
-                    visited.push(next.clone());
-                    queue.push_back((next, next_chain));
+                if variants.len() < max_states
+                    && !variants.iter().any(|variant| variant.clause == next)
+                {
+                    let next_index = variants.len();
+                    let next_score =
+                        ac_clause_shape_distance(&next, goal, &commutative, &associative);
+                    variants.push(DemodVariant {
+                        clause: next,
+                        chain: next_chain,
+                    });
+                    queue.push(std::cmp::Reverse((
+                        next_score,
+                        variants[next_index].chain.len(),
+                        next_index,
+                    )));
                 }
             }
         }
