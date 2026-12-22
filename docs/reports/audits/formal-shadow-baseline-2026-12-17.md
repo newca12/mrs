@@ -1125,3 +1125,37 @@ same 888-proof eligibility convention as v16, v17 is **302
 There are no certification regressions or new `rejected_ir` rows. Other former
 superposition-certificate rows move to later fail-closed barriers; `GRP748+1`
 reaches the compiled checker but remains `Unknown`.
+
+## Addendum 2026-12-22 — AC citation ancestry for output transport
+
+The dedicated `ac_superposition` replay path may now normalize an exact replayed
+conclusion through the existing checked equality-symmetry and alpha/permutation
+edges when its replay node transitively contains every AC parent cited by the
+producer. A missing context citation keeps the case fail-closed; the bridge does
+not drop the citation or trust the n-ary TSTP label to justify the transport.
+The ancestry calculation and witness search remain host logic, while the exact
+ordinary Symmetry and permutation nodes are independently checked in decoded IR.
+
+The focused ignored bridge regression certifies a producer AC step with all
+citations retained, then exercises an uncovered AC citation, forged conclusion
+and parents, and a genuine disconnected input. All 23 ignored bridge tests, 369
+kernel tests, the exact pinned formal gate, and the full direct-Cargo battery
+pass. The pinned core remains `5 / 729 / 5 / 5` with all 76 verifier-negative
+and 57 compiled-runtime mutations rejected.
+
+The exact implementation/test commit is
+`f882f4e96c2178df9e1ee6594d7dc22c0ea64b09`, and the release audit binary is
+`mrs-proover` SHA-256
+`d7a12aa1f646471c41c7d1a162ffd08741e52c8ee9bf6a1011c36303ac38ba84`. Raw v18
+results are `docs/results/formal-shadow-baseline-20261217/audit-v18.tsv`
+(SHA-256 `3549221e08961d3c10a6a8a608f45ed32f6ade35fb34d23b47b1fb3667c06cd5`).
+The 892-row rerun retains 887 strict `VerifiedGood` and 5 `Unknown`. Under the
+same 888-proof eligibility convention as v17, v18 is **303
+`certified_dag_ir`, 30 `rejected_ir`, 555 `unknown`**, versus v17's 302 / 30 /
+556. The new certification is:
+
+- CASC-30 FEQ `REL020+2` — 880 checked nodes
+
+There are no certification regressions or new `rejected_ir` rows. `REL021-1`
+advances past the former transport barrier to a later fail-closed demodulation
+chain and is not credited.

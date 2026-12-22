@@ -120,10 +120,15 @@ search is host-side, bounded by the wire width and comparison meter, and never
 rewrites the conclusion directly in trusted host code. The verified checker
 replays both edges.
 
-The multi-parent `ac_normalization` and `ac_superposition` labels remain excluded
-from this decomposition and continue through their dedicated replay paths. No
-n-ary AC rule, output transport theorem or wire extension is introduced. Original
-TPTP lowering and all host witness discovery remain trusted.
+The multi-parent `ac_normalization` and `ac_superposition` labels continue
+through their dedicated replay paths. After one of those paths finds an exact
+ordinary decoded-IR replay, the bridge may use the checked symmetry/alpha output
+transport only if that replay node transitively contains every original cited
+parent. The citation-ancestry test is trusted host-side work: omitting a citation
+remains fail-closed, while a replay that preserves it sends separate checked
+`Symmetry` and permutation edges over wire v1. No n-ary AC rule, output transport
+theorem or wire extension is introduced. Original TPTP lowering, ancestry
+selection and all host witness discovery remain trusted.
 
 ### Trusted definition-collapsed demodulation boundary (2026-12-21)
 
