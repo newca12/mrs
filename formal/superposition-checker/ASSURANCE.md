@@ -149,6 +149,17 @@ the final root closure; genuine ordinary disconnected nodes are retained and
 rejected. No new inference rule or wire extension is introduced, and original
 TPTP lowering plus definition substitution remain trusted.
 
+Recorded demodulation traces receive the same narrow treatment. If a cited
+rewrite equality has become a unit reflexivity and its wire node belongs to the
+tracked definition or synthetic-definition ancestry, the host omits that
+zero-effect trace entry. At least one real rewrite must remain, and every such
+rewrite is materialized as an existing checked Demodulation node. A trace made
+entirely of collapsed definition entries falls through to the existing
+instantiation/reflexivity paths. An ordinary reflexive equality is never omitted
+under this rule; an uncovered ordinary citation remains disconnected and is
+rejected by the decoded-DAG root-closure contract. Trace selection and ancestry
+classification remain trusted host logic, not a Verus theorem.
+
 ### Trusted superposition-condensation boundary (2026-12-22)
 
 The bridge may discover that the exact resolvent of an existing verified
