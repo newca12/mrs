@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
 use mrs_bench::tooling::{
-    autosearch, bench, campaign, corpus, formal, formal_claims, prephase, reaudit,
+    autosearch, bench, campaign, corpus, formal, formal_claims, prephase, reaudit, tstp_solutions,
 };
 
 #[derive(Parser)]
@@ -25,6 +25,8 @@ enum Command {
     Autosearch(autosearch::AutosearchArgs),
     /// Fresh identity-bound strict replay of archived proof files.
     ReauditProofs(reaudit::ReauditArgs),
+    /// Report-only census and audit of the SeeTPTP TSTP Solutions archive.
+    TstpSolutions(tstp_solutions::TstpSolutionsArgs),
     /// Run randomized, strictly audited comparisons of frozen builds.
     PairedCampaign(bench::PairedCampaignArgs),
     /// Compare frozen builds at identical selected-clause work.
@@ -101,6 +103,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         Command::FreezeCorpus(args) => mrs_bench::tooling::corpus::freeze_command(args),
         Command::Autosearch(args) => mrs_bench::tooling::autosearch::run(args),
         Command::ReauditProofs(args) => mrs_bench::tooling::reaudit::run(args),
+        Command::TstpSolutions(args) => mrs_bench::tooling::tstp_solutions::run(args),
         Command::PairedCampaign(args) => mrs_bench::tooling::bench::paired_campaign(args),
         Command::FixedWorkCompare(args) => mrs_bench::tooling::bench::fixed_work_compare(args),
         Command::CheckCanaryDrift(args) => mrs_bench::tooling::bench::check_canary_drift(args),

@@ -6,3 +6,4 @@ pub mod formal;
 pub mod formal_claims;
 pub mod prephase;
 pub mod reaudit;
+pub mod tstp_solutions;
