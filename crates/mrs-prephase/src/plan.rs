@@ -422,7 +422,14 @@ impl BoundaryModulation {
             width if width >= WIDE_CLAUSE_WIDTH => (WidthLimit::AtMost(12), WidthLimit::AtMost(6)),
             _ => (WidthLimit::Inherited, WidthLimit::Inherited),
         };
-        let lrs = if analysis.analysis_capped || analysis.n_clauses > HUGE_CLAUSE_COUNT {
+        let compact_condensed_detachment = Signature::CompactCondensedDetachment.matches(analysis);
+        let lrs = if compact_condensed_detachment {
+            // CD benefits from wider fact/inference ceilings, but LCL390+2 showed
+            // that the retentive age reserve changes the portfolio trajectory and
+            // can lose a 72 s baseline refutation. Keep the historical LRS policy
+            // for this specialist route while widening only its pre-pass bounds.
+            LrsModulation::Standard
+        } else if analysis.analysis_capped || analysis.n_clauses > HUGE_CLAUSE_COUNT {
             LrsModulation::Aggressive
         } else if analysis.n_clauses > LARGE_CLAUSE_COUNT
             || analysis.max_clause_len >= VERY_WIDE_CLAUSE_WIDTH
@@ -433,7 +440,7 @@ impl BoundaryModulation {
         } else {
             LrsModulation::Standard
         };
-        let condensed_detachment = if Signature::CompactCondensedDetachment.matches(analysis) {
+        let condensed_detachment = if compact_condensed_detachment {
             if analysis.n_predicates == 1 {
                 CondensedDetachmentModulation {
                     max_facts: Some(CD_SINGLE_PREDICATE_MAX_FACTS),
@@ -1667,7 +1674,10 @@ mod tests {
                 .is_none()
         );
 
-        let single_predicate = BoundaryModulation::for_analysis(&compact_cd_analysis());
+        let mut deep_compact_cd = compact_cd_analysis();
+        deep_compact_cd.max_term_depth = 12;
+        let single_predicate = BoundaryModulation::for_analysis(&deep_compact_cd);
+        assert_eq!(single_predicate.lrs, LrsModulation::Standard);
         assert_eq!(
             single_predicate.condensed_detachment,
             CondensedDetachmentModulation {
@@ -1680,11 +1690,14 @@ mod tests {
         let summary = single_predicate.summary();
         assert!(summary.contains("cd_facts=100000"));
         assert!(summary.contains("cd_budget=10%"));
+        assert!(summary.contains("lrs=standard"));
 
         let mut two_predicate_analysis = compact_cd_analysis();
+        two_predicate_analysis.max_term_depth = 20;
         two_predicate_analysis.n_predicates = 2;
         two_predicate_analysis.logic_class = LogicClass::Equational;
         let two_predicate = BoundaryModulation::for_analysis(&two_predicate_analysis);
+        assert_eq!(two_predicate.lrs, LrsModulation::Standard);
         assert_eq!(
             two_predicate.condensed_detachment,
             CondensedDetachmentModulation {
