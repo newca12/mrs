@@ -1,6 +1,39 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+FROM_SOURCE=0
+declare -a FORWARD_ARGS=()
+for arg in "$@"; do
+  if [[ "$arg" == --from-source ]]; then
+    FROM_SOURCE=1
+  else
+    FORWARD_ARGS+=("$arg")
+  fi
+done
+if [[ "$FROM_SOURCE" -eq 1 ]]; then
+  exec "$SCRIPT_DIR/install-verus-source.sh" "${FORWARD_ARGS[@]}"
+fi
+if [[ "${#FORWARD_ARGS[@]}" -gt 0 ]]; then
+  case "${FORWARD_ARGS[0]}" in
+    -h|--help)
+      cat <<'EOF'
+Usage: install-verus.sh [--from-source [SOURCE_OPTIONS]]
+
+Default: download the checksum-pinned Ubuntu Verus release.
+--from-source: build the pinned Verus and Z3 versions natively on this host.
+
+Run `install-verus-source.sh --help` for source-build options.
+EOF
+      exit 0
+      ;;
+    *)
+      printf 'install-verus.sh: unknown option: %s (try --help)\n' "${FORWARD_ARGS[0]}" >&2
+      exit 2
+      ;;
+  esac
+fi
+
 ROOT="$(git rev-parse --show-toplevel)"
 source "${ROOT}/formal/superposition-checker/tools.sh"
 formal_tools_setup
