@@ -144,6 +144,20 @@ the final root closure; genuine ordinary disconnected nodes are retained and
 rejected. No new inference rule or wire extension is introduced, and original
 TPTP lowering plus definition substitution remain trusted.
 
+### Trusted superposition-condensation boundary (2026-12-22)
+
+The bridge may discover that the exact resolvent of an existing verified
+Superposition certificate is connected to the producer conclusion by the
+existing checked Condensation rule. It emits the exact Superposition node first,
+then a separate Condensation node with an explicit substitution and inclusion
+map. It does not rewrite the producer conclusion directly in trusted host code and
+does not treat the TSTP `superposition` label as covering both operations.
+
+Condensation discovery remains bounded host-side work. The verified checker
+independently replays both decoded-IR edges. No new inference rule, theorem or
+wire extension is introduced; original TPTP lowering and all host witness
+discovery remain trusted.
+
 The mathematical theorem still covers **decoded IR**, not the TPTP bytes.
 Production parsing, syntax lowering, symbol assignment, host equality-orientation
 discovery, alpha/permutation witness discovery, certificate discovery and
