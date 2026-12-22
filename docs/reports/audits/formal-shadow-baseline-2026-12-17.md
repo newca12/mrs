@@ -1091,3 +1091,37 @@ certifications are:
 There are no certification regressions or new `rejected_ir` rows. The two
 `GRP422-1` copies move past their former failure to a later unsupported
 multi-parent demodulation chain; they are not credited.
+
+## Addendum 2026-12-22 — superposition condensation transport
+
+Exact superposition certificate discovery may now admit a producer conclusion
+when the exact inferred clause has a checked existing condensation to that
+conclusion. The bridge still emits the exact Superposition certificate first;
+normalization emits a separate checked Condensation node to reach the proof
+conclusion. It never treats the producer's `superposition` label as evidence for
+both operations and never directly rewrites the conclusion in trusted host code.
+
+The focused ignored bridge regression certifies a shared-context superposition
+whose exact resolvent contains a duplicate literal and whose producer conclusion
+contracts it, then rejects a forged conclusion, wrong cited parents and a
+genuinely disconnected input. All 22 ignored bridge tests, 369 kernel tests, the
+exact pinned formal gate, and the full direct-Cargo battery pass. The pinned core
+remains `5 / 729 / 5 / 5` with all 76 verifier-negative and 57 compiled-runtime
+mutations rejected.
+
+The exact implementation/test commit is
+`1466a075fee0bd8559d02ab5455ed71b585e463b`, and the release audit binary is `mrs-proover` SHA-256
+`de95b61ceb859452c79d06866e53889135ee1a8b3c2d75d8a9b7193ce3405964`. Raw v17
+results are `docs/results/formal-shadow-baseline-20261217/audit-v17.tsv`
+(SHA-256 `1b6044fe2b9e136b22465210ab4cf8a9ebe1d4735bf24083a671e559711c5694`).
+The 892-row rerun retains 887 strict `VerifiedGood` and 5 `Unknown`. Under the
+same 888-proof eligibility convention as v16, v17 is **302
+`certified_dag_ir`, 30 `rejected_ir`, 556 `unknown`**, versus v16's 300 / 30 /
+558. The two new certifications are:
+
+- CASC-30 FEQ `ALG049+1` — 1,395 checked nodes
+- CASC-J13 FEQ `SWX187+1` — 116 checked nodes
+
+There are no certification regressions or new `rejected_ir` rows. Other former
+superposition-certificate rows move to later fail-closed barriers; `GRP748+1`
+reaches the compiled checker but remains `Unknown`.
