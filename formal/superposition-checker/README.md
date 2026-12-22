@@ -88,7 +88,7 @@ not establish that target rigidity is a soundness requirement.
 In this repository's NixOS/WSL development environment:
 
 ```sh
-  nix develop .#verus -c formal/superposition-checker/install-verus.sh  # once per selected manifest
+nix develop .#verus -c formal/superposition-checker/install-verus.sh  # once per selected manifest
 nix develop .#verus -c formal/superposition-checker/verify.sh
 ```
 
@@ -96,9 +96,24 @@ On ordinary Linux x86_64 hosts with the workspace Rust toolchain, Cargo, `rustup
 `curl`, `unzip`, and `sha256sum`, run the scripts directly (CI uses this path):
 
 ```sh
-formal/superposition-checker/install-verus.sh  # once per selected manifest
+formal/superposition-checker/install-verus.sh  # checksum-pinned release
 formal/superposition-checker/verify.sh
 ```
+
+Older-glibc campaign hosts can instead build the exact pinned Verus and Z3
+commits locally, without a container or loader override:
+
+```sh
+formal/superposition-checker/install-verus.sh --from-source
+VERUS="$HOME/.local/opt/mrs-verus/0.2026.12.06.d8ac11a-source/verus" \
+  formal/superposition-checker/verify.sh
+```
+
+The source installer requires `rustup`, Cargo, Git, CMake, Python 3, `make`, and
+a C++20-capable compiler. Set `CMAKE=cmake3` on older RHEL installations that
+provide CMake 3 under that name, and set `CXX` to a suitable Software
+Collections/devtoolset compiler. Python is used only by upstream Z3's own build
+generator for this one-time install; it is not repository or CI tooling.
 
 The verification gate detects the available CPU count and uses it for Verus
 verification threads and concurrent single-threaded mutation checks by default.
@@ -139,7 +154,14 @@ and banks the result in [`docs/results/verus-perf/`](../../docs/results/verus-pe
 for cross-host comparison:
 
 ```sh
-nix develop .#verus -c formal/superposition-checker/bench_hardware.sh
+# Published release on a glibc-2.39-compatible host.
+nix develop .#verus -c formal/superposition-checker/bench_hardware.sh --repeat 3
+
+# Native build, matching the direct-Cargo campaign workflow on RHEL/older hosts.
+# A missing install is built automatically; the explicit installer is reusable
+# when provisioning several benchmark runs.
+formal/superposition-checker/bench_hardware.sh --verus-build source --repeat 3
+formal/superposition-checker/install-verus.sh --from-source
 ```
 
 The default probe runs the single-core SMT baseline and the fixed 8-mutation
@@ -147,24 +169,28 @@ verifier-negative subset at one worker and at all process-usable physical
 cores, then reports wall time, speedup, parallel efficiency, CPU utilization
 and peak session RSS. `--full` runs the complete `verify.sh` gate instead, and
 `--workers 1,2,4,8` produces a scaling curve. The selected Verus is checked
-against the toolchain manifest, while its SHA-256, the mrs-tools runner hash,
-workload fingerprint, source commit and clean/dirty state are recorded with
-every row; rows are comparable only within the same mode, phase, workload and
-clean source identity, and with the same Verus binary.
+against the toolchain manifest, while its build kind, Verus and `rust_verify`
+hashes, Z3 version and hash, Verus/Z3 source commits, Rust/C++ compilers,
+glibc, the mrs-tools hash, workload fingerprint and clean/dirty state are
+recorded. Release results require
+identical Verus/Z3 binaries; native source results require the same pinned
+source commits and Rust toolchain and remain explicitly separate from the
+published-release family.
 
-**RHEL 8 note:** the 2026-11-13 local verification ran on RHEL 8.10 (glibc
-2.28), which cannot load the pinned Verus ELF requiring glibc 2.39. The local
-workaround used a temporary, interpreter/RPATH-adjusted copy of the
-checksum-verified Verus release and Ubuntu 24.04 runtime libraries. It did not
-modify the repository or original release install, and the resulting binary hash
-is not the official release hash. This was an ad-hoc verification workaround,
-not a supported installer path; see the checkpoint in `DEVELOPMENT_PLAN.md`.
+Older RHEL/GLIBC hosts should use `install-verus.sh --from-source` rather than a
+loader/RPATH override. It checks out the exact commits from
+`verus-toolchain.json`, builds Z3 and Verus on that host with the checked-in
+vstd Cargo lockfile, and records a `source-build.txt` sidecar. Historical records that used patched launchers
+remain labeled as ad-hoc compatibility evidence; new benchmark rows use either
+the official release identity or the verified native-source identity.
 
-The installer checksum-verifies the selected Linux x86_64 release, installs its
-required Rust toolchain from the selected manifest, and stores Verus under
-`$HOME/.local/opt/mrs-verus/`. By default, the scripts use the checked-in
-`verus-toolchain.json`; set `VERUS_TOOLCHAIN_FILE=/path/to/manifest.json` to use
-another manifest. Override the binary location with
+The release installer checksum-verifies the selected Linux x86_64 archive.
+`--from-source` instead checks out the pinned Verus and Z3 commits and builds
+both locally. Both modes install the required Rust toolchain under the isolated
+`RUSTUP_HOME` and store Verus beneath `$HOME/.local/opt/mrs-verus/`. By default,
+the scripts use the checked-in `verus-toolchain.json`; set
+`VERUS_TOOLCHAIN_FILE=/path/to/manifest.json` to use another manifest. Override
+the binary location with
 `VERUS_INSTALL_DIR=/path/to/install`. The dedicated Nix shell isolates its
 `RUSTUP_HOME` and `CARGO_HOME` under the user cache; override them if needed.
 Set `VERUS=/path/to/verus` to verify with an already installed binary.

@@ -11,10 +11,15 @@ across physical cores?**
 
 The workload is pinned so that the logical work is identical on every host:
 
-- the Verus version and effective Rust toolchain are checked against the
-  selected
-  [`verus-toolchain.json`](../../../formal/superposition-checker/verus-toolchain.json),
-  and the actual binary SHA-256 is recorded per row;
+- the Verus version, source commit, effective Rust toolchain and Z3 version are
+  checked against the selected
+  [`verus-toolchain.json`](../../../formal/superposition-checker/verus-toolchain.json);
+  the actual Verus launcher, `rust_verify` and Z3 SHA-256 values are recorded
+  per row;
+- the verifier is either the published Ubuntu release or a native `--from-source`
+  build, and `verus_build` keeps those result families separate. Source builds
+  also consume the checked-in `verus-vstd-Cargo.lock` so vstd dependencies are
+  fixed across hosts;
 - the proof sources are the checked-in `formal/superposition-checker/*.rs`
   files;
 - the exact selected mutation names are fingerprinted into `workload_id` (the
@@ -24,10 +29,11 @@ The workload is pinned so that the logical work is identical on every host:
   baseline, `--rlimit 60` for the module baseline and runtime mutants, and
   Verus's default limit for verifier-negative mutants.
 
-Only elapsed time, CPU utilization and memory vary between equivalent hosts.
-A row is comparable with another row only when `mode`, `phase`, `workload_id`
-and `verus_sha256` match, the worktree was clean, and the source commit is
-equivalent; the script records all of them.
+The bank supports two build identities. Published-release rows require equal
+Verus, `rust_verify` and Z3 binary hashes. Native source rows are built on each campaign-style
+host from the same pinned Verus/Z3 commits and Rust toolchain; their local binary
+hashes, C++ compiler and glibc are recorded, but hash equality is not required.
+Build-kind identity is never mixed in a cross-host table.
 
 ## Phases
 
@@ -45,12 +51,15 @@ the release gate; `--full` is the gate.
 
 ## Comparability rules
 
-1. **Same Verus release and toolchain.** Compare rows with the same
-   `verus_version` and `verus_sha256`. The script rejects a Verus binary whose
-   reported version or effective toolchain differs from the selected manifest.
-   A different Verus binary is a different workload. `mrs_tools_sha256` is also
-   recorded for audit, but is not a cross-host identity: debug binaries built
-   in different checkout paths need not be byte-identical.
+1. **Same Verus/Z3 build identity.** Release rows are comparable only with the
+   same `verus_sha256`, `rust_verify_sha256` and `z3_sha256`. Source rows are
+   comparable when
+   `verus_build=source`, the pinned Verus/Z3 source commits and versions match,
+   and the recorded `rustc` matches. Source-built binary hashes remain audit
+   evidence, but host-specific paths, linkers and compilers can change them.
+   The runner rejects a binary whose Verus version/toolchain or Z3 version
+   differs from the manifest. `mrs_tools_sha256` is recorded for audit but is
+   not a cross-host identity.
 2. **Same mode, phase and workload.** A `mutN` row from probe mode is not
    comparable with a `full` row, and `smt1` is a single-thread sample, not a
    gate measurement. A custom `--mutation` or `--core-module` selection has a
@@ -67,9 +76,9 @@ the release gate; `--full` is the gate.
    the Z3 allocator and the kernel scheduler.
 6. **Repeats are recorded.** With `--repeat N` the fastest repeat is banked and
    the report shows the spread across all repeats. Any failed repeat marks the
-   phase failed, so failed repetitions cannot create a benchmark speedup.
-   A difference between hosts smaller than their combined spread is not a
-   result.
+   phase failed; no failed phase is appended to the bank, and a failed required
+   mutation phase prevents the whole run from being banked. A difference between
+   hosts smaller than their combined spread is not a result.
 7. **Memory is part of the result.** The recommendation uses a conservative
    1,536 MiB per mutation worker and process-available memory, including
    cgroup limits where readable. The script warns when a requested worker
@@ -87,9 +96,11 @@ the release gate; `--full` is the gate.
 
 ```
 date run_id host_slug cpu_model physical_cores logical_cpus ram_total_mb kernel arch
-commit dirty verus_version verus_sha256 mrs_tools_sha256 mode phase workload_id workers
-wall_s cpu_pct
-peak_rss_mb rss_per_worker_mb status repeat spread_pct raw_dir
+commit dirty verus_build verus_version verus_sha256 rust_verify_sha256
+verus_source_commit z3_version z3_sha256 z3_source_commit rustc cxx glibc
+mrs_tools_sha256 mode phase
+workload_id workers wall_s cpu_pct peak_rss_mb rss_per_worker_mb status repeat
+spread_pct raw_dir
 ```
 
 - `host_slug` folds the CPU model, process-usable physical core count and total
@@ -97,6 +108,11 @@ peak_rss_mb rss_per_worker_mb status repeat spread_pct raw_dir
   model are distinguishable. `logical_cpus` is the process-allowed logical CPU
   count. The slug is still not a machine identity: two hosts with the same CPU,
   core count and RAM share a slug. Use `kernel` and `raw_dir` to separate them.
+- `verus_build` is `release` for the checksum-pinned Linux asset and `source`
+  for `install-verus.sh --from-source`. A source row's build metadata is checked
+  beside the executable before any measurement, including a same-host glibc
+  check. `verus_source_commit`, `z3_source_commit`, `rustc`, `cxx` and `glibc`
+  bind the host-native build.
 - `workload_id` distinguishes the focused and whole-module SMT baselines, the
   exact mutation selection, and the full gate. The selected names are retained
   in the raw `mutations.txt` file. `mrs_tools_sha256` records the local runner
@@ -110,17 +126,33 @@ peak_rss_mb rss_per_worker_mb status repeat spread_pct raw_dir
   time is unavailable.
 - `peak_rss_mb` is the peak **aggregate** resident set of the whole process
   session, sampled every 100 ms, so it includes all concurrent Verus children.
-- `status` is the aggregate phase exit status; a non-zero `full` row is a
-  failed gate, not a benchmark result.
+- Existing release rows were migrated when the build-identity columns were
+  added. Their current-pinned Verus, `rust_verify` and Z3 hashes and source
+  commits are backfilled from the same official release, while unavailable
+  historical compiler/glibc details remain `unknown`.
+- `status` is the aggregate phase exit status. Failed phases and failed
+  required mutation runs are left only in raw artifacts; they are not appended
+  to the bank or rendered as a benchmark result.
 
-A dated Markdown report is written beside the bank for each run, with the same
-provenance, phase and scaling tables plus a cross-host table over the bank.
+A successful, complete run writes a dated Markdown report beside the bank with
+the same provenance, phase and scaling tables plus a cross-host table. Failed
+runs still produce their raw report under `--out-dir` but do not create a bank
+report.
 
 ## Running it
 
 ```bash
-# Probe on this host (default: 1 and all process-usable physical cores), bank the result.
-nix develop .#verus -c formal/superposition-checker/bench_hardware.sh
+# Release binary (Ubuntu 24.04-compatible host), installed once.
+formal/superposition-checker/install-verus.sh
+formal/superposition-checker/bench_hardware.sh --repeat 3
+
+# Native host build: automatically build missing pinned Verus/Z3 sources on
+# RHEL/older glibc. Requires Rust/Cargo, git, CMake, Python 3, make, and C++20.
+formal/superposition-checker/bench_hardware.sh --verus-build source --repeat 3
+
+# Reuse or refresh the install separately when desired.
+formal/superposition-checker/install-verus.sh --from-source
+formal/superposition-checker/install-verus.sh --from-source --force
 
 # Probe only, touch nothing.
 formal/superposition-checker/bench_hardware.sh --no-bank
@@ -140,13 +172,23 @@ formal/superposition-checker/bench_hardware.sh --bank-dir /tmp/verus-perf-bank
 formal/superposition-checker/bench_hardware.sh --help
 ```
 
-The script builds `mrs_tools` if needed (set `MRS_TOOLS_BIN` to reuse one), and
-honours `VERUS`, `VERUS_TOOLCHAIN_FILE`, `VERUS_INSTALL_DIR` and
-`VERUS_THREADS` exactly like `verify.sh`. On a host where Verus needs `rustup`,
-run inside `nix develop .#verus` (or otherwise provide a `rustup` on `PATH`);
-the script itself exports the pinned `RUSTUP_HOME` and `RUSTUP_TOOLCHAIN`.
-Raw logs, GNU time output, `phases.tsv`, workload IDs and the exact mutation
-selection are kept in `--out-dir`; they are not committed by default.
+The benchmark builds `mrs_tools` if needed (set `MRS_TOOLS_BIN` to reuse one),
+and honours `VERUS`, `VERUS_BUILD`, `VERUS_TOOLCHAIN_FILE`, `VERUS_INSTALL_DIR`
+and `VERUS_THREADS`. `--verus-build source` selects the sibling
+`<version>-source/verus` install and requires its `source-build.txt` identity
+sidecar. The installer caches the exact Verus and Z3 source checkouts, copies
+the checked-in vstd lockfile, builds
+Z3 4.16.0 with the host's C++20 toolchain, then builds Verus with pinned Rust
+1.100.1. Python is used only by upstream Z3's generator during installation;
+neither benchmark execution nor any project CI command adds Python tooling.
+
+On Nix hosts, `nix develop .#verus` supplies all source-build prerequisites.
+On ordinary campaign hosts, provide `rustup`, `cargo`, `git`, `cmake`,
+`python3`, `make` and a C++20 compiler directly. RHEL installations that expose
+`cmake3` or a Software Collections C++ compiler can select them with
+`CMAKE=cmake3` and `CXX=/path/to/g++`. Raw logs, GNU time output,
+`phases.tsv`, `source-build.txt` (for native builds), workload IDs and exact
+mutation selection are kept in `--out-dir`; they are not committed by default.
 
 ## Known limitations
 
@@ -162,5 +204,8 @@ selection are kept in `--out-dir`; they are not committed by default.
   RAM share a `host_slug`; once that date's report name exists, later reports
   use the unique run ID (and a numeric suffix if necessary) and are never
   overwritten.
+- Native source builds intentionally link against each host's glibc and C++
+  runtime. The source commits and tool versions are fixed, but C++/glibc are part
+  of the recorded host identity, as with locally built campaign binaries.
 - Cross-host comparisons are single runs unless the bank holds repeated runs.
   Treat a one-run difference smaller than the recorded spread as noise.
