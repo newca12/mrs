@@ -11,11 +11,10 @@
   };
 
   outputs =
-    {
-      nixpkgs,
-      rust-overlay,
-      flake-utils,
-      ...
+    { nixpkgs
+    , rust-overlay
+    , flake-utils
+    , ...
     }:
     flake-utils.lib.eachDefaultSystem (
       system:
@@ -108,14 +107,22 @@
             rustup
             time
             util-linux
+            # Native source installation builds upstream Z3 4.16.0 with its
+            # Python generator. Python is not a workspace runtime or CI
+            # dependency; it is used only when --from-source is requested.
+            cmake
+            gcc
+            gnumake
+            python3
           ];
 
           shellHook = ''
             export RUSTUP_HOME="''${RUSTUP_HOME:-''${XDG_CACHE_HOME:-$HOME/.cache}/mrs-verus/rustup}"
             export CARGO_HOME="''${CARGO_HOME:-''${XDG_CACHE_HOME:-$HOME/.cache}/mrs-verus/cargo}"
             echo "mrs Verus shell — rustup home: $RUSTUP_HOME"
-            echo "  install: formal/superposition-checker/install-verus.sh"
-            echo "  verify:  formal/superposition-checker/verify.sh"
+            echo "  install release: formal/superposition-checker/install-verus.sh"
+            echo "  build native:    formal/superposition-checker/install-verus.sh --from-source"
+            echo "  verify:          formal/superposition-checker/verify.sh"
           '';
         };
 
