@@ -2,9 +2,9 @@
 # formal/superposition-checker/bench_hardware.sh
 #
 # Compare hosts on the Verus verification gate. The default workload is fixed
-# and pinned (checked-in Verus release, fixed proof sources, exact mutation
-# names and fixed SMT resource limits), so comparable rows perform identical
-# logical work and only host performance varies.
+# and pinned (checked-in Verus/Z3 versions, fixed proof sources, exact mutation
+# names and fixed SMT resource limits). Release and native source builds are
+# recorded as separate identities.
 #
 # Two modes:
 #
@@ -31,6 +31,8 @@
 #
 # Options:
 #   --full               Run the complete verify.sh gate instead of the probe
+#   --verus-build KIND   Verus binary kind: release or source (default: auto);
+#                        a missing default source install is built automatically
 #   --workers LIST       Comma-separated unique mutation worker counts in probe
 #                        mode (default: 1,<process-usable physical cores>)
 #   --repeat N           Repeats per phase; the fastest is banked, any failure
@@ -48,14 +50,17 @@
 #
 # Environment:
 #   VERUS                Use an already installed Verus binary
+#   VERUS_BUILD          Verus build kind: release or source (default: auto)
+#   VERUS_BUILD_JOBS     Native source-build jobs (default: min(host CPUs, 8))
 #   VERUS_TOOLCHAIN_FILE Override the checked-in toolchain manifest
 #   VERUS_INSTALL_DIR    Override the default Verus install root
 #   VERUS_THREADS        Verus threads and mutation workers in --full mode
 #   MRS_TOOLS_BIN        Reuse a prebuilt mrs_tools binary
 #
 # The script works with either `nix develop .#verus -c bench_hardware.sh` or a
-# plain host that has the pinned Verus binary, Cargo and standard Linux tools;
-# GNU time is optional and only controls whether CPU percentage is recorded.
+# plain host that has a compatible release or native source-built Verus,
+# Cargo and standard Linux tools; GNU time is optional and only controls
+# whether CPU percentage is recorded.
 set -euo pipefail
 
 # Numeric formatting must not follow the host locale (e.g. a decimal comma
@@ -85,7 +90,7 @@ DEFAULT_PROBE_MUTATIONS=(
 MUTATION_WORKER_BUDGET_MB=1536
 FOCUSED_SMT_RLIMIT=1000
 MODULE_SMT_RLIMIT=60
-BANK_HEADER=$'date\trun_id\thost_slug\tcpu_model\tphysical_cores\tlogical_cpus\tram_total_mb\tkernel\tarch\tcommit\tdirty\tverus_version\tverus_sha256\tmrs_tools_sha256\tmode\tphase\tworkload_id\tworkers\twall_s\tcpu_pct\tpeak_rss_mb\trss_per_worker_mb\tstatus\trepeat\tspread_pct\traw_dir'
+BANK_HEADER=$'date\trun_id\thost_slug\tcpu_model\tphysical_cores\tlogical_cpus\tram_total_mb\tkernel\tarch\tcommit\tdirty\tverus_build\tverus_version\tverus_sha256\trust_verify_sha256\tverus_source_commit\tz3_version\tz3_sha256\tz3_source_commit\trustc\tcxx\tglibc\tmrs_tools_sha256\tmode\tphase\tworkload_id\tworkers\twall_s\tcpu_pct\tpeak_rss_mb\trss_per_worker_mb\tstatus\trepeat\tspread_pct\traw_dir'
 
 MODE=probe
 WORKERS_LIST=""
@@ -96,6 +101,7 @@ BANK_DIR=""
 CORE_MODE=focused
 DO_SMT_BASELINE=1
 MUTATIONS=()
+VERUS_BUILD_REQUEST="${VERUS_BUILD:-auto}"
 WORKERS_EXPLICIT=0
 CORE_MODE_EXPLICIT=0
 SKIP_SMT_EXPLICIT=0
@@ -108,6 +114,7 @@ die() {
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --full) MODE=full; shift ;;
+    --verus-build) [[ $# -ge 2 ]] || die "--verus-build needs a value"; VERUS_BUILD_REQUEST="$2"; shift 2 ;;
     --workers) [[ $# -ge 2 ]] || die "--workers needs a value"; WORKERS_LIST="$2"; WORKERS_EXPLICIT=1; shift 2 ;;
     --repeat) [[ $# -ge 2 ]] || die "--repeat needs a value"; REPEAT="$2"; shift 2 ;;
     --mutation) [[ $# -ge 2 ]] || die "--mutation needs a value"; MUTATIONS+=("$2"); shift 2 ;;
@@ -124,6 +131,10 @@ done
 if [[ ! "$REPEAT" =~ ^[1-9][0-9]*$ ]]; then
   die "--repeat must be a positive integer, got: $REPEAT"
 fi
+case "$VERUS_BUILD_REQUEST" in
+  auto|release|source) ;;
+  *) die "--verus-build must be auto, release, or source, got: $VERUS_BUILD_REQUEST" ;;
+esac
 if [[ "$WORKERS_EXPLICIT" -eq 1 && -z "$WORKERS_LIST" ]]; then
   die "--workers cannot be empty"
 fi
@@ -138,27 +149,113 @@ fi
 source "$SCRIPT_DIR/tools.sh"
 formal_tools_setup
 TOOLCHAIN_FILE="${VERUS_TOOLCHAIN_FILE:-$SCRIPT_DIR/verus-toolchain.json}"
+VSTD_LOCK="$SCRIPT_DIR/verus-vstd-Cargo.lock"
+[[ -f "$VSTD_LOCK" ]] || die "pinned vstd lockfile not found: $VSTD_LOCK"
+VSTD_LOCK_SHA256="$(sha256sum "$VSTD_LOCK" | cut -d' ' -f1)"
+VERUS_VERSION="$(mrs_tools verus-pin-field "$TOOLCHAIN_FILE" verus)"
+VERUS_SOURCE_COMMIT="$(mrs_tools verus-pin-field "$TOOLCHAIN_FILE" release_commit)"
+Z3_EXPECTED_VERSION="$(mrs_tools verus-pin-field "$TOOLCHAIN_FILE" z3_version)"
+Z3_SOURCE_COMMIT="$(mrs_tools verus-pin-field "$TOOLCHAIN_FILE" z3_source_commit)"
+
+metadata_value() {
+  local file="$1" key="$2"
+  awk -F= -v key="$key" \
+    '$1 == key { sub(/^[^=]*=/, ""); print; found=1; exit } END { if (!found) exit 1 }' \
+    "$file"
+}
 
 if [[ -n "${VERUS:-}" ]]; then
   VERUS_BIN="$VERUS"
+  if [[ "$VERUS_BUILD_REQUEST" == auto && -f "$(dirname "$VERUS")/source-build.txt" ]]; then
+    VERUS_BUILD=source
+  else
+    VERUS_BUILD="${VERUS_BUILD_REQUEST/auto/release}"
+  fi
 else
-  VERUS_VERSION="$(mrs_tools verus-pin-field "$TOOLCHAIN_FILE" verus)"
-  VERUS_BIN="${VERUS_INSTALL_DIR:-$HOME/.local/opt/mrs-verus}/$VERUS_VERSION/verus"
+  VERUS_BUILD="${VERUS_BUILD_REQUEST/auto/release}"
+  if [[ "$VERUS_BUILD" == source ]]; then
+    VERUS_BIN="${VERUS_INSTALL_DIR:-$HOME/.local/opt/mrs-verus}/${VERUS_VERSION}-source/verus"
+  else
+    VERUS_BIN="${VERUS_INSTALL_DIR:-$HOME/.local/opt/mrs-verus}/$VERUS_VERSION/verus"
+  fi
+fi
+if [[ ! -x "$VERUS_BIN" && "$VERUS_BUILD" == source && -z "${VERUS:-}" ]]; then
+  printf 'native Verus source build not found; building it from the pinned commits...\n' >&2
+  "$SCRIPT_DIR/install-verus.sh" --from-source
 fi
 if [[ ! -x "$VERUS_BIN" ]]; then
   echo "verus binary not found: $VERUS_BIN" >&2
-  echo "install it with: formal/superposition-checker/install-verus.sh" >&2
+  if [[ "$VERUS_BUILD" == source ]]; then
+    echo "build it with: formal/superposition-checker/install-verus.sh --from-source" >&2
+  else
+    echo "install it with: formal/superposition-checker/install-verus.sh" >&2
+  fi
   exit 2
 fi
 VERUS_BIN="$(cd "$(dirname "$VERUS_BIN")" && pwd)/$(basename "$VERUS_BIN")"
+VERUS_ROOT="$(dirname "$VERUS_BIN")"
+SOURCE_BUILD_METADATA="$VERUS_ROOT/source-build.txt"
+if [[ "$VERUS_BUILD" == source ]]; then
+  [[ -f "$SOURCE_BUILD_METADATA" ]] \
+    || die "source build metadata not found beside $VERUS_BIN: $SOURCE_BUILD_METADATA"
+  [[ "$(metadata_value "$SOURCE_BUILD_METADATA" build_kind)" == source ]] \
+    || die "source build metadata has the wrong build_kind"
+  [[ "$(metadata_value "$SOURCE_BUILD_METADATA" verus_version)" == "$VERUS_VERSION" ]] \
+    || die "source build metadata has the wrong Verus version"
+  [[ "$(metadata_value "$SOURCE_BUILD_METADATA" verus_source_commit)" == "$VERUS_SOURCE_COMMIT" ]] \
+    || die "source build metadata has the wrong Verus source commit"
+  [[ "$(metadata_value "$SOURCE_BUILD_METADATA" z3_source_commit)" == "$Z3_SOURCE_COMMIT" ]] \
+    || die "source build metadata has the wrong Z3 source commit"
+  [[ "$(metadata_value "$SOURCE_BUILD_METADATA" z3_version)" == "$Z3_EXPECTED_VERSION" ]] \
+    || die "source build metadata has the wrong Z3 version"
+fi
 
 TOOLCHAIN_HOME="${RUSTUP_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/mrs-verus/rustup}"
 export RUSTUP_HOME="$TOOLCHAIN_HOME"
-export RUSTUP_TOOLCHAIN="$(mrs_tools verus-pin-field "$TOOLCHAIN_FILE" rust_toolchain)"
+RUSTUP_TOOLCHAIN="$(mrs_tools verus-pin-field "$TOOLCHAIN_FILE" rust_toolchain)"
+export RUSTUP_TOOLCHAIN
 if ! mrs_tools verus-check-version "$TOOLCHAIN_FILE" "$VERUS_BIN" >/dev/null; then
   printf 'error: Verus binary does not match the selected toolchain manifest: %s\n' \
     "$TOOLCHAIN_FILE" >&2
   exit 2
+fi
+
+VERUS_SHA256="$(sha256sum "$VERUS_BIN" | cut -d' ' -f1)"
+RUST_VERIFY_BIN="$VERUS_ROOT/rust_verify"
+[[ -x "$RUST_VERIFY_BIN" ]] || die "rust_verify binary not found beside Verus: $RUST_VERIFY_BIN"
+RUST_VERIFY_SHA256="$(sha256sum "$RUST_VERIFY_BIN" | cut -d' ' -f1)"
+Z3_BIN="$VERUS_ROOT/z3"
+[[ -x "$Z3_BIN" ]] || die "Z3 binary not found beside Verus: $Z3_BIN"
+Z3_SHA256="$(sha256sum "$Z3_BIN" | cut -d' ' -f1)"
+Z3_VERSION_OUTPUT="$("$Z3_BIN" -version 2>&1)"
+Z3_VERSION="$(printf '%s\n' "$Z3_VERSION_OUTPUT" \
+  | awk '/Z3 version/ {for (i = 1; i <= NF; i++) if ($i == "version") {print $(i + 1); exit}}')"
+[[ "$Z3_VERSION" == "$Z3_EXPECTED_VERSION" ]] \
+  || die "Z3 version mismatch: expected $Z3_EXPECTED_VERSION, got ${Z3_VERSION:-unknown}"
+if [[ "$VERUS_BUILD" == source && "$Z3_VERSION_OUTPUT" != *"$Z3_SOURCE_COMMIT"* ]]; then
+  die "native Z3 output does not report pinned source commit $Z3_SOURCE_COMMIT: $Z3_VERSION_OUTPUT"
+fi
+
+GLIBC_VERSION="$(ldd --version 2>/dev/null \
+  | awk 'NR == 1 {for (i = 1; i <= NF; i++) if ($i ~ /^[0-9]+\.[0-9]+/) {print $i; exit}}')"
+[[ -n "$GLIBC_VERSION" ]] || GLIBC_VERSION=unknown
+RUSTC_VERSION="$(rustup run "$RUSTUP_TOOLCHAIN" rustc --version 2>/dev/null || printf 'unknown')"
+CXX_VERSION=unknown
+if [[ "$VERUS_BUILD" == source ]]; then
+  [[ "$(metadata_value "$SOURCE_BUILD_METADATA" rust_toolchain)" == "$RUSTUP_TOOLCHAIN" ]] \
+    || die "source build metadata has the wrong Rust toolchain"
+  [[ "$(metadata_value "$SOURCE_BUILD_METADATA" vstd_lock_sha256)" == "$VSTD_LOCK_SHA256" ]] \
+    || die "source build metadata has the wrong vstd lockfile"
+  [[ "$(metadata_value "$SOURCE_BUILD_METADATA" verus_sha256)" == "$VERUS_SHA256" ]] \
+    || die "source build Verus hash no longer matches its metadata"
+  [[ "$(metadata_value "$SOURCE_BUILD_METADATA" rust_verify_sha256)" == "$RUST_VERIFY_SHA256" ]] \
+    || die "source build rust_verify hash no longer matches its metadata"
+  [[ "$(metadata_value "$SOURCE_BUILD_METADATA" z3_sha256)" == "$Z3_SHA256" ]] \
+    || die "source build Z3 hash no longer matches its metadata"
+  RUSTC_VERSION="$(metadata_value "$SOURCE_BUILD_METADATA" rustc)"
+  CXX_VERSION="$(metadata_value "$SOURCE_BUILD_METADATA" cxx)"
+  [[ "$(metadata_value "$SOURCE_BUILD_METADATA" glibc)" == "$GLIBC_VERSION" ]] \
+    || die "source build was produced with a different host glibc"
 fi
 
 # Count the physical cores this process can actually use.  Counting host-wide
@@ -319,7 +416,6 @@ if [[ -n "$(git -C "$ROOT" status --porcelain)" ]]; then
 else
   DIRTY=clean
 fi
-VERUS_SHA256="$(sha256sum "$VERUS_BIN" | cut -d' ' -f1)"
 MRS_TOOLS_SHA256="$(sha256sum "$MRS_TOOLS_BIN" | cut -d' ' -f1)"
 if ! VERUS_VERSION_RAW="$("$VERUS_BIN" --version 2>&1)"; then
   printf 'error: %s --version failed:\n%s\n' "$VERUS_BIN" "$VERUS_VERSION_RAW" >&2
@@ -388,6 +484,9 @@ if [[ "$DO_BANK" -eq 1 && -f "$BANK_DIR/bank.tsv" ]]; then
 fi
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd)"
+if [[ "$VERUS_BUILD" == source ]]; then
+  cp "$SOURCE_BUILD_METADATA" "$OUT_DIR/source-build.txt"
+fi
 printf 'phase\tworkload_id\n' >"$OUT_DIR/workloads.tsv"
 printf 'smt1\t%s\nmutation\t%s\nfull\t%s\n' \
   "$SMT_WORKLOAD_ID" "$MUTATION_WORKLOAD_ID" "$FULL_WORKLOAD_ID" >>"$OUT_DIR/workloads.tsv"
@@ -413,8 +512,12 @@ printf 'phase\tworkers\trepeat\twall_s\tcpu_pct\tpeak_rss_mb\trss_per_worker_mb\
 
 printf 'host_slug=%s cpu_model=%s physical_cores=%s logical_cpus=%s ram_total_mb=%s ram_available_mb=%s\n' \
   "$HOST_SLUG" "$CPU_MODEL" "$PHYSICAL_CORES" "$LOGICAL_CPUS" "$RAM_TOTAL_MB" "$AVAILABLE_MEMORY_MB"
-printf 'verus_binary=%s verus_sha256=%s mrs_tools_sha256=%s verus_version=%s\n' \
-  "$VERUS_BIN" "$VERUS_SHA256" "$MRS_TOOLS_SHA256" "$VERUS_VERSION_LINE"
+printf 'verus_binary=%s verus_build=%s verus_sha256=%s rust_verify_sha256=%s verus_source_commit=%s verus_version=%s\n' \
+  "$VERUS_BIN" "$VERUS_BUILD" "$VERUS_SHA256" "$RUST_VERIFY_SHA256" \
+  "$VERUS_SOURCE_COMMIT" "$VERUS_VERSION_LINE"
+printf 'z3_version=%s z3_sha256=%s z3_source_commit=%s rustc=%s cxx=%s glibc=%s mrs_tools_sha256=%s\n' \
+  "$Z3_VERSION" "$Z3_SHA256" "$Z3_SOURCE_COMMIT" "$RUSTC_VERSION" \
+  "$CXX_VERSION" "$GLIBC_VERSION" "$MRS_TOOLS_SHA256"
 if [[ "$MODE" == probe ]]; then
   phase_workers="$WORKERS_LIST"
 else
@@ -568,20 +671,25 @@ bank_phase() {
   local phase="$1" workers="$2" workload_id="$3"
   local wall_s peak_mb rss_per_worker index
   local IFS=$'\t'
+  if [[ "$BEST_STATUS" -ne 0 ]]; then
+    return
+  fi
   wall_s="$(awk -v ms="$BEST_WALL_MS" 'BEGIN {printf "%.3f", ms / 1000}')"
   peak_mb=$(((BEST_PEAK_KIB + 1023) / 1024))
   rss_per_worker=$((peak_mb / workers))
   local -a fields=(
     "$DATE_UTC" "$RUN_ID" "$HOST_SLUG" "$CPU_MODEL" "$PHYSICAL_CORES" "$LOGICAL_CPUS"
-    "$RAM_TOTAL_MB" "$KERNEL" "$ARCH" "$COMMIT" "$DIRTY" "$VERUS_VERSION_LINE"
-    "$VERUS_SHA256" "$MRS_TOOLS_SHA256" "$MODE" "$phase" "$workload_id" "$workers" "$wall_s"
-    "${BEST_CPU_PCT:-}" "$peak_mb" "$rss_per_worker" "$BEST_STATUS" "$REPEAT"
-    "$BEST_SPREAD_PCT" "$OUT_DIR"
+    "$RAM_TOTAL_MB" "$KERNEL" "$ARCH" "$COMMIT" "$DIRTY" "$VERUS_BUILD"
+    "$VERUS_VERSION_LINE" "$VERUS_SHA256" "$RUST_VERIFY_SHA256" "$VERUS_SOURCE_COMMIT"
+    "$Z3_VERSION" "$Z3_SHA256" "$Z3_SOURCE_COMMIT" "$RUSTC_VERSION"
+    "$CXX_VERSION" "$GLIBC_VERSION" "$MRS_TOOLS_SHA256" "$MODE" "$phase"
+    "$workload_id" "$workers" "$wall_s" "${BEST_CPU_PCT:-}" "$peak_mb"
+    "$rss_per_worker" "$BEST_STATUS" "$REPEAT" "$BEST_SPREAD_PCT" "$OUT_DIR"
   )
   for index in "${!fields[@]}"; do
-    fields[$index]="${fields[$index]//$'\t'/ }"
-    fields[$index]="${fields[$index]//$'\r'/ }"
-    fields[$index]="${fields[$index]//$'\n'/ }"
+    fields[index]="${fields[index]//$'\t'/ }"
+    fields[index]="${fields[index]//$'\r'/ }"
+    fields[index]="${fields[index]//$'\n'/ }"
   done
   BANK_ROWS+=("${fields[*]}")
 }
@@ -589,6 +697,7 @@ bank_phase() {
 FAILED=0
 if [[ "$MODE" == full ]]; then
   run_phase_repeated full "$FULL_WORKERS" env \
+    "VERUS=$VERUS_BIN" \
     "VERUS_THREADS=$FULL_WORKERS" \
     "VERUS_MUTATION_WORKERS=$FULL_WORKERS" \
     "VERUS_LOG=$OUT_DIR/verus-verification.log" \
@@ -634,7 +743,14 @@ cross_host_table() {
   fi
   rows="$(awk -F'\t' \
     -v want_commit="$COMMIT" \
+    -v want_build="$VERUS_BUILD" \
     -v want_verus="$VERUS_SHA256" \
+    -v want_rust_verify="$RUST_VERIFY_SHA256" \
+    -v want_verus_source="$VERUS_SOURCE_COMMIT" \
+    -v want_z3="$Z3_SHA256" \
+    -v want_z3_version="$Z3_VERSION" \
+    -v want_z3_source="$Z3_SOURCE_COMMIT" \
+    -v want_rustc="$RUSTC_VERSION" \
     -v want_workload="$MUTATION_WORKLOAD_ID" '
       NR == 1 {
         for (i = 1; i <= NF; i++) col[$i] = i
@@ -644,8 +760,18 @@ cross_host_table() {
         if ($(col["mode"]) != "probe" || $(col["phase"]) !~ /^mut/) next
         if ($(col["dirty"]) != "clean") next
         if ($(col["commit"]) != want_commit) next
-        if ($(col["verus_sha256"]) != want_verus) next
+        if ($(col["verus_build"]) != want_build) next
         if ($(col["workload_id"]) != want_workload) next
+        if (want_build == "source") {
+          if ($(col["verus_source_commit"]) != want_verus_source) next
+          if ($(col["z3_version"]) != want_z3_version) next
+          if ($(col["z3_source_commit"]) != want_z3_source) next
+          if ($(col["rustc"]) != want_rustc) next
+        } else {
+          if ($(col["verus_sha256"]) != want_verus) next
+          if ($(col["rust_verify_sha256"]) != want_rust_verify) next
+          if ($(col["z3_sha256"]) != want_z3) next
+        }
 
         h = $(col["host_slug"])
         run = $(col["run_id"])
@@ -708,7 +834,11 @@ write_report() {
   local bank="$BANK_DIR/bank.tsv"
   {
     printf '# Verus verification hardware benchmark — %s on `%s`\n\n' "$DATE_UTC" "$HOST_SLUG"
-    printf '> Status: measurement record, generated by `formal/superposition-checker/bench_hardware.sh`.\n'
+    if [[ "$FAILED" -ne 0 ]]; then
+      printf '> Status: failed measurement; not banked. Generated by `formal/superposition-checker/bench_hardware.sh`.\n'
+    else
+      printf '> Status: measurement record, generated by `formal/superposition-checker/bench_hardware.sh`.\n'
+    fi
     printf '> This measures Verus verification cost on a fixed, pinned workload; it is not a release gate\n'
     printf '> result unless `mode=full` and exit status is 0. See [`README.md`](README.md) for the method.\n\n'
     printf '## Provenance\n\n'
@@ -720,10 +850,21 @@ write_report() {
     printf '| RAM | %s MB host total, %s MB process-available |\n' "$RAM_TOTAL_MB" "$AVAILABLE_MEMORY_MB"
     printf '| Kernel | %s (%s) |\n' "$KERNEL" "$ARCH"
     printf '| Commit | `%s` (worktree: %s) |\n' "$COMMIT" "$DIRTY"
+    printf '| Verus build | %s |\n' "$VERUS_BUILD"
     printf '| Verus | %s |\n' "$VERUS_VERSION_LINE"
+    printf '| Verus source commit | `%s` |\n' "$VERUS_SOURCE_COMMIT"
     printf '| Verus SHA-256 | `%s` |\n' "$VERUS_SHA256"
+    printf '| rust_verify SHA-256 | `%s` |\n' "$RUST_VERIFY_SHA256"
+    printf '| Z3 | %s (`%s`) |\n' "$Z3_VERSION" "$Z3_SHA256"
+    printf '| Z3 source commit | `%s` |\n' "$Z3_SOURCE_COMMIT"
     printf '| mrs-tools SHA-256 | `%s` |\n' "$MRS_TOOLS_SHA256"
     printf '| Rust toolchain | `%s` |\n' "$RUSTUP_TOOLCHAIN"
+    if [[ "$VERUS_BUILD" == source ]]; then
+      printf '| vstd lock SHA-256 | `%s` |\n' "$VSTD_LOCK_SHA256"
+    fi
+    printf '| rustc | %s |\n' "$RUSTC_VERSION"
+    printf '| C++ compiler | %s |\n' "$CXX_VERSION"
+    printf '| glibc | %s |\n' "$GLIBC_VERSION"
     printf '| Mode | %s |\n' "$MODE"
     if [[ "$MODE" == probe ]]; then
       printf '| SMT workload | `%s` |\n' "$SMT_WORKLOAD_ID"
@@ -810,15 +951,15 @@ write_report() {
     fi
 
     printf '\n## Cross-host comparison\n\n'
-    printf 'Latest successful clean probe run per host with matching source commit, Verus binary and mutation workload; speedup is the widest mutation phase against that run\x27s one-worker phase.\n\n'
-    printf 'Mutation workload: `%s`.\n\n' "$MUTATION_WORKLOAD_ID"
+    printf 'Latest successful clean probe run per host with matching source commit, build kind and mutation workload. Release rows require identical Verus/Z3 binaries; source rows require matching pinned Verus/Z3 commits and Rust toolchain. Speedup is the widest mutation phase against that run\x27s one-worker phase.\n\n'
+    printf 'Verus build: `%s`. Mutation workload: `%s`.\n\n' "$VERUS_BUILD" "$MUTATION_WORKLOAD_ID"
     cross_host_table "$bank"
   } >"$report_file"
 }
 
 REPORT_FILE="$OUT_DIR/report.md"
 BANK_REPORT=""
-if [[ "$DO_BANK" -eq 1 ]]; then
+if [[ "$DO_BANK" -eq 1 && "$FAILED" -eq 0 && "${#BANK_ROWS[@]}" -gt 0 ]]; then
   mkdir -p "$BANK_DIR"
   BANK="$BANK_DIR/bank.tsv"
   if [[ ! -f "$BANK" ]]; then
@@ -836,6 +977,8 @@ if [[ "$DO_BANK" -eq 1 ]]; then
     BANK_REPORT="$BANK_DIR/${RUN_ID}.${report_suffix}.md"
     report_suffix=$((report_suffix + 1))
   done
+elif [[ "$DO_BANK" -eq 1 && "$FAILED" -ne 0 ]]; then
+  printf 'not banked: failed run; raw artifacts remain in %s\n' "$OUT_DIR" >&2
 fi
 
 # Both reports are written after banking so the cross-host table includes this
