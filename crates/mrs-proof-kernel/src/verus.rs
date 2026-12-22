@@ -18,6 +18,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 const MAX_BYTES: usize = 256 * 1024 * 1024;
 const MAX_NODES: usize = 1_048_576;
 const MAX_ALPHA_RENAMING_SWAPS: usize = 512;
+const MAX_DEFINITION_EXPANSION_DEPTH: usize = 512;
 const MAX_RUNTIME_EVIDENCE_BYTES: usize = 1024 * 1024;
 const WORK: u64 = 1_000_000_000;
 const CHILD_MEMORY_BYTES: u64 = 4 * 1024 * 1024 * 1024;
@@ -4066,15 +4067,138 @@ fn is_tautology_clause(clause: &[Literal]) -> bool {
 }
 
 /// Fresh-symbol equational definitions accepted by the strict kernel's
-/// `verify_definition` are eliminated during bridge lowering by
-/// substitution: the defined symbol is replaced by its definition in
-/// every subsequently lowered clause, so the decoded DAG derives the
-/// empty clause from the problem inputs alone (the definition node
-/// itself becomes the reflexivity `rhs = rhs`). The map stores
-/// `(head variables, already-substituted right-hand side)` per defined
-/// symbol; freshness (enforced by `verify_definition`) makes expansion
-/// terminating, and the fuel counter bounds term growth fail-closed.
+/// `verify_definition` are eliminated during bridge lowering by substitution,
+/// so the decoded DAG derives the empty clause from the problem inputs alone
+/// (the definition node itself becomes the reflexivity `rhs = rhs`). The map is
+/// precollected before ordinary proof clauses are lowered, making forward
+/// definition dependencies consistent throughout the decoded DAG. It stores
+/// `(head variables, right-hand side)` per symbol. Strict validation remains in
+/// proof order; expansion separately rejects dependency cycles and bounds both
+/// work and recursive depth fail-closed.
 type DefinedSubstitutions = BTreeMap<mrs_core::symbol::SymbolId, (Vec<VarId>, Term)>;
+
+fn collect_equational_definition_substitutions(
+    dag: &Dag<'_>,
+    symbols: &mut SymbolTable,
+    limits: VerificationLimits,
+) -> Result<DefinedSubstitutions, String> {
+    let mut defined = DefinedSubstitutions::new();
+    for index in &dag.topo {
+        let node = &dag.nodes[*index];
+        if !node.parents.is_empty()
+            || !node
+                .formula
+                .annotations()
+                .is_some_and(is_introduced_definition)
+        {
+            continue;
+        }
+        let Some(annotations) = node.formula.annotations() else {
+            continue;
+        };
+        let Some(declared_name) = declared_definition_symbol(annotations) else {
+            continue;
+        };
+        let Ok(raw) = supported_clause(symbols, node.formula, limits) else {
+            continue;
+        };
+        let Some(declared_id) = symbols.resolve_name(declared_name) else {
+            continue;
+        };
+        let Some((head_args, rhs)) = (match raw.as_slice() {
+            [
+                Literal {
+                    positive: true,
+                    atom: Atom::Eq(left, right),
+                },
+            ] => {
+                if let Term::App(id, args) = left
+                    && *id == declared_id
+                {
+                    Some((args.clone(), right.clone()))
+                } else if let Term::App(id, args) = right
+                    && *id == declared_id
+                {
+                    Some((args.clone(), left.clone()))
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        }) else {
+            continue;
+        };
+        let mut head_vars = Vec::new();
+        for arg in &head_args {
+            let Term::Var(var) = arg else {
+                head_vars.clear();
+                break;
+            };
+            if head_vars.contains(var) {
+                head_vars.clear();
+                break;
+            }
+            head_vars.push(*var);
+        }
+        if !head_vars.is_empty() || head_args.is_empty() {
+            defined.insert(declared_id, (head_vars, rhs));
+        }
+    }
+    fn collect_dependencies(
+        term: &Term,
+        definitions: &DefinedSubstitutions,
+        dependencies: &mut Vec<mrs_core::symbol::SymbolId>,
+    ) {
+        match term {
+            Term::Var(_) => {}
+            Term::App(id, args) => {
+                if definitions.contains_key(id) && !dependencies.contains(id) {
+                    dependencies.push(*id);
+                }
+                for arg in args {
+                    collect_dependencies(arg, definitions, dependencies);
+                }
+            }
+        }
+    }
+    let mut dependencies: HashMap<_, Vec<_>> = HashMap::new();
+    for (symbol, (_, rhs)) in &defined {
+        let mut referenced = Vec::new();
+        collect_dependencies(rhs, &defined, &mut referenced);
+        dependencies.insert(*symbol, referenced);
+    }
+    let mut state: HashMap<mrs_core::symbol::SymbolId, u8> = HashMap::new();
+    for symbol in defined.keys().copied() {
+        if state.get(&symbol) == Some(&2) {
+            continue;
+        }
+        let mut stack = vec![(symbol, false)];
+        while let Some((current, exiting)) = stack.pop() {
+            if exiting {
+                state.insert(current, 2);
+                continue;
+            }
+            match state.get(&current) {
+                Some(1) => return Err("cyclic definition expansion".into()),
+                Some(2) => continue,
+                _ => {}
+            }
+            state.insert(current, 1);
+            stack.push((current, true));
+            if let Some(children) = dependencies.get(&current) {
+                for child in children {
+                    if state.get(child) == Some(&1) {
+                        return Err("cyclic definition expansion".into());
+                    }
+                    if !state.contains_key(child) {
+                        stack.push((*child, false));
+                    }
+                }
+            }
+        }
+    }
+    Ok(defined)
+}
 
 fn instantiate_head_vars(
     term: &Term,
@@ -4103,24 +4227,35 @@ fn substitute_defined_term(
     defined: &DefinedSubstitutions,
     fuel: &mut usize,
 ) -> Result<Term, String> {
-    *fuel = fuel.checked_sub(1).ok_or("definition expansion ceiling")?;
-    match term {
-        Term::Var(v) => Ok(Term::Var(*v)),
-        Term::App(id, args) => {
-            let args: Vec<Term> = args
-                .iter()
-                .map(|arg| substitute_defined_term(arg, defined, fuel))
-                .collect::<Result<_, _>>()?;
-            if let Some((vars, rhs)) = defined.get(id)
-                && vars.len() == args.len()
-            {
-                let expanded = instantiate_head_vars(rhs, vars, &args, fuel)?;
-                substitute_defined_term(&expanded, defined, fuel)
-            } else {
-                Ok(Term::App(*id, args))
+    fn with_depth(
+        term: &Term,
+        defined: &DefinedSubstitutions,
+        fuel: &mut usize,
+        depth: usize,
+    ) -> Result<Term, String> {
+        if depth >= MAX_DEFINITION_EXPANSION_DEPTH {
+            return Err("definition expansion depth ceiling".into());
+        }
+        *fuel = fuel.checked_sub(1).ok_or("definition expansion ceiling")?;
+        match term {
+            Term::Var(v) => Ok(Term::Var(*v)),
+            Term::App(id, args) => {
+                let args: Vec<Term> = args
+                    .iter()
+                    .map(|arg| with_depth(arg, defined, fuel, depth + 1))
+                    .collect::<Result<_, _>>()?;
+                if let Some((vars, rhs)) = defined.get(id)
+                    && vars.len() == args.len()
+                {
+                    let expanded = instantiate_head_vars(rhs, vars, &args, fuel)?;
+                    with_depth(&expanded, defined, fuel, depth + 1)
+                } else {
+                    Ok(Term::App(*id, args))
+                }
             }
         }
     }
+    with_depth(term, defined, fuel, 0)
 }
 
 fn substitute_defined_clause(
@@ -4861,7 +4996,7 @@ fn dag_request(
         collect_all_symbols(f, &mut known_symbols);
     }
     let mut defined_symbols: HashSet<String> = HashSet::new();
-    let mut defined: DefinedSubstitutions = BTreeMap::new();
+    let mut defined = collect_equational_definition_substitutions(&dag, &mut symbols, limits)?;
     // Wire indices of definition nodes eliminated to reflexivity nodes.
     // A demodulation chain may cite such a parent without using it: its
     // rewrite is already applied syntactically after substitution.

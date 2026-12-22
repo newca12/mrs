@@ -234,6 +234,71 @@ fn equational_definition_eliminates_and_certifies() {
 
 #[test]
 #[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
+fn forward_definition_dependencies_are_substituted_before_lowering() {
+    let cfg = config();
+    let limits = VerificationLimits::default();
+    let problem = mrs_tptp::parse_tptp(
+        "cnf(comm,axiom,join(X,Y)=join(Y,X)). \
+         cnf(neg,axiom,join(X,Y)!=join(Y,X)).",
+    )
+    .unwrap();
+    let proof_text = "cnf(comm,axiom,join(X,Y)=join(Y,X),file('input',comm)).
+        cnf(neg,axiom,join(X,Y)!=join(Y,X),file('input',neg)).
+        cnf(d5,definition,join(d4,one)=d5,introduced(definition,[new_symbols(definition,[d5])])).
+        cnf(d4,definition,composition(a,b)=d4,introduced(definition,[new_symbols(definition,[d4])])).
+        cnf(ac,plain,d5=join(one,d4),inference(ac_normalization,[status(thm)],[d5,comm])).
+        cnf(step,plain,join(d4,one)=join(one,d4),inference(demodulation,[status(thm),demodulation_steps(rule(1,0,[0]))],[ac,d5])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[step,neg])).";
+    let proof = mrs_tptp::parse_tptp(proof_text).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(
+        report.checked_nodes, 7,
+        "forward definition dependency is globally expanded"
+    );
+
+    for forged in [
+        proof_text.replace("join(d4,one)=join(one,d4)", "join(d4,one)=join(d4,one)"),
+        proof_text.replace("[d5,comm]", "[d5,neg]"),
+        proof_text.replace("cnf(d4,definition", "cnf(d4,axiom"),
+    ] {
+        let proof = mrs_tptp::parse_tptp(&forged).unwrap();
+        let (strict, report) =
+            verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+        assert_ne!(strict, KernelVerdict::Certified, "{forged}: {report:?}");
+        assert_ne!(
+            report.verdict,
+            ShadowVerdict::CertifiedDagIr,
+            "{forged}: {report:?}"
+        );
+    }
+
+    let cyclic = proof_text.replace("composition(a,b)=d4", "d5=d4");
+    let proof = mrs_tptp::parse_tptp(&cyclic).unwrap();
+    let report = check_tptp_dag(&problem, &proof, Some("input"), limits, &cfg);
+    assert!(
+        matches!(report.verdict, ShadowVerdict::Unknown(ref detail) if detail.contains("cyclic definition expansion")),
+        "{report:?}"
+    );
+
+    let disconnected_problem = mrs_tptp::parse_tptp(
+        "cnf(comm,axiom,join(X,Y)=join(Y,X)). \
+         cnf(neg,axiom,join(X,Y)!=join(Y,X)). cnf(extra,axiom,r).",
+    )
+    .unwrap();
+    let disconnected = format!("{proof_text}\ncnf(extra,axiom,r,file('input',extra)).");
+    let proof = mrs_tptp::parse_tptp(&disconnected).unwrap();
+    assert_eq!(
+        verify_strict_with_source(&disconnected_problem, &proof, Some("input"), limits),
+        KernelVerdict::Certified
+    );
+    let report = check_tptp_dag(&disconnected_problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(report.verdict, ShadowVerdict::RejectedIr, "{report:?}");
+}
+
+#[test]
+#[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
 fn definition_collapsed_demodulation_replays_instantiation_and_reflexivity() {
     let cfg = config();
     let limits = VerificationLimits::default();
