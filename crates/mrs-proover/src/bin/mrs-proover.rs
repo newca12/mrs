@@ -3,7 +3,7 @@
 //! Usage:
 //!
 //! ```text
-//! mrs-proover [--strict] [--problems-dir DIR] [--no-atp] [--verbose] <proof.p>
+//! mrs-proover [--strict] [--problem PATH] [--problems-dir DIR] [--no-atp] [--verbose] <proof.p>
 //! ```
 //!
 //! Emits one line on stdout: `% SZS status VerifiedGood|VerifiedBad|Unknown`.
@@ -23,7 +23,7 @@ use std::time::{Duration, Instant};
 use mrs_proover::atp::{
     EProverAtp, LadderAtp, MrsAtp, NoopAtp, VampireAtp, VampireFmbAtp, find_eprover, find_vampire,
 };
-use mrs_proover::load::{LoadError, load};
+use mrs_proover::load::{LoadError, load_with_problem};
 use mrs_proover::verdict::Verdict;
 use mrs_proover::verify::{Settings, verify_with};
 
@@ -34,7 +34,8 @@ fn print_and_exit(v: Verdict) -> ExitCode {
 
 fn usage() -> ExitCode {
     eprintln!(
-        "usage: mrs-proover [--strict] [--problems-dir DIR] [--no-atp] [--no-mrs] [--no-fmb]\n\
+        "usage: mrs-proover [--strict] [--problem PATH] [--problems-dir DIR]\n\
+                       [--no-atp] [--no-mrs] [--no-fmb]\n\
                        [--eprover PATH] [--vampire PATH]\n\
                        [--verus-shadow PATH|--verus-gate PATH] [--verus-sha256 HASH]\n\
                       [--only-mrs|--only-eprover|--only-vampire]\n\
@@ -47,6 +48,7 @@ fn main() -> ExitCode {
     let started = Instant::now();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut proof_path: Option<PathBuf> = None;
+    let mut problem_override: Option<PathBuf> = None;
     let mut problems_dir: Option<PathBuf> = None;
     let mut no_atp = false;
     let mut no_mrs = false;
@@ -67,6 +69,10 @@ fn main() -> ExitCode {
             "-h" | "--help" => return usage(),
             "--problems-dir" => match iter.next() {
                 Some(v) => problems_dir = Some(PathBuf::from(v)),
+                None => return usage(),
+            },
+            "--problem" => match iter.next() {
+                Some(v) => problem_override = Some(PathBuf::from(v)),
                 None => return usage(),
             },
             "--no-atp" => no_atp = true,
@@ -143,21 +149,23 @@ fn main() -> ExitCode {
             ));
         }
         let header_link = mrs_tptp::proover::proof_header_link(&raw_text);
-        let prob_path = header_link
-            .and_then(|link| {
-                mrs_proover::load::resolve_problem_path_with_base(
-                    &proof_path,
-                    problems_dir.as_deref(),
-                    std::path::Path::new("."),
-                    link,
-                )
-            })
-            .or_else(|| {
-                let stem = proof_path.file_stem()?.to_str()?;
-                problems_dir
-                    .as_ref()
-                    .map(|dir| dir.join(format!("{stem}.p")))
-            });
+        let prob_path = problem_override.clone().or_else(|| {
+            header_link
+                .and_then(|link| {
+                    mrs_proover::load::resolve_problem_path_with_base(
+                        &proof_path,
+                        problems_dir.as_deref(),
+                        std::path::Path::new("."),
+                        link,
+                    )
+                })
+                .or_else(|| {
+                    let stem = proof_path.file_stem()?.to_str()?;
+                    problems_dir
+                        .as_ref()
+                        .map(|dir| dir.join(format!("{stem}.p")))
+                })
+        });
 
         if let Some(path) = prob_path {
             let verdict = cert.validate_file(&path, None);
@@ -170,7 +178,11 @@ fn main() -> ExitCode {
         }
     }
 
-    let job = match load(&proof_path, problems_dir.as_deref()) {
+    let job = match load_with_problem(
+        &proof_path,
+        problems_dir.as_deref(),
+        problem_override.as_deref(),
+    ) {
         Ok(j) => j,
         Err(LoadError::MissingProofHeader) => {
             return print_and_exit(Verdict::Unknown(
