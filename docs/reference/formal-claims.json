@@ -1528,6 +1528,61 @@
           "Single complete dirty-parent gate; exact implementation/tests committed as f882f4e9; all 23 ignored bridge tests passed separately"
         ],
         "qualification": "Adapter-only dirty-parent gate at 58a3bc28c8dc0b18cd08fa539a0db6854d61a086 for symmetry/alpha transport of exact multi-parent AC replays that retain every cited parent. The exact checked sources were subsequently committed as f882f4e96c2178df9e1ee6594d7dc22c0ea64b09. The bridge permits the existing checked Symmetry and permutation edges only when a host-side ancestry walk covers all original citations; uncovered citations remain fail-closed. No Verus rule or wire extension is introduced. The pinned core passes module counts 5 / 729 / 5 / 5, reproducible runtime/DAG regressions, and 76 verifier-negative plus 57 compiled-runtime mutations. All 23 ignored bridge tests and the exact 14-case corpus pass. V18 adds one ancestry-preserving AC transport certification: 303/888 eligible proofs certify, 30 genuine disconnected/proof-context rows reject, and 555 remain Unknown. Independent-runner reproduction was not run."
+      },
+      {
+        "id": "pinned-verus-release-2026-12-22-definition-demod-traces",
+        "kind": "pinned_verus_gate",
+        "result": "passed",
+        "source_commit": "43a26671cef173398686377b8abd5444578a0485",
+        "log": {
+          "path": "docs/results/verus-release-20261222-definition-demod-traces/verus-verification.log",
+          "sha256": "20eefff17d2d89bfba89ced8e1b606158fa7301f46588fd98f2328308046159d"
+        },
+        "source_identity_manifest": {
+          "path": "docs/results/verus-release-20261222-definition-demod-traces/source-identities.sha256",
+          "sha256": "1b84c574939ff42e34b806dd0f14950342b573c7261c1e5f5ef3cf6bd7290a28"
+        },
+        "checked_sources": [
+          "Cargo.lock",
+          "Cargo.toml",
+          "crates/mrs-bench/Cargo.toml",
+          "crates/mrs-bench/src/bin/mrs_tools.rs",
+          "crates/mrs-bench/src/tooling.rs",
+          "crates/mrs-bench/src/tooling/formal.rs",
+          "crates/mrs-proof-kernel/Cargo.toml",
+          "crates/mrs-proof-kernel/src/verus.rs",
+          "crates/mrs-proof-kernel/tests/verus_bridge.rs",
+          "crates/mrs-proover/Cargo.toml",
+          "crates/mrs-proover/tests/verus_bridge.rs",
+          "formal/superposition-checker/build-runtime.sh",
+          "formal/superposition-checker/first_order_core.rs",
+          "formal/superposition-checker/install-verus.sh",
+          "formal/superposition-checker/superposition_checker.rs",
+          "formal/superposition-checker/target_rigidity.rs",
+          "formal/superposition-checker/tools.sh",
+          "formal/superposition-checker/variable_superposition.rs",
+          "formal/superposition-checker/verus-toolchain.json",
+          "formal/superposition-checker/verify.sh"
+        ],
+        "required_log_markers": [
+          "verification_source_commit=43a26671cef173398686377b8abd5444578a0485",
+          "verus_version=0.2026.12.06.d8ac11a",
+          "verus_binary_sha256=37c9eeca4eadd8543fc44b315ed8d6883bc7e577337efed42033d81faa1b830c",
+          "effective_rust_toolchain=1.100.1-x86_64-unknown-linux-gnu",
+          "first_order_core_smt_rlimit=60",
+          "verification results:: 729 verified, 0 errors",
+          "reproducible verified runtime and DAG regressions passed",
+          "runtime_mutation_smt_rlimit=240 case=first_order_core_resets_work_after_dag_closure",
+          "runtime mutation rejected: first_order_core_resets_work_after_dag_closure",
+          "mutation gate passed: verifier_negative=76 compiled_runtime=57"
+        ],
+        "resources": [
+          "Detected physical cores: 8; Verus and mutation workers: 8",
+          "RHEL 8 direct-Cargo fallback with Rust 1.100.1; GLIBC-compatible loader/linker wrapper for the pinned Verus executable",
+          "First-order core SMT rlimit: 60; slow closure-composition runtime mutation rlimit: 240; compile ceiling: 900 seconds",
+          "Single complete dirty-parent gate; exact implementation/tests committed as bef1adb1; all 24 ignored bridge tests passed separately"
+        ],
+        "qualification": "Adapter-only dirty-parent gate at 43a26671cef173398686377b8abd5444578a0485 for recorded demodulation traces whose cited equational-definition parent collapses to reflexivity. The exact checked sources were subsequently committed as bef1adb168f8c5a6dc24935bffc89bb3a0fdb9ef. The host skips only zero-effect entries tracked in definition or synthetic-definition ancestry; every remaining rewrite is emitted through the existing checked Demodulation rule, while ordinary reflexive citations and disconnected nodes remain fail-closed. No Verus rule or wire extension is introduced. The pinned core passes module counts 5 / 729 / 5 / 5, reproducible runtime/DAG regressions, and 76 verifier-negative plus 57 compiled-runtime mutations. All 24 ignored bridge tests and the exact 14-case corpus pass. V19 adds 36 definition-trace certifications with zero certification regressions: 339/888 eligible proofs certify, 31 reject, and 518 remain Unknown. The one additional rejection is a genuine decoded-DAG root-closure failure for disconnected ordinary AC axioms in GRP184-3. Independent-runner reproduction was not run."
       }
     ],
     "corpora": [

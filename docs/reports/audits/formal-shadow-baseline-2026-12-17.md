@@ -1159,3 +1159,39 @@ same 888-proof eligibility convention as v17, v18 is **303
 There are no certification regressions or new `rejected_ir` rows. `REL021-1`
 advances past the former transport barrier to a later fail-closed demodulation
 chain and is not credited.
+
+## Addendum 2026-12-22 — definition-collapsed recorded demodulation traces
+
+A recorded demodulation trace may still cite an equational definition after the
+bridge has substituted the definition and reduced that equality to reflexivity.
+For those traced steps, the bridge now omits the zero-effect entry only when the
+cited wire node belongs to tracked definition or synthetic-definition ancestry.
+Every remaining rewrite is independently materialized as an existing checked
+Demodulation node. A trace with no real rewrite is not accepted by this path, and
+an ordinary reflexive citation is never erased; genuine disconnected ordinary
+nodes remain fail-closed under the decoded-DAG root-closure check.
+
+The focused ignored bridge regression certifies a synthetic no-op followed by
+seven checked rewrites, then exercises forged conclusion/parent mutations, an
+ordinary reflexive citation and a genuine disconnected input. All 24 ignored
+bridge tests, 369 kernel tests, the exact pinned formal gate, and the full
+direct-Cargo battery pass. The pinned core remains `5 / 729 / 5 / 5` with all 76
+verifier-negative and 57 compiled-runtime mutations rejected.
+
+The exact implementation/test commit is
+`bef1adb168f8c5a6dc24935bffc89bb3a0fdb9ef`, and the release audit binary is
+`mrs-proover` SHA-256
+`5199e32e9f024831f90a6fda0c61e9b99a1d26cb857706894c3244c7384fb607`. Raw v19
+results are `docs/results/formal-shadow-baseline-20261217/audit-v19.tsv`
+(SHA-256 `b52ece0d03c58436454db26783f1fa57707a73c8fd0b0b2472fbe0f326ebf2d6`).
+The 892-row rerun retains 887 strict `VerifiedGood` and 5 `Unknown`. Under the
+same 888-proof eligibility convention as v18, v19 is **339
+`certified_dag_ir`, 31 `rejected_ir`, 518 `unknown`**, versus v18's 303 / 30 /
+555. The 36 new certifications are all UEQ demodulation-chain rows; the full list
+is retained in the dated evidence directory.
+
+There are no certification regressions. CASC-J12 `GRP184-3` newly reaches the
+checker and is rejected because ordinary AC axioms `c6` and `c7` are disconnected
+from the root closure, confirming that synthetic definition skipping does not
+silence genuine ordinary ancestry. `REL027-3` advances to a later unsupported
+ordinary AC-superposition replay and is not credited.
