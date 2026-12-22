@@ -2593,6 +2593,21 @@ fn prepare_atp_step<'p>(
     deadline: Instant,
 ) -> Prepared {
     let node = &dag.nodes[idx];
+    // A zero-parent non-leaf is not a source fact. Passing its conclusion to
+    // the entailment query with an empty premise set can only produce a
+    // counter-model (and therefore a spurious `VerifiedBad`) for every
+    // non-tautological certificate step. Archived solvers do emit such
+    // nodes for opaque backends, e.g. `cadical` and model-finder summaries;
+    // without premises or source provenance they are incomplete certificates,
+    // not positive evidence that the claimed proof is unsound. Structural
+    // zero-premise rules (definitions, tautologies, etc.) are resolved before
+    // this helper is reached.
+    if node.parents.is_empty() {
+        return Prepared::Resolved(StepOutcome::Unknown(format!(
+            "node `{}` has no source provenance and no parents",
+            node.name
+        )));
+    }
     // SZS status routing. An `esa` step asserts *equisatisfiability*, not
     // logical entailment: e.g. Skolemization introduces a fresh symbol whose
     // value the premises do not pin down, so the conclusion need not be a
@@ -3295,6 +3310,15 @@ mod esa_guard_tests {
         assert!(
             matches!(outcome_for(src, "s1"), StepOutcome::Unknown(_)),
             "esa refutation must downgrade to Unknown"
+        );
+    }
+
+    #[test]
+    fn zero_parent_opaque_step_is_incomplete_not_unsound() {
+        let src = "cnf(root, plain, $false, inference(cadical, [status(thm)], [])).\n";
+        assert!(
+            matches!(outcome_for(src, "root"), StepOutcome::Unknown(_)),
+            "a zero-parent opaque certificate step has no entailment witness"
         );
     }
 

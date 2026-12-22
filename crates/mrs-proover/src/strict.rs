@@ -22,6 +22,8 @@ pub fn input_identity(job: &LoadedJob) -> serde_json::Value {
     serde_json::json!({
         "schema": 2,
         "proof_sha256": digest(job.proof.source()),
+        "problem_binding": job.problem_binding,
+        "proof_header_problem": proof_header_link(&job.proof_text),
         "problem_path": job.problem_path,
         "problem_sha256": job.problem.as_ref().map(|problem| digest(problem.source())),
         "include_sha256": job.problem_includes.iter().map(|problem| digest(problem.source())).collect::<Vec<_>>(),
@@ -51,7 +53,7 @@ pub fn verify_loaded_job_with_verus_shadow(
     Ok(mrs_proof_kernel::verus::verify_with_shadow(
         problem.problem(),
         job.proof.problem(),
-        proof_header_link(&job.proof_text),
+        job.expected_leaf_source(),
         limits,
         config,
     ))
@@ -72,7 +74,7 @@ pub fn verify_loaded_job_with_verus_gate(
     Ok(mrs_proof_kernel::verus::verify_with_verus_gate(
         problem.problem(),
         job.proof.problem(),
-        proof_header_link(&job.proof_text),
+        job.expected_leaf_source(),
         limits,
         config,
     ))
@@ -85,11 +87,10 @@ pub fn verify_loaded_job(job: &LoadedJob, limits: VerificationLimits) -> KernelV
             "strict: proof has no linked problem file for provenance verification".into(),
         );
     };
-    let expected_source = proof_header_link(&job.proof_text);
     verify_strict_with_source(
         problem.problem(),
         job.proof.problem(),
-        expected_source,
+        job.expected_leaf_source(),
         limits,
     )
 }

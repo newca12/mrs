@@ -60,6 +60,18 @@ pub struct IncludeSourceIdentity {
     pub source_sha256: String,
 }
 
+/// How the problem paired with a proof was selected.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProblemBinding {
+    /// The proof's `% Proof :` header selected the problem.
+    Header,
+    /// An explicit `--problem` path selected the problem.
+    ExplicitPath,
+    /// Caller supplied the problem text directly (including replay snapshots).
+    InMemory,
+}
+
 /// All inputs for one verification job.
 pub struct LoadedJob {
     /// Path of the proof file (as provided).
@@ -68,6 +80,8 @@ pub struct LoadedJob {
     pub proof_text: String,
     /// Parsed proof.
     pub proof: OwnedTPTPProblem,
+    /// How the linked problem was selected.
+    pub problem_binding: ProblemBinding,
     /// Path of the linked problem file, if any was found.
     pub problem_path: Option<PathBuf>,
     /// Parsed problem (if found and parsable).
@@ -76,6 +90,21 @@ pub struct LoadedJob {
     pub problem_includes: Vec<OwnedTPTPProblem>,
     /// Exact selected include sources used to build the linked problem AST.
     pub include_source_identities: Vec<IncludeSourceIdentity>,
+}
+
+impl LoadedJob {
+    /// Source path expected in leaf `file(...)` provenance, when the proof was
+    /// bound through its own header. An explicit `--problem` binding makes the
+    /// proof's stale sandbox path non-authoritative while leaving every
+    /// formula, role, and formula-name provenance check active.
+    pub fn expected_leaf_source(&self) -> Option<&str> {
+        match self.problem_binding {
+            ProblemBinding::ExplicitPath => None,
+            ProblemBinding::Header | ProblemBinding::InMemory => {
+                proof_header_link(&self.proof_text)
+            }
+        }
+    }
 }
 
 /// Errors that prevent any verification from starting.
@@ -114,12 +143,22 @@ impl std::fmt::Display for LoadError {
 /// `problems_root` is consulted if the header path is relative and the file is
 /// not found next to the proof. This mirrors the typical competition layout:
 /// proofs live in one folder and `Problems/foo.p` siblings live in another.
-/// Load the proof and, if it references a problem file, parse that too.
-///
-/// `problems_root` is consulted if the header path is relative and the file is
-/// not found next to the proof. This mirrors the typical competition layout:
-/// proofs live in one folder and `Problems/foo.p` siblings live in another.
 pub fn load(proof_path: &Path, problems_root: Option<&Path>) -> Result<LoadedJob, LoadError> {
+    load_with_problem(proof_path, problems_root, None)
+}
+
+/// Load a proof and bind it to either an explicit problem path or the problem
+/// named by its `% Proof :` header.
+///
+/// Archive proofs often have no header, or carry a sandbox path from the
+/// original run. An explicit problem path overrides both, while the strict
+/// kernel still checks every leaf formula, role, and formula name against the
+/// supplied problem.
+pub fn load_with_problem(
+    proof_path: &Path,
+    problems_root: Option<&Path>,
+    problem_override: Option<&Path>,
+) -> Result<LoadedJob, LoadError> {
     let proof_text =
         read_proof_file(proof_path).map_err(|e| LoadError::ReadProof(e.to_string()))?;
 
@@ -127,46 +166,39 @@ pub fn load(proof_path: &Path, problems_root: Option<&Path>) -> Result<LoadedJob
         parse_tptp_owned(proof_text.clone()).map_err(|e| LoadError::ParseProof(e.to_string()))?;
 
     let header = proof_header_link(&proof_text);
-
     let mut include_state = IncludeResolutionState::default();
-    let (problem_path, problem) = if let Some(rel) = header {
+    let (problem_binding, problem_path, problem) = if let Some(path) = problem_override {
+        let parsed = load_problem_file(
+            proof_path,
+            problems_root,
+            path.to_path_buf(),
+            &mut include_state,
+        )?;
+        (
+            ProblemBinding::ExplicitPath,
+            Some(path.to_path_buf()),
+            Some(parsed),
+        )
+    } else if let Some(rel) = header {
         let candidate =
             resolve_problem_path_with_base(proof_path, problems_root, Path::new("."), rel);
         match candidate {
             Some(path) => {
-                let problem_source = read_tptp_file(&path)
-                    .map_err(|e| LoadError::ReadProblem(e.to_string(), path.clone()))?;
-                let parsed = parse_tptp_owned(problem_source)
-                    .map_err(|e| LoadError::ParseProblem(e.to_string(), path.clone()))?;
-
-                let base_dir = path.parent().unwrap_or(Path::new("."));
-                let canonical_problem_path = fs::canonicalize(&path).map_err(|error| {
-                    LoadError::ReadProblem(
-                        format!("cannot canonicalize linked problem file: {error}"),
-                        path.clone(),
-                    )
-                })?;
-                include_state.active_paths.insert(canonical_problem_path);
-                resolve_includes_recursive(
-                    proof_path,
-                    problems_root,
-                    &parsed.problem().includes,
-                    base_dir,
-                    &path,
-                    &mut include_state,
-                )?;
-                (Some(path), Some(parsed))
+                let parsed =
+                    load_problem_file(proof_path, problems_root, path.clone(), &mut include_state)?;
+                (ProblemBinding::Header, Some(path), Some(parsed))
             }
-            None => (None, None),
+            None => (ProblemBinding::Header, None, None),
         }
     } else {
-        (None, None)
+        (ProblemBinding::Header, None, None)
     };
 
     let mut job = LoadedJob {
         proof_path: proof_path.to_path_buf(),
         proof_text,
         proof,
+        problem_binding,
         problem_path,
         problem,
         problem_includes: include_state.problem_includes,
@@ -183,6 +215,36 @@ pub fn load(proof_path: &Path, problems_root: Option<&Path>) -> Result<LoadedJob
     }
 
     Ok(job)
+}
+
+fn load_problem_file(
+    proof_path: &Path,
+    problems_root: Option<&Path>,
+    path: PathBuf,
+    include_state: &mut IncludeResolutionState,
+) -> Result<OwnedTPTPProblem, LoadError> {
+    let problem_source =
+        read_tptp_file(&path).map_err(|e| LoadError::ReadProblem(e.to_string(), path.clone()))?;
+    let parsed = parse_tptp_owned(problem_source)
+        .map_err(|e| LoadError::ParseProblem(e.to_string(), path.clone()))?;
+
+    let base_dir = path.parent().unwrap_or(Path::new("."));
+    let canonical_problem_path = fs::canonicalize(&path).map_err(|error| {
+        LoadError::ReadProblem(
+            format!("cannot canonicalize linked problem file: {error}"),
+            path.clone(),
+        )
+    })?;
+    include_state.active_paths.insert(canonical_problem_path);
+    resolve_includes_recursive(
+        proof_path,
+        problems_root,
+        &parsed.problem().includes,
+        base_dir,
+        &path,
+        include_state,
+    )?;
+    Ok(parsed)
 }
 
 /// Parse a problem and proof from memory and resolve `%include` directives
@@ -218,6 +280,7 @@ pub fn load_text(
         proof_path: virtual_proof_path,
         proof_text,
         proof,
+        problem_binding: ProblemBinding::InMemory,
         problem_path: None,
         problem: Some(problem),
         problem_includes: include_state.problem_includes,
@@ -271,6 +334,7 @@ pub fn load_text_with_include_snapshots(
         proof_path: problem_path.with_file_name("self-check-proof.p"),
         proof_text,
         proof,
+        problem_binding: ProblemBinding::InMemory,
         problem_path: Some(problem_path.to_path_buf()),
         problem: Some(problem),
         problem_includes: state.problem_includes,
@@ -654,6 +718,37 @@ mod include_selection_tests {
             Ok(_) => panic!("proof text beyond the configured limit should be rejected"),
         };
         assert!(error.to_string().contains("proof file exceeds byte limit"));
+    }
+
+    #[test]
+    fn explicit_problem_binding_overrides_header_and_ignores_leaf_path() {
+        let root = std::env::temp_dir().join(format!(
+            "mrs_explicit_problem_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("clock after epoch")
+                .as_nanos()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        let problem_path = root.join("problem.p");
+        let proof_path = root.join("proof.s");
+        fs::write(
+            &problem_path,
+            "cnf(clause1, negated_conjecture, p(a) | ~p(a)).\n",
+        )
+        .unwrap();
+        fs::write(
+            &proof_path,
+            "% Proof : /stale/sandbox/theBenchmark.p\n\
+             cnf(clause1, axiom, p(a) | ~p(a), file('/stale/sandbox/theBenchmark.p', clause1)).\n",
+        )
+        .unwrap();
+        let job = load_with_problem(&proof_path, None, Some(&problem_path)).unwrap();
+        assert_eq!(job.problem_binding, ProblemBinding::ExplicitPath);
+        assert!(job.expected_leaf_source().is_none());
+        assert!(job.problem.is_some());
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
