@@ -306,6 +306,87 @@ fn definition_collapsed_demodulation_replays_instantiation_and_reflexivity() {
 
 #[test]
 #[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
+fn definition_collapsed_recorded_demodulation_preserves_ordinary_ancestry() {
+    let cfg = config();
+    let limits = VerificationLimits::default();
+    let problem = mrs_tptp::parse_tptp(
+        "cnf(start,axiom,p(f(f(f(f(f(f(f(a))))))))). \
+         cnf(rule,axiom,f(X)=g(X)). \
+         cnf(neg,axiom,~p(g(g(g(g(g(g(g(a))))))))).",
+    )
+    .unwrap();
+    let proof_text = "cnf(start,axiom,p(f(f(f(f(f(f(f(a)))))))),file('input',start)).
+        cnf(rule,axiom,f(X)=g(X),file('input',rule)).
+        cnf(neg,axiom,~p(g(g(g(g(g(g(g(a)))))))),file('input',neg)).
+        cnf(d,definition,d=a,introduced(definition,[new_symbols(definition,[d])])).
+        cnf(target,plain,p(f(f(f(f(f(f(f(d)))))))),inference(superposition,[status(thm)],[d,start])).
+        cnf(step,plain,p(g(g(g(g(g(g(g(a)))))))),inference(demodulation,[status(thm),demodulation_steps(rule(1,0,[0,0,0,0,0,0,0,0]),rule(2,0,[0,0,0,0,0,0,0]),rule(2,0,[0,0,0,0,0,0]),rule(2,0,[0,0,0,0,0]),rule(2,0,[0,0,0,0]),rule(2,0,[0,0,0]),rule(2,0,[0,0]),rule(2,0,[0]))],[target,d,rule])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[step,neg])).";
+    let proof = mrs_tptp::parse_tptp(proof_text).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(
+        report.checked_nodes, 12,
+        "collapsed definition step plus seven checked rewrites"
+    );
+
+    for forged in [
+        proof_text.replace("p(g(g(g(g(g(g(g(a))))))))", "p(g(g(g(g(g(g(f(a))))))))"),
+        proof_text.replace("[target,d,rule]", "[target,d,start]"),
+    ] {
+        let proof = mrs_tptp::parse_tptp(&forged).unwrap();
+        let (strict, report) =
+            verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+        assert_ne!(strict, KernelVerdict::Certified, "{forged}: {report:?}");
+        assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{forged}");
+    }
+
+    let ordinary_problem = mrs_tptp::parse_tptp(
+        "cnf(start,axiom,p(f(a))). cnf(id,axiom,a=a). \
+         cnf(rule,axiom,f(X)=g(X)). cnf(neg,axiom,~p(g(a))).",
+    )
+    .unwrap();
+    let ordinary_text = "cnf(start,axiom,p(f(a)),file('input',start)).
+        cnf(id,axiom,a=a,file('input',id)).
+        cnf(rule,axiom,f(X)=g(X),file('input',rule)).
+        cnf(neg,axiom,~p(g(a)),file('input',neg)).
+        cnf(step,plain,p(g(a)),inference(demodulation,[status(thm),demodulation_steps(rule(1,0,[0,0]),rule(2,0,[0]))],[start,id,rule])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[step,neg])).";
+    let proof = mrs_tptp::parse_tptp(ordinary_text).unwrap();
+    assert_eq!(
+        verify_strict_with_source(&ordinary_problem, &proof, Some("input"), limits),
+        KernelVerdict::Certified
+    );
+    let report = check_tptp_dag(&ordinary_problem, &proof, Some("input"), limits, &cfg);
+    assert!(
+        matches!(report.verdict, ShadowVerdict::Unknown(_)),
+        "{report:?}"
+    );
+    assert_eq!(
+        report.checked_nodes, 0,
+        "ordinary reflexive citation is not erased"
+    );
+
+    let disconnected_problem = mrs_tptp::parse_tptp(
+        "cnf(start,axiom,p(f(f(f(f(f(f(f(a))))))))). \
+         cnf(rule,axiom,f(X)=g(X)). \
+         cnf(neg,axiom,~p(g(g(g(g(g(g(g(a))))))))). \
+         cnf(extra,axiom,r).",
+    )
+    .unwrap();
+    let disconnected = format!("{proof_text}\ncnf(extra,axiom,r,file('input',extra)).");
+    let proof = mrs_tptp::parse_tptp(&disconnected).unwrap();
+    assert_eq!(
+        verify_strict_with_source(&disconnected_problem, &proof, Some("input"), limits),
+        KernelVerdict::Certified
+    );
+    let report = check_tptp_dag(&disconnected_problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(report.verdict, ShadowVerdict::RejectedIr, "{report:?}");
+}
+
+#[test]
+#[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
 fn fof_problem_clausifies_and_chain_certifies() {
     let cfg = config();
     let limits = VerificationLimits::default();
