@@ -1195,3 +1195,40 @@ checker and is rejected because ordinary AC axioms `c6` and `c7` are disconnecte
 from the root closure, confirming that synthetic definition skipping does not
 silence genuine ordinary ancestry. `REL027-3` advances to a later unsupported
 ordinary AC-superposition replay and is not credited.
+
+## Addendum 2026-12-22 — forward equational definition dependencies
+
+The bridge now precollects supported parentless equational definitions before
+lowering ordinary proof clauses. This makes substitution consistent when an
+earlier definition's right-hand side mentions a fresh symbol declared by a
+later definition. Strict `verify_definition` checks still run in original proof
+order; forward precollection is only host-side witness selection. A dependency
+walk rejects cycles, recursive substitution is capped at depth 512, and the
+existing work meter bounds expansion. Synthetic definitions retain the existing
+narrow reflexivity/pruning treatment, while genuine ordinary disconnected nodes
+remain rejected by decoded-DAG root closure.
+
+The focused ignored bridge regression certifies a forward definition dependency,
+then exercises forged conclusion/parent/role mutations, a cycle and a genuine
+disconnected input. All 25 ignored bridge tests, 369 kernel tests, the exact
+pinned formal gate, and the full direct-Cargo battery pass. The pinned core
+remains `5 / 729 / 5 / 5` with all 76 verifier-negative and 57 compiled-runtime
+mutations rejected.
+
+The exact implementation/test commit is
+`2f14140dab4d7e18bc4d4392706f2c3293790a1b`, and the release audit binary is
+`mrs-proover` SHA-256
+`ee6d7797ac3662e7d12211dd7edad2265ff1e9bc763b9c07bc8da3c13bd8b75b`. Raw v20
+results are `docs/results/formal-shadow-baseline-20261217/audit-v20.tsv`
+(SHA-256 `ffb732a770607fc63ef78dc01bc89d9d9c4d830d5f6d7386d83f27d091eeaf24`).
+The 892-row rerun retains 887 strict `VerifiedGood` and 5 `Unknown`. Under the
+same 888-proof eligibility convention as v19, v20 is **342
+`certified_dag_ir`, 31 `rejected_ir`, 515 `unknown`**, versus v19's 339 / 31 /
+518. The three new certifications are:
+
+- CASC-30 UEQ `REL031-2` — 159 checked nodes
+- CASC-30 UEQ `REL032-1` — 551 checked nodes
+- CASC-J12 UEQ `REL043-2` — 365 checked nodes
+
+There are no certification regressions or new rejected rows. Other definition
+rows advance to later fail-closed AC barriers and are not credited.

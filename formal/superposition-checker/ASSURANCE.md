@@ -160,6 +160,23 @@ under this rule; an uncovered ordinary citation remains disconnected and is
 rejected by the decoded-DAG root-closure contract. Trace selection and ancestry
 classification remain trusted host logic, not a Verus theorem.
 
+### Trusted forward-definition substitution boundary (2026-12-22)
+
+The bridge precollects supported parentless equational definitions before it
+lowers ordinary proof clauses, so a right-hand side may name another fresh symbol
+introduced later in proof order. The strict kernel's `verify_definition` still
+runs in original proof order and remains the authority for role, freshness,
+head variables, recursive bodies and every definition validity condition.
+
+Precollection is host-only witness selection. A dependency walk rejects cycles
+before expansion, the recursive expansion depth is capped at 512 and the existing
+substitution work meter remains fail-closed. Every later definition still passes
+the ordinary strict validation and becomes its existing synthetic reflexivity;
+only definition-tracked nodes retain the narrow pruning policy. Forward
+precollection does not add a definition theorem, wire rule or ordinary citation
+exception. Original TPTP lowering, definition ordering, dependency classification
+and substitution remain trusted.
+
 ### Trusted superposition-condensation boundary (2026-12-22)
 
 The bridge may discover that the exact resolvent of an existing verified
