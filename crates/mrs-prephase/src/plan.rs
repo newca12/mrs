@@ -172,7 +172,7 @@ pub struct StrategyKind {
     #[serde(default)]
     pub lrs_policy: LrsPolicy,
     /// Override the width limit for subsumption resolution. `None` keeps the
-    /// engine default; `Some(0)` preserves the Mai Code-2 diagnostic profile,
+    /// engine default; `Some(0)` preserves the compact-CD specialist profile,
     /// which disables several width-gated SR paths, not only generated-clause SR.
     #[serde(default)]
     pub max_subsumption_resolution_literals: Option<usize>,
@@ -729,7 +729,7 @@ pub mod catalogue {
     }
 
     /// Pre-phase-only specialist for compact condensed-detachment signatures.
-    /// This is the Mai Code-2 search profile, not a base CASC strategy.
+    /// This is an experimental specialist profile, not a base CASC strategy.
     pub fn s16_compact_condensed_detachment() -> StrategyKind {
         let mut s = StrategyKind::new("s16_compact_condensed_detachment");
         s.selection = Selection::WeightOnly;
@@ -1038,13 +1038,13 @@ pub fn rules() -> &'static [Rule] {
             name: "compact-condensed-detachment",
             when: &[Condition::Signature(CompactCondensedDetachment)],
             algorithm: Superposition,
-            // The first worker uses the Mai Code-2 profile. Remaining workers
-            // keep the established FNE alternatives; the rule is selected by
-            // structure, never by problem name or source-domain label.
+            // The first worker uses the compact-CD specialist profile. Remaining
+            // workers keep the established FNE alternatives; the rule is selected
+            // by structure, never by problem name or source-domain label.
             order: &[16, 13, 4, 8, 15, 7, 3, 1, 10, 12, 6, 2, 9, 14, 5, 11],
             pre_passes: &[CondensedDetachment],
             calibrated: false,
-            evidence: "uncalibrated structural prior: compact one- or two-predicate Horn theoremhood signatures route the tested Mai Code-2 profile first; equational implication definitions are normalized proof-by-proof. LCL002-1 was strict-verified on teenf9901 in 151.6 s. Paired screens on a 4-core/15 GB host were no-signal (zero solves in any arm at 45-180 s; see docs/research/condensed-detachment.md Measurement 4), so calibration still needs an 8-core paired campaign. The profile keeps the broad SR-width effect of MRS_EXP_NO_GEN_SR=1",
+            evidence: "uncalibrated structural prior: compact one- or two-predicate Horn theoremhood signatures route the compact-CD specialist profile first; equational implication definitions are normalized proof-by-proof. The specialist has a strict-verified LCL002-1 refutation. Paired local screens were no-signal (zero solves in any arm at 45-180 s; see docs/research/condensed-detachment.md Measurement 4), so calibration still needs an 8-core paired campaign. The profile keeps the broad SR-width effect of MRS_EXP_NO_GEN_SR=1",
         },
         Rule {
             name: "combinator-ground",
@@ -1501,6 +1501,12 @@ mod tests {
             "s16_compact_condensed_detachment"
         );
         assert_eq!(plan.pre_passes, vec![PrePass::CondensedDetachment]);
+        for runtime_identity_fragment in ["eenf", "lpn", "Code"] {
+            assert!(
+                !plan.summary().contains(runtime_identity_fragment),
+                "runtime routing rationale leaked identity fragment {runtime_identity_fragment:?}"
+            );
+        }
     }
 
     #[test]
