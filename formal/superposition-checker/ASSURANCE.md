@@ -127,8 +127,11 @@ associativity axioms. A host-computed canonical-structure distance only orders
 states; every retained transition must have an existing checked Demodulation
 certificate. Search is bounded by 64 rewrites, 4,096 states and 4,000,000
 rewrite-work units, and acceptance still requires the exact producer conclusion
-through checked transport. The search score, AC-symbol classification and witness
-selection are trusted host logic.
+through checked transport. Its structural key deliberately treats all lowered
+variable IDs as one alpha-equivalence class while ordering states; this can change
+which bounded path is explored, but not whether a clause is accepted, because
+exact checked alpha/permutation nodes still validate the conclusion. The search
+score, AC-symbol classification and witness selection are trusted host logic.
 
 After either dedicated AC path finds an exact ordinary decoded-IR replay, the
 bridge may use the checked symmetry/alpha output transport only if that replay

@@ -2,7 +2,7 @@
 
 <!-- Generated from formal-claims.json by `mrs-tools audit-formal-claims --write-summary`. Do not edit by hand. -->
 
-Ledger updated: `2026-12-22`.
+Ledger updated: `2026-12-23`.
 
 This is a current evidence index, not a proof artifact or self-authenticating attestation. The checker verifies the pinned files, declarations, manifest assertions, gate-log markers, and corpus digests. Only `proved + integrated` and `proved standalone` statuses carry formal proof evidence; runtime checks and finite corpora do not establish universal soundness.
 
@@ -667,6 +667,16 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Checked source paths:** 20
 - **Gate configuration:** Detected physical cores: 8; Verus and mutation workers: 8; RHEL 8 direct-Cargo fallback with Rust 1.100.1; GLIBC-compatible loader/linker wrapper for the pinned Verus executable; First-order core SMT rlimit: 60; slow closure-composition runtime mutation rlimit: 240; compile ceiling: 900 seconds; Single complete dirty-parent gate; exact implementation/tests committed as 1e0aaa9c; all 26 ignored bridge tests passed separately
 - **Qualification:** Adapter-only dirty-parent gate at 27885d2495a6e329e2dc8dd035975fb8be044bda for ac_normalization conclusions elaborated into exact existing Demodulation nodes. The exact checked sources were subsequently committed as 1e0aaa9cbef964ea5350d2e988ab3b62312a852f. A trusted structural-distance heuristic orders bounded search only; every transition has a checked certificate, final output transport remains checked, and cited-parent closure stays fail-closed. Limits are 64 depth, 4,096 states and 4,000,000 rewrite-work units. No Verus rule or wire extension is introduced. The pinned core passes module counts 5 / 729 / 5 / 5, reproducible runtime/DAG regressions, and 76 verifier-negative plus 57 compiled-runtime mutations. All 26 ignored bridge tests and the exact 14-case corpus pass. V21 adds three directed AC-normalization certifications with zero certification regressions: 345/888 eligible proofs certify, 32 reject, and 511 remain Unknown. The additional rejection is a genuine root-closure failure for disconnected ordinary nodes in LAT018-1. Four near-deadline rows were superseded by clean solo reruns at the exact final binary. Independent-runner reproduction was not run.
+
+### pinned-verus-release-2026-12-23-alpha-ac-normalization
+
+- **Result:** passed (pinned_verus_gate)
+- **Source commit:** `7b6821ef6678ac1f68cb8ba99aaf3c071dfa8eba` (the exact checked files are separately identity-bound)
+- **Log:** [`docs/results/verus-release-20261223-alpha-ac-normalization/verus-verification.log`](../../docs/results/verus-release-20261223-alpha-ac-normalization/verus-verification.log) — SHA-256 `1a468689668406095c1e214d69e48b17567b9063d23ce2f7d572d31606709c2f`
+- **Source identity file:** [`docs/results/verus-release-20261223-alpha-ac-normalization/source-identities.sha256`](../../docs/results/verus-release-20261223-alpha-ac-normalization/source-identities.sha256) — SHA-256 `4edf31ed356c3c41fe74c5abe4953bfaf1e8acd5a0ca1f2090fdcf39c15c2289`
+- **Checked source paths:** 20
+- **Gate configuration:** Detected physical cores: 8; Verus and mutation workers: 8; RHEL 8 direct-Cargo fallback with Rust 1.100.1; GLIBC-compatible loader/linker wrapper for the pinned Verus executable; First-order core SMT rlimit: 60; slow closure-composition runtime mutation rlimit: 240; compile ceiling: 900 seconds; Single complete dirty-parent gate; exact implementation/tests committed as db913d37; all 26 ignored bridge tests and 374 kernel tests passed separately
+- **Qualification:** Adapter-only dirty-parent gate at 7b6821ef6678ac1f68cb8ba99aaf3c071dfa8eba for an alpha-insensitive structural key ordering the existing bounded AC-normalization Demodulation search. The exact checked sources were subsequently committed as db913d376c46427f286e57a83fc228bae3089a10. Variable IDs are conflated only by the trusted search-order heuristic; every retained transition and the final alpha/permutation output remain exactly checked, with unchanged 64-depth, 4,096-state, 4,000,000-work and cited-parent-closure limits. No Verus rule or wire extension is introduced. The pinned core passes module counts 5 / 729 / 5 / 5, reproducible runtime/DAG regressions, and 76 verifier-negative plus 57 compiled-runtime mutations. All 26 ignored bridge tests and the exact 14-case corpus pass. V22 adds one alpha-ordering certification with zero certification regressions: 346/888 eligible proofs certify, 32 reject, and 510 remain Unknown. Four near-deadline rows were superseded by clean solo reruns at the exact final binary. Independent-runner reproduction was not run.
 
 ## Exact corpus identities
 
