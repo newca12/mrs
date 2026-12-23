@@ -22,6 +22,7 @@ const MAX_DEFINITION_EXPANSION_DEPTH: usize = 512;
 const MAX_AC_NORMALIZATION_DEPTH: usize = 64;
 const MAX_AC_NORMALIZATION_STATES: usize = 4096;
 const MAX_AC_NORMALIZATION_WORK: usize = 4_000_000;
+const MAX_AC_VARIANT_PAIR_BUDGET: usize = 128;
 const MAX_RUNTIME_EVIDENCE_BYTES: usize = 1024 * 1024;
 const WORK: u64 = 1_000_000_000;
 const CHILD_MEMORY_BYTES: u64 = 4 * 1024 * 1024 * 1024;
@@ -1904,6 +1905,163 @@ fn find_demod_variants(
         }
     }
     Some(variants)
+}
+
+fn find_ranked_demod_variants(
+    source: &[Literal],
+    equalities: &[(usize, &[Literal])],
+    goal: &[Literal],
+    limits: VerificationLimits,
+) -> Option<Vec<DemodVariant>> {
+    let max_depth = limits.max_rewrite_steps.min(16);
+    let max_states = limits.max_rewrite_states.min(192);
+    if max_states == 0 || max_depth == 0 || equalities.is_empty() {
+        return Some(vec![DemodVariant {
+            clause: source.to_vec(),
+            chain: Vec::new(),
+        }]);
+    }
+    let mut fuel = limits.max_comparison_steps.saturating_mul(4).min(750_000);
+    let mut commutative = HashSet::new();
+    let mut associative = HashSet::new();
+    for (_, equality) in equalities {
+        if let [
+            Literal {
+                positive: true,
+                atom: Atom::Eq(left, right),
+            },
+        ] = *equality
+            && let Some((symbol, kind)) = classify_ac_axiom(left, right)
+        {
+            match kind {
+                AcAxiomKind::Commutative => {
+                    commutative.insert(symbol);
+                }
+                AcAxiomKind::Associative => {
+                    associative.insert(symbol);
+                }
+            }
+        }
+    }
+    let mut queue = std::collections::BinaryHeap::new();
+    let mut variants = vec![DemodVariant {
+        clause: source.to_vec(),
+        chain: Vec::new(),
+    }];
+    queue.push(std::cmp::Reverse((
+        ac_clause_shape_distance(source, goal, &commutative, &associative),
+        0usize,
+        0usize,
+    )));
+    'search: while let Some(std::cmp::Reverse((_score, depth, index))) = queue.pop() {
+        if variants[index].chain.len() != depth || variants[index].chain.len() >= max_depth {
+            continue;
+        }
+        let current = variants[index].clone();
+        for (eq_parent_idx, equality) in equalities {
+            for next in find_demod_rewrites(&current.clause, equality, limits, &mut fuel).ok()? {
+                if variants.iter().any(|variant| variant.clause == next) {
+                    continue;
+                }
+                let mut chain = current.chain.clone();
+                chain.push(DemodStepInfo {
+                    eq_parent_idx: *eq_parent_idx,
+                    intermediate_clause: next.clone(),
+                });
+                let next_index = variants.len();
+                let next_score = ac_clause_shape_distance(&next, goal, &commutative, &associative);
+                variants.push(DemodVariant {
+                    clause: next,
+                    chain,
+                });
+                queue.push(std::cmp::Reverse((
+                    next_score,
+                    variants[next_index].chain.len(),
+                    next_index,
+                )));
+                if variants.len() >= max_states {
+                    break 'search;
+                }
+            }
+        }
+    }
+    variants.sort_by_key(|variant| {
+        (
+            ac_clause_shape_distance(&variant.clause, goal, &commutative, &associative),
+            variant.chain.len(),
+        )
+    });
+    Some(variants)
+}
+
+fn find_ac_resolution_variant(
+    left_variants: &[DemodVariant],
+    right_variants: &[DemodVariant],
+    goal: &[Literal],
+    limits: VerificationLimits,
+    pair_budget: usize,
+) -> Option<(ResolutionCertificate, bool, usize, usize)> {
+    for (left_index, left_variant) in left_variants.iter().enumerate() {
+        if left_index > pair_budget {
+            break;
+        }
+        let right_bound = pair_budget
+            .saturating_sub(left_index)
+            .min(right_variants.len());
+        for (right_index, right_variant) in right_variants.iter().take(right_bound + 1).enumerate()
+        {
+            if let Ok(certificate) =
+                resolution_certificate(&left_variant.clause, &right_variant.clause, goal, limits)
+            {
+                return Some((certificate, false, left_index, right_index));
+            }
+            if let Ok(certificate) =
+                resolution_certificate(&right_variant.clause, &left_variant.clause, goal, limits)
+            {
+                return Some((certificate, true, left_index, right_index));
+            }
+        }
+    }
+    None
+}
+
+fn find_ac_superposition_variant(
+    left_variants: &[DemodVariant],
+    right_variants: &[DemodVariant],
+    goal: &[Literal],
+    limits: VerificationLimits,
+    pair_budget: usize,
+) -> Option<(Certificate, bool, usize, usize)> {
+    for (left_index, left_variant) in left_variants.iter().enumerate() {
+        if left_index > pair_budget {
+            break;
+        }
+        let right_bound = pair_budget
+            .saturating_sub(left_index)
+            .min(right_variants.len());
+        for (right_index, right_variant) in right_variants.iter().take(right_bound + 1).enumerate()
+        {
+            if let Ok(certificate) = certificate(
+                &left_variant.clause,
+                &right_variant.clause,
+                goal,
+                true,
+                limits,
+            ) {
+                return Some((certificate, false, left_index, right_index));
+            }
+            if let Ok(certificate) = certificate(
+                &right_variant.clause,
+                &left_variant.clause,
+                goal,
+                true,
+                limits,
+            ) {
+                return Some((certificate, true, left_index, right_index));
+            }
+        }
+    }
+    None
 }
 
 fn materialize_demod_variant(
@@ -5866,35 +6024,26 @@ fn dag_request(
                     .iter()
                     .map(|idx| (*idx, &nodes[*idx].clause[..]))
                     .collect();
-                let left_variants = find_demod_variants(left, &equalities, limits)
+                let mut left_variants = find_demod_variants(left, &equalities, limits)
                     .ok_or("AC-resolution left-variant search exhausted its fuel")?;
-                let right_variants = find_demod_variants(right, &equalities, limits)
+                let mut right_variants = find_demod_variants(right, &equalities, limits)
                     .ok_or("AC-resolution right-variant search exhausted its fuel")?;
-                let mut found = None;
-                'variants: for (left_index, left_variant) in left_variants.iter().enumerate() {
-                    for (right_index, right_variant) in right_variants.iter().enumerate() {
-                        if left_index + right_index > 32 {
-                            continue;
-                        }
-                        if let Ok(c) = resolution_certificate(
-                            &left_variant.clause,
-                            &right_variant.clause,
-                            &raw,
-                            limits,
-                        ) {
-                            found = Some((c, false, left_index, right_index));
-                            break 'variants;
-                        }
-                        if let Ok(c) = resolution_certificate(
-                            &right_variant.clause,
-                            &left_variant.clause,
-                            &raw,
-                            limits,
-                        ) {
-                            found = Some((c, true, left_index, right_index));
-                            break 'variants;
-                        }
-                    }
+                let mut found =
+                    find_ac_resolution_variant(&left_variants, &right_variants, &raw, limits, 32);
+                if found.is_none() {
+                    left_variants = find_ranked_demod_variants(left, &equalities, &raw, limits)
+                        .ok_or("ranked AC-resolution left-variant search exhausted its fuel")?;
+                    right_variants = find_ranked_demod_variants(right, &equalities, &raw, limits)
+                        .ok_or(
+                        "ranked AC-resolution right-variant search exhausted its fuel",
+                    )?;
+                    found = find_ac_resolution_variant(
+                        &left_variants,
+                        &right_variants,
+                        &raw,
+                        limits,
+                        MAX_AC_VARIANT_PAIR_BUDGET,
+                    );
                 }
                 let Some((c, flipped, left_index, right_index)) = found else {
                     return Err(format!(
@@ -5995,37 +6144,33 @@ fn dag_request(
                         .iter()
                         .map(|idx| (*idx, &nodes[*idx].clause[..]))
                         .collect();
-                    let left_variants = find_demod_variants(left, &equalities, limits)
+                    let mut left_variants = find_demod_variants(left, &equalities, limits)
                         .ok_or("AC-superposition left-variant search exhausted its fuel")?;
-                    let right_variants = find_demod_variants(right, &equalities, limits)
+                    let mut right_variants = find_demod_variants(right, &equalities, limits)
                         .ok_or("AC-superposition right-variant search exhausted its fuel")?;
-                    let mut found = None;
-                    'variants: for (left_index, left_variant) in left_variants.iter().enumerate() {
-                        for (right_index, right_variant) in right_variants.iter().enumerate() {
-                            if left_index + right_index > 32 {
-                                continue;
-                            }
-                            if let Ok(c) = certificate(
-                                &left_variant.clause,
-                                &right_variant.clause,
-                                &raw,
-                                true,
-                                limits,
-                            ) {
-                                found = Some((c, false, left_index, right_index));
-                                break 'variants;
-                            }
-                            if let Ok(c) = certificate(
-                                &right_variant.clause,
-                                &left_variant.clause,
-                                &raw,
-                                true,
-                                limits,
-                            ) {
-                                found = Some((c, true, left_index, right_index));
-                                break 'variants;
-                            }
-                        }
+                    let mut found = find_ac_superposition_variant(
+                        &left_variants,
+                        &right_variants,
+                        &raw,
+                        limits,
+                        32,
+                    );
+                    if found.is_none() {
+                        left_variants = find_ranked_demod_variants(left, &equalities, &raw, limits)
+                            .ok_or(
+                                "ranked AC-superposition left-variant search exhausted its fuel",
+                            )?;
+                        right_variants =
+                            find_ranked_demod_variants(right, &equalities, &raw, limits).ok_or(
+                                "ranked AC-superposition right-variant search exhausted its fuel",
+                            )?;
+                        found = find_ac_superposition_variant(
+                            &left_variants,
+                            &right_variants,
+                            &raw,
+                            limits,
+                            MAX_AC_VARIANT_PAIR_BUDGET,
+                        );
                     }
                     let Some((c, flipped, left_index, right_index)) = found else {
                         return Err(format!(

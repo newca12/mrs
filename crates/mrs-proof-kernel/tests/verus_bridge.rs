@@ -1218,6 +1218,75 @@ fn multi_parent_ac_steps_elaborate_to_checked_nodes() {
     assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
     assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
 
+    let ranked_problem = mrs_tptp::parse_tptp(
+        "cnf(comm,axiom,f(X,Y)=f(Y,X)). \
+         cnf(assoc,axiom,f(f(X,Y),Z)=f(X,f(Y,Z))). \
+         cnf(eq,axiom,f(a,b)=d). \
+         cnf(target,axiom,p(f(f(f(f(f(f(f(a,b),c),e),g),h),i),j))). \
+         cnf(neg,axiom,~p(f(j,f(i,f(h,f(g,f(e,f(c,d)))))))).",
+    )
+    .unwrap();
+    let ranked_text = "cnf(comm,axiom,f(X,Y)=f(Y,X),file('input',comm)).
+        cnf(eq,axiom,f(a,b)=d,file('input',eq)).
+        cnf(target,axiom,p(f(f(f(f(f(f(f(a,b),c),e),g),h),i),j)),file('input',target)).
+        cnf(neg,axiom,~p(f(j,f(i,f(h,f(g,f(e,f(c,d))))))),file('input',neg)).
+        cnf(sp,plain,p(f(j,f(i,f(h,f(g,f(e,f(c,d))))))),inference(ac_superposition,[status(thm)],[eq,target,comm])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[sp,neg])).";
+    let proof = mrs_tptp::parse_tptp(ranked_text).unwrap();
+    let bounded = VerificationLimits {
+        max_rewrite_states: 128,
+        ..limits
+    };
+    let (strict, report) =
+        verify_with_verus_gate(&ranked_problem, &proof, Some("input"), bounded, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(report.checked_nodes, 12, "ranked deep target variants");
+
+    let ranked_forged = ranked_text.replace(
+        "cnf(sp,plain,p(f(j,f(i,f(h,f(g,f(e,f(c,d)))))))",
+        "cnf(sp,plain,p(f(j,f(i,f(h,f(g,f(e,f(d,c)))))))",
+    );
+    let proof = mrs_tptp::parse_tptp(&ranked_forged).unwrap();
+    let (strict, report) =
+        verify_with_verus_gate(&ranked_problem, &proof, Some("input"), limits, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+
+    let unused_ranked = ranked_text
+        .replace(
+            "cnf(eq,axiom,f(a,b)=d",
+            "cnf(assoc,axiom,f(f(X,Y),Z)=f(X,f(Y,Z)),file('input',assoc)).\n        cnf(eq,axiom,f(a,b)=d",
+        )
+        .replace("[eq,target,comm]", "[eq,target,comm,assoc]");
+    let proof = mrs_tptp::parse_tptp(&unused_ranked).unwrap();
+    assert_eq!(
+        verify_strict_with_source(&ranked_problem, &proof, Some("input"), limits),
+        KernelVerdict::Certified
+    );
+    let report = check_tptp_dag(&ranked_problem, &proof, Some("input"), limits, &cfg);
+    assert!(
+        matches!(report.verdict, ShadowVerdict::Unknown(_)),
+        "{report:?}"
+    );
+
+    let disconnected_problem = mrs_tptp::parse_tptp(
+        "cnf(comm,axiom,f(X,Y)=f(Y,X)). \
+         cnf(assoc,axiom,f(f(X,Y),Z)=f(X,f(Y,Z))). \
+         cnf(eq,axiom,f(a,b)=d). \
+         cnf(target,axiom,p(f(f(f(f(f(f(f(a,b),c),e),g),h),i),j))). \
+         cnf(neg,axiom,~p(f(j,f(i,f(h,f(g,f(e,f(c,d)))))))). cnf(extra,axiom,q).",
+    )
+    .unwrap();
+    let disconnected = format!("{ranked_text}\ncnf(extra,axiom,q,file('input',extra)).");
+    let proof = mrs_tptp::parse_tptp(&disconnected).unwrap();
+    assert_eq!(
+        verify_strict_with_source(&disconnected_problem, &proof, Some("input"), limits),
+        KernelVerdict::Certified
+    );
+    let report = check_tptp_dag(&disconnected_problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(report.verdict, ShadowVerdict::RejectedIr, "{report:?}");
+
     let unused_context_problem = mrs_tptp::parse_tptp(
         "cnf(comm,axiom,f(X,Y)=f(Y,X)). \
          cnf(assoc,axiom,f(f(X,Y),Z)=f(X,f(Y,Z))). \
