@@ -1309,3 +1309,52 @@ the 200 s outer ceiling on the already-slow `BIO005+1`, `BIO006+1` and
 `CSE007+1` rows, and strict contention timing on `SWV380+1`; solo reruns at the
 exact final binary restored their unchanged outcomes. Other residual AC rows
 advance to later fail-closed barriers and are not credited.
+
+## Addendum 2026-12-23 — goal-ranked AC parent variants
+
+The dedicated `ac_resolution` and `ac_superposition` paths now preserve the
+V22 breadth-first parent-variant search first, then try a bounded goal-ranked
+best-first fallback when no exact pair was found. The fallback ranks rewrite
+variants with the existing alpha-insensitive AC structural distance and is
+bounded by 16 rewrites, 192 states and 750,000 rewrite-work units. Candidate pair
+indices are bounded by 128. Every retained transition is replayed as an exact
+existing Demodulation node; the selected rewrite chains are materialized before
+the existing Resolution or Superposition replay. Direct conclusions and
+V22-ordered replay remain preferred, so the change does not replace the
+established search order.
+
+The focused ignored bridge regression certifies a deep ranked
+AC-superposition path with a 128-state cap and 12 checked nodes. It also keeps a
+forged conclusion, an unused cited AC parent, and a genuine disconnected input
+fail-closed. All 26 ignored bridge tests, 374 kernel tests, the exact pinned
+formal gate, and the full direct-Cargo battery pass. The pinned core remains
+`5 / 729 / 5 / 5` with all 76 verifier-negative and 57 compiled-runtime mutations
+rejected.
+
+The exact implementation/test commit is
+`1e8cf335d70777c4511ef02cdc5ba2c30ae083a6`, and the release audit binary is
+`mrs-proover` SHA-256
+`681da2429ecb4df0e9e55ff0282c87f4748d7aa2877b0fef3f18ca0b91d17516`. Raw v23
+results are `docs/results/verus-release-20261223-ranked-ac-variants/audit-v23.tsv`
+(SHA-256 `5f8284349212c7ffe423173caad6d959c5ba782fc95ebdca5e499b15a56949fd`).
+The 892-row replay retained 887 strict `VerifiedGood` and the same 5 `Unknown`
+rows, used four-way parallelism, and completed with no outer-timeout or exit rows.
+Under the same 888-proof eligibility convention as v22, v23 is **353
+`certified_dag_ir`, 32 `rejected_ir`, 503 `unknown`**, versus v22's 346 / 32 /
+510. The seven new certifications are:
+
+- CASC-30 UEQ `LAT022-1` — 585 checked nodes
+- CASC-30 UEQ `LAT023-1` — 127 checked nodes
+- CASC-30 UEQ `LAT174-1` — 327 checked nodes
+- CASC-J12 UEQ `GRP184-1` — 639 checked nodes
+- CASC-J13 UEQ `LAT017-1` — 192 checked nodes
+- CASC-J13 UEQ `LAT157-1` — 741 checked nodes
+- CASC-J13 UEQ `LAT174-1` — 301 checked nodes
+
+There are zero certification regressions and no new rejected rows; the 32-row
+`rejected_ir` problem set is exactly unchanged. Three non-certified rows expose
+different downstream first failures rather than a new status. This is a host
+witness-discovery refinement only: every accepted transition is checked in
+decoded IR, cited-parent ancestry remains fail-closed, and no n-ary AC rule or
+wire extension is
+introduced.
