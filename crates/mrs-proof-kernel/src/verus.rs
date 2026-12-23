@@ -1980,6 +1980,9 @@ fn ac_normalization_goal_match(
 type SymmetricGoal = Option<Vec<Literal>>;
 type DemodChain = (Vec<DemodStepInfo>, Vec<Literal>, SymmetricGoal);
 
+/// Search-order key only. Variable IDs are local to a lowered clause, so all
+/// variables share one key here; exact alpha/permutation checks still decide
+/// whether a replayed clause reaches the producer conclusion.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 enum AcTermKey {
     Var(VarId),
@@ -2007,7 +2010,7 @@ fn ac_term_key(
     associative: &HashSet<mrs_core::symbol::SymbolId>,
 ) -> AcTermKey {
     match term {
-        Term::Var(var) => AcTermKey::Var(*var),
+        Term::Var(_) => AcTermKey::Var(0),
         Term::App(symbol, args) => {
             let mut operands: Vec<AcTermKey> = if associative.contains(symbol) && args.len() == 2 {
                 let mut flattened = Vec::new();
@@ -2039,7 +2042,7 @@ fn ac_term_shape_distance(
         return 0;
     }
     match (left, right) {
-        (Term::Var(_), Term::Var(_)) => return 1,
+        (Term::Var(_), Term::Var(_)) => return 0,
         (Term::App(left_symbol, _), Term::App(right_symbol, _))
             if left_symbol == right_symbol && associative.contains(left_symbol) =>
         {

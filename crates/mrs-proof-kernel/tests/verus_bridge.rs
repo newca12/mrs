@@ -711,6 +711,34 @@ fn ac_normalization_search_elaborates_checked_demodulation_chain() {
     assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
     assert_eq!(report.checked_nodes, 9, "four checked AC rewrites");
 
+    let alpha_problem = mrs_tptp::parse_tptp(
+        "cnf(comm,axiom,f(X,Y)=f(Y,X)). \
+         cnf(assoc,axiom,f(f(X,Y),Z)=f(X,f(Y,Z))). \
+         cnf(src,axiom,f(f(X,Y),f(Z,W))=g(f(X,Y),f(Z,W))). \
+         cnf(neg,axiom,f(W,f(Z,f(Y,X)))!=g(f(X,Y),f(Z,W))).",
+    )
+    .unwrap();
+    let alpha_text = "cnf(comm,axiom,f(X,Y)=f(Y,X),file('input',comm)).
+        cnf(assoc,axiom,f(f(X,Y),Z)=f(X,f(Y,Z)),file('input',assoc)).
+        cnf(src,axiom,f(f(X,Y),f(Z,W))=g(f(X,Y),f(Z,W)),file('input',src)).
+        cnf(neg,axiom,f(W,f(Z,f(Y,X)))!=g(f(X,Y),f(Z,W)),file('input',neg)).
+        cnf(step,plain,f(W,f(Z,f(Y,X)))=g(f(X,Y),f(Z,W)),inference(ac_normalization,[status(thm)],[src,comm,assoc])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[step,neg])).";
+    let proof = mrs_tptp::parse_tptp(alpha_text).unwrap();
+    let bounded = VerificationLimits {
+        max_rewrite_states: 64,
+        ..limits
+    };
+    let report = check_tptp_dag(&alpha_problem, &proof, Some("input"), bounded, &cfg);
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(report.checked_nodes, 10, "alpha-insensitive state ordering");
+
+    let (strict, report) =
+        verify_with_verus_gate(&alpha_problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(report.checked_nodes, 10, "alpha-insensitive state ordering");
+
     for bounded in [
         VerificationLimits {
             max_comparison_steps: 0,
