@@ -1273,3 +1273,39 @@ rows and strict contention timing on `SWV380+1`; these four rows were superseded
 with clean solo reruns at the exact final binary, restoring the unchanged prior
 outcomes. Other AC rows advance to later fail-closed superposition barriers and
 are not credited.
+
+## Addendum 2026-12-23 — alpha-insensitive AC-normalization ordering
+
+The directed `ac_normalization` search now treats variable IDs as one
+alpha-equivalence class in its structural ordering key. This is a heuristic-only
+change: it can reduce the number of explored states, but every retained edge
+still requires an exact existing Demodulation certificate and final acceptance
+still requires checked alpha/permutation output transport. The search limits and
+cited-parent closure rules are unchanged.
+
+The focused ignored bridge regression certifies an alpha-renamed four-rewrite
+normalization under a 64-state cap; V21's variable-ID-sensitive key fails that
+bounded case. The existing forged, zero-budget, unrelated-citation and
+disconnected-input cases remain fail-closed. All 26 ignored bridge tests, 374
+kernel tests, the exact pinned formal gate, and the full direct-Cargo battery
+pass. The pinned core remains `5 / 729 / 5 / 5` with all 76 verifier-negative and
+57 compiled-runtime mutations rejected.
+
+The exact implementation/test commit is
+`db913d376c46427f286e57a83fc228bae3089a10`, and the release audit binary is
+`mrs-proover` SHA-256
+`fcedb2618392905c8a2c207cdbcc26e07a60a08859006b28d2c3a570c92325e6`. Raw v22
+results are `docs/results/formal-shadow-baseline-20261217/audit-v22.tsv`
+(SHA-256 `fd8169cbe91b18a89eb05b9c798b58a9560d816e11b14df051ab5d5773b0a1be`).
+The 892-row rerun retains 887 strict `VerifiedGood` and 5 `Unknown`. Under the
+same 888-proof eligibility convention as v21, v22 is **346
+`certified_dag_ir`, 32 `rejected_ir`, 510 `unknown`**, versus v21's 345 / 32 /
+511. The one new certification is:
+
+- CASC-J12 UEQ `LAT153-1` — 227 checked nodes
+
+There are no certification regressions or new rejected rows. The 8-way audit hit
+the 200 s outer ceiling on the already-slow `BIO005+1`, `BIO006+1` and
+`CSE007+1` rows, and strict contention timing on `SWV380+1`; solo reruns at the
+exact final binary restored their unchanged outcomes. Other residual AC rows
+advance to later fail-closed barriers and are not credited.
