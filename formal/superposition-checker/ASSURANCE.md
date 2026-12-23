@@ -133,6 +133,20 @@ which bounded path is explored, but not whether a clause is accepted, because
 exact checked alpha/permutation nodes still validate the conclusion. The search
 score, AC-symbol classification and witness selection are trusted host logic.
 
+For ordinary multi-parent `ac_resolution` and `ac_superposition`, the bridge
+first preserves the established breadth-first variant ordering (at most 8
+rewrites, 128 states, 200,000 rewrite-work units and a pair-index sum of 32).
+Only if no exact pair is found does a host-side goal-ranked best-first fallback
+explore to depth 16, with at most 192 states, 750,000 rewrite-work units and a
+pair-index sum of 128. Its priority score uses the same alpha-insensitive AC
+structural distance. Every retained transition is replayed as an exact existing
+Demodulation certificate, and selected chains are materialized as checked
+Demodulation nodes before the existing Resolution or Superposition rule. The
+producer conclusion and full cited-parent ancestry remain required. Direct
+replay and legacy ordering are therefore unchanged, while the fallback can only
+change discovery order or expose a later fail-closed boundary. No n-ary AC rule,
+new wire kind or host acceptance shortcut is introduced.
+
 After either dedicated AC path finds an exact ordinary decoded-IR replay, the
 bridge may use the checked symmetry/alpha output transport only if that replay
 node transitively contains every original cited parent. The citation-ancestry test
