@@ -1968,6 +1968,61 @@
           "Single complete dirty-parent gate; exact implementation/tests committed as 6b05d7ed; all 28 ignored bridge tests, 375 kernel tests and the loaded-job bridge test passed separately"
         ],
         "qualification": "Adapter-only dirty-parent gate at d78937a2584e0db04f24ff7f38aefd621a1f9ce9 for compatibility-first exact problem-background AC ancestry. The exact checked sources were subsequently committed as 6b05d7edaab290f3af110f1593a4c38b1221316e. Direct and cited-parent replay remain first; only on failure can the adapter enumerate commutativity or associativity premises from the exact lowered problem input set. Selected omitted premises use their original IndexedInput position and existing checked Demodulation edges, unrelated synthetic background inputs are pruned, and any background-assisted DAG must retain every genuine source node in final root closure. No Verus rule or wire extension is introduced. The pinned core passes module counts 5 / 729 / 5 / 5, reproducible runtime/DAG regressions, and 76 verifier-negative plus 57 compiled-runtime mutations. All 38 bridge tests, 375 kernel tests and the exact 14-case corpus pass. Among the 887 strict-VerifiedGood rows, V26 adds 9 certifications with zero certification regressions or rejection-set changes: 388 certify, 34 reject and 465 remain Unknown, versus V25's 379 / 34 / 474. MVA011-1 remains Unknown because its background-assisted candidate leaves a genuine original input disconnected. The full 892-row audit has 388 certified, 34 rejected and 470 Unknown, with 887 strict VerifiedGood and 5 Unknown. Independent-runner reproduction was not run."
+      },
+      {
+        "id": "pinned-verus-release-2026-12-24-recorded-reflexive-demod",
+        "kind": "pinned_verus_gate",
+        "result": "passed",
+        "source_commit": "92b5e30860a074f9f68e710ba9fca58d7f75b73a",
+        "log": {
+          "path": "docs/results/verus-release-20261224-recorded-reflexive-demod/verus-verification.log",
+          "sha256": "447d48d5212b6964e4d343940a1b5504633d45ba41e5c5f5cfcbe0ced6dd3b53"
+        },
+        "source_identity_manifest": {
+          "path": "docs/results/verus-release-20261224-recorded-reflexive-demod/source-identities.sha256",
+          "sha256": "7f5b95f8d6b9cf701a6334ade2d62b5b66a506e7552ac252ea16aeb5242240ed"
+        },
+        "checked_sources": [
+          "Cargo.lock",
+          "Cargo.toml",
+          "crates/mrs-bench/Cargo.toml",
+          "crates/mrs-bench/src/bin/mrs_tools.rs",
+          "crates/mrs-bench/src/tooling.rs",
+          "crates/mrs-bench/src/tooling/formal.rs",
+          "crates/mrs-proof-kernel/Cargo.toml",
+          "crates/mrs-proof-kernel/src/verus.rs",
+          "crates/mrs-proof-kernel/tests/verus_bridge.rs",
+          "crates/mrs-proover/Cargo.toml",
+          "crates/mrs-proover/tests/verus_bridge.rs",
+          "formal/superposition-checker/build-runtime.sh",
+          "formal/superposition-checker/first_order_core.rs",
+          "formal/superposition-checker/install-verus.sh",
+          "formal/superposition-checker/superposition_checker.rs",
+          "formal/superposition-checker/target_rigidity.rs",
+          "formal/superposition-checker/tools.sh",
+          "formal/superposition-checker/variable_superposition.rs",
+          "formal/superposition-checker/verus-toolchain.json",
+          "formal/superposition-checker/verify.sh"
+        ],
+        "required_log_markers": [
+          "verification_source_commit=92b5e30860a074f9f68e710ba9fca58d7f75b73a",
+          "verus_version=0.2026.12.06.d8ac11a",
+          "verus_binary_sha256=37c9eeca4eadd8543fc44b315ed8d6883bc7e577337efed42033d81faa1b830c",
+          "effective_rust_toolchain=1.100.1-x86_64-unknown-linux-gnu",
+          "first_order_core_smt_rlimit=60",
+          "verification results:: 729 verified, 0 errors",
+          "reproducible verified runtime and DAG regressions passed",
+          "runtime_mutation_smt_rlimit=240 case=first_order_core_resets_work_after_dag_closure",
+          "runtime mutation rejected: first_order_core_resets_work_after_dag_closure",
+          "mutation gate passed: verifier_negative=76 compiled_runtime=57"
+        ],
+        "resources": [
+          "Detected physical cores: 8; Verus and mutation workers: 8",
+          "RHEL 8 direct-Cargo fallback with Rust 1.100.1; GLIBC-compatible loader/linker wrapper for the pinned Verus executable",
+          "First-order core SMT rlimit: 60; slow closure-composition runtime mutation rlimit: 240; compile ceiling: 900 seconds",
+          "Single complete dirty-parent gate; exact implementation/tests committed as 661b7b56; all 28 ignored bridge tests, 376 kernel tests and the loaded-job bridge test passed separately"
+        ],
+        "qualification": "Adapter-only dirty-parent gate at 92b5e30860a074f9f68e710ba9fca58d7f75b73a for exact producer-recorded reflexive demodulation ancestry. The exact checked sources were subsequently committed as 661b7b56f9f726e2b0af45af0c91d7b3fb654a00. A recorded rewrite whose instantiated conclusion is clause-identical is no longer discarded: it becomes an exact existing Demodulation edge with target, equality, conclusion, position, freshening and unifier unchanged, preserving the cited equality in final root ancestry. Ordinary reflexive equalities remain genuine nodes and are not pruned. No Verus rule or wire extension is introduced. The pinned core passes module counts 5 / 729 / 5 / 5, reproducible runtime/DAG regressions, and 76 verifier-negative plus 57 compiled-runtime mutations. All 38 bridge tests, 376 kernel tests and the exact 14-case corpus pass. Among the 887 strict-VerifiedGood rows, V27 adds one certification with zero regressions or rejection-set changes: 389 certify, 34 reject and 464 remain Unknown, versus V26's 388 / 34 / 465. CASC-30 UEQ GRP179-3 certifies with 283 checked nodes. The full 892-row audit has 389 certified, 34 rejected and 469 Unknown, with 887 strict VerifiedGood and 5 Unknown. Independent-runner reproduction was not run."
       }
     ],
     "corpora": [
