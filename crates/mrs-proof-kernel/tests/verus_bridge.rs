@@ -419,19 +419,52 @@ fn definition_collapsed_recorded_demodulation_preserves_ordinary_ancestry() {
         cnf(step,plain,p(g(a)),inference(demodulation,[status(thm),demodulation_steps(rule(1,0,[0,0]),rule(2,0,[0]))],[start,id,rule])).
         cnf(bot,plain,$false,inference(resolution,[status(thm)],[step,neg])).";
     let proof = mrs_tptp::parse_tptp(ordinary_text).unwrap();
+    let (strict, report) =
+        verify_with_verus_gate(&ordinary_problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
     assert_eq!(
-        verify_strict_with_source(&ordinary_problem, &proof, Some("input"), limits),
+        report.checked_nodes, 7,
+        "ordinary reflexive citation is retained as a checked no-op"
+    );
+
+    for forged in [
+        ordinary_text.replace("rule(1,0,[0,0])", "rule(1,0,[1,0])"),
+        ordinary_text.replace("cnf(id,axiom,a=a,", "cnf(id,axiom,b=b,"),
+        ordinary_text.replace("cnf(step,plain,p(g(a)),", "cnf(step,plain,p(g(b)),"),
+    ] {
+        let proof = mrs_tptp::parse_tptp(&forged).unwrap();
+        let (strict, report) =
+            verify_with_verus_gate(&ordinary_problem, &proof, Some("input"), limits, &cfg);
+        assert_ne!(strict, KernelVerdict::Certified, "{forged}: {report:?}");
+        assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{forged}");
+    }
+
+    let ordinary_disconnected_problem = mrs_tptp::parse_tptp(
+        "cnf(start,axiom,p(f(a))). cnf(id,axiom,a=a). \
+         cnf(rule,axiom,f(X)=g(X)). cnf(neg,axiom,~p(g(a))). \
+         cnf(extra,axiom,r).",
+    )
+    .unwrap();
+    let ordinary_disconnected = format!("{ordinary_text}\ncnf(extra,axiom,r,file('input',extra)).");
+    let proof = mrs_tptp::parse_tptp(&ordinary_disconnected).unwrap();
+    assert_eq!(
+        verify_strict_with_source(
+            &ordinary_disconnected_problem,
+            &proof,
+            Some("input"),
+            limits,
+        ),
         KernelVerdict::Certified
     );
-    let report = check_tptp_dag(&ordinary_problem, &proof, Some("input"), limits, &cfg);
-    assert!(
-        matches!(report.verdict, ShadowVerdict::Unknown(_)),
-        "{report:?}"
+    let report = check_tptp_dag(
+        &ordinary_disconnected_problem,
+        &proof,
+        Some("input"),
+        limits,
+        &cfg,
     );
-    assert_eq!(
-        report.checked_nodes, 0,
-        "ordinary reflexive citation is not erased"
-    );
+    assert_eq!(report.verdict, ShadowVerdict::RejectedIr, "{report:?}");
 
     let disconnected_problem = mrs_tptp::parse_tptp(
         "cnf(start,axiom,p(f(f(f(f(f(f(f(a))))))))). \
