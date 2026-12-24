@@ -1262,6 +1262,70 @@ fn recorded_demodulation_trace_elaborates_beyond_search_cap() {
     let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
     assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
     assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+
+    let mut ranked_target = "a".to_string();
+    for _ in 0..12 {
+        ranked_target = format!("f({ranked_target})");
+    }
+    let ranked_problem_text = format!(
+        "cnf(rule,axiom,f(X)=X). cnf(target,axiom,p({ranked_target})). \
+         cnf(neg,negated_conjecture,~p(a))."
+    );
+    let ranked_problem = mrs_tptp::parse_tptp(&ranked_problem_text).unwrap();
+    let ranked_steps = (0..12)
+        .map(|_| "rule(1,0,[0])")
+        .collect::<Vec<_>>()
+        .join(",");
+    let ranked_text = format!(
+        "cnf(rule,axiom,f(X)=X,file('input',rule)). \
+         cnf(target,axiom,p({ranked_target}),file('input',target)). \
+         cnf(neg,negated_conjecture,~p(a),file('input',neg)). \
+         cnf(rewritten,plain,p(a),inference(demodulation,[status(thm),demodulation_steps({ranked_steps})],[target,rule])). \
+         cnf(bot,plain,$false,inference(resolution,[status(thm)],[rewritten,neg]))."
+    );
+    let proof = mrs_tptp::parse_tptp(&ranked_text).unwrap();
+    let bounded = VerificationLimits {
+        max_comparison_steps: 64,
+        max_rewrite_states: 1,
+        ..limits
+    };
+    let (strict, report) =
+        verify_with_verus_gate(&ranked_problem, &proof, Some("input"), bounded, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(report.checked_nodes, 16, "ranked recorded transport");
+
+    let ranked_forged =
+        ranked_text.replace("cnf(rewritten,plain,p(a)", "cnf(rewritten,plain,p(f(a))");
+    let proof = mrs_tptp::parse_tptp(&ranked_forged).unwrap();
+    let (strict, report) =
+        verify_with_verus_gate(&ranked_problem, &proof, Some("input"), bounded, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+
+    let zero_work = VerificationLimits {
+        max_comparison_steps: 0,
+        ..limits
+    };
+    let proof = mrs_tptp::parse_tptp(&ranked_text).unwrap();
+    let (strict, report) =
+        verify_with_verus_gate(&ranked_problem, &proof, Some("input"), zero_work, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+
+    let disconnected_problem_text = format!(
+        "cnf(rule,axiom,f(X)=X). cnf(target,axiom,p({ranked_target})). \
+         cnf(neg,negated_conjecture,~p(a)). cnf(extra,axiom,q)."
+    );
+    let disconnected_problem = mrs_tptp::parse_tptp(&disconnected_problem_text).unwrap();
+    let disconnected = format!("{ranked_text}\ncnf(extra,axiom,q,file('input',extra)).");
+    let proof = mrs_tptp::parse_tptp(&disconnected).unwrap();
+    assert_eq!(
+        verify_strict_with_source(&disconnected_problem, &proof, Some("input"), limits),
+        KernelVerdict::Certified
+    );
+    let report = check_tptp_dag(&disconnected_problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(report.verdict, ShadowVerdict::RejectedIr, "{report:?}");
 }
 
 #[test]
