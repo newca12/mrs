@@ -54,7 +54,8 @@ The thresholds below are intentionally named in `mrs-prephase` and separate from
 | Clause count > 16,384, or pre-phase analysis capped | `aggressive` LRS |
 | Maximum term depth ≥ 7, when the above size profiles do not apply | `retentive` LRS |
 | Equality-only, non-unit clause set | PEQ superposition with interleaved goal-subterm transforms |
-| Compact condensed-detachment signature | See the pre-pass table below |
+| Compact condensed-detachment signature | Historical standard LRS plus the pre-pass table below |
+
 | Otherwise | historical strategy boundaries and LRS defaults |
 
 The condensed-detachment signature is the existing structural route predicate: non-equational or equational Horn logic, at most 32 clauses, one goal clause, one or two unary predicate symbols, at least one non-nullary function with maximum arity two, at least two unit clauses and one ternary clause, and maximum width three. It accepts a single binary connective, such as `equivalent(X,Y)`, because the specialist matches the rule's generic binary functor rather than a fixed symbol name. It does not use a problem name or source domain.
@@ -84,6 +85,8 @@ The standard profile exactly matches the previous hard-coded LRS behavior. `rete
 ### LCL routing follow-up (2026-12-20)
 
 Relaxing the compact-CD signature to one non-nullary function admits 15 additional single-connective theoremhood encodings. A local 4-worker screen forced a 12-second, 100,000-fact, 2,000,000-inference CD envelope over that cohort: `LCL123-1` produced a strictly certified refutation, while the other 14 stopped at a deadline or bound. The matcher itself already accepted `equivalent(X,Y)` and `implies(X,Y)`; this was a routing-signature correction, not a new detachment rule.
+
+Compact condensed-detachment plans retain their widened pre-pass ceilings but use the historical standard LRS profile even when the term-depth rule would otherwise select retentive LRS. On the 45-problem CASC-shaped screen, the candidate's retentive profile turned the reproducible baseline `LCL390+2` refutation into a timeout; widening CD while retaining standard LRS restored the strict-certified proof in 82.2 s. This isolates the loss to LRS rather than CD's larger budget.
 
 Equality-only non-unit inputs are now classified as `PEQ` rather than `FEQ`, and a dedicated uncalibrated superposition route interleaves goal-subterm transforms. On `LCL109-3`, one 120-second local run timed out under both the new route and the prior `2,12,4,5` hyper-resolution order; no coverage gain is claimed.
 

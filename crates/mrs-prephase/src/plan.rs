@@ -172,7 +172,7 @@ pub struct StrategyKind {
     #[serde(default)]
     pub lrs_policy: LrsPolicy,
     /// Override the width limit for subsumption resolution. `None` keeps the
-    /// engine default; `Some(0)` preserves the Mai Code-2 diagnostic profile,
+    /// engine default; `Some(0)` preserves the compact-CD specialist profile,
     /// which disables several width-gated SR paths, not only generated-clause SR.
     #[serde(default)]
     pub max_subsumption_resolution_literals: Option<usize>,
@@ -422,7 +422,14 @@ impl BoundaryModulation {
             width if width >= WIDE_CLAUSE_WIDTH => (WidthLimit::AtMost(12), WidthLimit::AtMost(6)),
             _ => (WidthLimit::Inherited, WidthLimit::Inherited),
         };
-        let lrs = if analysis.analysis_capped || analysis.n_clauses > HUGE_CLAUSE_COUNT {
+        let compact_condensed_detachment = Signature::CompactCondensedDetachment.matches(analysis);
+        let lrs = if compact_condensed_detachment {
+            // CD benefits from wider fact/inference ceilings, but LCL390+2 showed
+            // that the retentive age reserve changes the portfolio trajectory and
+            // can lose a 72 s baseline refutation. Keep the historical LRS policy
+            // for this specialist route while widening only its pre-pass bounds.
+            LrsModulation::Standard
+        } else if analysis.analysis_capped || analysis.n_clauses > HUGE_CLAUSE_COUNT {
             LrsModulation::Aggressive
         } else if analysis.n_clauses > LARGE_CLAUSE_COUNT
             || analysis.max_clause_len >= VERY_WIDE_CLAUSE_WIDTH
@@ -433,7 +440,7 @@ impl BoundaryModulation {
         } else {
             LrsModulation::Standard
         };
-        let condensed_detachment = if Signature::CompactCondensedDetachment.matches(analysis) {
+        let condensed_detachment = if compact_condensed_detachment {
             if analysis.n_predicates == 1 {
                 CondensedDetachmentModulation {
                     max_facts: Some(CD_SINGLE_PREDICATE_MAX_FACTS),
@@ -722,7 +729,7 @@ pub mod catalogue {
     }
 
     /// Pre-phase-only specialist for compact condensed-detachment signatures.
-    /// This is the Mai Code-2 search profile, not a base CASC strategy.
+    /// This is an experimental specialist profile, not a base CASC strategy.
     pub fn s16_compact_condensed_detachment() -> StrategyKind {
         let mut s = StrategyKind::new("s16_compact_condensed_detachment");
         s.selection = Selection::WeightOnly;
@@ -1031,13 +1038,13 @@ pub fn rules() -> &'static [Rule] {
             name: "compact-condensed-detachment",
             when: &[Condition::Signature(CompactCondensedDetachment)],
             algorithm: Superposition,
-            // The first worker uses the Mai Code-2 profile. Remaining workers
-            // keep the established FNE alternatives; the rule is selected by
-            // structure, never by problem name or source-domain label.
+            // The first worker uses the compact-CD specialist profile. Remaining
+            // workers keep the established FNE alternatives; the rule is selected
+            // by structure, never by problem name or source-domain label.
             order: &[16, 13, 4, 8, 15, 7, 3, 1, 10, 12, 6, 2, 9, 14, 5, 11],
             pre_passes: &[CondensedDetachment],
             calibrated: false,
-            evidence: "uncalibrated structural prior: compact one- or two-predicate Horn theoremhood signatures route the tested Mai Code-2 profile first; equational implication definitions are normalized proof-by-proof. LCL002-1 was strict-verified on teenf9901 in 151.6 s. Paired screens on a 4-core/15 GB host were no-signal (zero solves in any arm at 45-180 s; see docs/research/condensed-detachment.md Measurement 4), so calibration still needs an 8-core paired campaign. The profile keeps the broad SR-width effect of MRS_EXP_NO_GEN_SR=1",
+            evidence: "uncalibrated structural prior: compact one- or two-predicate Horn theoremhood signatures route the compact-CD specialist profile first; equational implication definitions are normalized proof-by-proof. The specialist has a strict-verified LCL002-1 refutation. Paired local screens were no-signal (zero solves in any arm at 45-180 s; see docs/research/condensed-detachment.md Measurement 4), so calibration still needs an 8-core paired campaign. The profile keeps the broad SR-width effect of MRS_EXP_NO_GEN_SR=1",
         },
         Rule {
             name: "combinator-ground",
@@ -1494,6 +1501,12 @@ mod tests {
             "s16_compact_condensed_detachment"
         );
         assert_eq!(plan.pre_passes, vec![PrePass::CondensedDetachment]);
+        for runtime_identity_fragment in ["eenf", "lpn", "Code"] {
+            assert!(
+                !plan.summary().contains(runtime_identity_fragment),
+                "runtime routing rationale leaked identity fragment {runtime_identity_fragment:?}"
+            );
+        }
     }
 
     #[test]
@@ -1667,7 +1680,10 @@ mod tests {
                 .is_none()
         );
 
-        let single_predicate = BoundaryModulation::for_analysis(&compact_cd_analysis());
+        let mut deep_compact_cd = compact_cd_analysis();
+        deep_compact_cd.max_term_depth = 12;
+        let single_predicate = BoundaryModulation::for_analysis(&deep_compact_cd);
+        assert_eq!(single_predicate.lrs, LrsModulation::Standard);
         assert_eq!(
             single_predicate.condensed_detachment,
             CondensedDetachmentModulation {
@@ -1680,11 +1696,14 @@ mod tests {
         let summary = single_predicate.summary();
         assert!(summary.contains("cd_facts=100000"));
         assert!(summary.contains("cd_budget=10%"));
+        assert!(summary.contains("lrs=standard"));
 
         let mut two_predicate_analysis = compact_cd_analysis();
+        two_predicate_analysis.max_term_depth = 20;
         two_predicate_analysis.n_predicates = 2;
         two_predicate_analysis.logic_class = LogicClass::Equational;
         let two_predicate = BoundaryModulation::for_analysis(&two_predicate_analysis);
+        assert_eq!(two_predicate.lrs, LrsModulation::Standard);
         assert_eq!(
             two_predicate.condensed_detachment,
             CondensedDetachmentModulation {
