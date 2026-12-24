@@ -180,6 +180,24 @@ beam, trace interpretation and candidate discovery remain trusted host logic;
 forged or mismatched witnesses cannot be accepted by the checker. No Verus rule,
 n-ary representation, or wire extension is introduced.
 
+### Trusted background-AC ancestry boundary (2026-12-24)
+
+The multi-parent `ac_superposition` bridge remains compatibility-first: direct
+and cited-parent replays run before any problem-background search. Only on
+failure may the adapter enumerate commutativity or associativity clauses already
+present in the exact lowered problem input set. Each selected background premise
+is emitted with its original `IndexedInput` position and is replayed through the
+existing checked Demodulation rule; an omitted producer citation is therefore not
+a permit to invent an axiom or use an anonymous/equivalent neighbor. Unused
+synthetic background input nodes are pruned. If a background input occurs in the
+root ancestry, the adapter requires every genuine proof node to belong to the
+final root closure; otherwise it declines the replay before Verus execution. The
+nine-row V26 gain is bounded by this global ancestry guard, including the negative
+`MVA011-1` case with one genuine disconnected original input. Background-input
+selection, AC search ordering and witness discovery remain trusted host logic;
+the verified theorem covers only the resulting exact decoded-IR DAG. No n-ary AC
+rule or wire extension is introduced.
+
 After either dedicated AC path finds an exact ordinary decoded-IR replay, the
 bridge may use the checked symmetry/alpha output transport only if that replay
 node transitively contains every original cited parent. The citation-ancestry test
