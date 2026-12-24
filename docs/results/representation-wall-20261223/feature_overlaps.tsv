@@ -1,0 +1,11 @@
+shape_combination	rows	proof_wire_proxy_le_400k	proof_wire_proxy_gt_400k	problem_bridge_zero	combined_wire_proxy_gt_400k
+none	45	45	0	0	0
+E	106	105	1	16	1
+ED	20	20	0	3	0
+EF	73	72	1	7	2
+EFD	214	189	25	4	25
+EFWD	2	2	0	0	0
+F	5	5	0	0	0
+FD	35	32	3	0	3
+FWD	2	2	0	0	0
+W	1	1	0	0	1
