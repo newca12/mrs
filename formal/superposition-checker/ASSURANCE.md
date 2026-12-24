@@ -165,6 +165,21 @@ parent order and exhausted host matching budgets cannot certify. Original TPTP
 lowering, renaming witness selection, FOF clausification and synthetic-input
 classification remain trusted; no Verus rule or wire extension is introduced.
 
+### Trusted recorded-demodulation ranking boundary (2026-12-24)
+
+For producer `demodulation_steps(...)` traces, the bridge first preserves the
+historical breadth-first exact search and ordering. If that path does not reach
+the producer conclusion, a host-side fallback keeps one goal-nearest clause per
+recorded step. It has a 750,000-unit per-step budget and a 4,000,000-unit total
+budget. The fallback retains the exact Demodulation certificate constructed at
+each recorded literal/path position. Before materialization, the adapter requires
+that the retained certificate's target, cited equality and conclusion equal the
+current DAG edge; it then emits the existing decoded-IR Demodulation rule. The
+compiled checker independently replays every certificate. The ranking heuristic,
+beam, trace interpretation and candidate discovery remain trusted host logic;
+forged or mismatched witnesses cannot be accepted by the checker. No Verus rule,
+n-ary representation, or wire extension is introduced.
+
 After either dedicated AC path finds an exact ordinary decoded-IR replay, the
 bridge may use the checked symmetry/alpha output transport only if that replay
 node transitively contains every original cited parent. The citation-ancestry test

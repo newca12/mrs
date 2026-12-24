@@ -1413,3 +1413,57 @@ the former restricted-FOF bucket, 18 reach predicate/term fragment ceilings, 11
 remain unsupported definition shapes, and four advance to later replay barriers.
 This is a host witness-transport refinement only: no n-ary rule or wire extension
 is introduced.
+
+## Addendum 2026-12-24 — ranked recorded-demodulation traces
+
+The bridge keeps the V24 breadth-first producer-recorded demodulation trace
+search first. If that exact legacy search fails to reach the producer goal, a
+fallback preserves one goal-nearest state per recorded step. The ranked path is
+bounded by 750,000 work units per recorded step and 4,000,000 total units. Each
+candidate retains the exact Demodulation certificate constructed at the recorded
+literal/path position; materialization verifies that its target, equality and
+conclusion match the DAG edge, then emits the existing checked Demodulation
+node. The representation-wall census selected this as a shape-clean slice: the
+17 affected rows were blocked by substitution work rather than n-ary syntax.
+
+The focused ignored bridge regression certifies a 12-rewrite recorded trace with
+`max_comparison_steps=64` and a one-state fallback, producing 16 checked nodes.
+Forged conclusion, zero-work and genuine disconnected-input mutations remain
+fail-closed. All 27 ignored bridge tests, 374 kernel tests, the exact pinned
+formal gate, and the full direct-Cargo battery pass. The pinned core remains
+`5 / 729 / 5 / 5` with all 76 verifier-negative and 57 compiled-runtime mutations
+rejected.
+
+The exact implementation/test commit is
+`084a19f7a963e6912d59d124068876744ddecfcc`, and the release audit binary is
+`mrs-proover` SHA-256
+`27daad49a656f75ae225fa5f1af85416724123ce1c7a6f2084262b330fb91a0b`. Raw v25
+results are `docs/results/verus-release-20261224-ranked-recorded-demod/audit-v25.tsv`
+(SHA-256 `c938bd7c1573e4feeb1c6bffe5184bb84712f5ce580c82aa0e707c422bf3c502`). The
+892-row replay retained 887 strict `VerifiedGood` and the same 5 `Unknown` rows,
+used four-way parallelism, and completed with no outer-timeout or exit rows.
+Among the 887 strict-`VerifiedGood` rows, v25 is **379 `certified_dag_ir`, 34
+`rejected_ir`, 474 `unknown`**, versus v24's 365 / 34 / 488. The 14 new
+certifications are:
+
+- CASC-30 UEQ `LAT080-1` — 160 checked nodes
+- CASC-30 UEQ `LAT085-1` — 326 checked nodes
+- CASC-J12 UEQ `LAT093-1` — 320 checked nodes
+- CASC-J12 UEQ `LAT094-1` — 146 checked nodes
+- CASC-J12 UEQ `LAT095-1` — 261 checked nodes
+- CASC-J12 UEQ `LAT390-1` — 158 checked nodes
+- CASC-J13 UEQ `LAT083-1` — 213 checked nodes
+- CASC-J13 UEQ `LAT085-1` — 326 checked nodes
+- CASC-J13 UEQ `LAT092-1` — 116 checked nodes
+- CASC-J13 UEQ `LAT093-1` — 332 checked nodes
+- CASC-J13 UEQ `LAT094-1` — 146 checked nodes
+- CASC-J13 UEQ `LAT095-1` — 272 checked nodes
+- CASC-J13 UEQ `LAT389-1` — 140 checked nodes
+- CASC-J13 UEQ `LAT390-1` — 163 checked nodes
+
+There are zero certification regressions and zero rejection-set changes. The
+three remaining rows (`LAT096-1` in CASC-30 and CASC-J13, plus `LAT085-1` in
+CASC-J12) advance from substitution-work failure to the existing wire-token
+ceiling. This is trusted search-order/witness transport only; every accepted
+rewrite is replayed as an exact existing Demodulation node, and no n-ary rule or
+wire extension is introduced.
