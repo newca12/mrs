@@ -1,0 +1,183 @@
+section	metric	value	unit
+cohort	division_epu	13	rows
+cohort	division_feq	234	rows
+cohort	division_fne	93	rows
+cohort	division_icu	6	rows
+cohort	division_ueq	157	rows
+cohort	edition_casc_30	183	rows
+cohort	edition_casc_j12	174	rows
+cohort	edition_casc_j13	146	rows
+cohort	rows	503	rows
+cohort	strict_unknown	1	rows
+cohort	strict_verified_good	502	rows
+definitions	declared_arity_gt2_nodes	761	nodes
+definitions	declared_arity_gt2_problems	167	rows
+definitions	declared_arity_missing_nodes	1	nodes
+definitions	failing_nodes	3634	nodes
+definitions	failing_problems	273	rows
+definitions	first_failure_definition_nodes	464	nodes
+definitions	first_failure_definition_problems	44	rows
+definitions	introduced_nodes	4020	nodes
+definitions	node_uses_defined_symbol	0	nodes
+definitions	node_uses_distinct_object	0	nodes
+definitions	node_uses_distinct_pred	0	nodes
+definitions	node_uses_numeric	0	nodes
+definitions	nodes	4021	nodes
+definitions	nonintroduced_nodes	1	nodes
+definitions	problems	360	rows
+definitions	raw_problem_mention_nodes	0	nodes
+definitions	skipped_clause_mention_nodes	1435	nodes
+definitions	supported_input_mention_nodes	2809	nodes
+definitions	supported_nodes	387	nodes
+definitions	supported_problems	98	rows
+first_failure	FOF proof formula is not a restricted clause	47	rows
+first_failure	clause width ceiling	3	rows
+first_failure	clausified premise has no clauses	199	rows
+first_failure	conclusion requires an unsupported or unverified transport	5	rows
+first_failure	duplicate formula name in resolved problem closure	1	rows
+first_failure	no supported AC-normalization rewrite chain	4	rows
+first_failure	no supported AVATAR marker-erasure resolution chain	4	rows
+first_failure	no supported clause factoring certificate	1	rows
+first_failure	no supported demodulation certificate	12	rows
+first_failure	no supported demodulation chain	1	rows
+first_failure	no supported ordinary AC-superposition replay	15	rows
+first_failure	no supported subsumption resolution certificate	1	rows
+first_failure	no supported superposition/paramodulation certificate	2	rows
+first_failure	predicate arity ceiling	16	rows
+first_failure	substitution work ceiling	17	rows
+first_failure	unsupported definition form in Verus bridge	44	rows
+first_failure	unsupported interpreted, distinct-object, numeric or larger-arity term	127	rows
+first_failure	verified checker returned Unknown	1	rows
+first_failure	wire token ceiling	3	rows
+problem	any_semantic_rows	9	rows
+problem	bridge_input_clauses	665215	clauses
+problem	bridge_input_problems	473	rows
+problem	bridge_input_words	9015805	words
+problem	bridge_input_words_gt_400k	3	rows
+problem	bridge_input_words_max	776081	words
+problem	bridge_input_zero_rows	30	rows
+problem	clausified_all_skipped_formulas	38546	formulas
+problem	clausified_raw_clauses	469479	clauses
+problem	clausified_skip_both_reasons_overlap_clauses	12938	clauses
+problem	clausified_skip_function_reason_clauses	34038	clauses
+problem	clausified_skip_predicate_reason_clauses	43768	clauses
+problem	clausified_skipped_clauses	64868	clauses
+problem	clausified_supported_clauses	404611	clauses
+problem	clausified_supported_words	5154766	words
+problem	clausified_zero_clause_formulas	131	formulas
+problem	clausify_formulas	405921	formulas
+problem	cnf_formulas	503981	formulas
+problem	cnf_premise_formulas	503981	formulas
+problem	cnf_premise_skipped_formulas	243377	formulas
+problem	cnf_premise_supported_clauses	260604	clauses
+problem	conjecture_formulas	333	formulas
+problem	defined_atom_nodes	9	nodes
+problem	defined_atom_rows	9	rows
+problem	defined_func_nodes	0	nodes
+problem	defined_func_rows	0	rows
+problem	defined_symbol_nodes	9	nodes
+problem	defined_symbol_rows	9	rows
+problem	definition_role_formulas	11	formulas
+problem	derived_cnf_premise_supported_words	3861039	words
+problem	distinct_object_nodes	0	nodes
+problem	distinct_object_rows	0	rows
+problem	distinct_pred_nodes	9	nodes
+problem	distinct_pred_rows	9	rows
+problem	duplicate_name_rows	0	rows
+problem	fof_exists_nodes	3973	nodes
+problem	fof_formulas	405921	formulas
+problem	fof_iff_nodes	8546	nodes
+problem	fof_impl_nodes	152281	nodes
+problem	fof_true_false_nodes	87	nodes
+problem	introduced_definition_formulas	0	formulas
+problem	numeric_nodes	0	nodes
+problem	numeric_rows	0	rows
+problem	other_dialect_formulas	0	formulas
+problem	premise_formulas	908113	formulas
+problem	raw_has_defined_rows	9	rows
+problem	raw_has_distinct_object_rows	0	rows
+problem	raw_has_distinct_pred_rows	9	rows
+problem	raw_has_numeric_rows	0	rows
+problem	raw_has_system_rows	0	rows
+problem	system_nodes	0	nodes
+problem	system_rows	0	rows
+problem	total_formulas	909902	formulas
+problem	type_formulas	0	formulas
+proof_volume	combined_wire_min_words_proxy_gt_400k	32	rows
+proof_volume	problem_bytes_gt_16mib	0	rows
+proof_volume	problem_bytes_gt_4mib	9	rows
+proof_volume	problem_bytes_max	5706937	bytes
+proof_volume	problem_bytes_total	78476320	bytes
+proof_volume	proof_bytes_gt_16mib	8	rows
+proof_volume	proof_bytes_gt_256mib	0	rows
+proof_volume	proof_bytes_gt_4mib	32	rows
+proof_volume	proof_bytes_max	29518335	bytes
+proof_volume	proof_bytes_total	547316711	bytes
+proof_volume	proof_cnf_nodes_total	2112370	nodes
+proof_volume	proof_conjecture_nodes_total	333	nodes
+proof_volume	proof_definition_role_nodes_total	4021	nodes
+proof_volume	proof_fof_nodes_total	173340	nodes
+proof_volume	proof_introduced_definition_nodes_total	4020	nodes
+proof_volume	proof_logical_nodes_total	2285710	nodes
+proof_volume	proof_nodes_gt_1000	129	rows
+proof_volume	proof_nodes_gt_10000	46	rows
+proof_volume	proof_nodes_max	120550	nodes
+proof_volume	proof_nodes_total	2285710	nodes
+proof_volume	proof_other_dialect_nodes_total	0	nodes
+proof_volume	proof_premise_nodes_total	62994	nodes
+proof_volume	proof_supported_clause_words_total	35534983	words
+proof_volume	proof_type_nodes_total	0	nodes
+proof_volume	proof_wire_min_words_proxy_gt_400k	30	rows
+proof_volume	proof_wire_min_words_proxy_max	2954217	words
+proof_volume	proof_wire_min_words_proxy_total	44677823	words
+semantic_gates	proof_defined_atom_nodes	0	nodes
+semantic_gates	proof_defined_func_nodes	0	nodes
+semantic_gates	proof_defined_symbol_nodes	0	nodes
+semantic_gates	proof_distinct_object_nodes	0	nodes
+semantic_gates	proof_distinct_pred_nodes	0	nodes
+semantic_gates	proof_fof_other_connective_nodes	0	nodes
+semantic_gates	proof_fof_sequent_nodes	0	nodes
+semantic_gates	proof_nondef_semantic_or_other_nodes	0	nodes
+semantic_gates	proof_numeric_nodes	0	nodes
+semantic_gates	proof_system_nodes	0	nodes
+semantic_gates	proof_unsupported_semantic_rows	0	rows
+shape	clean_rows	45	rows
+shape	definition_bearing_rows	360	rows
+shape	definition_failing_nodes	3634	nodes
+shape	definition_failing_rows	273	rows
+shape	definition_only_failing_rows	0	rows
+shape	failing_nodes	418374	nodes
+shape	failing_rows	458	rows
+shape	nondefinition_failing_nodes	414740	nodes
+shape	nondefinition_failing_rows	458	rows
+shape	supported_nodes	1867336	nodes
+shape_failure_category	fof_connective_nodes	24814	nodes
+shape_failure_category	fof_connective_rows	331	rows
+shape_failure_category	fof_depth_nodes	21	nodes
+shape_failure_category	fof_depth_rows	11	rows
+shape_failure_category	fof_existential_nodes	529	nodes
+shape_failure_category	fof_existential_rows	238	rows
+shape_failure_category	fof_quantifier_body_nodes	1020	nodes
+shape_failure_category	fof_quantifier_body_rows	253	rows
+shape_failure_category	func_arity_gt2_nodes	83075	nodes
+shape_failure_category	func_arity_gt2_rows	225	rows
+shape_failure_category	pred_arity_gt2_nodes	304771	nodes
+shape_failure_category	pred_arity_gt2_rows	275	rows
+shape_failure_category	width_nodes	510	nodes
+shape_failure_category	width_rows	5	rows
+special_leaves	file_leaves	59717	leaves
+special_leaves	rows_with_no_special_leaves	46	rows
+special_leaves	rows_with_special_leaves_but_no_supported	153	rows
+special_leaves	rows_without_supported_special_leaf	199	rows
+special_leaves	special_leaves	22282	leaves
+special_leaves	special_matched	22282	leaves
+special_leaves	special_missing_leaves	0	leaves
+special_leaves	special_raw_clauses	45853	clauses
+special_leaves	special_raw_gt0_supported0_leaves	8126	leaves
+special_leaves	special_raw_zero_leaves	0	leaves
+special_leaves	special_rows	457	rows
+special_leaves	special_skipped_function_clauses	5578	clauses
+special_leaves	special_skipped_predicate_clauses	9472	clauses
+special_leaves	special_supported_clauses	32623	clauses
+special_leaves	special_supported_gt0_leaves	14156	leaves
+special_leaves	special_supported_gt0_rows	304	rows
