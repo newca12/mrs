@@ -1,0 +1,504 @@
+edition	division	problem	v23_verdict	v23_detail
+casc-30	epu	HWV078-1	VerifiedGood	node `c0`: predicate arity ceiling
+casc-30	epu	HWV107-1	VerifiedGood	node `c1697755`: clause width ceiling
+casc-30	epu	LAT260-2	VerifiedGood	node `c1`: predicate arity ceiling
+casc-30	epu	LAT261-2	VerifiedGood	node `c1`: predicate arity ceiling
+casc-30	epu	LAT264-2	VerifiedGood	node `c1`: predicate arity ceiling
+casc-30	epu	LAT265-2	VerifiedGood	node `c1`: predicate arity ceiling
+casc-30	epu	MSC024-1	VerifiedGood	node `c393`: predicate arity ceiling
+casc-30	epu	PUZ008-2	VerifiedGood	node `c0`: predicate arity ceiling
+casc-30	epu	PUZ036-1.005	VerifiedGood	node `c1`: predicate arity ceiling
+casc-30	epu	PUZ037-2	VerifiedGood	node `c11`: predicate arity ceiling
+casc-30	epu	PUZ037-3	VerifiedGood	node `c5`: predicate arity ceiling
+casc-30	epu	SET856-2	VerifiedGood	node `c1`: predicate arity ceiling
+casc-30	epu	SYN837-1	VerifiedGood	node `c890`: predicate arity ceiling
+casc-30	feq	AGT005+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	ALG102+1	VerifiedGood	node `c21039`: no supported demodulation certificate
+casc-30	feq	ALG104+1	VerifiedGood	node `c16728`: no supported demodulation certificate
+casc-30	feq	ALG107+1	VerifiedGood	node `c9368`: no supported superposition/paramodulation certificate
+casc-30	feq	ALG127+1	VerifiedGood	node `c17961`: no supported demodulation certificate
+casc-30	feq	ALG210+2	VerifiedGood	node `c6`: FOF proof formula is not a restricted clause
+casc-30	feq	COM125+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	COM130+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	COM133+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	COM135+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	COM141+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	COM149+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	CSR015+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	CSR058+4	VerifiedGood	clausified premise has no clauses
+casc-30	feq	CSR117+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	GEO087+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	GEO111+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	GEO125+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	GEO126+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	GEO127+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	GEO299+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	GEO300+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	GEO331+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	GEO499+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	GEO504+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	GEO524+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	GEO593+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	GEO605+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	GEO610+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	GEO625+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	GRA002+2	VerifiedGood	clausified premise has no clauses
+casc-30	feq	GRA007+2	VerifiedGood	clausified premise has no clauses
+casc-30	feq	GRP776+1	VerifiedGood	node `c9781`: no supported demodulation certificate
+casc-30	feq	ITP006+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	ITP013+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	KLE071+1	VerifiedGood	node `c7852`: no supported demodulation certificate
+casc-30	feq	KRS133+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	LCL518+1	VerifiedGood	duplicate formula name in resolved problem closure
+casc-30	feq	LCL895+1	VerifiedGood	node `c276914`: no supported demodulation certificate
+casc-30	feq	MGT039+2	VerifiedGood	clausified premise has no clauses
+casc-30	feq	MGT054+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	MGT061+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	MSC010+1	VerifiedGood	node `c65`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	feq	NUM587+1	VerifiedGood	node `c14`: FOF proof formula is not a restricted clause
+casc-30	feq	NUM835+1	VerifiedGood	node `c10`: FOF proof formula is not a restricted clause
+casc-30	feq	NUM926+2	VerifiedGood	clausified premise has no clauses
+casc-30	feq	PRO010+3	VerifiedGood	clausified premise has no clauses
+casc-30	feq	PRO012+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	PRO018+2	VerifiedGood	clausified premise has no clauses
+casc-30	feq	PUZ078+1	VerifiedGood	node `c45011`: no supported superposition/paramodulation certificate
+casc-30	feq	SET082+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	SET637+3	VerifiedGood	node `c2`: FOF proof formula is not a restricted clause
+casc-30	feq	SET649+3	VerifiedGood	clausified premise has no clauses
+casc-30	feq	SET668+3	VerifiedGood	clausified premise has no clauses
+casc-30	feq	SWB073+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	SWV034+1	VerifiedGood	node `c485`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	feq	SWV053+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	SWV055+1	VerifiedGood	node `c464`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	feq	SWV092+1	VerifiedGood	node `c455`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	feq	SWV198+1	VerifiedGood	node `c491`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	feq	SWV199+1	VerifiedGood	node `c1863`: no supported AVATAR marker-erasure resolution chain
+casc-30	feq	SWV374+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	SWV408+2	VerifiedGood	clausified premise has no clauses
+casc-30	feq	SWV449+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-30	feq	SWV451+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-30	feq	SWV452+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-30	feq	SWV453+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-30	feq	SWV455+1	VerifiedGood	node `c50`: FOF proof formula is not a restricted clause
+casc-30	feq	SWV457+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-30	feq	SWV458+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-30	feq	SWV460+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-30	feq	SWV462+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-30	feq	SWV466+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-30	feq	SWV468+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-30	feq	SWV471+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-30	feq	SWV472+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-30	feq	SWV473+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-30	feq	SWV479+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-30	feq	SWV480+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-30	feq	SWV486+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	SWV486+2	VerifiedGood	clausified premise has no clauses
+casc-30	feq	SWV487+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	SWW102+1	VerifiedGood	node `c161`: FOF proof formula is not a restricted clause
+casc-30	feq	SWW314+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	SWW342+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	SWW470+1	VerifiedGood	clausified premise has no clauses
+casc-30	feq	SWW963+1	VerifiedGood	node `c58503`: no supported AVATAR marker-erasure resolution chain
+casc-30	feq	SWW967+1	VerifiedGood	clausified premise has no clauses
+casc-30	fne	CSR026+3	VerifiedGood	clausified premise has no clauses
+casc-30	fne	CSR033+3	VerifiedGood	clausified premise has no clauses
+casc-30	fne	CSR034+2	VerifiedGood	clausified premise has no clauses
+casc-30	fne	CSR056+3	VerifiedGood	clausified premise has no clauses
+casc-30	fne	CSR057+2	VerifiedGood	clausified premise has no clauses
+casc-30	fne	CSR060+2	VerifiedGood	clausified premise has no clauses
+casc-30	fne	CSR062+2	VerifiedGood	clausified premise has no clauses
+casc-30	fne	CSR062+3	VerifiedGood	clausified premise has no clauses
+casc-30	fne	CSR073+2	VerifiedGood	clausified premise has no clauses
+casc-30	fne	CSR115+31	VerifiedGood	clausified premise has no clauses
+casc-30	fne	CSR115+91	VerifiedGood	clausified premise has no clauses
+casc-30	fne	CSR116+39	VerifiedGood	clausified premise has no clauses
+casc-30	fne	CSR116+6	VerifiedGood	clausified premise has no clauses
+casc-30	fne	KRS203+1	VerifiedGood	node `c14`: FOF proof formula is not a restricted clause
+casc-30	fne	KRS234+1	VerifiedGood	node `c14`: FOF proof formula is not a restricted clause
+casc-30	fne	KRS258+1	VerifiedGood	node `c14`: FOF proof formula is not a restricted clause
+casc-30	fne	KRS260+1	VerifiedGood	node `c14`: FOF proof formula is not a restricted clause
+casc-30	fne	LCL640+1.005	VerifiedGood	unsupported definition form in Verus bridge
+casc-30	fne	LCL642+1.010	VerifiedGood	unsupported definition form in Verus bridge
+casc-30	fne	LCL642+1.015	VerifiedGood	unsupported definition form in Verus bridge
+casc-30	fne	LCL660+1.015	VerifiedGood	unsupported definition form in Verus bridge
+casc-30	fne	LCL660+1.020	Unknown	unsupported definition form in Verus bridge
+casc-30	fne	MED007+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-30	fne	MED009+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-30	fne	MGT067+1	VerifiedGood	clausified premise has no clauses
+casc-30	fne	NUN060+1	VerifiedGood	clausified premise has no clauses
+casc-30	fne	NUN081+1	VerifiedGood	clausified premise has no clauses
+casc-30	fne	SYN353+1	VerifiedGood	clausified premise has no clauses
+casc-30	fne	SYN938+1	VerifiedGood	node `c7`: FOF proof formula is not a restricted clause
+casc-30	fne	SYO606+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-30	icu	CSI007+1	VerifiedGood	clausified premise has no clauses
+casc-30	icu	EEE001+1	VerifiedGood	node `c375`: clause width ceiling
+casc-30	ueq	BOO014-10	VerifiedGood	node `c6`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	BOO017-10	VerifiedGood	node `c6`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	BOO023-1	VerifiedGood	node `c7`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	COL042-10	VerifiedGood	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	CSR034-10	VerifiedGood	node `c2829`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	CSR044-10	VerifiedGood	node `c3215`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	CSR051-10	VerifiedGood	node `c189`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	CSR055-10	VerifiedGood	node `c3957`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	CSR059-10	VerifiedGood	node `c2123`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	CSR072-10	VerifiedGood	node `c5162`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	CSR073-10	VerifiedGood	node `c12526`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	GRP048-10	VerifiedGood	node `c9`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	GRP167-1	VerifiedGood	node `c16991` conclusion requires an unsupported or unverified transport
+casc-30	ueq	GRP179-2	VerifiedGood	node `c248778`: no supported ordinary AC-superposition replay
+casc-30	ueq	GRP179-3	VerifiedGood	node `c201591`: no supported demodulation chain
+casc-30	ueq	GRP185-2	VerifiedGood	node `c33710` conclusion requires an unsupported or unverified transport
+casc-30	ueq	GRP667-10	VerifiedGood	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	GRP766-1	VerifiedGood	node `c12`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	KLE145-10	VerifiedGood	node `c10`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	KLE151-10	VerifiedGood	node `c2`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	KLE152-10	VerifiedGood	node `c12`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	KLE169-10	VerifiedGood	node `c2`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	LAT080-1	VerifiedGood	substitution work ceiling
+casc-30	ueq	LAT085-1	VerifiedGood	substitution work ceiling
+casc-30	ueq	LAT096-1	VerifiedGood	substitution work ceiling
+casc-30	ueq	LAT097-1	VerifiedGood	wire token ceiling
+casc-30	ueq	LAT168-1	VerifiedGood	node `c15283`: no supported ordinary AC-superposition replay
+casc-30	ueq	LAT171-1	VerifiedGood	node `c1072`: no supported ordinary AC-superposition replay
+casc-30	ueq	LAT177-1	VerifiedGood	node `c736324`: no supported ordinary AC-superposition replay
+casc-30	ueq	LAT241-10	VerifiedGood	node `c14`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	LCL024-10	VerifiedGood	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	LCL026-10	VerifiedGood	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	LCL042-10	VerifiedGood	node `c7`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	LCL109-6	VerifiedGood	node `c42`: no supported ordinary AC-superposition replay
+casc-30	ueq	LCL203-10	VerifiedGood	node `c9`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	LCL218-10	VerifiedGood	node `c5`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	LCL265-10	VerifiedGood	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	LCL400-10	VerifiedGood	node `c5`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	LCL890-10	VerifiedGood	node `c7`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	MVA011-1	VerifiedGood	node `c2962`: no supported ordinary AC-superposition replay
+casc-30	ueq	PUZ131-10	VerifiedGood	node `c10`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	REL020-2	VerifiedGood	node `c382303`: no supported ordinary AC-superposition replay
+casc-30	ueq	RNG001-10	VerifiedGood	node `c14`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	RNG006-10	VerifiedGood	node `c9`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	RNG009-5	VerifiedGood	node `c36058`: no supported ordinary AC-superposition replay
+casc-30	ueq	RNG009-7	VerifiedGood	node `c35494`: no supported ordinary AC-superposition replay
+casc-30	ueq	SYN563-10	VerifiedGood	node `c0`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	SYN598-10	VerifiedGood	node `c20`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	SYN708-10	VerifiedGood	node `c83`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	TOP052-1	VerifiedGood	node `c23`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	feq	ALG032+1	VerifiedGood	node `c375`: clause width ceiling
+casc-j12	feq	ALG047+1	VerifiedGood	node `c12979`: no supported demodulation certificate
+casc-j12	feq	ALG049+1	VerifiedGood	node `c5727`: no supported demodulation certificate
+casc-j12	feq	ALG050+1	VerifiedGood	node `c24371`: no supported demodulation certificate
+casc-j12	feq	ALG104+1	VerifiedGood	node `c7242`: no supported demodulation certificate
+casc-j12	feq	ALG108+1	VerifiedGood	node `c19273`: no supported demodulation certificate
+casc-j12	feq	ALG128+1	VerifiedGood	node `c13839`: no supported demodulation certificate
+casc-j12	feq	ALG210+2	VerifiedGood	node `c2`: FOF proof formula is not a restricted clause
+casc-j12	feq	COM129+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	COM130+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	COM141+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	COM144+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	CSR015+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	CSR016+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	CSR020+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	CSR033+4	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	CSR117+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	GEO082+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	GEO094+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	GEO112+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	GEO126+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	GEO146+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	GEO300+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	GEO342+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	GEO499+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	GEO504+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	GEO507+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	GEO553+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	GEO632+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	GEO654+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	GRA004+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	GRA007+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	GRA007+2	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	ITP013+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	KRS133+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	LAT305+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	LCL510+1	VerifiedGood	node `c127`: FOF proof formula is not a restricted clause
+casc-j12	feq	LCL519+1	VerifiedGood	node `c259`: FOF proof formula is not a restricted clause
+casc-j12	feq	LCL538+1	VerifiedGood	node `c26`: FOF proof formula is not a restricted clause
+casc-j12	feq	MGT063+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	MGT064+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	MSC010+1	VerifiedGood	node `c65`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	feq	NUM322+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	NUM857+2	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	NUN086+2	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	PRO010+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	PUZ078+1	VerifiedGood	node `c93361`: no supported subsumption resolution certificate
+casc-j12	feq	SET020+1	VerifiedGood	node `c227`: FOF proof formula is not a restricted clause
+casc-j12	feq	SET056+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	SET095+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	SET682+3	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	SET956+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	SEU119+2	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	SEU362+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	SEU387+1	VerifiedGood	node `c3504`: no supported AVATAR marker-erasure resolution chain
+casc-j12	feq	SWB010+2	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	SWC092+1	VerifiedGood	node `c72`: FOF proof formula is not a restricted clause
+casc-j12	feq	SWC101+1	VerifiedGood	node `c44`: FOF proof formula is not a restricted clause
+casc-j12	feq	SWC258+1	VerifiedGood	node `c15`: FOF proof formula is not a restricted clause
+casc-j12	feq	SWV028+1	VerifiedGood	node `c484`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	feq	SWV050+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	SWV055+1	VerifiedGood	node `c464`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	feq	SWV092+1	VerifiedGood	node `c456`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	feq	SWV157+1	VerifiedGood	node `c489`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	feq	SWV161+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	SWV167+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	SWV198+1	VerifiedGood	node `c491`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	feq	SWV202+1	VerifiedGood	node `c470`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	feq	SWV366+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	SWV374+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	SWV380+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	SWV408+2	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	SWV448+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-j12	feq	SWV451+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-j12	feq	SWV454+1	VerifiedGood	node `c239`: FOF proof formula is not a restricted clause
+casc-j12	feq	SWV455+1	VerifiedGood	node `c239`: FOF proof formula is not a restricted clause
+casc-j12	feq	SWV459+1	VerifiedGood	node `c239`: FOF proof formula is not a restricted clause
+casc-j12	feq	SWV465+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-j12	feq	SWV466+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-j12	feq	SWV467+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-j12	feq	SWV468+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-j12	feq	SWV470+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-j12	feq	SWV473+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-j12	feq	SWV474+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-j12	feq	SWV479+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-j12	feq	SWV480+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-j12	feq	SWW383+1	VerifiedGood	clausified premise has no clauses
+casc-j12	feq	SWW963+1	VerifiedGood	node `c22075`: no supported AVATAR marker-erasure resolution chain
+casc-j12	feq	SWW967+1	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	CSR027+2	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	CSR029+3	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	CSR034+2	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	CSR044+2	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	CSR048+2	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	CSR048+3	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	CSR056+2	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	CSR057+3	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	CSR060+2	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	CSR070+3	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	CSR074+3	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	CSR113+11	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	CSR115+7	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	CSR116+12	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	CSR116+13	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	CSR116+4	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	GEO230+1	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	GRP012+5	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	KRS159+1	VerifiedGood	node `c13`: FOF proof formula is not a restricted clause
+casc-j12	fne	KRS190+1	VerifiedGood	node `c268`: FOF proof formula is not a restricted clause
+casc-j12	fne	KRS193+1	VerifiedGood	node `c268`: FOF proof formula is not a restricted clause
+casc-j12	fne	KRS195+1	VerifiedGood	node `c268`: FOF proof formula is not a restricted clause
+casc-j12	fne	KRS258+1	VerifiedGood	node `c61`: FOF proof formula is not a restricted clause
+casc-j12	fne	KRS259+1	VerifiedGood	node `c256`: FOF proof formula is not a restricted clause
+casc-j12	fne	KRS262+1	VerifiedGood	node `c129`: FOF proof formula is not a restricted clause
+casc-j12	fne	KRS263+1	VerifiedGood	node `c61`: FOF proof formula is not a restricted clause
+casc-j12	fne	KRS267+1	VerifiedGood	node `c193`: FOF proof formula is not a restricted clause
+casc-j12	fne	LCL642+1.010	VerifiedGood	unsupported definition form in Verus bridge
+casc-j12	fne	LCL660+1.005	VerifiedGood	unsupported definition form in Verus bridge
+casc-j12	fne	LCL660+1.010	VerifiedGood	unsupported definition form in Verus bridge
+casc-j12	fne	MED009+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-j12	fne	MGT067+1	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	NUN062+1	VerifiedGood	node `c99`: predicate arity ceiling
+casc-j12	fne	NUN068+1	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	NUN070+1	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	NUN080+1	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	SYN353+1	VerifiedGood	clausified premise has no clauses
+casc-j12	fne	SYN386+1	VerifiedGood	node `c5`: predicate arity ceiling
+casc-j12	fne	SYN938+1	VerifiedGood	node `c7`: FOF proof formula is not a restricted clause
+casc-j12	icu	CSE010+1	VerifiedGood	node `c528`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	icu	CSG008+1	VerifiedGood	clausified premise has no clauses
+casc-j12	icu	DRO006+1	VerifiedGood	clausified premise has no clauses
+casc-j12	icu	EEE005+1	VerifiedGood	clausified premise has no clauses
+casc-j12	ueq	ANA034-10	VerifiedGood	node `c15`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	BOO023-1	VerifiedGood	node `c4`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	BOO034-1	VerifiedGood	node `c0`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	COL042-10	VerifiedGood	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	CSR034-10	VerifiedGood	node `c1279`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	CSR051-10	VerifiedGood	node `c1025`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	CSR055-10	VerifiedGood	node `c21623`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	CSR068-10	VerifiedGood	node `c43272`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	CSR072-10	VerifiedGood	node `c3779`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	CSR073-10	VerifiedGood	node `c18522`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	GRP002-10	VerifiedGood	node `c16`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	GRP667-10	VerifiedGood	node `c9`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	GRP727-1	VerifiedGood	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	GRP728-1	VerifiedGood	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	GRP729-1	VerifiedGood	node `c4`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	GRP730-1	VerifiedGood	node `c18`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	GRP731-1	VerifiedGood	node `c22`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	GRP767-1	VerifiedGood	node `c9`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	GRP777-10	VerifiedGood	node `c4`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	LAT005-10	VerifiedGood	node `c14`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	LAT085-1	VerifiedGood	substitution work ceiling
+casc-j12	ueq	LAT093-1	VerifiedGood	substitution work ceiling
+casc-j12	ueq	LAT094-1	VerifiedGood	substitution work ceiling
+casc-j12	ueq	LAT095-1	VerifiedGood	substitution work ceiling
+casc-j12	ueq	LAT097-1	VerifiedGood	wire token ceiling
+casc-j12	ueq	LAT171-1	VerifiedGood	node `c23`: no supported AC-normalization rewrite chain
+casc-j12	ueq	LAT230-10	VerifiedGood	node `c6`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	LAT241-10	VerifiedGood	node `c13`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	LAT390-1	VerifiedGood	substitution work ceiling
+casc-j12	ueq	LCL026-10	VerifiedGood	node `c2`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	LCL042-10	VerifiedGood	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	LCL050-10	VerifiedGood	node `c0`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	LCL109-10	VerifiedGood	node `c12`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	LCL203-10	VerifiedGood	node `c7`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	NUN133-1	VerifiedGood	node `c3174`: no supported ordinary AC-superposition replay
+casc-j12	ueq	REL024-2	VerifiedGood	node `c60630` conclusion requires an unsupported or unverified transport
+casc-j12	ueq	RNG006-10	VerifiedGood	node `c16`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	RNG009-7	VerifiedGood	node `c33853`: no supported ordinary AC-superposition replay
+casc-j12	ueq	ROB015-10	VerifiedGood	node `c9`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	SYN563-10	VerifiedGood	node `c4`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	TOP050-1	VerifiedGood	node `c16`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	TOP052-1	VerifiedGood	node `c65`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	feq	CSR117+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	GEO085+1	VerifiedGood	node `c64`: FOF proof formula is not a restricted clause
+casc-j13	feq	GEO087+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	GEO093+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	GEO111+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	GEO117+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	GEO277+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	GEO331+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	GEO343+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	GEO504+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	GEO523+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	GEO526+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	GRA005+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	GRA008+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	GRP748+1	VerifiedGood	verified checker returned Unknown
+casc-j13	feq	ITP013+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	LCL484+1	VerifiedGood	node `c105`: FOF proof formula is not a restricted clause
+casc-j13	feq	MGT005+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	MGT077+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	MGT078+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	MGT079+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	MGT080+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	MGT082+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	MGT085+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	MGT086+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	MGT088+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	MGT090+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	NLP147+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	NUM835+1	VerifiedGood	node `c66`: FOF proof formula is not a restricted clause
+casc-j13	feq	NUM840+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	NUM853+2	VerifiedGood	node `c116`: FOF proof formula is not a restricted clause
+casc-j13	feq	NUN054+2	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	PRO011+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	PUZ129+2	VerifiedGood	node `c30`: predicate arity ceiling
+casc-j13	feq	SET101+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	SEV668+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	SEV678+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	SWB013+2	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	SWB053+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	SWV114+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	SWV202+1	VerifiedGood	node `c474`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	feq	SWV203+1	VerifiedGood	node `c464`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	feq	SWV390+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	SWV452+1	VerifiedGood	node `c2`: FOF proof formula is not a restricted clause
+casc-j13	feq	SWV453+1	VerifiedGood	node `c2`: FOF proof formula is not a restricted clause
+casc-j13	feq	SWV454+1	VerifiedGood	node `c68`: FOF proof formula is not a restricted clause
+casc-j13	feq	SWV467+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-j13	feq	SWV473+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-j13	feq	SWV474+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-j13	feq	SWV479+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-j13	feq	SWV488+3	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	SWW102+1	VerifiedGood	node `c163`: FOF proof formula is not a restricted clause
+casc-j13	feq	SWW298+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	SWX200+1	VerifiedGood	unsupported definition form in Verus bridge
+casc-j13	feq	SWX222+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	SWX224+1	VerifiedGood	clausified premise has no clauses
+casc-j13	feq	SYN077+1	VerifiedGood	node `c8`: FOF proof formula is not a restricted clause
+casc-j13	fne	CSR030+3	VerifiedGood	clausified premise has no clauses
+casc-j13	fne	CSR033+3	VerifiedGood	clausified premise has no clauses
+casc-j13	fne	CSR042+3	VerifiedGood	clausified premise has no clauses
+casc-j13	fne	CSR048+3	VerifiedGood	clausified premise has no clauses
+casc-j13	fne	CSR054+3	VerifiedGood	clausified premise has no clauses
+casc-j13	fne	CSR056+3	VerifiedGood	clausified premise has no clauses
+casc-j13	fne	CSR058+3	VerifiedGood	clausified premise has no clauses
+casc-j13	fne	CSR067+3	VerifiedGood	clausified premise has no clauses
+casc-j13	fne	CSR113+13	VerifiedGood	clausified premise has no clauses
+casc-j13	fne	CSR115+8	VerifiedGood	clausified premise has no clauses
+casc-j13	fne	CSR116+19	VerifiedGood	clausified premise has no clauses
+casc-j13	fne	KRS187+1	VerifiedGood	node `c315`: FOF proof formula is not a restricted clause
+casc-j13	fne	KRS190+1	VerifiedGood	node `c315`: FOF proof formula is not a restricted clause
+casc-j13	fne	KRS195+1	VerifiedGood	node `c315`: FOF proof formula is not a restricted clause
+casc-j13	fne	KRS196+1	VerifiedGood	node `c315`: FOF proof formula is not a restricted clause
+casc-j13	fne	KRS261+1	VerifiedGood	node `c28`: FOF proof formula is not a restricted clause
+casc-j13	fne	KRS262+1	VerifiedGood	node `c55`: FOF proof formula is not a restricted clause
+casc-j13	fne	LCL688+1.001	VerifiedGood	unsupported definition form in Verus bridge
+casc-j13	fne	MGT067+1	VerifiedGood	clausified premise has no clauses
+casc-j13	fne	NUN060+1	VerifiedGood	clausified premise has no clauses
+casc-j13	fne	NUN062+1	VerifiedGood	node `c106`: predicate arity ceiling
+casc-j13	fne	NUN080+1	VerifiedGood	clausified premise has no clauses
+casc-j13	fne	SYN353+1	VerifiedGood	clausified premise has no clauses
+casc-j13	fne	SYO605+1	VerifiedGood	no supported clause factoring certificate
+casc-j13	ueq	ANA034-10	VerifiedGood	node `c8`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	BOO017-10	VerifiedGood	node `c12`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	BOO023-1	VerifiedGood	node `c0`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	COL003-10	VerifiedGood	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	COL042-10	VerifiedGood	node `c2`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	CSR034-10	VerifiedGood	node `c4500`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	CSR044-10	VerifiedGood	node `c1758`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	CSR051-10	VerifiedGood	node `c7168`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	CSR057-10	VerifiedGood	node `c40675`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	CSR059-10	VerifiedGood	node `c4976`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	CSR068-10	VerifiedGood	node `c38843`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	CSR072-10	VerifiedGood	node `c6136`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	CSR073-10	VerifiedGood	node `c4274`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	DAT436-1	VerifiedGood	node `c14`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	DAT436-2	VerifiedGood	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	GRP002-10	VerifiedGood	node `c0`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	GRP048-10	VerifiedGood	node `c7`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	GRP727-1	VerifiedGood	node `c10`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	GRP766-1	VerifiedGood	node `c13`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	GRP772-1	VerifiedGood	node `c16`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	HEN010-10	VerifiedGood	node `c8`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	KLE044-10	VerifiedGood	node `c19`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	KLE084-10	VerifiedGood	node `c11`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	KLE145-10	VerifiedGood	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	KLE147-10	VerifiedGood	node `c22`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	KLE152-10	VerifiedGood	node `c13`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	KLE169-10	VerifiedGood	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	LAT022-1	VerifiedGood	node `c124`: no supported AC-normalization rewrite chain
+casc-j13	ueq	LAT083-1	VerifiedGood	substitution work ceiling
+casc-j13	ueq	LAT085-1	VerifiedGood	substitution work ceiling
+casc-j13	ueq	LAT092-1	VerifiedGood	substitution work ceiling
+casc-j13	ueq	LAT093-1	VerifiedGood	substitution work ceiling
+casc-j13	ueq	LAT094-1	VerifiedGood	substitution work ceiling
+casc-j13	ueq	LAT095-1	VerifiedGood	substitution work ceiling
+casc-j13	ueq	LAT096-1	VerifiedGood	substitution work ceiling
+casc-j13	ueq	LAT097-1	VerifiedGood	wire token ceiling
+casc-j13	ueq	LAT142-1	VerifiedGood	node `c26`: no supported AC-normalization rewrite chain
+casc-j13	ueq	LAT171-1	VerifiedGood	node `c1073`: no supported ordinary AC-superposition replay
+casc-j13	ueq	LAT241-10	VerifiedGood	node `c5`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	LAT389-1	VerifiedGood	substitution work ceiling
+casc-j13	ueq	LAT390-1	VerifiedGood	substitution work ceiling
+casc-j13	ueq	LCL026-10	VerifiedGood	node `c2`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	LCL042-10	VerifiedGood	node `c7`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	LCL050-10	VerifiedGood	node `c0`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	LCL203-10	VerifiedGood	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	LCL218-10	VerifiedGood	node `c5`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	LCL265-10	VerifiedGood	node `c4`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	LCL890-10	VerifiedGood	node `c4`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	NUN133-1	VerifiedGood	node `c11256`: no supported AC-normalization rewrite chain
+casc-j13	ueq	NUN135-1.006	VerifiedGood	node `c11`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	PLA017-10	VerifiedGood	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	PUZ164-1	VerifiedGood	node `c13`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	REL010-2	VerifiedGood	node `c9117` conclusion requires an unsupported or unverified transport
+casc-j13	ueq	REL020-2	VerifiedGood	node `c14354` conclusion requires an unsupported or unverified transport
+casc-j13	ueq	REL027-3	VerifiedGood	node `c1101807`: no supported ordinary AC-superposition replay
+casc-j13	ueq	RNG001-10	VerifiedGood	node `c5`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	RNG006-10	VerifiedGood	node `c15`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	RNG009-5	VerifiedGood	node `c31170`: no supported ordinary AC-superposition replay
+casc-j13	ueq	RNG009-7	VerifiedGood	node `c35376`: no supported ordinary AC-superposition replay
+casc-j13	ueq	SWX203-1	VerifiedGood	node `c4`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	SWX239-1	VerifiedGood	node `c39`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	SYN563-10	VerifiedGood	node `c11`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	SYN598-10	VerifiedGood	node `c23`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	SYN708-10	VerifiedGood	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	TOP052-1	VerifiedGood	node `c84`: unsupported interpreted, distinct-object, numeric or larger-arity term

@@ -1,0 +1,6 @@
+definition_shape	head_kind	shape_supported	shape_category	nodes	problems	introduced_nodes	declared_arity_gt2_nodes	declared_arity_gt2_problems	raw_problem_mention_nodes	supported_input_mention_nodes	skipped_clause_mention_nodes	first_failure_definition_nodes
+cnf_eq_func	func	0	func_arity_gt2	57	20	57	0	0	0	0	0	0
+cnf_eq_func	func	1	supported_cnf	387	98	387	0	0	0	0	0	0
+fof_iff_pred	pred	0	fof_connective	3575	253	3575	760	167	0	2809	1434	464
+fof_iff_pred	pred	0	fof_prefix_depth_gt64	1	1	1	1	1	0	0	1	0
+fof_other	other	0	fof_connective	1	1	0	0	0	0	0	0	0
