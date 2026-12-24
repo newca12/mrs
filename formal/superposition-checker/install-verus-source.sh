@@ -16,7 +16,7 @@ PIN_FILE="${VERUS_TOOLCHAIN_FILE:-$SCRIPT_DIR/verus-toolchain.json}"
 VSTD_LOCK="$SCRIPT_DIR/verus-vstd-Cargo.lock"
 DESTINATION_ROOT="${VERUS_INSTALL_DIR:-$HOME/.local/opt/mrs-verus}"
 TOOLCHAIN_HOME="${RUSTUP_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/mrs-verus/rustup}"
-SOURCE_CARGO_HOME="${CARGO_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/mrs-verus/cargo}"
+SOURCE_CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
 
 FORCE=0
 JOBS="${VERUS_BUILD_JOBS:-}"
@@ -188,9 +188,9 @@ need "$CMAKE_BIN"
 CXX_PROBE="$(mktemp "${TMPDIR:-/tmp}/mrs-z3-cxx.XXXXXXXX.cpp")"
 CXX_PROBE_OUT="${CXX_PROBE%.cpp}"
 trap 'rm -f "$CXX_PROBE" "$CXX_PROBE_OUT"' EXIT
-printf 'int main() { return 0; }\n' >"$CXX_PROBE"
+printf '#include <format>\nint main() { return 0; }\n' >"$CXX_PROBE"
 if ! "$CXX_BIN" -std=c++20 "$CXX_PROBE" -o "$CXX_PROBE_OUT" >/dev/null 2>&1; then
-  fail "$CXX_BIN cannot compile C++20; install a newer GCC/devtoolset or set CXX to a suitable compiler"
+  fail "$CXX_BIN cannot compile C++20 with <format>; install a newer GCC/devtoolset (e.g. gcc-toolset-13 or 14) or set CXX to a suitable compiler"
 fi
 rm -f "$CXX_PROBE" "$CXX_PROBE_OUT"
 trap - EXIT
