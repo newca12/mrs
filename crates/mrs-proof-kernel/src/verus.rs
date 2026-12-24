@@ -5249,6 +5249,57 @@ fn materialize_avatar_resolution_chain(
     Err("empty AVATAR resolution chain".into())
 }
 
+fn verify_definition_renaming_transport(
+    node: &crate::cnf_dag::Node<'_>,
+    dag: &crate::cnf_dag::Dag<'_>,
+    symbols: &SymbolTable,
+    limits: VerificationLimits,
+) -> Result<(), String> {
+    let mut transport_symbols = symbols.clone();
+    let mut parent_indices = Vec::with_capacity(node.parents.len());
+    let mut parents = Vec::with_capacity(node.parents.len());
+    let mut proof_var_names = HashMap::with_capacity(node.parents.len() + 1);
+    for parent in &node.parents {
+        let index = dag
+            .by_name
+            .get(parent.name)
+            .copied()
+            .ok_or_else(|| format!("missing definition-renaming parent `{}`", parent.name))?;
+        let (formula, names) = lower_annotated_with_var_names(
+            &mut transport_symbols,
+            dag.nodes[index].formula,
+            limits,
+        )
+        .map_err(|verdict| verdict.to_string())?;
+        parent_indices.push(index);
+        parents.push(formula);
+        proof_var_names.insert(index, names);
+    }
+    let conclusion_index = dag
+        .by_name
+        .get(node.name)
+        .copied()
+        .ok_or_else(|| format!("missing definition-renaming conclusion `{}`", node.name))?;
+    let (conclusion, names) =
+        lower_annotated_with_var_names(&mut transport_symbols, node.formula, limits)
+            .map_err(|verdict| verdict.to_string())?;
+    proof_var_names.insert(conclusion_index, names);
+    match verify_definition_renaming(
+        &parents,
+        &conclusion,
+        dag,
+        &parent_indices,
+        &proof_var_names,
+        limits,
+    ) {
+        KernelVerdict::Certified => Ok(()),
+        verdict => Err(format!(
+            "node `{}`: definition-renaming transport is {verdict}",
+            node.name
+        )),
+    }
+}
+
 fn dag_request(
     problem: &mrs_tptp::TPTPProblem<'_>,
     proof: &mrs_tptp::TPTPProblem<'_>,
@@ -5501,6 +5552,56 @@ fn dag_request(
                 )
             })?;
             clause_sets.insert(node.name.to_string(), set);
+            indices.insert(node.name, first);
+            collect_all_symbols(node_formula, &mut known_symbols);
+            continue;
+        }
+        // Definitional CNF replaces selected FOF subformulas with fresh
+        // predicates before producing the source premise's final clause set.
+        // Both the strict rule relation and the cited definition expansions
+        // are already available in the host layer. Reuse the source's exact
+        // clausified set rather than pretending that definition_renaming is a
+        // new decoded-IR inference rule. The generated definition IndexedInput
+        // nodes remain synthetic and are pruned only by the existing closure
+        // rules when the exact source clauses, not the aliases, reach the root.
+        if node.rule == Some("definition_renaming") && parents.len() >= 2 {
+            verify_definition_renaming_transport(node, &dag, &symbols, limits)?;
+            let source = clause_sets
+                .get(node.parents[0].name)
+                .cloned()
+                .ok_or_else(|| {
+                    format!(
+                        "node `{}`: definition-renaming source has no clausified clauses",
+                        node.name
+                    )
+                })?;
+            for parent in &node.parents[1..] {
+                let definition_set = clause_sets.get(parent.name).ok_or_else(|| {
+                    format!(
+                        "node `{}`: definition-renaming parent `{}` has no clausified clauses",
+                        node.name, parent.name
+                    )
+                })?;
+                if definition_set.is_empty()
+                    || definition_set.iter().any(|definition_index| {
+                        !source.iter().any(|source_index| {
+                            nodes[*definition_index].clause == nodes[*source_index].clause
+                        })
+                    })
+                {
+                    return Err(format!(
+                        "node `{}`: definition-renaming parent `{}` is not represented by the source clause set",
+                        node.name, parent.name
+                    ));
+                }
+            }
+            let first = *source.first().ok_or_else(|| {
+                format!(
+                    "node `{}`: definition-renaming source has no clauses",
+                    node.name
+                )
+            })?;
+            clause_sets.insert(node.name.to_string(), source);
             indices.insert(node.name, first);
             collect_all_symbols(node_formula, &mut known_symbols);
             continue;

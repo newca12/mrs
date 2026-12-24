@@ -495,6 +495,114 @@ fn fof_problem_clausifies_and_chain_certifies() {
 
 #[test]
 #[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
+fn definition_renaming_reuses_exact_clausified_ancestry() {
+    let cfg = config();
+    let limits = VerificationLimits::default();
+    let problem = mrs_tptp::parse_tptp(
+        "fof(src,axiom,p<=>((q&r)|(s&t)|(u&v))). \
+         fof(pos,axiom,p). fof(nq,axiom,~q). fof(ns,axiom,~s). fof(nu,axiom,~u).",
+    )
+    .unwrap();
+    let text = "fof(c28,axiom,~s,file('input',ns)).
+        fof(c24,axiom,~q,file('input',nq)).
+        fof(c20,axiom,p,file('input',pos)).
+        fof(c0,axiom,p<=>((q&r)|(s&t)|(u&v)),file('input',src)).
+        fof(c32,axiom,~u,file('input',nu)).
+        fof(c29,plain,~s,inference(fof_nnf_transformation,[status(thm)],[c28])).
+        fof(c25,plain,~q,inference(fof_nnf_transformation,[status(thm)],[c24])).
+        fof(c21,plain,p,inference(fof_nnf_transformation,[status(thm)],[c20])).
+        fof(c1,definition,def_src_iff_0<=>((q&r)|(s&t)|(u&v)),introduced(definition,[new_symbols(definition,[def_src_iff_0])])).
+        fof(c33,plain,~u,inference(fof_nnf_transformation,[status(thm)],[c32])).
+        fof(c30,plain,~s,inference(skolemisation,[status(esa)],[c29])).
+        fof(c26,plain,~q,inference(skolemisation,[status(esa)],[c25])).
+        fof(c22,plain,p,inference(skolemisation,[status(esa)],[c21])).
+        fof(c2,plain,p<=>def_src_iff_0,inference(definition_renaming,[status(thm)],[c0,c1])).
+        fof(c5,plain,(~def_src_iff_0|((q&r)|(s&t)|(u&v)))&(def_src_iff_0|((~q|~r)&(~s|~t)&(~u|~v))),inference(fof_nnf_transformation,[status(thm)],[c1])).
+        fof(c34,plain,~u,inference(skolemisation,[status(esa)],[c33])).
+        cnf(c31,plain,~s,inference(cnf_transformation,[status(thm)],[c30])).
+        cnf(c27,plain,~q,inference(cnf_transformation,[status(thm)],[c26])).
+        cnf(c23,plain,p,inference(cnf_transformation,[status(thm)],[c22])).
+        fof(c3,plain,(~p|def_src_iff_0)&(p|~def_src_iff_0),inference(fof_nnf_transformation,[status(thm)],[c2])).
+        fof(c6,plain,(~def_src_iff_0|((q&r)|(s&t)|(u&v)))&(def_src_iff_0|((~q|~r)&(~s|~t)&(~u|~v))),inference(skolemisation,[status(esa)],[c5])).
+        cnf(c35,plain,~u,inference(cnf_transformation,[status(thm)],[c34])).
+        fof(c4,plain,(~p|def_src_iff_0)&(p|~def_src_iff_0),inference(skolemisation,[status(esa)],[c3])).
+        cnf(c7,plain,~def_src_iff_0|q|s|u,inference(cnf_transformation,[status(thm)],[c6])).
+        cnf(c18,plain,~p|def_src_iff_0,inference(cnf_transformation,[status(thm)],[c4])).
+        cnf(c36,plain,def_src_iff_0,inference(resolution,[status(thm)],[c18,c23])).
+        cnf(c37,plain,q|s|u,inference(resolution,[status(thm)],[c7,c36])).
+        cnf(c38,plain,s|u,inference(resolution,[status(thm)],[c37,c27])).
+        cnf(c39,plain,u,inference(resolution,[status(thm)],[c38,c31])).
+        cnf(c40,plain,$false,inference(resolution,[status(thm)],[c35,c39])).";
+    let proof = mrs_tptp::parse_tptp(text).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(report.checked_nodes, 17, "definition-renaming ancestry");
+
+    let forged_parents = text.replace("[c0,c1]", "[c1,c0]");
+    let proof = mrs_tptp::parse_tptp(&forged_parents).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+
+    let forged_conclusion = text.replace(
+        "fof(c2,plain,p<=>def_src_iff_0",
+        "fof(c2,plain,~p<=>def_src_iff_0",
+    );
+    let proof = mrs_tptp::parse_tptp(&forged_conclusion).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+
+    let unrepresented_parent = text.replace(
+        "fof(c2,plain,p<=>def_src_iff_0,inference(definition_renaming,[status(thm)],[c0,c1]))",
+        "fof(extra,definition,extra<=>q,introduced(definition,[new_symbols(definition,[extra])])).\n         fof(c2,plain,p<=>def_src_iff_0,inference(definition_renaming,[status(thm)],[c0,c1,extra]))",
+    );
+    let proof = mrs_tptp::parse_tptp(&unrepresented_parent).unwrap();
+    assert_eq!(
+        verify_strict_with_source(&problem, &proof, Some("input"), limits),
+        KernelVerdict::Certified
+    );
+    let report = check_tptp_dag(&problem, &proof, Some("input"), limits, &cfg);
+    assert!(
+        matches!(report.verdict, ShadowVerdict::Unknown(_)),
+        "{report:?}"
+    );
+
+    let zero_definition_budget = VerificationLimits {
+        max_definition_steps: 0,
+        max_unfold_steps: 0,
+        ..limits
+    };
+    let proof = mrs_tptp::parse_tptp(text).unwrap();
+    let (strict, report) = verify_with_verus_gate(
+        &problem,
+        &proof,
+        Some("input"),
+        zero_definition_budget,
+        &cfg,
+    );
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+
+    let disconnected_problem = mrs_tptp::parse_tptp(
+        "fof(src,axiom,p<=>((q&r)|(s&t)|(u&v))). \
+         fof(pos,axiom,p). fof(nq,axiom,~q). fof(ns,axiom,~s). \
+         fof(nu,axiom,~u). fof(extra,axiom,z).",
+    )
+    .unwrap();
+    let disconnected = format!("{text}\nfof(extra,axiom,z,file('input',extra)).");
+    let proof = mrs_tptp::parse_tptp(&disconnected).unwrap();
+    assert_eq!(
+        verify_strict_with_source(&disconnected_problem, &proof, Some("input"), limits),
+        KernelVerdict::Certified
+    );
+    let report = check_tptp_dag(&disconnected_problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(report.verdict, ShadowVerdict::RejectedIr, "{report:?}");
+}
+
+#[test]
+#[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
 fn fof_cnf_transformation_replays_permuted_candidate_transport() {
     let cfg = config();
     let limits = VerificationLimits::default();
