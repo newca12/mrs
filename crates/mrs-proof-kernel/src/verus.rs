@@ -2572,7 +2572,6 @@ fn recorded_demod_rewrites_at(
             atom: next_atom,
         };
         if clause_term_depth(&next_clause) <= limits.max_term_depth
-            && next_clause != current
             && !results.iter().any(|seen| seen.clause == next_clause)
         {
             let certificate = if retain_certificate {
@@ -2957,6 +2956,37 @@ mod demod_chain_tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn recorded_reflexive_demodulation_replays_as_a_checked_noop() {
+        let problem = mrs_tptp::parse_tptp(
+            "cnf(start,axiom,p(f(a))). cnf(id,axiom,a=a). \
+             cnf(rule,axiom,f(X)=g(X)). cnf(neg,axiom,~p(g(a))).",
+        )
+        .unwrap();
+        let proof_text = "cnf(start,axiom,p(f(a)),file('input',start)).
+            cnf(id,axiom,a=a,file('input',id)).
+            cnf(rule,axiom,f(X)=g(X),file('input',rule)).
+            cnf(neg,axiom,~p(g(a)),file('input',neg)).
+            cnf(step,plain,p(g(a)),inference(demodulation,[status(thm),demodulation_steps(rule(1,0,[0,0]),rule(2,0,[0]))],[start,id,rule])).
+            cnf(bot,plain,$false,inference(resolution,[status(thm)],[step,neg])).";
+        let proof = mrs_tptp::parse_tptp(proof_text).unwrap();
+        let limits = VerificationLimits::default();
+        assert_eq!(
+            verify_strict_with_source(&problem, &proof, Some("input"), limits),
+            KernelVerdict::Certified
+        );
+        let (_, node_count) = dag_request(&problem, &proof, Some("input"), limits).unwrap();
+        assert_eq!(
+            node_count, 7,
+            "reflexive trace step is an exact checked edge"
+        );
+
+        let forged = proof_text.replace("rule(1,0,[0,0])", "rule(1,0,[1,0])");
+        let proof = mrs_tptp::parse_tptp(&forged).unwrap();
+        let error = dag_request(&problem, &proof, Some("input"), limits).unwrap_err();
+        assert!(error.contains("no supported demodulation chain"), "{error}");
     }
 
     #[test]
