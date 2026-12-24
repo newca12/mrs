@@ -1,12 +1,12 @@
 # Pre-phase boundary modulation
 
-This experiment lets a structural pre-phase plan adjust **working bounds** used by the search. It does not let the pre-phase change hard safety limits, protocol limits, proof-kernel limits, or limits shared between producers and checkers.
+This policy lets a structural pre-phase plan adjust **working bounds** used by the search. It does not let the pre-phase change hard safety limits, protocol limits, proof-kernel limits, or limits shared between producers and checkers.
 
-The current implementation is an uncalibrated structural prior and is **disabled by default**. It is not evidence that the selected values improve CASC coverage. Experimental structural policies require `MRS_PREPHASE_MODULATION=1`; `--pre-phase-probe-modulate` or `MRS_PREPHASE_PROBE_MODULATION=1` enables the structural envelope automatically for that run.
+Structural boundary modulation is **enabled by default** for active pre-phase-routed runs. `MRS_PREPHASE_MODULATION=0` restores historical search boundaries for controlled comparisons or rollback; `--pre-phase-probe-modulate` and `MRS_PREPHASE_PROBE_MODULATION=1` additionally run the bounded probe and may refine only the LRS profile. Explicit `--schedule`, `--strategy`, and `--portfolio` runs remain unaffected.
 
 ## Design
 
-`mrs-prephase` produces semantic policy data in `BoundaryModulation`. `mrs-search::prephase::schedule_from_plan_with_modulation_spread` is the explicit opt-in adapter that converts that data into concrete `SearchConfig` values. `schedule_from_plan` preserves historical search boundaries; `schedule_from_plan_with_modulation` exposes an explicit boolean switch.
+`mrs-prephase` produces semantic policy data in `BoundaryModulation`. `mrs-search::prephase::schedule_from_plan_with_modulation_spread` converts that data into concrete `SearchConfig` values for production-routed plans. `schedule_from_plan` preserves historical search boundaries for lower-level control runs, while `schedule_from_plan_with_modulation` exposes the boolean switch used for paired comparisons.
 
 This separation matters:
 
@@ -15,8 +15,8 @@ This separation matters:
 - route-level width bounds can only tighten strategy-specific caps;
 - explicit `--schedule`, `--strategy`, and `--portfolio` runs are not modulated;
 - `MRS_PREPHASE=0` preserves the previous static behavior;
-- `MRS_PREPHASE_MODULATION=1` explicitly enables the structural policy; unset or `0` preserves the historical search boundaries;
-- probe modulation automatically enables that policy for the run, while explicit schedules remain report-only;
+- structural modulation is enabled when `MRS_PREPHASE_MODULATION` is unset or `1`; `0` preserves the historical search boundaries;
+- probe modulation also forces that structural policy on for the run, while explicit schedules remain report-only;
 - every resolved value is printed in `% Pre-phase boundaries:` for archived runs.
 
 The policy currently adjusts only:
@@ -30,7 +30,7 @@ These choices can make the search abandon more work, but they cannot produce an 
 
 ## Optional probe refinement
 
-`--pre-phase-probe` remains report-only. `--pre-phase-probe-modulate` (or `MRS_PREPHASE_PROBE_MODULATION=1`) enables structural boundary modulation for that run, runs the same fixed-work reference probe, and may refine only the LRS profile. It leaves strategy order, pre-passes, width caps, proof limits, and hard resource ceilings unchanged. The enabling request takes precedence over `MRS_PREPHASE_MODULATION=0`; explicit schedules still remain report-only.
+`--pre-phase-probe` measures and prints a report-only trajectory; because structural modulation is default-on, probe-only reporting does not itself restore historical boundaries. `--pre-phase-probe-modulate` (or `MRS_PREPHASE_PROBE_MODULATION=1`) forces structural boundary modulation for that run, runs the same fixed-work reference probe, and may refine only the LRS profile. It leaves strategy order, pre-passes, width caps, proof limits, and hard resource ceilings unchanged. The probe-modulation request takes precedence over `MRS_PREPHASE_MODULATION=0`; explicit schedules still remain report-only.
 
 A probe supplies evidence only when it reached its fixed 2,000-processed-clause ceiling with a live passive queue of at least 2,000 clauses. A wall timeout, terminal trajectory, or low-backlog trajectory therefore leaves the structural profile untouched; the probe never exposes its terminal verdict. The current prior is:
 
@@ -88,6 +88,15 @@ Relaxing the compact-CD signature to one non-nullary function admits 15 addition
 
 Compact condensed-detachment plans retain their widened pre-pass ceilings but use the historical standard LRS profile even when the term-depth rule would otherwise select retentive LRS. On the 45-problem CASC-shaped screen, the candidate's retentive profile turned the reproducible baseline `LCL390+2` refutation into a timeout; widening CD while retaining standard LRS restored the strict-certified proof in 82.2 s. This isolates the loss to LRS rather than CD's larger budget.
 
+### Promotion evidence (2026-12-22–23)
+
+The corrected compact-CD policy was compared with historical boundaries under CASC hardware policy: 8 workers, 240 s FNE runs, sharing disabled, no `MRS_CD_*` overrides, and strict post-hoc certification. Both campaigns used opposite arm orders in their two pairs and the frozen binaries recorded in their experiments.
+
+- The selected 45-problem development cohort measured **10 → 18** strictly certified refutations in both pairs (`+8`, zero losses). The gain set was stable across both pairs.
+- The problem-name-disjoint 73-problem CASC-30 FNE holdout measured **39 → 45** and **39 → 46** (`+6`, `+7`; zero losses; mean `+6.5`). Six gains appeared in both pairs: `CSR027+3`, `CSR116+27`, `KRS189+1`, `NLP260+1`, `NLP261+1`, and `NLP262+1`. `CSR036+3` appeared in pair 2 only and remains an intermittent gain.
+
+This evidence supports enabling structural boundary modulation for active pre-phase routes by default. The holdout is problem-disjoint, not family-disjoint, so this is not a division-wide variance estimate. `MRS_PREPHASE_MODULATION=0` remains the historical-boundary control for replication and rollback; explicit schedules continue to bypass modulation.
+
 Equality-only non-unit inputs are now classified as `PEQ` rather than `FEQ`, and a dedicated uncalibrated superposition route interleaves goal-subterm transforms. On `LCL109-3`, one 120-second local run timed out under both the new route and the prior `2,12,4,5` hyper-resolution order; no coverage gain is claimed.
 
 SInE seed detection now recognizes FOF-to-CNF goal clauses by `distance == 0`, matching the pre-phase goal test. Trace checks on eight large modal LCL misses then showed that 43/44 through 357/359 clauses were already goal-derived; one case had 204/204 goal-derived clauses. The remaining one or two clauses supplied no removable theory. Every SInE application still removed zero clauses, so no modal-specific SInE rule or aggressive LRS profile was added.
@@ -107,9 +116,9 @@ The pre-phase cannot modulate:
 
 Condensed-detachment modulation changes only the pre-pass's bounded working allocation. The shared schedule deadline, remaining-time check, process-wide condensed-detachment ceiling, memory watchdog, proof-byte ceilings, and verifier budgets remain unchanged. A route may select a stricter or wider operational allocation only inside these hard envelopes; it must not raise those envelopes.
 
-## Next measurement
+## Controlled comparisons and rollback
 
-For an inexpensive first taste, use one release binary with `MRS_PREPHASE_MODULATION=0` for the control and `MRS_PREPHASE_MODULATION=1` for the candidate. Keep the route, pre-passes, worker count, corpus, binary, and wall budget identical. A minimum smoke screen is 5–10 problems, 3 repetitions per problem, and a 5–10 second budget, with run order alternated. Start with problems whose pre-phase CSV selects `early`, `aggressive`, or `retentive`, or whose maximum clause width crosses 32 or 64.
+To compare the promoted policy with historical boundaries, use `MRS_PREPHASE_MODULATION=0` for the control and `MRS_PREPHASE_MODULATION=1` for the candidate. Keep the route, pre-passes, worker count, corpus, binary, and wall budget identical. A minimum smoke screen is 5–10 problems, 3 repetitions per problem, and a 5–10 second budget, with run order alternated. Start with problems whose pre-phase CSV selects `early`, `aggressive`, or `retentive`, or whose maximum clause width crosses 32 or 64.
 
 ```bash
 MRS_PREPHASE=1 MRS_PREPHASE_MODULATION=0 ./target/release/mrs \

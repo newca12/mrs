@@ -113,9 +113,10 @@ impl ProbeSpread {
 
 /// Build a schedule with an explicit boundary-modulation switch.
 ///
-/// Production callers use this adapter only after resolving an explicit
-/// opt-in. The switch lets a same-binary paired benchmark isolate modulation
-/// while retaining the exact same route, pre-passes, worker count, and executable.
+/// Production callers resolve the policy switch before using this adapter. The
+/// CLI enables modulation for active pre-phase routes by default and accepts an
+/// explicit `MRS_PREPHASE_MODULATION=0` control. The switch also lets a paired
+/// benchmark isolate modulation with the same route, pre-passes, and executable.
 pub fn schedule_from_plan_with_modulation(
     plan: &Plan,
     budget: Duration,
