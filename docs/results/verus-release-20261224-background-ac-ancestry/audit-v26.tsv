@@ -1,0 +1,892 @@
+casc-30	epu	HWV078-1	VerifiedGood	unknown	node `c0`: predicate arity ceiling	0	21849	52857	13363842
+casc-30	epu	HWV089-1	VerifiedGood	certified_dag_ir		2	411	4	676
+casc-30	epu	HWV090-1	VerifiedGood	certified_dag_ir		2	3773	4	684
+casc-30	epu	HWV092-1	VerifiedGood	certified_dag_ir		2	17191	4	687
+casc-30	epu	HWV094-1	VerifiedGood	certified_dag_ir		2	8777	4	685
+casc-30	epu	HWV107-1	VerifiedGood	unknown	node `c1697755`: clause width ceiling	0	1379	1091	447115
+casc-30	epu	LAT260-2	VerifiedGood	unknown	node `c1`: predicate arity ceiling	0	7	3	846
+casc-30	epu	LAT261-2	VerifiedGood	unknown	node `c1`: predicate arity ceiling	0	8	3	855
+casc-30	epu	LAT264-2	VerifiedGood	unknown	node `c1`: predicate arity ceiling	0	7	3	846
+casc-30	epu	LAT265-2	VerifiedGood	unknown	node `c1`: predicate arity ceiling	0	7	3	855
+casc-30	epu	MSC024-1	VerifiedGood	unknown	node `c393`: predicate arity ceiling	0	2056	26189	8024122
+casc-30	epu	PUZ008-2	VerifiedGood	unknown	node `c0`: predicate arity ceiling	0	25	109	18113
+casc-30	epu	PUZ036-1.005	VerifiedGood	unknown	node `c1`: predicate arity ceiling	0	9	15	3529
+casc-30	epu	PUZ037-2	VerifiedGood	unknown	node `c11`: predicate arity ceiling	0	12	16	6174
+casc-30	epu	PUZ037-3	VerifiedGood	unknown	node `c5`: predicate arity ceiling	0	12	12	4506
+casc-30	epu	SET856-2	VerifiedGood	unknown	node `c1`: predicate arity ceiling	0	8	3	768
+casc-30	epu	SYN837-1	VerifiedGood	unknown	node `c890`: predicate arity ceiling	0	762	1862	2761261
+casc-30	feq	AGT005+1	VerifiedGood	unknown	clausified premise has no clauses	0	14836	45571	13857919
+casc-30	feq	ALG049+1	VerifiedGood	certified_dag_ir		1395	778	894	335049
+casc-30	feq	ALG102+1	VerifiedGood	unknown	node `c21039`: no supported demodulation certificate	0	1299	3803	667157
+casc-30	feq	ALG104+1	VerifiedGood	unknown	node `c16728`: no supported demodulation certificate	0	753	5005	796264
+casc-30	feq	ALG107+1	VerifiedGood	unknown	node `c9368`: no supported superposition/paramodulation certificate	0	470	2334	380387
+casc-30	feq	ALG127+1	VerifiedGood	unknown	node `c17961`: no supported demodulation certificate	0	573	3020	533686
+casc-30	feq	ALG210+2	VerifiedGood	certified_dag_ir		76	105	68	12864
+casc-30	feq	BIO005+1	VerifiedGood	certified_dag_ir		40	164929	49	454913
+casc-30	feq	BIO006+1	VerifiedGood	certified_dag_ir		47	165674	59	167524
+casc-30	feq	COM125+1	VerifiedGood	unknown	clausified premise has no clauses	0	20	19	5072
+casc-30	feq	COM130+1	VerifiedGood	unknown	clausified premise has no clauses	0	177	953	195297
+casc-30	feq	COM133+1	VerifiedGood	unknown	clausified premise has no clauses	0	36	113	28341
+casc-30	feq	COM135+1	VerifiedGood	unknown	clausified premise has no clauses	0	35	159	35557
+casc-30	feq	COM141+1	VerifiedGood	unknown	clausified premise has no clauses	0	33	84	20671
+casc-30	feq	COM149+1	VerifiedGood	unknown	clausified premise has no clauses	0	51	233	46811
+casc-30	feq	CSR015+1	VerifiedGood	unknown	clausified premise has no clauses	0	16	50	10166
+casc-30	feq	CSR040+4	VerifiedGood	certified_dag_ir		62	1967	105	13846
+casc-30	feq	CSR047+4	VerifiedGood	certified_dag_ir		11	1841	17	2875
+casc-30	feq	CSR058+4	VerifiedGood	unknown	clausified premise has no clauses	0	4860	8303	1616458
+casc-30	feq	CSR069+4	VerifiedGood	certified_dag_ir		8	1813	12	2216
+casc-30	feq	CSR117+1	VerifiedGood	unknown	clausified premise has no clauses	0	108	1023	147945
+casc-30	feq	GEO087+1	VerifiedGood	unknown	clausified premise has no clauses	0	15	45	8416
+casc-30	feq	GEO111+1	VerifiedGood	unknown	clausified premise has no clauses	0	71	399	97278
+casc-30	feq	GEO125+1	VerifiedGood	unknown	clausified premise has no clauses	0	328	1715	513794
+casc-30	feq	GEO126+1	VerifiedGood	unknown	clausified premise has no clauses	0	95	523	109973
+casc-30	feq	GEO127+1	VerifiedGood	unknown	clausified premise has no clauses	0	93	521	130085
+casc-30	feq	GEO274+1	VerifiedGood	certified_dag_ir		73	150	78	12496
+casc-30	feq	GEO299+1	VerifiedGood	unknown	clausified premise has no clauses	0	51	53	18265
+casc-30	feq	GEO300+1	VerifiedGood	unknown	clausified premise has no clauses	0	2086	3559	1185453
+casc-30	feq	GEO331+1	VerifiedGood	unknown	clausified premise has no clauses	0	58	106	18123
+casc-30	feq	GEO499+1	VerifiedGood	unknown	clausified premise has no clauses	0	22	19	3345
+casc-30	feq	GEO504+1	VerifiedGood	unknown	clausified premise has no clauses	0	24	34	5223
+casc-30	feq	GEO524+1	VerifiedGood	unknown	clausified premise has no clauses	0	41	36	6244
+casc-30	feq	GEO593+1	VerifiedGood	unknown	clausified premise has no clauses	0	27	148	25168
+casc-30	feq	GEO605+1	VerifiedGood	unknown	clausified premise has no clauses	0	26	131	23388
+casc-30	feq	GEO610+1	VerifiedGood	unknown	clausified premise has no clauses	0	27	122	30772
+casc-30	feq	GEO625+1	VerifiedGood	unknown	clausified premise has no clauses	0	25	115	22028
+casc-30	feq	GRA002+2	VerifiedGood	unknown	clausified premise has no clauses	0	22	125	30905
+casc-30	feq	GRA007+2	VerifiedGood	unknown	clausified premise has no clauses	0	23	146	29548
+casc-30	feq	GRP776+1	VerifiedGood	unknown	node `c9781`: no supported demodulation certificate	0	9612	47467	9700666
+casc-30	feq	ITP006+1	VerifiedGood	unknown	clausified premise has no clauses	0	28	39	27060
+casc-30	feq	ITP013+1	VerifiedGood	unknown	clausified premise has no clauses	0	21	27	18562
+casc-30	feq	ITP019+5	VerifiedGood	certified_dag_ir		33	12054	40	8856
+casc-30	feq	KLE071+1	VerifiedGood	unknown	node `c7852`: no supported demodulation certificate	0	605	1737	322591
+casc-30	feq	KLE113+1	VerifiedGood	rejected_ir		69	101	82	10151
+casc-30	feq	KLE170+1.002	VerifiedGood	certified_dag_ir		221	128	168	25557
+casc-30	feq	KRS133+1	VerifiedGood	unknown	clausified premise has no clauses	0	169	1320	177734
+casc-30	feq	LCL518+1	VerifiedGood	unknown	duplicate formula name in resolved problem closure	0	17	162	21433
+casc-30	feq	LCL894+1	Unknown	unknown	node `c456`: no supported demodulation certificate	0	20841	99050	18380241
+casc-30	feq	LCL895+1	VerifiedGood	unknown	node `c276914`: no supported demodulation certificate	0	38	144	20517
+casc-30	feq	LCL896+1	VerifiedGood	certified_dag_ir		96	107	88	11847
+casc-30	feq	LCL901+1	VerifiedGood	certified_dag_ir		197	119	147	19054
+casc-30	feq	MGT039+2	VerifiedGood	unknown	clausified premise has no clauses	0	20	167	38830
+casc-30	feq	MGT054+1	VerifiedGood	unknown	clausified premise has no clauses	0	16	95	17903
+casc-30	feq	MGT061+1	VerifiedGood	unknown	clausified premise has no clauses	0	19	130	25355
+casc-30	feq	MSC010+1	VerifiedGood	unknown	node `c65`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	46	182	40374
+casc-30	feq	NUM293+1	VerifiedGood	certified_dag_ir		12	116	20	2891
+casc-30	feq	NUM587+1	VerifiedGood	certified_dag_ir		26	111	36	6086
+casc-30	feq	NUM835+1	VerifiedGood	unknown	node `c236`: no supported AC-normalization rewrite chain	0	955	4937	1004361
+casc-30	feq	NUM839+2	VerifiedGood	rejected_ir		37	102	54	6870
+casc-30	feq	NUM852+1	VerifiedGood	rejected_ir		28	105	45	6515
+casc-30	feq	NUM853+2	VerifiedGood	rejected_ir		41	104	61	7824
+casc-30	feq	NUM926+2	VerifiedGood	unknown	clausified premise has no clauses	0	4524	19483	5247391
+casc-30	feq	PRO010+3	VerifiedGood	unknown	clausified premise has no clauses	0	42	245	39671
+casc-30	feq	PRO012+1	VerifiedGood	unknown	clausified premise has no clauses	0	4253	17059	4613955
+casc-30	feq	PRO018+2	VerifiedGood	unknown	clausified premise has no clauses	0	20	95	18729
+casc-30	feq	PUZ078+1	VerifiedGood	unknown	node `c45011`: no supported superposition/paramodulation certificate	0	13421	13515	3541516
+casc-30	feq	REL020+2	VerifiedGood	certified_dag_ir		882	258	480	83065
+casc-30	feq	REL021+1	VerifiedGood	certified_dag_ir		659	211	367	62231
+casc-30	feq	REL035+1	VerifiedGood	certified_dag_ir		487	167	285	46376
+casc-30	feq	SET082+1	VerifiedGood	unknown	clausified premise has no clauses	0	15	56	9543
+casc-30	feq	SET090+1	VerifiedGood	certified_dag_ir		39	104	42	7656
+casc-30	feq	SET637+3	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	8717	37728	9147330
+casc-30	feq	SET649+3	VerifiedGood	unknown	clausified premise has no clauses	0	21	127	24508
+casc-30	feq	SET668+3	VerifiedGood	unknown	clausified premise has no clauses	0	21	127	24964
+casc-30	feq	SEU025+1	VerifiedGood	certified_dag_ir		46	104	53	11733
+casc-30	feq	SWB073+1	VerifiedGood	unknown	clausified premise has no clauses	0	75	47	8099
+casc-30	feq	SWC386+1	VerifiedGood	certified_dag_ir		79	118	77	10743
+casc-30	feq	SWV034+1	VerifiedGood	unknown	node `c485`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	33	115	24730
+casc-30	feq	SWV053+1	VerifiedGood	unknown	clausified premise has no clauses	0	25	73	19727
+casc-30	feq	SWV055+1	VerifiedGood	unknown	node `c464`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	26	108	17530
+casc-30	feq	SWV092+1	VerifiedGood	unknown	node `c455`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	402	1796	335927
+casc-30	feq	SWV198+1	VerifiedGood	unknown	node `c491`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	128	469	89189
+casc-30	feq	SWV199+1	VerifiedGood	unknown	node `c1863`: no supported AVATAR marker-erasure resolution chain	0	314	344	66264
+casc-30	feq	SWV374+1	VerifiedGood	unknown	clausified premise has no clauses	0	691	3282	725477
+casc-30	feq	SWV408+2	VerifiedGood	unknown	clausified premise has no clauses	0	14	37	7743
+casc-30	feq	SWV449+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	24	47	13792
+casc-30	feq	SWV451+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	28	54	15086
+casc-30	feq	SWV452+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	25	41	13026
+casc-30	feq	SWV453+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	25	41	13077
+casc-30	feq	SWV455+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	583	1913	434421
+casc-30	feq	SWV457+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	40	113	28861
+casc-30	feq	SWV458+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	43	92	28505
+casc-30	feq	SWV460+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	34	79	22407
+casc-30	feq	SWV462+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	49	149	37613
+casc-30	feq	SWV466+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	47	129	33514
+casc-30	feq	SWV468+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	50	106	32019
+casc-30	feq	SWV471+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	31	64	20788
+casc-30	feq	SWV472+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	35	71	21916
+casc-30	feq	SWV473+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	32	55	19120
+casc-30	feq	SWV476+1	VerifiedGood	certified_dag_ir		85	144	76	30206
+casc-30	feq	SWV479+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	55	85	31078
+casc-30	feq	SWV480+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	55	85	30911
+casc-30	feq	SWV486+1	VerifiedGood	unknown	clausified premise has no clauses	0	30980	120550	29518335
+casc-30	feq	SWV486+2	VerifiedGood	unknown	clausified premise has no clauses	0	11473	42456	10950397
+casc-30	feq	SWV487+1	VerifiedGood	unknown	clausified premise has no clauses	0	3131	12377	2885813
+casc-30	feq	SWW102+1	VerifiedGood	certified_dag_ir		156	111	165	21001
+casc-30	feq	SWW314+1	VerifiedGood	unknown	clausified premise has no clauses	0	909	20	3388
+casc-30	feq	SWW342+1	VerifiedGood	unknown	clausified premise has no clauses	0	900	14	2419
+casc-30	feq	SWW470+1	VerifiedGood	unknown	clausified premise has no clauses	0	35	181	35635
+casc-30	feq	SWW963+1	VerifiedGood	unknown	node `c58503`: no supported AVATAR marker-erasure resolution chain	0	209	328	46454
+casc-30	feq	SWW967+1	VerifiedGood	unknown	clausified premise has no clauses	0	31	147	24823
+casc-30	fne	CSR026+3	VerifiedGood	unknown	clausified premise has no clauses	0	1119	7014	1209659
+casc-30	fne	CSR033+3	VerifiedGood	unknown	clausified premise has no clauses	0	1429	9856	1637445
+casc-30	fne	CSR034+2	VerifiedGood	unknown	clausified premise has no clauses	0	124	835	131557
+casc-30	fne	CSR036+2	VerifiedGood	certified_dag_ir		156	150	194	24397
+casc-30	fne	CSR039+2	VerifiedGood	certified_dag_ir		142	152	177	22710
+casc-30	fne	CSR040+3	VerifiedGood	certified_dag_ir		62	424	105	13687
+casc-30	fne	CSR052+3	VerifiedGood	certified_dag_ir		42	412	56	7860
+casc-30	fne	CSR056+3	VerifiedGood	unknown	clausified premise has no clauses	0	1408	9662	1708787
+casc-30	fne	CSR057+2	VerifiedGood	unknown	clausified premise has no clauses	0	108	631	98696
+casc-30	fne	CSR060+2	VerifiedGood	unknown	clausified premise has no clauses	0	184	1363	215514
+casc-30	fne	CSR061+2	VerifiedGood	certified_dag_ir		91	146	116	15098
+casc-30	fne	CSR062+2	VerifiedGood	unknown	clausified premise has no clauses	0	106	609	95745
+casc-30	fne	CSR062+3	VerifiedGood	unknown	clausified premise has no clauses	0	1127	6978	1236786
+casc-30	fne	CSR073+2	VerifiedGood	unknown	clausified premise has no clauses	0	124	799	121758
+casc-30	fne	CSR073+3	VerifiedGood	certified_dag_ir		17	407	30	4542
+casc-30	fne	CSR115+31	VerifiedGood	unknown	clausified premise has no clauses	0	3220	15954	3145816
+casc-30	fne	CSR115+6	VerifiedGood	certified_dag_ir		34	448	37	33489
+casc-30	fne	CSR115+91	VerifiedGood	unknown	clausified premise has no clauses	0	2262	9056	1538551
+casc-30	fne	CSR115+98	VerifiedGood	certified_dag_ir		41	408	41	28440
+casc-30	fne	CSR116+39	VerifiedGood	unknown	clausified premise has no clauses	0	10911	38771	10161369
+casc-30	fne	CSR116+6	VerifiedGood	unknown	clausified premise has no clauses	0	9017	41732	10105091
+casc-30	fne	GEO259+1	VerifiedGood	certified_dag_ir		43	104	46	8584
+casc-30	fne	KRS203+1	VerifiedGood	unknown	node `c261`: predicate arity ceiling	0	9931	51627	9785277
+casc-30	fne	KRS234+1	VerifiedGood	unknown	node `c261`: predicate arity ceiling	0	6966	35032	6190734
+casc-30	fne	KRS258+1	VerifiedGood	unknown	node `c304`: predicate arity ceiling	0	895	4783	782173
+casc-30	fne	KRS260+1	VerifiedGood	unknown	node `c304`: predicate arity ceiling	0	2839	14165	2369322
+casc-30	fne	LCL368+1	VerifiedGood	certified_dag_ir		192	117	113	18674
+casc-30	fne	LCL368+2	VerifiedGood	certified_dag_ir		172	122	97	18799
+casc-30	fne	LCL370+2	VerifiedGood	certified_dag_ir		98	1614	1626	347874
+casc-30	fne	LCL373+2	VerifiedGood	certified_dag_ir		106	1615	1633	350344
+casc-30	fne	LCL390+1	VerifiedGood	certified_dag_ir		97	109	65	10461
+casc-30	fne	LCL390+2	VerifiedGood	certified_dag_ir		116	1552	1715	364123
+casc-30	fne	LCL403+2	VerifiedGood	certified_dag_ir		122	1557	1722	365356
+casc-30	fne	LCL640+1.005	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	76	133	33456
+casc-30	fne	LCL642+1.010	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	4870	10357	2822234
+casc-30	fne	LCL642+1.015	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	711	379	129093
+casc-30	fne	LCL660+1.015	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	13045	18424	4240538
+casc-30	fne	LCL660+1.020	Unknown	unknown	unsupported definition form in Verus bridge	0	3709	16678	3788747
+casc-30	fne	LCL982+1	VerifiedGood	certified_dag_ir		23	107	22	6040
+casc-30	fne	MED007+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	26370	104859	26451468
+casc-30	fne	MED009+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	17257	70761	16883122
+casc-30	fne	MGT067+1	VerifiedGood	unknown	clausified premise has no clauses	0	60	251	64685
+casc-30	fne	NUN060+1	VerifiedGood	unknown	clausified premise has no clauses	0	15	49	7476
+casc-30	fne	NUN066+1	VerifiedGood	certified_dag_ir		119	108	102	14916
+casc-30	fne	NUN081+1	VerifiedGood	unknown	clausified premise has no clauses	0	13	25	4504
+casc-30	fne	SYN353+1	VerifiedGood	unknown	clausified premise has no clauses	0	23	183	44952
+casc-30	fne	SYN938+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	2255	1702	264353
+casc-30	fne	SYO606+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	2156	9963	2192474
+casc-30	icu	CSE007+1	VerifiedGood	certified_dag_ir		40	166926	49	454913
+casc-30	icu	CSI007+1	VerifiedGood	unknown	clausified premise has no clauses	0	181	216	48654
+casc-30	icu	EEE001+1	VerifiedGood	unknown	node `c375`: clause width ceiling	0	750	506	733737
+casc-30	icu	EEE009+1	VerifiedGood	rejected_ir		594	188	316	48130
+casc-30	ueq	ALG240-1	VerifiedGood	certified_dag_ir		110	176	40	8345
+casc-30	ueq	ALG245-1	VerifiedGood	certified_dag_ir		41	109	23	4342
+casc-30	ueq	BOO014-10	VerifiedGood	unknown	node `c6`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	47	286	53724
+casc-30	ueq	BOO017-10	VerifiedGood	unknown	node `c6`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	13	63	11413
+casc-30	ueq	BOO023-1	VerifiedGood	unknown	node `c7`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	44	272	44489
+casc-30	ueq	COL002-5	VerifiedGood	certified_dag_ir		17	100	17	3003
+casc-30	ueq	COL003-19	VerifiedGood	certified_dag_ir		27	101	17	3570
+casc-30	ueq	COL006-6	VerifiedGood	certified_dag_ir		29	103	24	5356
+casc-30	ueq	COL009-1	VerifiedGood	certified_dag_ir		23	100	13	2502
+casc-30	ueq	COL042-10	VerifiedGood	unknown	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	11	32	4929
+casc-30	ueq	COL042-6	VerifiedGood	certified_dag_ir		29	101	18	3212
+casc-30	ueq	COL042-7	VerifiedGood	certified_dag_ir		24	101	12	2410
+casc-30	ueq	COL042-9	VerifiedGood	certified_dag_ir		22	98	15	3063
+casc-30	ueq	COL060-1	VerifiedGood	certified_dag_ir		17	120	10	3301
+casc-30	ueq	COL063-1	VerifiedGood	certified_dag_ir		19	100	12	4761
+casc-30	ueq	COL064-1	VerifiedGood	certified_dag_ir		30	221	14	6366
+casc-30	ueq	CSR034-10	VerifiedGood	unknown	node `c2829`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	162	21	3361
+casc-30	ueq	CSR044-10	VerifiedGood	unknown	node `c3215`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	167	40	7940
+casc-30	ueq	CSR051-10	VerifiedGood	unknown	node `c189`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	160	11	1726
+casc-30	ueq	CSR055-10	VerifiedGood	unknown	node `c3957`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	943	24	4075
+casc-30	ueq	CSR059-10	VerifiedGood	unknown	node `c2123`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	166	19	3071
+casc-30	ueq	CSR072-10	VerifiedGood	unknown	node `c5162`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	164	17	2617
+casc-30	ueq	CSR073-10	VerifiedGood	unknown	node `c12526`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	940	20	3184
+casc-30	ueq	GRP048-10	VerifiedGood	unknown	node `c9`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	14	75	12087
+casc-30	ueq	GRP167-1	VerifiedGood	unknown	node `c16991` conclusion requires an unsupported or unverified transport	0	24	111	19944
+casc-30	ueq	GRP167-2	VerifiedGood	rejected_ir		171	111	100	17529
+casc-30	ueq	GRP167-3	VerifiedGood	certified_dag_ir		320	146	160	29262
+casc-30	ueq	GRP167-4	VerifiedGood	certified_dag_ir		202	122	123	21817
+casc-30	ueq	GRP179-1	VerifiedGood	certified_dag_ir		260	133	155	28234
+casc-30	ueq	GRP179-2	VerifiedGood	certified_dag_ir		289	170	153	26040
+casc-30	ueq	GRP179-3	VerifiedGood	unknown	node `c201591`: no supported demodulation chain	0	75	153	26692
+casc-30	ueq	GRP181-3	VerifiedGood	rejected_ir		85	102	51	8832
+casc-30	ueq	GRP183-2	VerifiedGood	certified_dag_ir		327	156	170	32495
+casc-30	ueq	GRP183-3	VerifiedGood	certified_dag_ir		381	155	209	42956
+casc-30	ueq	GRP183-4	VerifiedGood	certified_dag_ir		388	157	220	44735
+casc-30	ueq	GRP184-1	VerifiedGood	rejected_ir		271	130	167	30045
+casc-30	ueq	GRP185-2	VerifiedGood	unknown	node `c33710` conclusion requires an unsupported or unverified transport	0	326	116	21416
+casc-30	ueq	GRP185-3	VerifiedGood	rejected_ir		189	115	111	19608
+casc-30	ueq	GRP185-4	VerifiedGood	rejected_ir		196	156	107	19135
+casc-30	ueq	GRP186-2	VerifiedGood	certified_dag_ir		589	195	322	58238
+casc-30	ueq	GRP201-1	VerifiedGood	certified_dag_ir		111	105	62	9325
+casc-30	ueq	GRP202-1	VerifiedGood	certified_dag_ir		67	101	42	6666
+casc-30	ueq	GRP203-1	VerifiedGood	certified_dag_ir		102	113	57	10332
+casc-30	ueq	GRP205-1	VerifiedGood	certified_dag_ir		84	103	48	7659
+casc-30	ueq	GRP404-1	VerifiedGood	certified_dag_ir		67	117	31	7406
+casc-30	ueq	GRP416-1	VerifiedGood	certified_dag_ir		62	115	29	6819
+casc-30	ueq	GRP419-1	VerifiedGood	certified_dag_ir		332	271	159	48404
+casc-30	ueq	GRP420-1	VerifiedGood	certified_dag_ir		161	169	87	23974
+casc-30	ueq	GRP422-1	VerifiedGood	certified_dag_ir		195	215	92	28307
+casc-30	ueq	GRP423-1	VerifiedGood	certified_dag_ir		157	162	84	22119
+casc-30	ueq	GRP442-1	VerifiedGood	certified_dag_ir		140	128	82	17800
+casc-30	ueq	GRP472-1	VerifiedGood	certified_dag_ir		81	113	41	8217
+casc-30	ueq	GRP475-1	VerifiedGood	certified_dag_ir		120	118	63	12261
+casc-30	ueq	GRP477-1	VerifiedGood	certified_dag_ir		152	130	69	14337
+casc-30	ueq	GRP478-1	VerifiedGood	certified_dag_ir		45	102	24	4631
+casc-30	ueq	GRP508-1	VerifiedGood	certified_dag_ir		325	254	160	47541
+casc-30	ueq	GRP654-12	VerifiedGood	certified_dag_ir		254	140	125	18886
+casc-30	ueq	GRP655-11	VerifiedGood	certified_dag_ir		493	184	237	37781
+casc-30	ueq	GRP655-12	VerifiedGood	certified_dag_ir		552	201	269	44470
+casc-30	ueq	GRP655-13	VerifiedGood	certified_dag_ir		356	154	175	26514
+casc-30	ueq	GRP655-14	VerifiedGood	certified_dag_ir		537	195	234	38112
+casc-30	ueq	GRP659-10	VerifiedGood	certified_dag_ir		55	101	31	4530
+casc-30	ueq	GRP660-10	VerifiedGood	certified_dag_ir		208	128	88	13437
+casc-30	ueq	GRP660-11	VerifiedGood	certified_dag_ir		114	112	70	10025
+casc-30	ueq	GRP667-10	VerifiedGood	unknown	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	23	104	16397
+casc-30	ueq	GRP667-3	VerifiedGood	certified_dag_ir		201	129	86	13123
+casc-30	ueq	GRP667-5	VerifiedGood	certified_dag_ir		261	131	107	16396
+casc-30	ueq	GRP681-1	VerifiedGood	certified_dag_ir		288	136	145	20585
+casc-30	ueq	GRP688-1	VerifiedGood	certified_dag_ir		233	130	119	17119
+casc-30	ueq	GRP696-1	VerifiedGood	certified_dag_ir		54	103	46	5928
+casc-30	ueq	GRP705-1	VerifiedGood	certified_dag_ir		218	135	89	14212
+casc-30	ueq	GRP750-1	VerifiedGood	certified_dag_ir		67	101	38	5604
+casc-30	ueq	GRP751-1	VerifiedGood	certified_dag_ir		67	109	29	4908
+casc-30	ueq	GRP752-1	VerifiedGood	certified_dag_ir		96	109	49	7567
+casc-30	ueq	GRP753-1	VerifiedGood	certified_dag_ir		244	137	107	16381
+casc-30	ueq	GRP754-1	VerifiedGood	certified_dag_ir		158	123	75	10582
+casc-30	ueq	GRP766-1	VerifiedGood	unknown	node `c12`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	12	46	6735
+casc-30	ueq	GRP767-1	VerifiedGood	certified_dag_ir		110	103	56	7480
+casc-30	ueq	KLE084-10	VerifiedGood	certified_dag_ir		292	141	160	30843
+casc-30	ueq	KLE145-10	VerifiedGood	unknown	node `c10`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	25	156	29423
+casc-30	ueq	KLE151-10	VerifiedGood	unknown	node `c2`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	11	51	7872
+casc-30	ueq	KLE152-10	VerifiedGood	unknown	node `c12`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	16	86	14628
+casc-30	ueq	KLE169-10	VerifiedGood	unknown	node `c2`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	14	70	10949
+casc-30	ueq	LAT017-1	VerifiedGood	certified_dag_ir		149	122	97	14298
+casc-30	ueq	LAT022-1	VerifiedGood	certified_dag_ir		585	4183	246	43015
+casc-30	ueq	LAT023-1	VerifiedGood	certified_dag_ir		127	481	48	7756
+casc-30	ueq	LAT044-1	VerifiedGood	rejected_ir		102	109	69	10208
+casc-30	ueq	LAT072-1	VerifiedGood	certified_dag_ir		127	136	78	12107
+casc-30	ueq	LAT080-1	VerifiedGood	certified_dag_ir		160	2463	75	35721
+casc-30	ueq	LAT081-1	VerifiedGood	certified_dag_ir		265	602	168	144388
+casc-30	ueq	LAT084-1	VerifiedGood	certified_dag_ir		248	1670	171	140080
+casc-30	ueq	LAT085-1	VerifiedGood	certified_dag_ir		326	2484	145	48418
+casc-30	ueq	LAT092-1	VerifiedGood	certified_dag_ir		134	1562	83	120297
+casc-30	ueq	LAT096-1	VerifiedGood	unknown	wire token ceiling	0	4646	142	89269
+casc-30	ueq	LAT097-1	VerifiedGood	unknown	wire token ceiling	0	843	232	315801
+casc-30	ueq	LAT168-1	VerifiedGood	unknown	node `c15283`: no supported ordinary AC-superposition replay	0	3310	232	34984
+casc-30	ueq	LAT171-1	VerifiedGood	unknown	node `c1072`: no supported ordinary AC-superposition replay	0	7876	186	29039
+casc-30	ueq	LAT174-1	VerifiedGood	certified_dag_ir		327	393	172	27279
+casc-30	ueq	LAT177-1	VerifiedGood	unknown	node `c736324`: no supported ordinary AC-superposition replay	0	16496	384	66803
+casc-30	ueq	LAT241-10	VerifiedGood	unknown	node `c14`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	33	154	25518
+casc-30	ueq	LAT393-1	VerifiedGood	certified_dag_ir		461	215	239	37368
+casc-30	ueq	LAT393-2	VerifiedGood	certified_dag_ir		118	130	74	11169
+casc-30	ueq	LAT394-1	VerifiedGood	certified_dag_ir		129	117	75	10970
+casc-30	ueq	LCL024-10	VerifiedGood	unknown	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	14	63	14357
+casc-30	ueq	LCL026-10	VerifiedGood	unknown	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	28	109	21123
+casc-30	ueq	LCL042-10	VerifiedGood	unknown	node `c7`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	13	57	9224
+casc-30	ueq	LCL109-2	VerifiedGood	certified_dag_ir		152	118	83	13934
+casc-30	ueq	LCL109-6	VerifiedGood	certified_dag_ir		327	151	174	27079
+casc-30	ueq	LCL203-10	VerifiedGood	unknown	node `c9`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	15	58	9048
+casc-30	ueq	LCL218-10	VerifiedGood	unknown	node `c5`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	12	36	5626
+casc-30	ueq	LCL265-10	VerifiedGood	unknown	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	17	94	15510
+casc-30	ueq	LCL400-10	VerifiedGood	unknown	node `c5`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	18	112	21631
+casc-30	ueq	LCL890-10	VerifiedGood	unknown	node `c7`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	17	88	14017
+casc-30	ueq	MVA008-1	VerifiedGood	rejected_ir		341	137	158	23973
+casc-30	ueq	MVA009-1	VerifiedGood	rejected_ir		388	142	192	28673
+casc-30	ueq	MVA011-1	VerifiedGood	unknown	background AC replay leaves a genuine disconnected node	0	93	355	58110
+casc-30	ueq	NUN134-1	VerifiedGood	rejected_ir		53	102	34	4566
+casc-30	ueq	PUZ131-10	VerifiedGood	unknown	node `c10`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	10	26	4513
+casc-30	ueq	REL005-1	VerifiedGood	certified_dag_ir		516	188	260	42987
+casc-30	ueq	REL005-3	VerifiedGood	certified_dag_ir		188	119	104	15640
+casc-30	ueq	REL008-3	VerifiedGood	rejected_ir		39	100	25	4522
+casc-30	ueq	REL010-2	VerifiedGood	certified_dag_ir		203	122	118	18238
+casc-30	ueq	REL012-1	VerifiedGood	certified_dag_ir		266	128	140	21491
+casc-30	ueq	REL012-2	VerifiedGood	certified_dag_ir		271	128	141	21581
+casc-30	ueq	REL019-2	VerifiedGood	certified_dag_ir		568	197	298	49747
+casc-30	ueq	REL020-2	VerifiedGood	certified_dag_ir		999	294	456	84086
+casc-30	ueq	REL021-1	VerifiedGood	certified_dag_ir		633	206	318	52342
+casc-30	ueq	REL024-1	VerifiedGood	certified_dag_ir		130	117	72	11782
+casc-30	ueq	REL026-3	VerifiedGood	certified_dag_ir		724	222	364	62123
+casc-30	ueq	REL027-1	VerifiedGood	certified_dag_ir		749	232	398	67913
+casc-30	ueq	REL027-3	VerifiedGood	certified_dag_ir		1112	314	503	90988
+casc-30	ueq	REL028-2	VerifiedGood	certified_dag_ir		612	200	323	54100
+casc-30	ueq	REL031-1	VerifiedGood	certified_dag_ir		433	166	240	38895
+casc-30	ueq	REL031-2	VerifiedGood	certified_dag_ir		159	120	98	14617
+casc-30	ueq	REL032-1	VerifiedGood	certified_dag_ir		551	192	286	46840
+casc-30	ueq	REL032-2	VerifiedGood	certified_dag_ir		583	199	298	48850
+casc-30	ueq	REL034-1	VerifiedGood	certified_dag_ir		566	191	289	48834
+casc-30	ueq	REL034-2	VerifiedGood	rejected_ir		629	196	309	55692
+casc-30	ueq	REL035-1	VerifiedGood	certified_dag_ir		521	183	272	45691
+casc-30	ueq	REL036-1	VerifiedGood	certified_dag_ir		515	181	272	45595
+casc-30	ueq	REL036-2	VerifiedGood	certified_dag_ir		682	221	328	59617
+casc-30	ueq	REL037-2	VerifiedGood	certified_dag_ir		622	211	298	53531
+casc-30	ueq	REL044-2	VerifiedGood	certified_dag_ir		355	144	212	33542
+casc-30	ueq	REL045-2	VerifiedGood	certified_dag_ir		335	145	169	27590
+casc-30	ueq	REL050-3	VerifiedGood	certified_dag_ir		351	152	241	39305
+casc-30	ueq	RNG001-10	VerifiedGood	unknown	node `c14`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	9	21	4028
+casc-30	ueq	RNG006-10	VerifiedGood	unknown	node `c9`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	13	57	9119
+casc-30	ueq	RNG009-5	VerifiedGood	certified_dag_ir		229	372	136	23473
+casc-30	ueq	RNG009-7	VerifiedGood	certified_dag_ir		419	459	233	43206
+casc-30	ueq	SYN563-10	VerifiedGood	unknown	node `c0`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	16	75	11991
+casc-30	ueq	SYN598-10	VerifiedGood	unknown	node `c20`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	11	26	4996
+casc-30	ueq	SYN708-10	VerifiedGood	unknown	node `c83`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	18	49	7924
+casc-30	ueq	TOP052-1	VerifiedGood	unknown	node `c23`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	449	2904	544508
+casc-j12	feq	ALG032+1	VerifiedGood	unknown	node `c375`: clause width ceiling	0	760	496	696849
+casc-j12	feq	ALG047+1	VerifiedGood	unknown	node `c12979`: no supported demodulation certificate	0	1570	5491	855813
+casc-j12	feq	ALG049+1	VerifiedGood	unknown	node `c5727`: no supported demodulation certificate	0	1941	5976	1111490
+casc-j12	feq	ALG050+1	VerifiedGood	unknown	node `c24371`: no supported demodulation certificate	0	1264	6523	1051310
+casc-j12	feq	ALG104+1	VerifiedGood	unknown	node `c7242`: no supported demodulation certificate	0	713	4974	786470
+casc-j12	feq	ALG108+1	VerifiedGood	unknown	node `c19273`: no supported demodulation certificate	0	591	3704	601120
+casc-j12	feq	ALG128+1	VerifiedGood	unknown	node `c13839`: no supported demodulation certificate	0	746	3606	652863
+casc-j12	feq	ALG210+2	VerifiedGood	certified_dag_ir		81	105	54	9685
+casc-j12	feq	COM129+1	VerifiedGood	unknown	clausified premise has no clauses	0	21	29	5188
+casc-j12	feq	COM130+1	VerifiedGood	unknown	clausified premise has no clauses	0	253	1321	264064
+casc-j12	feq	COM141+1	VerifiedGood	unknown	clausified premise has no clauses	0	42	158	35397
+casc-j12	feq	COM144+1	VerifiedGood	unknown	clausified premise has no clauses	0	19	18	3258
+casc-j12	feq	COM146+1	VerifiedGood	certified_dag_ir		14	107	18	2979
+casc-j12	feq	CSR015+1	VerifiedGood	unknown	clausified premise has no clauses	0	17	50	10157
+casc-j12	feq	CSR016+1	VerifiedGood	unknown	clausified premise has no clauses	0	19	95	14721
+casc-j12	feq	CSR020+1	VerifiedGood	unknown	clausified premise has no clauses	0	2974	14548	2734141
+casc-j12	feq	CSR033+4	VerifiedGood	unknown	clausified premise has no clauses	0	11660	72076	12007948
+casc-j12	feq	CSR064+4	VerifiedGood	certified_dag_ir		11	1757	20	3293
+casc-j12	feq	CSR072+5	VerifiedGood	certified_dag_ir		5	22273	10	2138
+casc-j12	feq	CSR073+4	VerifiedGood	certified_dag_ir		17	1753	30	4610
+casc-j12	feq	CSR117+1	VerifiedGood	unknown	clausified premise has no clauses	0	157	1516	215563
+casc-j12	feq	GEO082+1	VerifiedGood	unknown	clausified premise has no clauses	0	14	47	10921
+casc-j12	feq	GEO094+1	VerifiedGood	unknown	clausified premise has no clauses	0	433	2181	561095
+casc-j12	feq	GEO112+1	VerifiedGood	unknown	clausified premise has no clauses	0	13982	53588	26972340
+casc-j12	feq	GEO126+1	VerifiedGood	unknown	clausified premise has no clauses	0	85	499	101263
+casc-j12	feq	GEO146+1	VerifiedGood	unknown	clausified premise has no clauses	0	17	36	5922
+casc-j12	feq	GEO271+1	Unknown	unknown	clausified premise has no clauses	0	17889	36455	14543560
+casc-j12	feq	GEO275+1	Unknown	unknown	clausified premise has no clauses	0	14906	27411	12590874
+casc-j12	feq	GEO300+1	VerifiedGood	unknown	clausified premise has no clauses	0	460	700	222412
+casc-j12	feq	GEO342+1	VerifiedGood	unknown	clausified premise has no clauses	0	2495	3301	2177503
+casc-j12	feq	GEO498+1	VerifiedGood	certified_dag_ir		15	112	15	2269
+casc-j12	feq	GEO499+1	VerifiedGood	unknown	clausified premise has no clauses	0	32	19	3353
+casc-j12	feq	GEO504+1	VerifiedGood	unknown	clausified premise has no clauses	0	36	34	5163
+casc-j12	feq	GEO507+1	VerifiedGood	unknown	clausified premise has no clauses	0	56	122	21777
+casc-j12	feq	GEO553+1	VerifiedGood	unknown	clausified premise has no clauses	0	51	207	33378
+casc-j12	feq	GEO632+1	VerifiedGood	unknown	clausified premise has no clauses	0	43	123	20504
+casc-j12	feq	GEO654+1	VerifiedGood	unknown	clausified premise has no clauses	0	46	144	24958
+casc-j12	feq	GRA004+1	VerifiedGood	unknown	clausified premise has no clauses	0	992	4042	1184241
+casc-j12	feq	GRA007+1	VerifiedGood	unknown	clausified premise has no clauses	0	37	138	27838
+casc-j12	feq	GRA007+2	VerifiedGood	unknown	clausified premise has no clauses	0	38	145	29240
+casc-j12	feq	ITP013+1	VerifiedGood	unknown	clausified premise has no clauses	0	22	27	18416
+casc-j12	feq	KRS133+1	VerifiedGood	unknown	clausified premise has no clauses	0	163	1320	177816
+casc-j12	feq	LAT305+1	VerifiedGood	unknown	clausified premise has no clauses	0	23	121	31317
+casc-j12	feq	LCL510+1	VerifiedGood	certified_dag_ir		155	120	156	21445
+casc-j12	feq	LCL519+1	VerifiedGood	certified_dag_ir		158	120	161	21916
+casc-j12	feq	LCL538+1	VerifiedGood	certified_dag_ir		43	109	65	10668
+casc-j12	feq	LCL896+1	VerifiedGood	rejected_ir		76	171	73	10170
+casc-j12	feq	LCL903+1	VerifiedGood	rejected_ir		114	170	100	12146
+casc-j12	feq	MGT063+1	VerifiedGood	unknown	clausified premise has no clauses	0	679	3540	696924
+casc-j12	feq	MGT064+1	VerifiedGood	unknown	clausified premise has no clauses	0	35	168	32996
+casc-j12	feq	MSC010+1	VerifiedGood	unknown	node `c65`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	81	182	40360
+casc-j12	feq	NUM291+1	VerifiedGood	certified_dag_ir		21	114	33	4565
+casc-j12	feq	NUM293+1	VerifiedGood	certified_dag_ir		12	113	20	2834
+casc-j12	feq	NUM303+1	VerifiedGood	certified_dag_ir		26	116	39	5837
+casc-j12	feq	NUM322+1	VerifiedGood	unknown	clausified premise has no clauses	0	31	20	2748
+casc-j12	feq	NUM842+2	Unknown	unknown	clausified premise has no clauses	0	8147	41104	8767631
+casc-j12	feq	NUM857+2	VerifiedGood	unknown	clausified premise has no clauses	0	139	655	106948
+casc-j12	feq	NUM924+4	VerifiedGood	certified_dag_ir		48	811	62	20090
+casc-j12	feq	NUM926+1	VerifiedGood	rejected_ir		89	118	137	33029
+casc-j12	feq	NUN065+2	VerifiedGood	certified_dag_ir		48	99	42	6268
+casc-j12	feq	NUN068+2	VerifiedGood	certified_dag_ir		46	100	41	6498
+casc-j12	feq	NUN086+2	VerifiedGood	unknown	clausified premise has no clauses	0	16	117	16462
+casc-j12	feq	PRO010+1	VerifiedGood	unknown	clausified premise has no clauses	0	209	1398	255453
+casc-j12	feq	PUZ078+1	VerifiedGood	unknown	node `c93361`: no supported subsumption resolution certificate	0	26	301	40578
+casc-j12	feq	REL021+1	VerifiedGood	certified_dag_ir		609	205	326	56157
+casc-j12	feq	REL026+3	VerifiedGood	certified_dag_ir		743	229	409	74869
+casc-j12	feq	SET020+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	33	184	36328
+casc-j12	feq	SET056+1	VerifiedGood	unknown	clausified premise has no clauses	0	116	821	145583
+casc-j12	feq	SET095+1	VerifiedGood	unknown	clausified premise has no clauses	0	14	35	6189
+casc-j12	feq	SET682+3	VerifiedGood	unknown	clausified premise has no clauses	0	20	141	27329
+casc-j12	feq	SET956+1	VerifiedGood	unknown	clausified premise has no clauses	0	16	74	15474
+casc-j12	feq	SEU119+2	VerifiedGood	unknown	clausified premise has no clauses	0	226	1327	268985
+casc-j12	feq	SEU362+1	VerifiedGood	unknown	clausified premise has no clauses	0	15	77	14614
+casc-j12	feq	SEU387+1	VerifiedGood	unknown	node `c3504`: no supported AVATAR marker-erasure resolution chain	0	1747	1015	203039
+casc-j12	feq	SWB010+2	VerifiedGood	unknown	clausified premise has no clauses	0	911	4807	1431037
+casc-j12	feq	SWC092+1	VerifiedGood	certified_dag_ir		70	118	70	11676
+casc-j12	feq	SWC101+1	VerifiedGood	certified_dag_ir		57	116	55	9276
+casc-j12	feq	SWC258+1	VerifiedGood	certified_dag_ir		28	145	279	41589
+casc-j12	feq	SWV028+1	VerifiedGood	unknown	node `c484`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	33	113	24481
+casc-j12	feq	SWV050+1	VerifiedGood	unknown	clausified premise has no clauses	0	23	63	14055
+casc-j12	feq	SWV055+1	VerifiedGood	unknown	node `c464`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	24	95	15935
+casc-j12	feq	SWV092+1	VerifiedGood	unknown	node `c456`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	267	967	163932
+casc-j12	feq	SWV157+1	VerifiedGood	unknown	node `c489`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	35	27	14479
+casc-j12	feq	SWV161+1	VerifiedGood	unknown	clausified premise has no clauses	0	1935	7121	1683515
+casc-j12	feq	SWV167+1	VerifiedGood	unknown	clausified premise has no clauses	0	1877	6880	1699623
+casc-j12	feq	SWV198+1	VerifiedGood	unknown	node `c491`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	1182	4432	944004
+casc-j12	feq	SWV202+1	VerifiedGood	unknown	node `c470`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	41	40	13044
+casc-j12	feq	SWV237+1	VerifiedGood	certified_dag_ir		23	124	86	12400
+casc-j12	feq	SWV366+1	VerifiedGood	unknown	clausified premise has no clauses	0	13	15	3830
+casc-j12	feq	SWV374+1	VerifiedGood	unknown	clausified premise has no clauses	0	365	1949	397343
+casc-j12	feq	SWV380+1	VerifiedGood	unknown	clausified premise has no clauses	0	98055	61115	20540115
+casc-j12	feq	SWV408+2	VerifiedGood	unknown	clausified premise has no clauses	0	13	37	7743
+casc-j12	feq	SWV448+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	33	102	24328
+casc-j12	feq	SWV451+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	25	58	15604
+casc-j12	feq	SWV454+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	573	1866	434449
+casc-j12	feq	SWV455+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	520	1766	387536
+casc-j12	feq	SWV459+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	23601	82474	20934816
+casc-j12	feq	SWV464+1	VerifiedGood	certified_dag_ir		66	131	68	26963
+casc-j12	feq	SWV465+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	40	83	28916
+casc-j12	feq	SWV466+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	45	104	30551
+casc-j12	feq	SWV467+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	45	102	30297
+casc-j12	feq	SWV468+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	45	102	31104
+casc-j12	feq	SWV470+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	30	64	20708
+casc-j12	feq	SWV473+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	29	55	19134
+casc-j12	feq	SWV474+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	37	118	28498
+casc-j12	feq	SWV475+1	VerifiedGood	certified_dag_ir		95	143	88	32220
+casc-j12	feq	SWV479+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	55	85	31038
+casc-j12	feq	SWV480+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	54	85	30895
+casc-j12	feq	SWW302+1	VerifiedGood	certified_dag_ir		11	1022	14	2215
+casc-j12	feq	SWW383+1	VerifiedGood	unknown	clausified premise has no clauses	0	11779	49655	13934421
+casc-j12	feq	SWW963+1	VerifiedGood	unknown	node `c22075`: no supported AVATAR marker-erasure resolution chain	0	14967	69	11510
+casc-j12	feq	SWW967+1	VerifiedGood	unknown	clausified premise has no clauses	0	36	227	35422
+casc-j12	fne	CSR027+2	VerifiedGood	unknown	clausified premise has no clauses	0	180	1339	211634
+casc-j12	fne	CSR029+3	VerifiedGood	unknown	clausified premise has no clauses	0	1390	10678	1813661
+casc-j12	fne	CSR034+2	VerifiedGood	unknown	clausified premise has no clauses	0	122	821	129408
+casc-j12	fne	CSR036+2	VerifiedGood	certified_dag_ir		156	151	194	24407
+casc-j12	fne	CSR039+2	VerifiedGood	certified_dag_ir		142	149	177	22687
+casc-j12	fne	CSR040+2	VerifiedGood	certified_dag_ir		62	146	105	13464
+casc-j12	fne	CSR040+3	VerifiedGood	certified_dag_ir		62	414	105	13643
+casc-j12	fne	CSR044+2	VerifiedGood	unknown	clausified premise has no clauses	0	249	1860	283818
+casc-j12	fne	CSR048+2	VerifiedGood	unknown	clausified premise has no clauses	0	113	712	110718
+casc-j12	fne	CSR048+3	VerifiedGood	unknown	clausified premise has no clauses	0	1302	9819	1635215
+casc-j12	fne	CSR056+2	VerifiedGood	unknown	clausified premise has no clauses	0	115	725	112879
+casc-j12	fne	CSR057+3	VerifiedGood	unknown	clausified premise has no clauses	0	1329	9855	1635682
+casc-j12	fne	CSR060+2	VerifiedGood	unknown	clausified premise has no clauses	0	174	1331	210045
+casc-j12	fne	CSR064+3	VerifiedGood	certified_dag_ir		11	389	20	3259
+casc-j12	fne	CSR070+3	VerifiedGood	unknown	clausified premise has no clauses	0	1365	10636	1807848
+casc-j12	fne	CSR074+3	VerifiedGood	unknown	clausified premise has no clauses	0	1374	10678	1813678
+casc-j12	fne	CSR113+11	VerifiedGood	unknown	clausified premise has no clauses	0	408	397	88521
+casc-j12	fne	CSR113+5	VerifiedGood	certified_dag_ir		35	387	37	23436
+casc-j12	fne	CSR115+3	VerifiedGood	certified_dag_ir		39	370	40	24548
+casc-j12	fne	CSR115+7	VerifiedGood	unknown	clausified premise has no clauses	0	565	646	142361
+casc-j12	fne	CSR116+12	VerifiedGood	unknown	clausified premise has no clauses	0	2728	9117	1809593
+casc-j12	fne	CSR116+13	VerifiedGood	unknown	clausified premise has no clauses	0	6290	19194	5224174
+casc-j12	fne	CSR116+4	VerifiedGood	unknown	clausified premise has no clauses	0	1986	8647	1695397
+casc-j12	fne	GEO230+1	VerifiedGood	unknown	clausified premise has no clauses	0	3967	16859	3825285
+casc-j12	fne	GEO259+1	VerifiedGood	certified_dag_ir		43	105	46	8598
+casc-j12	fne	GRP012+5	VerifiedGood	unknown	clausified premise has no clauses	0	13	39	9115
+casc-j12	fne	KRS159+1	VerifiedGood	unknown	node `c2619`: clause alpha/permutation comparison ceiling	0	1287	7956	1325716
+casc-j12	fne	KRS190+1	VerifiedGood	unknown	node `c274`: predicate arity ceiling	0	16	42	7001
+casc-j12	fne	KRS193+1	VerifiedGood	unknown	node `c274`: predicate arity ceiling	0	17	45	7081
+casc-j12	fne	KRS195+1	VerifiedGood	unknown	node `c274`: predicate arity ceiling	0	17	42	7037
+casc-j12	fne	KRS258+1	VerifiedGood	unknown	node `c263`: predicate arity ceiling	0	524	2967	472809
+casc-j12	fne	KRS259+1	VerifiedGood	unknown	node `c263`: predicate arity ceiling	0	17	47	7449
+casc-j12	fne	KRS262+1	VerifiedGood	unknown	node `c263`: predicate arity ceiling	0	16	47	7502
+casc-j12	fne	KRS263+1	VerifiedGood	unknown	node `c263`: predicate arity ceiling	0	1611	8512	1411733
+casc-j12	fne	KRS267+1	VerifiedGood	unknown	node `c263`: predicate arity ceiling	0	18	49	7755
+casc-j12	fne	LCL414+1	VerifiedGood	certified_dag_ir		17	99	13	3270
+casc-j12	fne	LCL642+1.010	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	17489	41178	12400708
+casc-j12	fne	LCL660+1.005	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	2225	8333	1926477
+casc-j12	fne	LCL660+1.010	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	2048	6203	1352964
+casc-j12	fne	MED009+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	23970	103609	24497389
+casc-j12	fne	MGT067+1	VerifiedGood	unknown	clausified premise has no clauses	0	40	161	36236
+casc-j12	fne	NUN062+1	VerifiedGood	unknown	node `c99`: predicate arity ceiling	0	15	73	9862
+casc-j12	fne	NUN068+1	VerifiedGood	unknown	clausified premise has no clauses	0	20	153	23186
+casc-j12	fne	NUN070+1	VerifiedGood	unknown	clausified premise has no clauses	0	12	21	3705
+casc-j12	fne	NUN080+1	VerifiedGood	unknown	clausified premise has no clauses	0	13	41	6046
+casc-j12	fne	SYN353+1	VerifiedGood	unknown	clausified premise has no clauses	0	23	207	49437
+casc-j12	fne	SYN386+1	VerifiedGood	unknown	node `c5`: predicate arity ceiling	0	10	15	3547
+casc-j12	fne	SYN938+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	2964	3087	799720
+casc-j12	icu	CSE010+1	VerifiedGood	unknown	node `c528`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	32	105	25535
+casc-j12	icu	CSG008+1	VerifiedGood	unknown	clausified premise has no clauses	0	22	168	32201
+casc-j12	icu	DRO006+1	VerifiedGood	unknown	clausified premise has no clauses	0	18	122	20634
+casc-j12	icu	EEE005+1	VerifiedGood	unknown	clausified premise has no clauses	0	182	374	81235
+casc-j12	ueq	ALG245-1	VerifiedGood	certified_dag_ir		41	107	23	4342
+casc-j12	ueq	ANA034-10	VerifiedGood	unknown	node `c15`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	14	60	11999
+casc-j12	ueq	BOO023-1	VerifiedGood	unknown	node `c4`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	39	274	45889
+casc-j12	ueq	BOO034-1	VerifiedGood	unknown	node `c0`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	14	84	12286
+casc-j12	ueq	COL002-5	VerifiedGood	certified_dag_ir		16	99	16	2838
+casc-j12	ueq	COL003-17	VerifiedGood	certified_dag_ir		28	102	17	3551
+casc-j12	ueq	COL003-18	VerifiedGood	certified_dag_ir		24	99	17	3573
+casc-j12	ueq	COL003-20	VerifiedGood	certified_dag_ir		28	102	17	3560
+casc-j12	ueq	COL006-6	VerifiedGood	certified_dag_ir		29	102	24	5356
+casc-j12	ueq	COL023-1	VerifiedGood	certified_dag_ir		12	97	7	1276
+casc-j12	ueq	COL042-10	VerifiedGood	unknown	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	10	32	4929
+casc-j12	ueq	COL042-6	VerifiedGood	certified_dag_ir		20	97	15	3040
+casc-j12	ueq	COL042-7	VerifiedGood	certified_dag_ir		25	102	12	2410
+casc-j12	ueq	COL042-8	VerifiedGood	certified_dag_ir		25	100	12	2407
+casc-j12	ueq	COL042-9	VerifiedGood	certified_dag_ir		27	100	22	3983
+casc-j12	ueq	COL062-1	VerifiedGood	certified_dag_ir		27	210	12	4591
+casc-j12	ueq	CSR034-10	VerifiedGood	unknown	node `c1279`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	163	14	2146
+casc-j12	ueq	CSR051-10	VerifiedGood	unknown	node `c1025`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	162	13	2020
+casc-j12	ueq	CSR055-10	VerifiedGood	unknown	node `c21623`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	931	31	5163
+casc-j12	ueq	CSR068-10	VerifiedGood	unknown	node `c43272`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	936	21	3573
+casc-j12	ueq	CSR072-10	VerifiedGood	unknown	node `c3779`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	162	7	1144
+casc-j12	ueq	CSR073-10	VerifiedGood	unknown	node `c18522`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	931	20	3185
+casc-j12	ueq	GRP002-10	VerifiedGood	unknown	node `c16`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	24	178	27789
+casc-j12	ueq	GRP167-3	VerifiedGood	certified_dag_ir		231	134	118	20756
+casc-j12	ueq	GRP167-4	VerifiedGood	certified_dag_ir		253	136	138	23877
+casc-j12	ueq	GRP170-4	VerifiedGood	rejected_ir		123	108	73	11981
+casc-j12	ueq	GRP178-1	VerifiedGood	certified_dag_ir		156	116	90	15101
+casc-j12	ueq	GRP178-2	VerifiedGood	rejected_ir		109	109	72	13085
+casc-j12	ueq	GRP179-2	VerifiedGood	certified_dag_ir		587	184	291	53622
+casc-j12	ueq	GRP179-3	VerifiedGood	certified_dag_ir		374	152	197	34919
+casc-j12	ueq	GRP181-1	VerifiedGood	certified_dag_ir		261	132	126	24283
+casc-j12	ueq	GRP181-2	VerifiedGood	certified_dag_ir		225	124	112	21772
+casc-j12	ueq	GRP181-3	VerifiedGood	rejected_ir		111	106	57	9968
+casc-j12	ueq	GRP181-4	VerifiedGood	rejected_ir		92	105	51	9064
+casc-j12	ueq	GRP183-1	VerifiedGood	certified_dag_ir		322	156	163	31223
+casc-j12	ueq	GRP183-2	VerifiedGood	certified_dag_ir		333	158	170	32107
+casc-j12	ueq	GRP183-3	VerifiedGood	certified_dag_ir		370	152	187	37494
+casc-j12	ueq	GRP183-4	VerifiedGood	certified_dag_ir		378	156	196	38917
+casc-j12	ueq	GRP184-1	VerifiedGood	certified_dag_ir		639	474	324	60392
+casc-j12	ueq	GRP184-2	VerifiedGood	rejected_ir		102	105	73	12162
+casc-j12	ueq	GRP184-3	VerifiedGood	rejected_ir		96	105	59	9851
+casc-j12	ueq	GRP202-1	VerifiedGood	certified_dag_ir		61	103	42	6676
+casc-j12	ueq	GRP403-1	VerifiedGood	certified_dag_ir		36	105	15	3801
+casc-j12	ueq	GRP406-1	VerifiedGood	certified_dag_ir		33	103	15	4011
+casc-j12	ueq	GRP415-1	VerifiedGood	certified_dag_ir		27	104	14	3774
+casc-j12	ueq	GRP421-1	VerifiedGood	certified_dag_ir		23	108	12	3077
+casc-j12	ueq	GRP427-1	VerifiedGood	certified_dag_ir		126	119	62	13690
+casc-j12	ueq	GRP439-1	VerifiedGood	certified_dag_ir		41	108	23	5451
+casc-j12	ueq	GRP442-1	VerifiedGood	certified_dag_ir		140	131	76	16670
+casc-j12	ueq	GRP444-1	VerifiedGood	certified_dag_ir		112	132	60	13720
+casc-j12	ueq	GRP470-1	VerifiedGood	certified_dag_ir		322	178	182	34442
+casc-j12	ueq	GRP471-1	VerifiedGood	certified_dag_ir		137	126	65	13567
+casc-j12	ueq	GRP472-1	VerifiedGood	certified_dag_ir		81	115	41	8217
+casc-j12	ueq	GRP475-1	VerifiedGood	certified_dag_ir		241	160	132	27537
+casc-j12	ueq	GRP478-1	VerifiedGood	certified_dag_ir		45	103	24	4633
+casc-j12	ueq	GRP479-1	VerifiedGood	certified_dag_ir		249	156	137	25886
+casc-j12	ueq	GRP480-1	VerifiedGood	certified_dag_ir		126	126	61	12708
+casc-j12	ueq	GRP502-1	VerifiedGood	certified_dag_ir		97	113	48	11813
+casc-j12	ueq	GRP655-11	VerifiedGood	certified_dag_ir		491	187	230	36684
+casc-j12	ueq	GRP655-12	VerifiedGood	certified_dag_ir		550	204	269	44460
+casc-j12	ueq	GRP655-14	VerifiedGood	certified_dag_ir		260	135	144	22644
+casc-j12	ueq	GRP659-10	VerifiedGood	certified_dag_ir		86	107	42	5810
+casc-j12	ueq	GRP660-11	VerifiedGood	certified_dag_ir		148	116	80	11508
+casc-j12	ueq	GRP660-13	VerifiedGood	certified_dag_ir		158	115	82	11752
+casc-j12	ueq	GRP660-14	VerifiedGood	certified_dag_ir		99	112	62	8698
+casc-j12	ueq	GRP667-10	VerifiedGood	unknown	node `c9`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	26	119	18529
+casc-j12	ueq	GRP667-5	VerifiedGood	certified_dag_ir		407	166	175	28237
+casc-j12	ueq	GRP668-1	VerifiedGood	certified_dag_ir		231	129	109	15411
+casc-j12	ueq	GRP669-1	VerifiedGood	certified_dag_ir		68	106	51	7607
+casc-j12	ueq	GRP681-1	VerifiedGood	certified_dag_ir		141	119	74	10887
+casc-j12	ueq	GRP696-1	VerifiedGood	certified_dag_ir		225	129	134	17738
+casc-j12	ueq	GRP697-1	VerifiedGood	certified_dag_ir		58	103	47	5744
+casc-j12	ueq	GRP699-1	VerifiedGood	certified_dag_ir		28	98	16	2558
+casc-j12	ueq	GRP727-1	VerifiedGood	unknown	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	16	88	12161
+casc-j12	ueq	GRP728-1	VerifiedGood	unknown	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	11	38	5019
+casc-j12	ueq	GRP729-1	VerifiedGood	unknown	node `c4`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	9	16	2267
+casc-j12	ueq	GRP730-1	VerifiedGood	unknown	node `c18`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	10	24	3275
+casc-j12	ueq	GRP731-1	VerifiedGood	unknown	node `c22`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	10	29	3757
+casc-j12	ueq	GRP751-1	VerifiedGood	certified_dag_ir		59	102	28	4691
+casc-j12	ueq	GRP752-1	VerifiedGood	certified_dag_ir		98	115	43	6619
+casc-j12	ueq	GRP767-1	VerifiedGood	unknown	node `c9`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	11	57	7672
+casc-j12	ueq	GRP777-10	VerifiedGood	unknown	node `c4`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	18	102	16041
+casc-j12	ueq	KLE084-10	VerifiedGood	certified_dag_ir		305	138	158	28348
+casc-j12	ueq	LAT005-10	VerifiedGood	unknown	node `c14`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	25	164	26314
+casc-j12	ueq	LAT007-1	VerifiedGood	certified_dag_ir		528	213	260	44144
+casc-j12	ueq	LAT018-1	VerifiedGood	certified_dag_ir		213	142	127	18065
+casc-j12	ueq	LAT038-1	VerifiedGood	certified_dag_ir		97	107	60	8721
+casc-j12	ueq	LAT044-1	VerifiedGood	certified_dag_ir		292	155	159	26721
+casc-j12	ueq	LAT070-1	VerifiedGood	certified_dag_ir		122	130	71	10345
+casc-j12	ueq	LAT076-1	VerifiedGood	certified_dag_ir		392	260	214	37768
+casc-j12	ueq	LAT078-1	VerifiedGood	certified_dag_ir		138	167	81	14637
+casc-j12	ueq	LAT080-1	VerifiedGood	certified_dag_ir		172	576	110	130434
+casc-j12	ueq	LAT083-1	VerifiedGood	certified_dag_ir		230	608	148	139385
+casc-j12	ueq	LAT084-1	VerifiedGood	certified_dag_ir		266	600	171	140105
+casc-j12	ueq	LAT085-1	VerifiedGood	unknown	wire token ceiling	0	2021	286	152442
+casc-j12	ueq	LAT092-1	VerifiedGood	certified_dag_ir		134	1613	83	120297
+casc-j12	ueq	LAT093-1	VerifiedGood	certified_dag_ir		320	2367	158	55360
+casc-j12	ueq	LAT094-1	VerifiedGood	certified_dag_ir		146	2382	67	33186
+casc-j12	ueq	LAT095-1	VerifiedGood	certified_dag_ir		261	2359	130	45289
+casc-j12	ueq	LAT097-1	VerifiedGood	unknown	wire token ceiling	0	861	232	315801
+casc-j12	ueq	LAT153-1	VerifiedGood	certified_dag_ir		227	462	115	18030
+casc-j12	ueq	LAT171-1	VerifiedGood	unknown	node `c23`: no supported AC-normalization rewrite chain	0	2412	214	41697
+casc-j12	ueq	LAT230-10	VerifiedGood	unknown	node `c6`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	81	353	76377
+casc-j12	ueq	LAT241-10	VerifiedGood	unknown	node `c13`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	29	159	26052
+casc-j12	ueq	LAT390-1	VerifiedGood	certified_dag_ir		158	2663	73	37599
+casc-j12	ueq	LAT393-2	VerifiedGood	certified_dag_ir		118	129	74	11169
+casc-j12	ueq	LAT394-1	VerifiedGood	certified_dag_ir		172	121	98	14111
+casc-j12	ueq	LCL026-10	VerifiedGood	unknown	node `c2`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	28	109	21123
+casc-j12	ueq	LCL042-10	VerifiedGood	unknown	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	13	57	9247
+casc-j12	ueq	LCL050-10	VerifiedGood	unknown	node `c0`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	18	93	19230
+casc-j12	ueq	LCL109-10	VerifiedGood	unknown	node `c12`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	14	38	5185
+casc-j12	ueq	LCL109-2	VerifiedGood	certified_dag_ir		149	197	83	13934
+casc-j12	ueq	LCL138-1	VerifiedGood	certified_dag_ir		45	165	31	5282
+casc-j12	ueq	LCL203-10	VerifiedGood	unknown	node `c7`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	14	55	8705
+casc-j12	ueq	LCL897-10	VerifiedGood	certified_dag_ir		53	179	31	4709
+casc-j12	ueq	MVA008-1	VerifiedGood	rejected_ir		323	219	147	22002
+casc-j12	ueq	NUN133-1	VerifiedGood	unknown	node `c3174`: no supported ordinary AC-superposition replay	0	375	44	8199
+casc-j12	ueq	REL005-3	VerifiedGood	certified_dag_ir		507	281	256	44722
+casc-j12	ueq	REL008-1	VerifiedGood	rejected_ir		46	165	22	3824
+casc-j12	ueq	REL010-2	VerifiedGood	certified_dag_ir		219	173	130	20219
+casc-j12	ueq	REL019-1	VerifiedGood	certified_dag_ir		592	261	290	50466
+casc-j12	ueq	REL019-2	VerifiedGood	certified_dag_ir		395	160	219	35257
+casc-j12	ueq	REL021-1	VerifiedGood	certified_dag_ir		515	185	256	43657
+casc-j12	ueq	REL024-1	VerifiedGood	certified_dag_ir		367	179	181	33854
+casc-j12	ueq	REL024-2	VerifiedGood	unknown	node `c60630` conclusion requires an unsupported or unverified transport	0	26	109	18438
+casc-j12	ueq	REL027-3	VerifiedGood	certified_dag_ir		885	270	427	75159
+casc-j12	ueq	REL031-1	VerifiedGood	certified_dag_ir		398	227	222	36688
+casc-j12	ueq	REL031-2	VerifiedGood	certified_dag_ir		309	216	182	29455
+casc-j12	ueq	REL034-2	VerifiedGood	rejected_ir		430	161	241	40316
+casc-j12	ueq	REL035-2	VerifiedGood	certified_dag_ir		404	236	219	37186
+casc-j12	ueq	REL041-2	VerifiedGood	certified_dag_ir		459	263	244	40399
+casc-j12	ueq	REL042-1	VerifiedGood	certified_dag_ir		238	177	122	22282
+casc-j12	ueq	REL042-2	VerifiedGood	certified_dag_ir		442	166	221	37909
+casc-j12	ueq	REL043-2	VerifiedGood	certified_dag_ir		365	231	201	31980
+casc-j12	ueq	REL045-2	VerifiedGood	certified_dag_ir		323	219	176	28322
+casc-j12	ueq	REL047-1	VerifiedGood	certified_dag_ir		451	173	248	40599
+casc-j12	ueq	REL050-1	VerifiedGood	certified_dag_ir		252	223	145	21899
+casc-j12	ueq	RNG006-10	VerifiedGood	unknown	node `c16`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	15	65	10399
+casc-j12	ueq	RNG009-7	VerifiedGood	certified_dag_ir		459	468	252	47095
+casc-j12	ueq	ROB015-10	VerifiedGood	unknown	node `c9`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	22	57	8945
+casc-j12	ueq	SYN563-10	VerifiedGood	unknown	node `c4`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	16	51	7776
+casc-j12	ueq	TOP050-1	VerifiedGood	unknown	node `c16`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	80	221	36617
+casc-j12	ueq	TOP052-1	VerifiedGood	unknown	node `c65`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	528	3049	550145
+casc-j13	feq	ALG040+1	VerifiedGood	certified_dag_ir		54	107	55	8390
+casc-j13	feq	CSR025+5	VerifiedGood	certified_dag_ir		5	22508	10	1734
+casc-j13	feq	CSR117+1	VerifiedGood	unknown	clausified premise has no clauses	0	161	1103	179492
+casc-j13	feq	GEO085+1	VerifiedGood	rejected_ir		40	141	42	6873
+casc-j13	feq	GEO087+1	VerifiedGood	unknown	clausified premise has no clauses	0	14	46	8531
+casc-j13	feq	GEO093+1	VerifiedGood	unknown	clausified premise has no clauses	0	22	71	14515
+casc-j13	feq	GEO111+1	VerifiedGood	unknown	clausified premise has no clauses	0	331	1042	382821
+casc-j13	feq	GEO117+1	VerifiedGood	unknown	clausified premise has no clauses	0	27	37	9017
+casc-j13	feq	GEO277+1	VerifiedGood	unknown	clausified premise has no clauses	0	19267	51852	14875083
+casc-j13	feq	GEO331+1	VerifiedGood	unknown	clausified premise has no clauses	0	2700	4705	1381950
+casc-j13	feq	GEO343+1	VerifiedGood	unknown	clausified premise has no clauses	0	5852	7221	2145637
+casc-j13	feq	GEO498+1	VerifiedGood	certified_dag_ir		14	109	15	2278
+casc-j13	feq	GEO504+1	VerifiedGood	unknown	clausified premise has no clauses	0	25	34	5221
+casc-j13	feq	GEO523+1	VerifiedGood	unknown	clausified premise has no clauses	0	2781	10435	2887382
+casc-j13	feq	GEO526+1	VerifiedGood	unknown	clausified premise has no clauses	0	6586	22278	7116370
+casc-j13	feq	GRA005+1	VerifiedGood	unknown	clausified premise has no clauses	0	13	20	4574
+casc-j13	feq	GRA008+1	VerifiedGood	unknown	clausified premise has no clauses	0	23	149	33439
+casc-j13	feq	GRP748+1	VerifiedGood	unknown	verified checker returned Unknown	119	114	90	14144
+casc-j13	feq	ITP013+1	VerifiedGood	unknown	clausified premise has no clauses	0	19	27	18562
+casc-j13	feq	KLE170+1.002	VerifiedGood	certified_dag_ir		230	129	181	27230
+casc-j13	feq	LCL484+1	VerifiedGood	certified_dag_ir		24	101	42	5750
+casc-j13	feq	LCL901+1	VerifiedGood	certified_dag_ir		202	117	153	19005
+casc-j13	feq	MGT005+1	VerifiedGood	unknown	clausified premise has no clauses	0	34	120	34118
+casc-j13	feq	MGT076+1	VerifiedGood	certified_dag_ir		15	98	22	2750
+casc-j13	feq	MGT077+1	VerifiedGood	unknown	clausified premise has no clauses	0	245	1916	263266
+casc-j13	feq	MGT078+1	VerifiedGood	unknown	clausified premise has no clauses	0	13	48	7568
+casc-j13	feq	MGT079+1	VerifiedGood	unknown	clausified premise has no clauses	0	17920	96548	15067884
+casc-j13	feq	MGT080+1	VerifiedGood	unknown	clausified premise has no clauses	0	14	44	8059
+casc-j13	feq	MGT082+1	VerifiedGood	unknown	clausified premise has no clauses	0	13	44	7101
+casc-j13	feq	MGT085+1	VerifiedGood	unknown	clausified premise has no clauses	0	95	787	108117
+casc-j13	feq	MGT086+1	VerifiedGood	unknown	clausified premise has no clauses	0	260	1846	257966
+casc-j13	feq	MGT088+1	VerifiedGood	unknown	clausified premise has no clauses	0	11	29	3787
+casc-j13	feq	MGT090+1	VerifiedGood	unknown	clausified premise has no clauses	0	12	35	4382
+casc-j13	feq	NLP147+1	VerifiedGood	unknown	clausified premise has no clauses	0	17	80	14332
+casc-j13	feq	NUM292+1	VerifiedGood	certified_dag_ir		22	115	35	4972
+casc-j13	feq	NUM835+1	VerifiedGood	unknown	node `c232`: no supported demodulation certificate	0	138	905	161359
+casc-j13	feq	NUM840+1	VerifiedGood	unknown	clausified premise has no clauses	0	25	206	28444
+casc-j13	feq	NUM853+2	VerifiedGood	rejected_ir		50	103	72	9845
+casc-j13	feq	NUN054+2	VerifiedGood	unknown	clausified premise has no clauses	0	15	111	15752
+casc-j13	feq	PRO011+1	VerifiedGood	unknown	clausified premise has no clauses	0	91	621	103109
+casc-j13	feq	PUZ129+2	VerifiedGood	unknown	node `c30`: predicate arity ceiling	0	20	89	15606
+casc-j13	feq	REL021+1	VerifiedGood	certified_dag_ir		578	192	330	53461
+casc-j13	feq	SET101+1	VerifiedGood	unknown	clausified premise has no clauses	0	14	29	4973
+casc-j13	feq	SEV644+1	VerifiedGood	certified_dag_ir		5	2531	7	1255
+casc-j13	feq	SEV668+1	VerifiedGood	unknown	clausified premise has no clauses	0	539	16	3969
+casc-j13	feq	SEV678+1	VerifiedGood	unknown	clausified premise has no clauses	0	6862	249	129896
+casc-j13	feq	SWB013+2	VerifiedGood	unknown	clausified premise has no clauses	0	1060	4705	1706305
+casc-j13	feq	SWB053+1	VerifiedGood	unknown	clausified premise has no clauses	0	75	41	6636
+casc-j13	feq	SWV041+1	VerifiedGood	certified_dag_ir		36	109	51	6748
+casc-j13	feq	SWV114+1	VerifiedGood	unknown	clausified premise has no clauses	0	1925	6856	1677116
+casc-j13	feq	SWV202+1	VerifiedGood	unknown	node `c474`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	24	40	13050
+casc-j13	feq	SWV203+1	VerifiedGood	unknown	node `c464`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	24	40	13042
+casc-j13	feq	SWV390+1	VerifiedGood	unknown	clausified premise has no clauses	0	37	215	37572
+casc-j13	feq	SWV452+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	10758	44242	10211743
+casc-j13	feq	SWV453+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	9864	41537	9875445
+casc-j13	feq	SWV454+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	521	1786	398894
+casc-j13	feq	SWV467+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	46	103	30449
+casc-j13	feq	SWV473+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	30	55	19111
+casc-j13	feq	SWV474+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	40	119	28949
+casc-j13	feq	SWV479+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	54	86	31406
+casc-j13	feq	SWV488+3	VerifiedGood	unknown	clausified premise has no clauses	0	784	3319	716560
+casc-j13	feq	SWW102+1	VerifiedGood	certified_dag_ir		149	111	163	20116
+casc-j13	feq	SWW298+1	VerifiedGood	unknown	clausified premise has no clauses	0	917	17	3615
+casc-j13	feq	SWW961+1	VerifiedGood	certified_dag_ir		17	103	22	3448
+casc-j13	feq	SWX187+1	VerifiedGood	certified_dag_ir		116	116	93	14874
+casc-j13	feq	SWX199+1	VerifiedGood	certified_dag_ir		126	115	100	15175
+casc-j13	feq	SWX200+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	9	29	3734
+casc-j13	feq	SWX222+1	VerifiedGood	unknown	clausified premise has no clauses	0	11	37	5179
+casc-j13	feq	SWX224+1	VerifiedGood	unknown	clausified premise has no clauses	0	11	41	6759
+casc-j13	feq	SYN077+1	VerifiedGood	unknown	node `c141`: no supported subsumption resolution certificate	0	265	1078	275398
+casc-j13	fne	CSR030+3	VerifiedGood	unknown	clausified premise has no clauses	0	1085	6807	1170961
+casc-j13	fne	CSR033+3	VerifiedGood	unknown	clausified premise has no clauses	0	1532	10877	1879119
+casc-j13	fne	CSR042+3	VerifiedGood	unknown	clausified premise has no clauses	0	790	3513	701270
+casc-j13	fne	CSR045+3	VerifiedGood	certified_dag_ir		26	407	45	5970
+casc-j13	fne	CSR048+3	VerifiedGood	unknown	clausified premise has no clauses	0	1111	6871	1185461
+casc-j13	fne	CSR052+3	VerifiedGood	certified_dag_ir		42	413	56	7844
+casc-j13	fne	CSR054+3	VerifiedGood	unknown	clausified premise has no clauses	0	1185	7593	1333669
+casc-j13	fne	CSR056+3	VerifiedGood	unknown	clausified premise has no clauses	0	1108	6997	1240852
+casc-j13	fne	CSR058+3	VerifiedGood	unknown	clausified premise has no clauses	0	791	3508	700979
+casc-j13	fne	CSR067+3	VerifiedGood	unknown	clausified premise has no clauses	0	786	3513	701270
+casc-j13	fne	CSR113+13	VerifiedGood	unknown	clausified premise has no clauses	0	410	107	34668
+casc-j13	fne	CSR113+30	VerifiedGood	certified_dag_ir		34	1081	100	30438
+casc-j13	fne	CSR113+4	VerifiedGood	certified_dag_ir		31	1135	89	29506
+casc-j13	fne	CSR114+8	VerifiedGood	certified_dag_ir		34	933	91	21908
+casc-j13	fne	CSR115+8	VerifiedGood	unknown	clausified premise has no clauses	0	3336	16512	3418386
+casc-j13	fne	CSR116+19	VerifiedGood	unknown	clausified premise has no clauses	0	8288	41534	9868031
+casc-j13	fne	GEO260+1	VerifiedGood	certified_dag_ir		43	104	46	8606
+casc-j13	fne	KRS187+1	VerifiedGood	unknown	node `c321`: predicate arity ceiling	0	16	42	7061
+casc-j13	fne	KRS190+1	VerifiedGood	unknown	node `c321`: predicate arity ceiling	0	17	42	7005
+casc-j13	fne	KRS195+1	VerifiedGood	unknown	node `c321`: predicate arity ceiling	0	16	42	7070
+casc-j13	fne	KRS196+1	VerifiedGood	unknown	node `c321`: predicate arity ceiling	0	18	42	7255
+casc-j13	fne	KRS261+1	VerifiedGood	unknown	node `c350`: predicate arity ceiling	0	11589	53713	10162722
+casc-j13	fne	KRS262+1	VerifiedGood	unknown	node `c350`: predicate arity ceiling	0	17	47	7511
+casc-j13	fne	LCL370+1	VerifiedGood	certified_dag_ir		87	103	60	9627
+casc-j13	fne	LCL373+2	VerifiedGood	certified_dag_ir		106	1355	1603	339917
+casc-j13	fne	LCL382+1	VerifiedGood	certified_dag_ir		91	103	62	9979
+casc-j13	fne	LCL390+2	VerifiedGood	certified_dag_ir		116	1370	1656	350561
+casc-j13	fne	LCL688+1.001	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	1071	5556	1050419
+casc-j13	fne	LCL982+1	VerifiedGood	certified_dag_ir		21	100	21	5129
+casc-j13	fne	MGT067+1	VerifiedGood	unknown	clausified premise has no clauses	0	59	164	37738
+casc-j13	fne	NUN060+1	VerifiedGood	unknown	clausified premise has no clauses	0	23	48	7327
+casc-j13	fne	NUN062+1	VerifiedGood	unknown	node `c106`: predicate arity ceiling	0	21	73	9881
+casc-j13	fne	NUN065+1	VerifiedGood	certified_dag_ir		112	185	96	13439
+casc-j13	fne	NUN066+1	VerifiedGood	certified_dag_ir		90	185	78	11892
+casc-j13	fne	NUN080+1	VerifiedGood	unknown	clausified premise has no clauses	0	21	23	3658
+casc-j13	fne	SYN353+1	VerifiedGood	unknown	clausified premise has no clauses	0	43	206	48343
+casc-j13	fne	SYO605+1	VerifiedGood	unknown	no supported clause factoring certificate	0	20685	89849	19351608
+casc-j13	ueq	ALG240-1	VerifiedGood	certified_dag_ir		112	223	42	9091
+casc-j13	ueq	ALG245-1	VerifiedGood	certified_dag_ir		42	108	23	4342
+casc-j13	ueq	ANA034-10	VerifiedGood	unknown	node `c8`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	20	88	17255
+casc-j13	ueq	BOO017-10	VerifiedGood	unknown	node `c12`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	13	39	6857
+casc-j13	ueq	BOO023-1	VerifiedGood	unknown	node `c0`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	40	256	42858
+casc-j13	ueq	COL002-4	VerifiedGood	certified_dag_ir		12	96	10	1908
+casc-j13	ueq	COL002-5	VerifiedGood	certified_dag_ir		12	97	10	2110
+casc-j13	ueq	COL003-10	VerifiedGood	unknown	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	10	34	5093
+casc-j13	ueq	COL006-6	VerifiedGood	certified_dag_ir		30	102	24	5358
+casc-j13	ueq	COL042-10	VerifiedGood	unknown	node `c2`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	11	40	6543
+casc-j13	ueq	CSR034-10	VerifiedGood	unknown	node `c4500`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	157	14	2148
+casc-j13	ueq	CSR044-10	VerifiedGood	unknown	node `c1758`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	163	41	8163
+casc-j13	ueq	CSR051-10	VerifiedGood	unknown	node `c7168`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	158	11	1726
+casc-j13	ueq	CSR057-10	VerifiedGood	unknown	node `c40675`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	937	144	29547
+casc-j13	ueq	CSR059-10	VerifiedGood	unknown	node `c4976`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	159	31	5197
+casc-j13	ueq	CSR068-10	VerifiedGood	unknown	node `c38843`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	916	20	3380
+casc-j13	ueq	CSR072-10	VerifiedGood	unknown	node `c6136`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	156	10	1535
+casc-j13	ueq	CSR073-10	VerifiedGood	unknown	node `c4274`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	915	20	3174
+casc-j13	ueq	DAT436-1	VerifiedGood	unknown	node `c14`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	29	85	17035
+casc-j13	ueq	DAT436-2	VerifiedGood	unknown	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	23	112	24941
+casc-j13	ueq	GRP002-10	VerifiedGood	unknown	node `c0`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	36	203	34182
+casc-j13	ueq	GRP048-10	VerifiedGood	unknown	node `c7`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	14	63	10157
+casc-j13	ueq	GRP167-3	VerifiedGood	certified_dag_ir		229	124	140	24725
+casc-j13	ueq	GRP178-1	VerifiedGood	certified_dag_ir		157	116	91	15562
+casc-j13	ueq	GRP181-2	VerifiedGood	certified_dag_ir		298	135	148	29911
+casc-j13	ueq	GRP183-3	VerifiedGood	certified_dag_ir		399	159	197	39669
+casc-j13	ueq	GRP186-1	VerifiedGood	certified_dag_ir		716	225	378	70216
+casc-j13	ueq	GRP404-1	VerifiedGood	certified_dag_ir		65	116	29	7003
+casc-j13	ueq	GRP416-1	VerifiedGood	certified_dag_ir		62	115	29	6819
+casc-j13	ueq	GRP419-1	VerifiedGood	certified_dag_ir		88	146	48	12985
+casc-j13	ueq	GRP422-1	VerifiedGood	certified_dag_ir		195	214	92	28253
+casc-j13	ueq	GRP439-1	VerifiedGood	certified_dag_ir		41	108	23	5451
+casc-j13	ueq	GRP442-1	VerifiedGood	certified_dag_ir		140	129	76	16670
+casc-j13	ueq	GRP469-1	VerifiedGood	certified_dag_ir		740	289	431	85504
+casc-j13	ueq	GRP472-1	VerifiedGood	certified_dag_ir		81	114	41	8217
+casc-j13	ueq	GRP557-1	VerifiedGood	certified_dag_ir		53	100	31	4559
+casc-j13	ueq	GRP597-1	VerifiedGood	certified_dag_ir		57	101	30	5827
+casc-j13	ueq	GRP654-11	VerifiedGood	certified_dag_ir		514	203	239	39583
+casc-j13	ueq	GRP654-12	VerifiedGood	certified_dag_ir		268	139	122	18411
+casc-j13	ueq	GRP655-11	VerifiedGood	certified_dag_ir		479	187	240	38334
+casc-j13	ueq	GRP655-12	VerifiedGood	certified_dag_ir		494	189	247	40422
+casc-j13	ueq	GRP655-13	VerifiedGood	certified_dag_ir		324	154	164	25072
+casc-j13	ueq	GRP655-14	VerifiedGood	certified_dag_ir		251	139	116	17625
+casc-j13	ueq	GRP656-10	VerifiedGood	certified_dag_ir		30	98	18	2750
+casc-j13	ueq	GRP660-10	VerifiedGood	certified_dag_ir		217	126	88	13443
+casc-j13	ueq	GRP667-2	VerifiedGood	certified_dag_ir		242	132	111	16571
+casc-j13	ueq	GRP667-3	VerifiedGood	certified_dag_ir		195	127	87	12994
+casc-j13	ueq	GRP667-4	VerifiedGood	certified_dag_ir		349	157	157	25099
+casc-j13	ueq	GRP681-1	VerifiedGood	certified_dag_ir		289	142	145	20577
+casc-j13	ueq	GRP696-1	VerifiedGood	certified_dag_ir		252	140	141	19269
+casc-j13	ueq	GRP697-1	VerifiedGood	certified_dag_ir		79	104	57	7269
+casc-j13	ueq	GRP705-1	VerifiedGood	certified_dag_ir		219	179	91	15080
+casc-j13	ueq	GRP727-1	VerifiedGood	unknown	node `c10`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	12	59	7879
+casc-j13	ueq	GRP751-1	VerifiedGood	certified_dag_ir		60	152	28	4696
+casc-j13	ueq	GRP752-1	VerifiedGood	certified_dag_ir		86	119	49	7555
+casc-j13	ueq	GRP753-1	VerifiedGood	certified_dag_ir		139	131	68	9887
+casc-j13	ueq	GRP766-1	VerifiedGood	unknown	node `c13`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	23	72	10203
+casc-j13	ueq	GRP772-1	VerifiedGood	unknown	node `c16`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	17	36	4552
+casc-j13	ueq	HEN010-10	VerifiedGood	unknown	node `c8`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	21	77	13669
+casc-j13	ueq	KLE044-10	VerifiedGood	unknown	node `c19`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	33	117	19383
+casc-j13	ueq	KLE084-10	VerifiedGood	unknown	node `c11`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	38	151	25415
+casc-j13	ueq	KLE145-10	VerifiedGood	unknown	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	20	125	21886
+casc-j13	ueq	KLE147-10	VerifiedGood	unknown	node `c22`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	49	202	36446
+casc-j13	ueq	KLE152-10	VerifiedGood	unknown	node `c13`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	20	135	24263
+casc-j13	ueq	KLE169-10	VerifiedGood	unknown	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	33	140	22539
+casc-j13	ueq	LAT017-1	VerifiedGood	certified_dag_ir		192	189	113	16629
+casc-j13	ueq	LAT018-1	VerifiedGood	rejected_ir		239	246	141	20353
+casc-j13	ueq	LAT022-1	VerifiedGood	unknown	node `c124`: no supported AC-normalization rewrite chain	0	2340	327	58934
+casc-j13	ueq	LAT044-1	VerifiedGood	certified_dag_ir		117	110	78	11614
+casc-j13	ueq	LAT070-1	VerifiedGood	certified_dag_ir		145	133	77	11382
+casc-j13	ueq	LAT072-1	VerifiedGood	certified_dag_ir		159	139	85	13550
+casc-j13	ueq	LAT076-1	VerifiedGood	certified_dag_ir		440	310	214	37785
+casc-j13	ueq	LAT078-1	VerifiedGood	certified_dag_ir		170	188	92	17989
+casc-j13	ueq	LAT080-1	VerifiedGood	certified_dag_ir		172	571	110	130434
+casc-j13	ueq	LAT081-1	VerifiedGood	certified_dag_ir		265	609	168	144388
+casc-j13	ueq	LAT083-1	VerifiedGood	certified_dag_ir		213	2470	104	42501
+casc-j13	ueq	LAT084-1	VerifiedGood	certified_dag_ir		266	601	171	140105
+casc-j13	ueq	LAT085-1	VerifiedGood	certified_dag_ir		326	2376	145	48418
+casc-j13	ueq	LAT087-1	VerifiedGood	certified_dag_ir		200	581	128	133922
+casc-j13	ueq	LAT092-1	VerifiedGood	certified_dag_ir		116	1156	50	30595
+casc-j13	ueq	LAT093-1	VerifiedGood	certified_dag_ir		332	1225	158	55361
+casc-j13	ueq	LAT094-1	VerifiedGood	certified_dag_ir		146	2339	67	33186
+casc-j13	ueq	LAT095-1	VerifiedGood	certified_dag_ir		272	1152	130	45289
+casc-j13	ueq	LAT096-1	VerifiedGood	unknown	wire token ceiling	0	4681	142	89269
+casc-j13	ueq	LAT097-1	VerifiedGood	unknown	wire token ceiling	0	3664	232	315312
+casc-j13	ueq	LAT142-1	VerifiedGood	unknown	node `c26`: no supported AC-normalization rewrite chain	0	5420	354	69633
+casc-j13	ueq	LAT152-1	VerifiedGood	certified_dag_ir		123	139	79	12215
+casc-j13	ueq	LAT153-1	VerifiedGood	certified_dag_ir		263	179	137	21210
+casc-j13	ueq	LAT157-1	VerifiedGood	certified_dag_ir		741	750	413	69104
+casc-j13	ueq	LAT171-1	VerifiedGood	unknown	node `c1073`: no supported ordinary AC-superposition replay	0	7699	188	29396
+casc-j13	ueq	LAT174-1	VerifiedGood	certified_dag_ir		301	401	156	24663
+casc-j13	ueq	LAT241-10	VerifiedGood	unknown	node `c5`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	19	100	15322
+casc-j13	ueq	LAT389-1	VerifiedGood	certified_dag_ir		140	2786	65	36416
+casc-j13	ueq	LAT390-1	VerifiedGood	certified_dag_ir		163	1267	73	37598
+casc-j13	ueq	LAT393-2	VerifiedGood	certified_dag_ir		118	130	74	11169
+casc-j13	ueq	LCL026-10	VerifiedGood	unknown	node `c2`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	28	109	21123
+casc-j13	ueq	LCL042-10	VerifiedGood	unknown	node `c7`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	16	61	10154
+casc-j13	ueq	LCL050-10	VerifiedGood	unknown	node `c0`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	19	97	20040
+casc-j13	ueq	LCL109-2	VerifiedGood	certified_dag_ir		174	119	83	13934
+casc-j13	ueq	LCL160-1	VerifiedGood	rejected_ir		261	132	137	22001
+casc-j13	ueq	LCL203-10	VerifiedGood	unknown	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	16	65	10171
+casc-j13	ueq	LCL218-10	VerifiedGood	unknown	node `c5`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	11	36	5622
+casc-j13	ueq	LCL265-10	VerifiedGood	unknown	node `c4`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	20	96	15896
+casc-j13	ueq	LCL890-10	VerifiedGood	unknown	node `c4`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	17	87	13836
+casc-j13	ueq	LCL897-10	VerifiedGood	certified_dag_ir		174	136	98	15291
+casc-j13	ueq	MVA009-1	VerifiedGood	rejected_ir		336	155	161	24012
+casc-j13	ueq	NUN133-1	VerifiedGood	unknown	node `c11256`: no supported AC-normalization rewrite chain	0	3945	99	19262
+casc-j13	ueq	NUN135-1.006	VerifiedGood	unknown	node `c11`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	13	55	8683
+casc-j13	ueq	PLA017-10	VerifiedGood	unknown	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	12	31	5099
+casc-j13	ueq	PUZ164-1	VerifiedGood	unknown	node `c13`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	18	59	14682
+casc-j13	ueq	REL010-2	VerifiedGood	unknown	node `c9117` conclusion requires an unsupported or unverified transport	0	29	152	23903
+casc-j13	ueq	REL012-1	VerifiedGood	certified_dag_ir		347	162	187	29250
+casc-j13	ueq	REL012-2	VerifiedGood	certified_dag_ir		243	224	138	22077
+casc-j13	ueq	REL019-1	VerifiedGood	certified_dag_ir		533	261	281	45155
+casc-j13	ueq	REL020-2	VerifiedGood	unknown	node `c14354` conclusion requires an unsupported or unverified transport	0	163	543	97725
+casc-j13	ueq	REL021-1	VerifiedGood	certified_dag_ir		613	289	311	51180
+casc-j13	ueq	REL024-1	VerifiedGood	certified_dag_ir		138	163	82	13766
+casc-j13	ueq	REL026-3	VerifiedGood	certified_dag_ir		846	341	419	72965
+casc-j13	ueq	REL027-1	VerifiedGood	certified_dag_ir		388	234	198	33928
+casc-j13	ueq	REL027-3	VerifiedGood	certified_dag_ir		1185	450	587	105128
+casc-j13	ueq	REL031-1	VerifiedGood	certified_dag_ir		115	165	61	9608
+casc-j13	ueq	REL031-2	VerifiedGood	certified_dag_ir		219	186	125	19113
+casc-j13	ueq	REL034-1	VerifiedGood	certified_dag_ir		530	261	277	45194
+casc-j13	ueq	REL034-2	VerifiedGood	rejected_ir		544	244	286	46692
+casc-j13	ueq	REL035-1	VerifiedGood	certified_dag_ir		523	252	267	44047
+casc-j13	ueq	REL036-1	VerifiedGood	certified_dag_ir		657	285	329	54604
+casc-j13	ueq	REL041-2	VerifiedGood	certified_dag_ir		350	224	174	27961
+casc-j13	ueq	REL042-1	VerifiedGood	certified_dag_ir		480	300	220	40057
+casc-j13	ueq	REL042-2	VerifiedGood	certified_dag_ir		310	220	170	26436
+casc-j13	ueq	REL043-2	VerifiedGood	certified_dag_ir		313	235	189	29470
+casc-j13	ueq	REL044-2	VerifiedGood	certified_dag_ir		306	229	182	28885
+casc-j13	ueq	REL045-2	VerifiedGood	certified_dag_ir		282	196	159	25821
+casc-j13	ueq	REL050-1	VerifiedGood	certified_dag_ir		397	220	202	32445
+casc-j13	ueq	REL050-3	VerifiedGood	certified_dag_ir		421	259	239	36448
+casc-j13	ueq	RNG001-10	VerifiedGood	unknown	node `c5`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	10	22	4130
+casc-j13	ueq	RNG006-10	VerifiedGood	unknown	node `c15`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	16	71	11170
+casc-j13	ueq	RNG009-5	VerifiedGood	certified_dag_ir		244	465	143	24537
+casc-j13	ueq	RNG009-7	VerifiedGood	certified_dag_ir		405	647	218	40871
+casc-j13	ueq	SWX203-1	VerifiedGood	unknown	node `c4`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	23	102	19032
+casc-j13	ueq	SWX239-1	VerifiedGood	unknown	node `c39`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	15	41	5342
+casc-j13	ueq	SYN563-10	VerifiedGood	unknown	node `c11`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	20	75	11915
+casc-j13	ueq	SYN598-10	VerifiedGood	unknown	node `c23`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	21	83	14033
+casc-j13	ueq	SYN708-10	VerifiedGood	unknown	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	19	37	6171
+casc-j13	ueq	TOP052-1	VerifiedGood	unknown	node `c84`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	436	2935	536988

@@ -1913,6 +1913,61 @@
           "Single complete dirty-parent gate; exact implementation/tests committed as 084a19f7; all 27 ignored bridge tests and 374 kernel tests passed separately"
         ],
         "qualification": "Adapter-only dirty-parent gate at dc3e0207060bccc0aabb3ab4fe23d3150141db47 for compatibility-first goal-ranked producer-recorded demodulation trace discovery. The exact checked sources were subsequently committed as 084a19f7a963e6912d59d124068876744ddecfcc. The legacy breadth-first exact trace search runs first; only then does a one-state fallback rank candidates by goal shape, with 750,000 work units per recorded step and 4,000,000 total. Retained candidates carry the exact Demodulation certificate constructed at the recorded literal/path, and materialization requires target/equality/conclusion identity before the existing checked rule is emitted. No Verus rule or wire extension is introduced. The pinned core passes module counts 5 / 729 / 5 / 5, reproducible runtime/DAG regressions, and 76 verifier-negative plus 57 compiled-runtime mutations. All 27 ignored bridge tests, 374 kernel tests and the exact 14-case corpus pass. Among the 887 strict-VerifiedGood rows, V25 adds 14 certifications with zero certification regressions or rejection-set changes: 379 certify, 34 reject and 474 remain Unknown, versus V24's 365 / 34 / 488. Three other substitution-work rows advance to the independent wire-token ceiling. The full 892-row audit has 379 certified, 34 rejected and 479 Unknown, with 887 strict VerifiedGood and 5 Unknown. Independent-runner reproduction was not run."
+      },
+      {
+        "id": "pinned-verus-release-2026-12-24-background-ac-ancestry",
+        "kind": "pinned_verus_gate",
+        "result": "passed",
+        "source_commit": "d78937a2584e0db04f24ff7f38aefd621a1f9ce9",
+        "log": {
+          "path": "docs/results/verus-release-20261224-background-ac-ancestry/verus-verification.log",
+          "sha256": "97fa5d2d9964ea46e0e5787047991a243c9a9247c9876ff988f16615d5a0d5e2"
+        },
+        "source_identity_manifest": {
+          "path": "docs/results/verus-release-20261224-background-ac-ancestry/source-identities.sha256",
+          "sha256": "d16243d96c775265558fb41b0689c96b2c0c19c5e3a9c326f0f50abae82f2baa"
+        },
+        "checked_sources": [
+          "Cargo.lock",
+          "Cargo.toml",
+          "crates/mrs-bench/Cargo.toml",
+          "crates/mrs-bench/src/bin/mrs_tools.rs",
+          "crates/mrs-bench/src/tooling.rs",
+          "crates/mrs-bench/src/tooling/formal.rs",
+          "crates/mrs-proof-kernel/Cargo.toml",
+          "crates/mrs-proof-kernel/src/verus.rs",
+          "crates/mrs-proof-kernel/tests/verus_bridge.rs",
+          "crates/mrs-proover/Cargo.toml",
+          "crates/mrs-proover/tests/verus_bridge.rs",
+          "formal/superposition-checker/build-runtime.sh",
+          "formal/superposition-checker/first_order_core.rs",
+          "formal/superposition-checker/install-verus.sh",
+          "formal/superposition-checker/superposition_checker.rs",
+          "formal/superposition-checker/target_rigidity.rs",
+          "formal/superposition-checker/tools.sh",
+          "formal/superposition-checker/variable_superposition.rs",
+          "formal/superposition-checker/verus-toolchain.json",
+          "formal/superposition-checker/verify.sh"
+        ],
+        "required_log_markers": [
+          "verification_source_commit=d78937a2584e0db04f24ff7f38aefd621a1f9ce9",
+          "verus_version=0.2026.12.06.d8ac11a",
+          "verus_binary_sha256=37c9eeca4eadd8543fc44b315ed8d6883bc7e577337efed42033d81faa1b830c",
+          "effective_rust_toolchain=1.100.1-x86_64-unknown-linux-gnu",
+          "first_order_core_smt_rlimit=60",
+          "verification results:: 729 verified, 0 errors",
+          "reproducible verified runtime and DAG regressions passed",
+          "runtime_mutation_smt_rlimit=240 case=first_order_core_resets_work_after_dag_closure",
+          "runtime mutation rejected: first_order_core_resets_work_after_dag_closure",
+          "mutation gate passed: verifier_negative=76 compiled_runtime=57"
+        ],
+        "resources": [
+          "Detected physical cores: 8; Verus and mutation workers: 8",
+          "RHEL 8 direct-Cargo fallback with Rust 1.100.1; GLIBC-compatible loader/linker wrapper for the pinned Verus executable",
+          "First-order core SMT rlimit: 60; slow closure-composition runtime mutation rlimit: 240; compile ceiling: 900 seconds",
+          "Single complete dirty-parent gate; exact implementation/tests committed as 6b05d7ed; all 28 ignored bridge tests, 375 kernel tests and the loaded-job bridge test passed separately"
+        ],
+        "qualification": "Adapter-only dirty-parent gate at d78937a2584e0db04f24ff7f38aefd621a1f9ce9 for compatibility-first exact problem-background AC ancestry. The exact checked sources were subsequently committed as 6b05d7edaab290f3af110f1593a4c38b1221316e. Direct and cited-parent replay remain first; only on failure can the adapter enumerate commutativity or associativity premises from the exact lowered problem input set. Selected omitted premises use their original IndexedInput position and existing checked Demodulation edges, unrelated synthetic background inputs are pruned, and any background-assisted DAG must retain every genuine source node in final root closure. No Verus rule or wire extension is introduced. The pinned core passes module counts 5 / 729 / 5 / 5, reproducible runtime/DAG regressions, and 76 verifier-negative plus 57 compiled-runtime mutations. All 38 bridge tests, 375 kernel tests and the exact 14-case corpus pass. Among the 887 strict-VerifiedGood rows, V26 adds 9 certifications with zero certification regressions or rejection-set changes: 388 certify, 34 reject and 465 remain Unknown, versus V25's 379 / 34 / 474. MVA011-1 remains Unknown because its background-assisted candidate leaves a genuine original input disconnected. The full 892-row audit has 388 certified, 34 rejected and 470 Unknown, with 887 strict VerifiedGood and 5 Unknown. Independent-runner reproduction was not run."
       }
     ],
     "corpora": [

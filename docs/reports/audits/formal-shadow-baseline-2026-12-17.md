@@ -1467,3 +1467,53 @@ CASC-J12) advance from substitution-work failure to the existing wire-token
 ceiling. This is trusted search-order/witness transport only; every accepted
 rewrite is replayed as an exact existing Demodulation node, and no n-ary rule or
 wire extension is introduced.
+
+## Addendum 2026-12-24 — exact problem-background AC ancestry
+
+The bridge keeps the V25 direct and cited-parent `ac_superposition` search first.
+Only after that path fails may it enumerate commutativity or associativity clauses
+from the exact lowered problem input set. Selected omitted premises become
+`IndexedInput` nodes at their original problem positions and are replayed through
+existing checked Demodulation edges; unrelated synthetic background inputs are
+pruned. Once a background input is used, every genuine source proof node must be in
+the completed root ancestor closure. A disconnected genuine node therefore
+declines the request before the Verus call rather than being hidden by synthetic
+node pruning.
+
+The focused ignored bridge regression certifies the omitted-premise case in nine
+checked nodes, verifies that an unrelated AC input is pruned, and keeps missing,
+forged and genuine-disconnected variants fail-closed. All 38 bridge tests (28
+formerly ignored), 375 proof-kernel unit tests, the loaded-job bridge test, the
+exact pinned formal gate, and the full direct-Cargo battery pass. The pinned core
+remains `5 / 729 / 5 / 5` with all 76 verifier-negative and 57 compiled-runtime
+mutations rejected.
+
+The exact implementation/test commit is
+`6b05d7edaab290f3af110f1593a4c38b1221316e`, and the release audit binary is
+`mrs-proover` SHA-256
+`fc431e798e305d86effef211feb79a95e4714300ec6969090805a1e212b7f884`. Raw v26
+results are
+`docs/results/verus-release-20261224-background-ac-ancestry/audit-v26.tsv`
+(SHA-256 `219aa49dcf4d53dafd271f57534950e7726912a2e9386cd76b0e90339e774063`).
+The 892-row replay retained 887 strict `VerifiedGood` and the same 5 `Unknown`
+rows, used four-way parallelism, and completed with no outer-timeout or exit rows.
+Among the 887 strict-`VerifiedGood` rows, v26 is **388 `certified_dag_ir`, 34
+`rejected_ir`, 465 `unknown`**, versus v25's 379 / 34 / 474. The nine new
+certifications are:
+
+- CASC-30 UEQ `GRP179-2` — 289 checked nodes
+- CASC-30 UEQ `LCL109-6` — 327 checked nodes
+- CASC-30 UEQ `REL020-2` — 999 checked nodes
+- CASC-30 UEQ `RNG009-5` — 229 checked nodes
+- CASC-30 UEQ `RNG009-7` — 419 checked nodes
+- CASC-J12 UEQ `RNG009-7` — 459 checked nodes
+- CASC-J13 UEQ `REL027-3` — 1185 checked nodes
+- CASC-J13 UEQ `RNG009-5` — 244 checked nodes
+- CASC-J13 UEQ `RNG009-7` — 405 checked nodes
+
+There are zero certification regressions and zero rejection-set changes.
+`MVA011-1` remains Unknown because the background-assisted candidate leaves one
+genuine original input outside final root closure; the global guard rejects that
+adapter path. This is trusted exact-input selection and demodulation-witness
+transport only: every accepted premise and transition reaches an existing verified
+wire rule, and no n-ary AC rule or wire extension is introduced.
