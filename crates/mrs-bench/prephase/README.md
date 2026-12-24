@@ -5,9 +5,10 @@ pre-phase is a bounded analysis of a problem, run *before* search, whose job is
 to decide which algorithm and which parameters to use. This directory is the
 part of that work that is measurement rather than product.
 
-Everything here is experimental. Nothing in this directory changes what `mrs`
-does at competition time; the routing code it feeds lives behind `--pre-phase`
-and is off by default.
+Everything in this directory is experimental measurement tooling. It does not
+implicitly change what `mrs` does at competition time; the runtime routing and
+modulation policy lives in the production crates. Pre-phase routing is enabled by
+default, and individual study instruments remain explicit commands.
 
 ## The question
 

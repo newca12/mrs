@@ -67,7 +67,7 @@ fn resolve_prephase_modulation(
     probe_modulation_enabled: bool,
     env_value: Result<String, env::VarError>,
 ) -> bool {
-    probe_modulation_enabled || matches!(env_value, Ok(ref value) if value == "1")
+    probe_modulation_enabled || !matches!(env_value, Ok(ref value) if value == "0")
 }
 
 fn run_time_budget(mode: mrs_search::HardwareMode, seconds: u64, factor: f64) -> Duration {
@@ -115,8 +115,8 @@ mod budget_tests {
     }
 
     #[test]
-    fn boundary_modulation_is_opt_in_and_probe_enabled() {
-        assert!(!resolve_prephase_modulation(
+    fn boundary_modulation_is_default_on_and_probe_forces_enablement() {
+        assert!(resolve_prephase_modulation(
             false,
             Err(env::VarError::NotPresent)
         ));

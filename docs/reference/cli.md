@@ -24,7 +24,7 @@ memory-aware count based on physical CPUs.
 | `--pre-phase` | Force-enable structural routing, overriding `MRS_PREPHASE=0` for that invocation. It is already on by default. |
 | `--pre-phase-only` | Analyze and print the routed plan, then exit without search. |
 | `--pre-phase-probe` | Also run the bounded pre-phase behavior probe and print its trajectory. It remains report-only unless probe modulation is explicitly enabled. |
-| `--pre-phase-probe-modulate` | Enable structural boundary modulation for this run, then let a full fixed-work passive-queue trajectory refine only the routed plan's LRS profile. No effect on explicit schedules. `MRS_PREPHASE_PROBE_MODULATION=1` has the same effect. |
+| `--pre-phase-probe-modulate` | Run the bounded probe and let its fixed-work passive-queue trajectory refine only the routed plan's LRS profile. Structural boundary modulation is already default-on for active pre-phase routes; this option forces it on even when `MRS_PREPHASE_MODULATION=0`. No effect on explicit schedules. `MRS_PREPHASE_PROBE_MODULATION=1` has the same effect. |
 | `--strategy N` | Run one base strategy for the full budget. Valid IDs are 1 through 15 and require a CASC schedule. |
 | `--portfolio IDS` | Run an explicit cooperative portfolio such as `12,11,10,6,8,1,4,13`; supply one ID per worker. |
 | `--list-schedules` | Print registered schedule names and exit. |
@@ -87,10 +87,10 @@ for the profile that motivated it and the measured rates.
 | Environment variable | Effect |
 |---|---|
 | `MRS_PREPHASE=0` | Disable the default structural router and use the static schedule. Explicit schedules remain authoritative either way. |
-| `MRS_PREPHASE_MODULATION=1` | Explicitly enable structural boundary modulation. It is off by default; unset or `0` preserves historical search boundaries. |
-| `MRS_PREPHASE_PROBE_MODULATION=1` | Enable structural boundary modulation, run the bounded probe, and allow it to refine only the routed LRS profile when the trajectory shows live passive-queue pressure. |
+| `MRS_PREPHASE_MODULATION=0` | Restore historical search boundaries for active pre-phase routes. Boundary modulation is enabled by default; `1` explicitly keeps it enabled. |
+| `MRS_PREPHASE_PROBE_MODULATION=1` | Run the bounded probe and allow it to refine only the routed LRS profile when the trajectory shows live passive-queue pressure. It also forces structural modulation on for that run. |
 | `MRS_PREPHASE_PROBE_SPREAD=uniform\|single\|alternating` | Spread a probe-refined profile to all slots, only slot 0, or alternating even slots while the remaining slots preserve the structural profile. Applies only when probe modulation is active. |
-| `MRS_PREPHASE_PROBE_MODULATION=0` | Keep `--pre-phase-probe` diagnostic-only; this is the control-arm default. |
+| `MRS_PREPHASE_PROBE_MODULATION=0` | Disable probe-based refinement. The `--pre-phase-probe` trajectory remains diagnostic-only, while structural modulation retains its default policy. |
 | `MRS_CONDENSED_DETACHMENT=1` | Force-enable the bounded, proof-producing pre-pass for compact theoremhood encodings. It recognizes the single `is_a_theorem` shape and the two-predicate `axiom`/`theorem` shape, including proof-backed expansion of a definitional `implies(X,Y) = or(not(X),Y)`. It remains disabled as a global override by default, but the default structural route requests it for matched compact FNE and FEQ inputs. |
 
 When the pre-pass runs it prints one line to stderr, whether or not it finds
