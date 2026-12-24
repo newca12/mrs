@@ -2011,6 +2011,35 @@ fn find_ranked_demod_variants(
     Some(variants)
 }
 
+fn covers_required_demod_parents(
+    left: &DemodVariant,
+    right: &DemodVariant,
+    required: &[usize],
+) -> bool {
+    required.iter().all(|required| {
+        left.chain
+            .iter()
+            .chain(&right.chain)
+            .any(|step| step.eq_parent_idx == *required)
+    })
+}
+
+fn ac_output_transport_possible(
+    current: &[Literal],
+    goal: &[Literal],
+    allow_symmetry: bool,
+    limits: VerificationLimits,
+) -> bool {
+    clause_matches_bridge_normalization(current, goal, limits)
+        || (allow_symmetry
+            && (clause_single_equality_symmetry(current, goal)
+                || equality_symmetry_alpha_transport(current, goal, limits)
+                    .ok()
+                    .flatten()
+                    .is_some()))
+        || condensation_certificate(current, goal, limits).is_ok()
+}
+
 fn find_ac_resolution_variant(
     left_variants: &[DemodVariant],
     right_variants: &[DemodVariant],
@@ -5507,6 +5536,49 @@ fn verify_definition_renaming_transport(
     }
 }
 
+fn extend_ac_equality_nodes(
+    nodes: &mut Vec<WireNode>,
+    background_nodes: &mut HashSet<usize>,
+    synthetic_background: &mut HashSet<usize>,
+    cited: &[usize],
+    background_inputs: &[usize],
+    inputs: &[Vec<Literal>],
+) -> Result<Vec<usize>, String> {
+    let mut equality_nodes = cited.to_vec();
+    for &input_index in background_inputs {
+        let Some(clause) = inputs.get(input_index) else {
+            continue;
+        };
+        if equality_nodes
+            .iter()
+            .any(|index| nodes[*index].clause == *clause)
+        {
+            continue;
+        }
+        let existing = nodes.iter().enumerate().find_map(|(index, node)| {
+            matches!(node.kind, Kind::IndexedInput(found) if found == input_index).then_some(index)
+        });
+        let node_index = if let Some(index) = existing {
+            index
+        } else {
+            let index = nodes.len();
+            if index >= MAX_NODES {
+                return Err("expanded DAG node ceiling".into());
+            }
+            nodes.push(WireNode {
+                clause: clause.clone(),
+                parents: Vec::new(),
+                kind: Kind::IndexedInput(input_index),
+            });
+            synthetic_background.insert(index);
+            index
+        };
+        background_nodes.insert(node_index);
+        equality_nodes.push(node_index);
+    }
+    Ok(equality_nodes)
+}
+
 fn dag_request(
     problem: &mrs_tptp::TPTPProblem<'_>,
     proof: &mrs_tptp::TPTPProblem<'_>,
@@ -5651,6 +5723,11 @@ fn dag_request(
         }
         input_indices.push(indices);
     }
+    let background_ac_inputs: Vec<usize> = inputs
+        .iter()
+        .enumerate()
+        .filter_map(|(index, clause)| is_ac_axiom_clause(clause).then_some(index))
+        .collect();
     // Mirror the strict kernel's definition-introduction bookkeeping:
     // `known_symbols` starts from the problem formulas and grows with
     // every processed proof node, so `verify_definition` sees exactly
@@ -5674,6 +5751,10 @@ fn dag_request(
     // ordinary DAG. Track only that source-proof closure for pruning; genuine
     // disconnected nodes remain and are rejected by the Verus DAG contract.
     let mut synthetic_avatar_nodes: HashSet<usize> = HashSet::new();
+    // IndexedInput nodes added for uncited problem AC premises. Only those in
+    // the root closure survive pruning; all others are adapter auxiliaries.
+    let mut background_ac_nodes: HashSet<usize> = HashSet::new();
+    let mut synthetic_background_ac_nodes: HashSet<usize> = HashSet::new();
     // A non-clause FOF leaf expands into one IndexedInput node per
     // clausified clause. Keep the expansion groups explicit so an unused
     // sibling can be pruned only when another clause from the same genuine
@@ -6407,6 +6488,14 @@ fn dag_request(
                     break;
                 }
             }
+            let direct_instance = direct_instance.filter(|(_, _, _, certificate)| {
+                ac_output_transport_possible(
+                    &certificate.conclusion,
+                    &raw,
+                    parents.len() == 2,
+                    limits,
+                )
+            });
             if let Some((parent, fresh, alpha, c)) = direct_instance {
                 let parent = if let Some((swaps, order, inverse)) = alpha {
                     let fresh_idx = nodes.len();
@@ -6429,14 +6518,23 @@ fn dag_request(
                 let conclusion = c.conclusion.clone();
                 (Kind::Instantiation(c), conclusion, vec![parent])
             } else {
-                let (left, right) = (&nodes[parents[0]].clause, &nodes[parents[1]].clause);
-                let direct = certificate(left, right, &raw, true, limits)
+                let left = nodes[parents[0]].clause.clone();
+                let right = nodes[parents[1]].clause.clone();
+                let direct = certificate(&left, &right, &raw, true, limits)
                     .ok()
                     .map(|c| (c, false, None))
                     .or_else(|| {
-                        certificate(right, left, &raw, true, limits)
+                        certificate(&right, &left, &raw, true, limits)
                             .ok()
                             .map(|c| (c, true, None))
+                    })
+                    .filter(|(certificate, _, _)| {
+                        ac_output_transport_possible(
+                            &certificate.conclusion,
+                            &raw,
+                            parents.len() == 2,
+                            limits,
+                        )
                     });
                 let (c, flipped, variant_parents) = if let Some(found) = direct {
                     found
@@ -6450,13 +6548,14 @@ fn dag_request(
                             node.name
                         ));
                     }
-                    let equalities: Vec<(usize, &[Literal])> = parents[2..]
+                    let cited_equalities: Vec<(usize, &[Literal])> = parents[2..]
                         .iter()
                         .map(|idx| (*idx, &nodes[*idx].clause[..]))
                         .collect();
-                    let mut left_variants = find_demod_variants(left, &equalities, limits)
-                        .ok_or("AC-superposition left-variant search exhausted its fuel")?;
-                    let mut right_variants = find_demod_variants(right, &equalities, limits)
+                    let mut left_variants =
+                        find_demod_variants(&left, &cited_equalities, limits)
+                            .ok_or("AC-superposition left-variant search exhausted its fuel")?;
+                    let mut right_variants = find_demod_variants(&right, &cited_equalities, limits)
                         .ok_or("AC-superposition right-variant search exhausted its fuel")?;
                     let mut found = find_ac_superposition_variant(
                         &left_variants,
@@ -6466,14 +6565,20 @@ fn dag_request(
                         32,
                     );
                     if found.is_none() {
-                        left_variants = find_ranked_demod_variants(left, &equalities, &raw, limits)
-                            .ok_or(
-                                "ranked AC-superposition left-variant search exhausted its fuel",
-                            )?;
-                        right_variants =
-                            find_ranked_demod_variants(right, &equalities, &raw, limits).ok_or(
-                                "ranked AC-superposition right-variant search exhausted its fuel",
-                            )?;
+                        left_variants = find_ranked_demod_variants(
+                            &left,
+                            &cited_equalities,
+                            &raw,
+                            limits,
+                        )
+                        .ok_or("ranked AC-superposition left-variant search exhausted its fuel")?;
+                        right_variants = find_ranked_demod_variants(
+                            &right,
+                            &cited_equalities,
+                            &raw,
+                            limits,
+                        )
+                        .ok_or("ranked AC-superposition right-variant search exhausted its fuel")?;
                         found = find_ac_superposition_variant(
                             &left_variants,
                             &right_variants,
@@ -6482,25 +6587,92 @@ fn dag_request(
                             MAX_AC_VARIANT_PAIR_BUDGET,
                         );
                     }
+                    if found
+                        .as_ref()
+                        .is_some_and(|(certificate, _, left_index, right_index)| {
+                            !ac_output_transport_possible(
+                                &certificate.conclusion,
+                                &raw,
+                                covers_required_demod_parents(
+                                    &left_variants[*left_index],
+                                    &right_variants[*right_index],
+                                    &parents[2..],
+                                ),
+                                limits,
+                            )
+                        })
+                    {
+                        found = None;
+                    }
+                    if found.is_none() && !background_ac_inputs.is_empty() {
+                        let equality_nodes = extend_ac_equality_nodes(
+                            &mut nodes,
+                            &mut background_ac_nodes,
+                            &mut synthetic_background_ac_nodes,
+                            &parents[2..],
+                            &background_ac_inputs,
+                            &inputs,
+                        )?;
+                        let equalities: Vec<(usize, &[Literal])> = equality_nodes
+                            .iter()
+                            .map(|idx| (*idx, &nodes[*idx].clause[..]))
+                            .collect();
+                        left_variants = find_demod_variants(&left, &equalities, limits)
+                            .ok_or("AC-superposition left-variant search exhausted its fuel")?;
+                        right_variants = find_demod_variants(&right, &equalities, limits)
+                            .ok_or("AC-superposition right-variant search exhausted its fuel")?;
+                        found = find_ac_superposition_variant(
+                            &left_variants,
+                            &right_variants,
+                            &raw,
+                            limits,
+                            32,
+                        );
+                        if found.is_none() {
+                            left_variants = find_ranked_demod_variants(
+                                &left,
+                                &equalities,
+                                &raw,
+                                limits,
+                            )
+                            .ok_or(
+                                "ranked AC-superposition left-variant search exhausted its fuel",
+                            )?;
+                            right_variants = find_ranked_demod_variants(
+                                &right,
+                                &equalities,
+                                &raw,
+                                limits,
+                            )
+                            .ok_or(
+                                "ranked AC-superposition right-variant search exhausted its fuel",
+                            )?;
+                            found = find_ac_superposition_variant(
+                                &left_variants,
+                                &right_variants,
+                                &raw,
+                                limits,
+                                MAX_AC_VARIANT_PAIR_BUDGET,
+                            );
+                        }
+                    }
                     let Some((c, flipped, left_index, right_index)) = found else {
                         return Err(format!(
                             "node `{}`: no supported ordinary AC-superposition replay",
                             node.name
                         ));
                     };
-                    let original_left = left.to_vec();
-                    let original_right = right.to_vec();
                     let left_idx = materialize_demod_variant(
                         &mut nodes,
                         parents[0],
-                        &original_left,
+                        &left,
                         &left_variants[left_index].chain,
                         limits,
                     )?;
                     let right_idx = materialize_demod_variant(
                         &mut nodes,
                         parents[1],
-                        &original_right,
+                        &right,
                         &right_variants[right_index].chain,
                         limits,
                     )?;
@@ -7692,6 +7864,9 @@ fn dag_request(
             stack.extend(node.parents.iter().copied());
         }
     }
+    let background_ac_used = background_ac_nodes
+        .iter()
+        .any(|index| ancestors.contains(index));
     let mut prunable = HashSet::new();
     for idx in synthetic_definition_nodes {
         if idx >= nodes.len() {
@@ -7711,6 +7886,16 @@ fn dag_request(
             prunable.insert(idx);
         }
     }
+    for idx in synthetic_background_ac_nodes {
+        if idx >= nodes.len() {
+            return Err(format!(
+                "synthetic background-AC node index {idx} is out of range"
+            ));
+        }
+        if !ancestors.contains(&idx) {
+            prunable.insert(idx);
+        }
+    }
     for group in synthetic_input_groups {
         if group.iter().any(|idx| *idx >= nodes.len()) {
             return Err("synthetic IndexedInput node index is out of range".into());
@@ -7722,6 +7907,11 @@ fn dag_request(
         if group.iter().any(|idx| ancestors.contains(idx)) {
             prunable.extend(group.into_iter().filter(|idx| !ancestors.contains(idx)));
         }
+    }
+    if background_ac_used
+        && (0..nodes.len()).any(|index| !ancestors.contains(&index) && !prunable.contains(&index))
+    {
+        return Err("background AC replay leaves a genuine disconnected node".into());
     }
     if !prunable.is_empty() {
         // A disconnected proof node is intentionally retained so the checker
@@ -8143,6 +8333,78 @@ mod dag_boundary_tests {
         .unwrap();
         assert!(node_count > proof.formulas.len());
         assert!(!request.is_empty());
+    }
+
+    #[test]
+    fn background_ac_replay_requires_exact_problem_ancestry_and_root_closure() {
+        let limits = VerificationLimits::default();
+        let problem_text = "cnf(src,axiom,f(a,f(b,c))=d). \
+             cnf(target,axiom,p(f(f(a,c),b))). \
+             cnf(comm,axiom,f(X,Y)=f(Y,X)). \
+             cnf(assoc,axiom,f(f(X,Y),Z)=f(X,f(Y,Z))). \
+             cnf(neg,axiom,~p(d)).";
+        let proof_text = "cnf(src,axiom,f(a,f(b,c))=d,file('input',src)). \
+             cnf(target,axiom,p(f(f(a,c),b)),file('input',target)). \
+             cnf(assoc,axiom,f(f(X,Y),Z)=f(X,f(Y,Z)),file('input',assoc)). \
+             cnf(neg,axiom,~p(d),file('input',neg)). \
+             cnf(step,plain,p(d),inference(ac_superposition,[status(thm)],[src,target,assoc])). \
+             cnf(bot,plain,$false,inference(resolution,[status(thm)],[step,neg])).";
+        let problem = mrs_tptp::parse_tptp(problem_text).unwrap();
+        let proof = mrs_tptp::parse_tptp(proof_text).unwrap();
+        assert_eq!(
+            verify_strict_with_source(&problem, &proof, Some("input"), limits),
+            KernelVerdict::Certified
+        );
+        let (_, node_count) = dag_request(&problem, &proof, Some("input"), limits).unwrap();
+        assert_eq!(node_count, 9, "cited plus synthesized AC ancestry");
+
+        let unused_text =
+            problem_text.replace("cnf(assoc,", "cnf(unused,axiom,g(X,Y)=g(Y,X)). cnf(assoc,");
+        let unused_problem = mrs_tptp::parse_tptp(&unused_text).unwrap();
+        let (_, node_count) = dag_request(&unused_problem, &proof, Some("input"), limits).unwrap();
+        assert_eq!(node_count, 9, "unused background axioms are pruned");
+
+        let missing_text = problem_text.replace(" cnf(comm,axiom,f(X,Y)=f(Y,X)).", "");
+        let missing_problem = mrs_tptp::parse_tptp(&missing_text).unwrap();
+        let error = dag_request(&missing_problem, &proof, Some("input"), limits).unwrap_err();
+        assert!(
+            error.contains("no supported ordinary AC-superposition replay"),
+            "{error}"
+        );
+
+        let forged_text = proof_text.replace("cnf(step,plain,p(d),", "cnf(step,plain,p(e),");
+        let forged = mrs_tptp::parse_tptp(&forged_text).unwrap();
+        let error = dag_request(&problem, &forged, Some("input"), limits).unwrap_err();
+        assert!(
+            error.contains("no supported ordinary AC-superposition replay"),
+            "{error}"
+        );
+
+        let disconnected_text = format!("{problem_text} cnf(extra,axiom,q).");
+        let disconnected_problem = mrs_tptp::parse_tptp(&disconnected_text).unwrap();
+        let disconnected_proof_text =
+            format!("{proof_text} cnf(extra,axiom,q,file('input',extra)).");
+        let disconnected_proof = mrs_tptp::parse_tptp(&disconnected_proof_text).unwrap();
+        assert_eq!(
+            verify_strict_with_source(
+                &disconnected_problem,
+                &disconnected_proof,
+                Some("input"),
+                limits,
+            ),
+            KernelVerdict::Certified
+        );
+        let error = dag_request(
+            &disconnected_problem,
+            &disconnected_proof,
+            Some("input"),
+            limits,
+        )
+        .unwrap_err();
+        assert_eq!(
+            error,
+            "background AC replay leaves a genuine disconnected node"
+        );
     }
 }
 
