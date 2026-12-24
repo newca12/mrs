@@ -1,0 +1,15 @@
+scenario	relax_pred_arity	relax_func_arity	relax_fof_non_depth_shape	relax_fof_depth	relax_width	relax_definition_shape	eligible_rows	delta_vs_current	proof_wire_proxy_le_400k	proof_wire_proxy_gt_400k	problem_bridge_zero	combined_wire_proxy_gt_400k	problem_side_semantic_rows
+shape_clean_current	0	0	0	0	0	0	45	0	45	0	0	0	0
+pred_arity_only	1	0	0	0	0	0	57	12	56	1	9	1	0
+func_arity_only	0	1	0	0	0	0	139	94	139	0	7	0	0
+both_arity	1	1	0	0	0	0	151	106	150	1	16	1	0
+fof_shape_only	0	0	1	0	0	0	50	5	50	0	0	0	0
+fof_depth_only	0	0	0	1	0	0	45	0	45	0	0	0	0
+width_only	0	0	0	0	1	0	46	1	46	0	0	1	0
+definition_shape_only	0	0	0	0	0	1	45	0	45	0	0	0	0
+both_arity_plus_fof_shape	1	1	1	0	0	0	229	184	227	2	23	3	0
+both_arity_plus_fof_shape_depth	1	1	1	1	0	0	229	184	227	2	23	3	0
+both_arity_fof_shape_width	1	1	1	0	1	0	230	185	228	2	23	4	0
+both_arity_fof_shape_depth_width	1	1	1	1	1	0	230	185	228	2	23	4	0
+arity_fof_shape_width_def	1	1	1	0	1	1	492	447	463	29	30	31	9
+all_syntactic_incl_depth	1	1	1	1	1	1	503	458	473	30	30	32	9
