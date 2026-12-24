@@ -1358,3 +1358,58 @@ witness-discovery refinement only: every accepted transition is checked in
 decoded IR, cited-parent ancestry remains fail-closed, and no n-ary AC rule or
 wire extension is
 introduced.
+
+## Addendum 2026-12-24 — FOF definition-renaming transport
+
+The bridge now rechecks producer `definition_renaming` nodes with the strict
+kernel's exact bounded formula rule, including its definition/unfold budgets and
+all cited introduced-definition parents. A successful relation aliases the node
+to the original FOF premise's exact clausified IndexedInput candidate set and
+requires every cited definition's nonempty candidate set to be entirely contained
+in that source set. The alias does not create a decoded-IR inference rule:
+downstream `cnf_transformation`, resolution and instantiation edges remain
+existing checked DAG nodes. Synthetic definition inputs retain the prior narrow
+pruning treatment, while genuine ordinary nodes are retained so the verified
+DAG root-closure contract rejects them when outside the final root closure.
+
+The focused ignored bridge regression certifies a producer-style complex-Iff
+renaming chain at 17 checked nodes. It also keeps forged parent order, forged
+conclusion, zero definition/unfold budgets and a genuine disconnected input
+fail-closed. All 27 ignored bridge tests, 374 kernel tests, the exact pinned
+formal gate, and the full direct-Cargo battery pass. The pinned core remains
+`5 / 729 / 5 / 5` with all 76 verifier-negative and 57 compiled-runtime mutations
+rejected.
+
+The exact implementation/test commit is
+`eed853f5128a204d9581302569ac1c0521e3e7ff`, and the release audit binary is
+`mrs-proover` SHA-256
+`625b13698937b9eeb1c93212e81a98536e23325552ef7627f0460565255aa008`. Raw v24
+results are `docs/results/verus-release-20261224-definition-renaming/audit-v24.tsv`
+(SHA-256 `2cefaebfb86fa4e063e8528adb5efba4c3c864ad5249f1a50aa0d0a54afe8724`). The
+892-row replay retained 887 strict `VerifiedGood` and the same 5 `Unknown`
+rows, used four-way parallelism, and completed with no outer-timeout or exit
+rows. Among the 887 strict-`VerifiedGood` rows, v24 is **365
+`certified_dag_ir`, 34 `rejected_ir`, 488 `unknown`**, versus v23's 353 / 32 /
+502. The 12 new certifications are:
+
+- CASC-30 FEQ `ALG210+2` — 76 checked nodes
+- CASC-30 FEQ `NUM587+1` — 26 checked nodes
+- CASC-30 FEQ `SWW102+1` — 156 checked nodes
+- CASC-J12 FEQ `ALG210+2` — 81 checked nodes
+- CASC-J12 FEQ `LCL510+1` — 155 checked nodes
+- CASC-J12 FEQ `LCL519+1` — 158 checked nodes
+- CASC-J12 FEQ `LCL538+1` — 43 checked nodes
+- CASC-J12 FEQ `SWC092+1` — 70 checked nodes
+- CASC-J12 FEQ `SWC101+1` — 57 checked nodes
+- CASC-J12 FEQ `SWC258+1` — 28 checked nodes
+- CASC-J13 FEQ `LCL484+1` — 24 checked nodes
+- CASC-J13 FEQ `SWW102+1` — 149 checked nodes
+
+There are zero certification regressions. Two rows newly reach and fail the
+verified DAG root-closure contract: CASC-J13 FEQ `GEO085+1` and `NUM853+2`.
+Their disconnected nodes are retained rather than silently pruned, so the
+`rejected_ir` set grows from 32 to 34. Of the remaining 33 non-certified rows in
+the former restricted-FOF bucket, 18 reach predicate/term fragment ceilings, 11
+remain unsupported definition shapes, and four advance to later replay barriers.
+This is a host witness-transport refinement only: no n-ary rule or wire extension
+is introduced.

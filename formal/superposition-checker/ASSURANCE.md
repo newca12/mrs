@@ -147,6 +147,24 @@ replay and legacy ordering are therefore unchanged, while the fallback can only
 change discovery order or expose a later fail-closed boundary. No n-ary AC rule,
 new wire kind or host acceptance shortcut is introduced.
 
+### Trusted FOF definition-renaming transport boundary (2026-12-24)
+
+For a producer `definition_renaming` node, the bridge re-lowers the source and
+every cited introduced definition and replays the exact strict-kernel bounded
+formula check (`max_definition_steps` and `max_unfold_steps` included). It then
+aliases the renamed node to the original source premise's already matched
+clausified IndexedInput candidate set, and requires every cited definition
+parent to have a nonempty represented clausified candidate set entirely
+contained in the source set. The aliases do not add a new decoded-IR inference:
+downstream CNF, resolution and instantiation edges are still existing checked
+DAG nodes. Generated definition inputs remain explicitly synthetic, so only the
+existing narrow pruning rules may remove them. Genuine ordinary nodes are
+retained. If any remain outside the final root closure, the verified DAG
+root-closure contract rejects the request. Forged formula relations, forged
+parent order and exhausted host matching budgets cannot certify. Original TPTP
+lowering, renaming witness selection, FOF clausification and synthetic-input
+classification remain trusted; no Verus rule or wire extension is introduced.
+
 After either dedicated AC path finds an exact ordinary decoded-IR replay, the
 bridge may use the checked symmetry/alpha output transport only if that replay
 node transitively contains every original cited parent. The citation-ancestry test
