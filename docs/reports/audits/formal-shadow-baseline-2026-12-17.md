@@ -1517,3 +1517,39 @@ genuine original input outside final root closure; the global guard rejects that
 adapter path. This is trusted exact-input selection and demodulation-witness
 transport only: every accepted premise and transition reaches an existing verified
 wire rule, and no n-ary AC rule or wire extension is introduced.
+
+## Addendum 2026-12-24 — exact recorded reflexive demodulation edges
+
+The bridge now retains a producer-recorded `demodulation_steps(...)` transition
+even when substitution or definition collapse makes the resulting clause
+identical. It does not silently drop that citation: it emits an exact existing
+Demodulation node with the target and conclusion equal, binding the cited
+reflexive equality through the normal freshening/unifier witness. The compiled
+checker replays the no-op edge, so the original parent remains in root ancestry.
+Ordinary reflexive equalities are not classified as synthetic or pruned.
+
+The focused ignored bridge regression certifies a trace containing one ordinary
+reflexive no-op in seven checked nodes and keeps forged path, equality-parent and
+conclusion mutations plus a genuine disconnected leaf fail-closed. All 38 bridge
+tests, 376 proof-kernel unit tests, the loaded-job bridge test, the exact pinned
+formal gate, and the full direct-Cargo battery pass. The pinned core remains
+`5 / 729 / 5 / 5` with all 76 verifier-negative and 57 compiled-runtime mutations
+rejected.
+
+The exact implementation/test commit is
+`661b7b56f9f726e2b0af45af0c91d7b3fb654a00`, and the release audit binary is
+`mrs-proover` SHA-256
+`ce484f516c5cfbb28155e9fe05e3c8bdbc6f00ada037f8ad92d38f3a93d2f2b0`. Raw v27
+results are
+`docs/results/verus-release-20261224-recorded-reflexive-demod/audit-v27.tsv`
+(SHA-256 `c1704f3d483a1951793d3fde05bfb53913132a76bc53d1cbf35748f3588a8aa0`).
+The 892-row replay retained 887 strict `VerifiedGood` and the same 5 `Unknown`
+rows, used four-way parallelism, and completed with no outer-timeout or exit rows.
+Among the 887 strict-`VerifiedGood` rows, v27 is **389 `certified_dag_ir`, 34
+`rejected_ir`, 464 `unknown`**, versus v26's 388 / 34 / 465. The one new
+certification is CASC-30 UEQ `GRP179-3` with 283 checked nodes.
+
+There are zero certification regressions, zero rejection-set changes, and no
+other audit-detail changes. This is trusted exact trace interpretation and
+witness discovery only: every retained no-op reaches an existing checked
+Demodulation node, and no n-ary rule or wire extension is introduced.

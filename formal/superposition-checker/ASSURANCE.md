@@ -180,6 +180,20 @@ beam, trace interpretation and candidate discovery remain trusted host logic;
 forged or mismatched witnesses cannot be accepted by the checker. No Verus rule,
 n-ary representation, or wire extension is introduced.
 
+### Trusted recorded reflexive-demodulation boundary (2026-12-24)
+
+Producer `demodulation_steps(...)` entries remain exact. If substitution or
+previous definition substitution makes one recorded rewrite clause-identical, the
+bridge materializes the step as an existing checked no-op Demodulation edge rather
+than discarding the equality. The certificate still binds the original target,
+equality and conclusion, position, freshening and unifier; the checked rule
+independently permits a reflexive replacement of `t` by the same instantiated `t`.
+Thus the cited equality remains in final root ancestry. Ordinary reflexive
+equalities are not classified as synthetic definition entries and are not pruned.
+Forged positions, equalities or conclusions fail before the IR request or at
+decoded-IR replay. Trace interpretation and witness discovery remain trusted host
+logic; no Verus rule or wire extension is introduced.
+
 ### Trusted background-AC ancestry boundary (2026-12-24)
 
 The multi-parent `ac_superposition` bridge remains compatibility-first: direct
