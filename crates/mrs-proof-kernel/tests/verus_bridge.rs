@@ -976,6 +976,81 @@ fn ac_superposition_symmetry_transport_requires_citation_ancestry() {
 
 #[test]
 #[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
+fn background_ac_problem_premises_preserve_genuine_root_closure() {
+    let cfg = config();
+    let limits = VerificationLimits::default();
+    let problem_text = "cnf(src,axiom,f(a,f(b,c))=d). \
+         cnf(target,axiom,p(f(f(a,c),b))). \
+         cnf(comm,axiom,f(X,Y)=f(Y,X)). \
+         cnf(assoc,axiom,f(f(X,Y),Z)=f(X,f(Y,Z))). \
+         cnf(neg,axiom,~p(d)).";
+    let proof_text = "cnf(src,axiom,f(a,f(b,c))=d,file('input',src)). \
+         cnf(target,axiom,p(f(f(a,c),b)),file('input',target)). \
+         cnf(assoc,axiom,f(f(X,Y),Z)=f(X,f(Y,Z)),file('input',assoc)). \
+         cnf(neg,axiom,~p(d),file('input',neg)). \
+         cnf(step,plain,p(d),inference(ac_superposition,[status(thm)],[src,target,assoc])). \
+         cnf(bot,plain,$false,inference(resolution,[status(thm)],[step,neg])).";
+    let problem = mrs_tptp::parse_tptp(problem_text).unwrap();
+    let proof = mrs_tptp::parse_tptp(proof_text).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(
+        report.checked_nodes, 9,
+        "background premise is checked ancestry"
+    );
+
+    let unused_text =
+        problem_text.replace("cnf(assoc,", "cnf(unused,axiom,g(X,Y)=g(Y,X)). cnf(assoc,");
+    let unused_problem = mrs_tptp::parse_tptp(&unused_text).unwrap();
+    let (strict, report) =
+        verify_with_verus_gate(&unused_problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(report.checked_nodes, 9, "unused background node is pruned");
+
+    let missing_text = problem_text.replace(" cnf(comm,axiom,f(X,Y)=f(Y,X)).", "");
+    let missing_problem = mrs_tptp::parse_tptp(&missing_text).unwrap();
+    let (strict, report) =
+        verify_with_verus_gate(&missing_problem, &proof, Some("input"), limits, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert!(
+        matches!(report.verdict, ShadowVerdict::Unknown(_)),
+        "{report:?}"
+    );
+    assert_eq!(report.checked_nodes, 0);
+
+    let forged_text = proof_text.replace("cnf(step,plain,p(d),", "cnf(step,plain,p(e),");
+    let forged = mrs_tptp::parse_tptp(&forged_text).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &forged, Some("input"), limits, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+
+    let disconnected_text = format!("{problem_text} cnf(extra,axiom,q).");
+    let disconnected_problem = mrs_tptp::parse_tptp(&disconnected_text).unwrap();
+    let disconnected_proof_text = format!("{proof_text} cnf(extra,axiom,q,file('input',extra)).");
+    let disconnected = mrs_tptp::parse_tptp(&disconnected_proof_text).unwrap();
+    assert_eq!(
+        verify_strict_with_source(&disconnected_problem, &disconnected, Some("input"), limits,),
+        KernelVerdict::Certified
+    );
+    let report = check_tptp_dag(
+        &disconnected_problem,
+        &disconnected,
+        Some("input"),
+        limits,
+        &cfg,
+    );
+    assert_eq!(
+        report.verdict,
+        ShadowVerdict::Unknown("background AC replay leaves a genuine disconnected node".into()),
+        "{report:?}"
+    );
+    assert_eq!(report.checked_nodes, 0);
+}
+
+#[test]
+#[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
 fn symmetry_alpha_conclusion_transport_replays_checked_edges() {
     let cfg = config();
     let limits = VerificationLimits::default();
