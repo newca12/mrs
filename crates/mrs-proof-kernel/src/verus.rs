@@ -8570,7 +8570,13 @@ pub fn check_tptp_dag_profiled(
         (Ok(problem), Ok(proof)) => (problem, proof),
         (Err(error), _) | (_, Err(error)) => return (unknown(error), profile),
     };
-    match dag_request_profiled(problem.problem(), proof.problem(), source, limits, config.wire_version) {
+    match dag_request_profiled(
+        problem.problem(),
+        proof.problem(),
+        source,
+        limits,
+        config.wire_version,
+    ) {
         Ok(req) => {
             profile.t_bridge_prep_ms = req.prep_ms;
             profile.t_bridge_search_ms = req.search_ms;
