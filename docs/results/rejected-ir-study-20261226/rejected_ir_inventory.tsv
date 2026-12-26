@@ -1,0 +1,35 @@
+edition	division	problem	disconnected_node_ids	disconnected_kinds	v27_verdict	sliced_verdict	checked_nodes	provenance_category	notes
+casc-30	feq	KLE113+1	none	none	rejected_ir	unknown	0	special_early_failure	Failed before DAG closure at node c36 (instantiate literal polarity mismatch)
+casc-30	feq	NUM839+2	idx=5,15	IndexedInput(19),Instantiation	rejected_ir	certified_dag_ir	35	axiom_leaf_and_instance	Unused axiom leaf (IndexedInput 19) and its single instantiation
+casc-30	feq	NUM852+1	idx=2,3,5,11,12,14	IndexedInput(0,10,68),Instantiation,AlphaPermutation	rejected_ir	certified_dag_ir	22	axiom_leaf_and_instance	Unused axiom leaves (IndexedInput 0, 10, 68) and their normalized instances
+casc-30	feq	NUM853+2	idx=1,3,4,13,15,16	IndexedInput(1,24,29),Instantiation,AlphaPermutation	rejected_ir	certified_dag_ir	35	axiom_leaf_and_instance	Unused axiom leaves (IndexedInput 1, 24, 29) and their instances
+casc-30	icu	EEE009+1	idx=2,20	IndexedInput(1),Instantiation	rejected_ir	certified_dag_ir	592	axiom_leaf_and_instance	Unused axiom leaf (IndexedInput 1) and its single instantiation
+casc-30	ueq	GRP167-2	idx=1,2,5	IndexedInput(14,13),Symmetry	rejected_ir	certified_dag_ir	174	axiom_leaf_and_instance	Unused problem axioms (IndexedInput 14, 13) and commuted symmetry
+casc-30	ueq	GRP181-3	idx=1,2,5	IndexedInput(11,10),Symmetry	rejected_ir	certified_dag_ir	86	axiom_leaf_and_instance	Unused problem axioms (IndexedInput 11, 10) and symmetry
+casc-30	ueq	GRP184-1	idx=6,7	IndexedInput(7),Symmetry	rejected_ir	certified_dag_ir	274	axiom_leaf_and_instance	Unused problem axiom (IndexedInput 7) and symmetry
+casc-30	ueq	GRP185-3	idx=5	IndexedInput(6)	rejected_ir	certified_dag_ir	193	axiom_leaf	Unused problem axiom (IndexedInput 6)
+casc-30	ueq	GRP185-4	idx=8	IndexedInput(9)	rejected_ir	certified_dag_ir	200	axiom_leaf	Unused problem axiom (IndexedInput 9)
+casc-30	ueq	LAT044-1	idx=4,5	IndexedInput(13),Symmetry	rejected_ir	certified_dag_ir	102	axiom_leaf_and_instance	Unused problem axiom (IndexedInput 13) and symmetry
+casc-30	ueq	MVA008-1	idx=3,4,5	IndexedInput(1,2),Symmetry	rejected_ir	certified_dag_ir	348	axiom_leaf_and_instance	Unused problem axioms (IndexedInput 1, 2) and symmetry
+casc-30	ueq	MVA009-1	idx=3,4,5	IndexedInput(1,2),Symmetry	rejected_ir	certified_dag_ir	395	axiom_leaf_and_instance	Unused problem axioms (IndexedInput 1, 2) and symmetry
+casc-30	ueq	NUN134-1	idx=4,6	IndexedInput(5,10)	rejected_ir	certified_dag_ir	51	axiom_leaf	Unused problem axioms (IndexedInput 5, 10)
+casc-30	ueq	REL008-3	idx=5	IndexedInput(2)	rejected_ir	certified_dag_ir	40	axiom_leaf	Unused problem axiom (IndexedInput 2)
+casc-30	ueq	REL034-2	idx=56,57,61,62,96,97,118,144,145,161,183	AlphaPermutation,Instantiation,Demodulation,Symmetry,LiteralPermutation	rejected_ir	certified_dag_ir	623	dead_derivation_branch	Superseded parallel equational derivation branch emitted in TSTP
+casc-j12	feq	LCL896+1	idx=3,13	IndexedInput(5),AlphaPermutation	rejected_ir	certified_dag_ir	74	axiom_leaf_and_instance	Unused axiom leaf (IndexedInput 5) and alpha permutation
+casc-j12	feq	LCL903+1	idx=5,20	IndexedInput(6),Instantiation	rejected_ir	certified_dag_ir	112	axiom_leaf_and_instance	Unused axiom leaf (IndexedInput 6) and instance
+casc-j12	feq	NUM926+1	idx=1,3..16,27..42	15 IndexedInput nodes, 15 Instantiation/AlphaPermutation	rejected_ir	certified_dag_ir	59	axiom_leaf_and_instance	15 unused axiom leaves and their instances from Peano arithmetic theory
+casc-j12	ueq	GRP170-4	idx=3	IndexedInput(8)	rejected_ir	certified_dag_ir	122	axiom_leaf	Unused problem axiom (IndexedInput 8)
+casc-j12	ueq	GRP178-2	idx=4,6	IndexedInput(9,11)	rejected_ir	certified_dag_ir	107	axiom_leaf	Unused problem axioms (IndexedInput 9, 11)
+casc-j12	ueq	GRP181-3	idx=3,4	IndexedInput(10,11)	rejected_ir	certified_dag_ir	109	axiom_leaf	Unused problem axioms (IndexedInput 10, 11)
+casc-j12	ueq	GRP181-4	idx=3,4	IndexedInput(13,14)	rejected_ir	certified_dag_ir	90	axiom_leaf	Unused problem axioms (IndexedInput 13, 14)
+casc-j12	ueq	GRP184-2	idx=5,6	IndexedInput(9,10)	rejected_ir	certified_dag_ir	100	axiom_leaf	Unused problem axioms (IndexedInput 9, 10)
+casc-j12	ueq	GRP184-3	idx=4,5	IndexedInput(6,7)	rejected_ir	certified_dag_ir	94	axiom_leaf	Unused problem axioms (IndexedInput 6, 7)
+casc-j12	ueq	MVA008-1	idx=1,2	IndexedInput(1,2)	rejected_ir	certified_dag_ir	321	axiom_leaf	Unused problem axioms (IndexedInput 1, 2)
+casc-j12	ueq	REL008-1	idx=4	IndexedInput(2)	rejected_ir	certified_dag_ir	45	axiom_leaf	Unused problem axiom (IndexedInput 2)
+casc-j12	ueq	REL034-2	idx=35,36,72,73,95,96,121,122,149,163,174,182	Demodulation,Symmetry,AlphaPermutation,Instantiation,LiteralPermutation	rejected_ir	certified_dag_ir	417	dead_derivation_branch	Superseded equational rewrite branch emitted in TSTP
+casc-j13	feq	GEO085+1	idx=6,7,8,9	IndexedInput(21,22,23,24)	rejected_ir	certified_dag_ir	36	solver_orphan_leaf_siblings	Solver orphan formula c19: 4 clausified IndexedInput siblings
+casc-j13	feq	NUM853+2	idx=2,3,4,22,23,24	IndexedInput(42,43,44),Instantiation,AlphaPermutation	rejected_ir	certified_dag_ir	44	axiom_leaf_and_instance	Unused axiom leaves (IndexedInput 42, 43, 44) and instances
+casc-j13	ueq	LAT018-1	idx=43,44,70..72,79,91,92,179..235	Superposition,Demodulation,Symmetry,AlphaPermutation,Instantiation	rejected_ir	certified_dag_ir	219	dead_derivation_branch	24-node dead equational derivation branch superseded by shorter refutation
+casc-j13	ueq	LCL160-1	idx=5,6,7,8	IndexedInput(9,14),Symmetry	rejected_ir	certified_dag_ir	267	axiom_leaf_and_instance	Unused problem axioms (IndexedInput 9, 14) and commuted symmetry
+casc-j13	ueq	MVA009-1	idx=2	IndexedInput(1)	rejected_ir	certified_dag_ir	347	axiom_leaf	Unused problem axiom (IndexedInput 1)
+casc-j13	ueq	REL034-2	idx=48,49,150,151,174,189,203,220	Demodulation,Symmetry,AlphaPermutation,Instantiation,LiteralPermutation	rejected_ir	certified_dag_ir	539	dead_derivation_branch	Superseded equational rewrite branch emitted in TSTP

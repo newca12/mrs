@@ -7898,6 +7898,13 @@ fn dag_request(
         .iter()
         .any(|index| ancestors.contains(index));
     let mut prunable = HashSet::new();
+    if std::env::var("MRS_PRUNE_UNREFERENCED").as_deref() == Ok("1") {
+        for idx in 0..nodes.len() {
+            if !ancestors.contains(&idx) {
+                prunable.insert(idx);
+            }
+        }
+    }
     for idx in synthetic_definition_nodes {
         if idx >= nodes.len() {
             return Err(format!(
@@ -7942,6 +7949,41 @@ fn dag_request(
         && (0..nodes.len()).any(|index| !ancestors.contains(&index) && !prunable.contains(&index))
     {
         return Err("background AC replay leaves a genuine disconnected node".into());
+    }
+    if std::env::var("TRACE_DISCONNECTED_NODES").is_ok() {
+        for (idx, node) in nodes.iter().enumerate() {
+            if !ancestors.contains(&idx) && !prunable.contains(&idx) {
+                let kind_tag = match &node.kind {
+                    #[cfg(test)]
+                    Kind::Input => "Input".to_string(),
+                    Kind::IndexedInput(p) => format!("IndexedInput({p})"),
+                    Kind::Superposition(_) => "Superposition".to_string(),
+                    Kind::LiteralPermutation { .. } => "LiteralPermutation".to_string(),
+                    Kind::AlphaPermutation { .. } => "AlphaPermutation".to_string(),
+                    Kind::Resolution(l, r) => format!("Resolution({l},{r})"),
+                    Kind::FirstOrderResolution(_) => "FirstOrderResolution".to_string(),
+                    Kind::EqualityResolution(_) => "EqualityResolution".to_string(),
+                    Kind::Factoring(_) => "Factoring".to_string(),
+                    Kind::EqualityFactoring(_) => "EqualityFactoring".to_string(),
+                    Kind::SubsumptionResolution(_) => "SubsumptionResolution".to_string(),
+                    Kind::Weakening(_) => "Weakening".to_string(),
+                    Kind::Demodulation(_) => "Demodulation".to_string(),
+                    Kind::Instantiation(_) => "Instantiation".to_string(),
+                    Kind::Condensation(_) => "Condensation".to_string(),
+                    Kind::Reflexivity => "Reflexivity".to_string(),
+                    Kind::Transitivity => "Transitivity".to_string(),
+                    Kind::Symmetry => "Symmetry".to_string(),
+                    Kind::ExcludedMiddle => "ExcludedMiddle".to_string(),
+                    Kind::Congruence => "Congruence".to_string(),
+                    Kind::Tautology => "Tautology".to_string(),
+                };
+                eprintln!(
+                    "TRACE_DISCONNECTED: idx={idx}, kind={kind_tag}, parents={:?}, clause_lits={}",
+                    node.parents,
+                    node.clause.len()
+                );
+            }
+        }
     }
     if !prunable.is_empty() {
         // A disconnected proof node is intentionally retained so the checker
