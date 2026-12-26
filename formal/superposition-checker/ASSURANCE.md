@@ -366,6 +366,33 @@ attempt for this run returned HTTP 404. Its binary SHA-256 is recorded in the
 gate log; this does not assert byte identity with the published release binary.
 Independent-runner reproduction was not run.
 
+### Long-Term Formal Core Pilot: Cone-Gated DAG Validation (2026-12-26)
+
+A standalone formal pilot in `cone_slicing_pilot.rs` formally proves the semantic soundness theorem
+for backward-cone DAG validation without requiring 100% root-closure across unreferenced buffer nodes:
+1. **Backward-Cone Reachability Specification**: Formally defines `cone_well_formed(dag, in_cone)`,
+   establishing that the root empty clause $\Box$ is in the cone, and the cone is backward-closed
+   under parent references ($p < i \land \text{in\_cone}[p]$).
+2. **Inductive Soundness Lemma**: Proves `lemma_cone_nodes_valid<D>`, demonstrating by induction
+   on topological order that all nodes marked reachable in the cone are valid in any model of the inputs.
+3. **The Cone-Gated Soundness Theorem**: Proves `theorem_validated_cone_has_no_model<D>`:
+   ```rust
+   pub proof fn theorem_validated_cone_has_no_model<D>(
+       dag: Dag,
+       in_cone: Seq<bool>,
+       interp: Interpretation<D>,
+   )
+       requires
+           dag_proves_empty(dag),
+           cone_well_formed(dag, in_cone),
+           forall|i: int| 0 <= i < dag.nodes.len() && in_cone[i] ==> node_validated(dag, i, interp),
+           (interp.clause_valid)(Clause { literals: Seq::empty() }) == false,
+       ensures false
+   ```
+   This proves that validating only the backward reachability cone of the empty clause soundly establishes
+   input unsatisfiability. Unreferenced dead nodes outside the cone have **zero impact** on the soundness
+   of the refutation.
+
 The actual archived c502 fixture is now parsed, translated and accepted as a
 local step through the subprocess boundary. Complete supported CNF DAGs,
 including an essential superposition plus exact-atom-resolution refutation,

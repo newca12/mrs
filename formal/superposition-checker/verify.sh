@@ -135,6 +135,8 @@ run_check "$VERUS_BIN" --no-cheating --triggers-mode silent --num-threads "$VERU
   "$(dirname "$0")/superposition_checker.rs"
 run_check "$VERUS_BIN" --no-cheating --triggers-mode silent --num-threads "$VERUS_THREADS" \
   "$(dirname "$0")/variable_superposition.rs"
+run_check "$VERUS_BIN" --no-cheating --triggers-mode silent --num-threads "$VERUS_THREADS" \
+  "$(dirname "$0")/cone_slicing_pilot.rs"
 run_check mrs_tools verus-runtime-check "$VERUS_BIN" \
   "$(dirname "$0")/first_order_core.rs" --manifest "$TOOLCHAIN_FILE"
 run_check mrs_tools verus-mutation-check "$VERUS_BIN" \

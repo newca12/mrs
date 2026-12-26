@@ -232,6 +232,13 @@
       "production_certification": false
     },
     {
+      "id": "cone-gated-dag-validation-and-slicing",
+      "module": "cone_slicing_pilot.rs",
+      "status": "verified_pilot_soundness",
+      "description": "Formally verified semantic soundness theorem for backward-cone DAG validation: proving that validating only the backward reachability cone of the empty clause soundly establishes input unsatisfiability without requiring 100% root reachability across unreferenced dead nodes.",
+      "production_certification": false
+    },
+    {
       "id": "bounded-cnf-identifier-span-classification",
       "module": "first_order_core.rs",
       "checker": "classify_cnf_identifier_span",
