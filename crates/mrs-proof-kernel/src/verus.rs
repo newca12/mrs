@@ -2736,7 +2736,7 @@ fn find_recorded_demod_chain_breadth_first(
                 equality,
                 step.literal,
                 &step.term_path,
-                false,
+                true,
                 limits,
                 &mut fuel,
             )? {
@@ -3102,6 +3102,95 @@ mod demod_chain_tests {
                 VerificationLimits::default()
             )
             .is_err()
+        );
+    }
+
+    #[test]
+    fn recorded_demodulation_breadth_first_retains_step_certificates_and_avoids_search() {
+        let problem = mrs_tptp::parse_tptp(
+            "cnf(start,axiom,p(f(g(a)))). cnf(r1,axiom,g(a)=b). \
+             cnf(r2,axiom,f(b)=c). cnf(neg,axiom,~p(c)).",
+        )
+        .unwrap();
+        let proof_text = "cnf(start,axiom,p(f(g(a))),file('input',start)).
+            cnf(r1,axiom,g(a)=b,file('input',r1)).
+            cnf(r2,axiom,f(b)=c,file('input',r2)).
+            cnf(neg,axiom,~p(c),file('input',neg)).
+            cnf(step,plain,p(c),inference(demodulation,[status(thm),demodulation_steps(rule(1,0,[0,0]),rule(2,0,[0]))],[start,r1,r2])).
+            cnf(bot,plain,$false,inference(resolution,[status(thm)],[step,neg])).";
+        let proof = mrs_tptp::parse_tptp(proof_text).unwrap();
+        let limits = VerificationLimits::default();
+        assert_eq!(
+            verify_strict_with_source(&problem, &proof, Some("input"), limits),
+            KernelVerdict::Certified
+        );
+        let (_, node_count) = dag_request(&problem, &proof, Some("input"), limits).unwrap();
+        assert_eq!(
+            node_count, 7,
+            "multi-step recorded demodulation DAG request"
+        );
+    }
+
+    #[test]
+    fn demodulation_step_certificate_rejects_tampered_retained_certificate() {
+        let mut symbols = SymbolTable::new();
+        let a = Term::App(symbols.intern("a"), vec![]);
+        let b = Term::App(symbols.intern("b"), vec![]);
+        let c = Term::App(symbols.intern("c"), vec![]);
+        let target = vec![Literal {
+            positive: true,
+            atom: Atom::Pred(symbols.intern("p"), vec![a.clone()]),
+        }];
+        let equality = vec![Literal {
+            positive: true,
+            atom: Atom::Eq(a.clone(), b.clone()),
+        }];
+        let conclusion = vec![Literal {
+            positive: true,
+            atom: Atom::Pred(symbols.intern("p"), vec![b.clone()]),
+        }];
+        let wrong_conclusion = vec![Literal {
+            positive: true,
+            atom: Atom::Pred(symbols.intern("p"), vec![c.clone()]),
+        }];
+        let valid_cert = demodulation_certificate(
+            &target,
+            &equality,
+            &conclusion,
+            VerificationLimits::default(),
+        )
+        .unwrap();
+        let step = DemodStepInfo {
+            eq_parent_idx: 1,
+            intermediate_clause: conclusion.clone(),
+            certificate: Some(valid_cert.clone()),
+        };
+        assert!(
+            demodulation_step_certificate(
+                &step,
+                &target,
+                &equality,
+                &conclusion,
+                VerificationLimits::default()
+            )
+            .is_ok()
+        );
+        let tampered_step = DemodStepInfo {
+            eq_parent_idx: 1,
+            intermediate_clause: wrong_conclusion.clone(),
+            certificate: Some(valid_cert),
+        };
+        let err = demodulation_step_certificate(
+            &tampered_step,
+            &target,
+            &equality,
+            &wrong_conclusion,
+            VerificationLimits::default(),
+        )
+        .unwrap_err();
+        assert!(
+            err.contains("recorded demodulation certificate does not match its replayed step"),
+            "{err}"
         );
     }
 }
