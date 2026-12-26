@@ -54,6 +54,7 @@ fn main() -> ExitCode {
     let mut no_mrs = false;
     let mut no_fmb = false;
     let mut strict = false;
+    let mut no_prune = false;
     let mut audit_input_identity = false;
     let mut verus: Option<(PathBuf, bool)> = None;
     let mut verus_hash: Option<String> = None;
@@ -79,6 +80,7 @@ fn main() -> ExitCode {
             "--no-mrs" => no_mrs = true,
             "--no-fmb" => no_fmb = true,
             "--strict" => strict = true,
+            "--no-prune" => no_prune = true,
             "--audit-input-identity" => audit_input_identity = true,
             "--verus-shadow" | "--verus-gate" => {
                 if verus.is_some() {
@@ -223,6 +225,7 @@ fn main() -> ExitCode {
     if strict {
         let limits = mrs_proof_kernel::VerificationLimits {
             deadline: started.checked_add(Duration::from_secs(total_budget_secs.unwrap_or(10))),
+            prune_unreferenced: !no_prune,
             ..Default::default()
         };
         let kernel = if let Some((path, gate)) = verus {

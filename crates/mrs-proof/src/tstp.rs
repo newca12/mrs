@@ -14,7 +14,7 @@ use std::fmt::Write;
 use std::sync::OnceLock;
 
 use mrs_core::SymbolTable;
-use mrs_core::clause::{Clause, ClauseCertificate, ClauseSource};
+use mrs_core::clause::{Clause, ClauseCertificate, ClauseId, ClauseSource};
 use mrs_core::display::DisplayWithSymbols;
 
 /// The path of the problem file currently being proved, as passed on the
@@ -130,10 +130,11 @@ pub fn write_tstp(
     // replayed, retain a dependency-topological compact proof so the strict
     // kernel can classify it as inconclusive. Never fall back to numeric-ID
     // sorting, and never emit a graph with missing or cyclic dependencies.
-    let proof_sorted = match crate::elaborate::elaborate(&validated, symbols) {
+    let elaborated_clauses = match crate::elaborate::elaborate(&validated, symbols) {
         Ok(elaborated) => elaborated.clauses,
         Err(_) => validated,
     };
+    let proof_sorted = prune_unreachable_clauses(elaborated_clauses);
 
     let problem_path = problem_path();
 
@@ -231,6 +232,66 @@ pub fn write_tstp(
     }
 
     Ok(())
+}
+
+fn prune_unreachable_clauses(clauses: Vec<Clause>) -> Vec<Clause> {
+    let roots: Vec<ClauseId> = clauses
+        .iter()
+        .filter(|c| {
+            matches!(c.source, ClauseSource::Inference { .. })
+                && c.is_empty()
+                && c.avatar.is_empty()
+        })
+        .map(|c| c.id)
+        .collect();
+
+    if roots.is_empty() {
+        return clauses;
+    }
+
+    let mut reachable = std::collections::HashSet::new();
+    let mut stack = roots;
+    let parent_map: std::collections::HashMap<ClauseId, Vec<ClauseId>> = clauses
+        .iter()
+        .map(|c| {
+            let mut p = match &c.source {
+                ClauseSource::Inference { parents, .. }
+                | ClauseSource::Introduced { parents, .. } => parents.to_vec(),
+                ClauseSource::Input { .. } => Vec::new(),
+            };
+            if let Some(cert) = &c.certificate {
+                match cert {
+                    ClauseCertificate::AvatarComponent { split_parent, .. } => {
+                        p.push(*split_parent)
+                    }
+                    ClauseCertificate::AvatarSatRefutation {
+                        split_nodes,
+                        branch_roots,
+                        ..
+                    } => {
+                        p.extend(split_nodes);
+                        p.extend(branch_roots);
+                    }
+                    ClauseCertificate::SatBackedRefutation { inputs, .. } => p.extend(inputs),
+                    _ => {}
+                }
+            }
+            (c.id, p)
+        })
+        .collect();
+
+    while let Some(id) = stack.pop() {
+        if reachable.insert(id)
+            && let Some(parents) = parent_map.get(&id)
+        {
+            stack.extend(parents.iter().copied());
+        }
+    }
+
+    clauses
+        .into_iter()
+        .filter(|c| reachable.contains(&c.id))
+        .collect()
 }
 
 /// Bound serialized bytes while writing. Exhaustion returns no partial proof.
@@ -1178,5 +1239,66 @@ mod tests {
         assert!(output.contains("inference(avatar_component_clause, [status(esa)"));
         assert!(output.contains("inference(avatar_branch_refutation, [status(esa)"));
         assert!(output.contains("inference(avatar_sat_refutation, [status(thm)"));
+    }
+
+    #[test]
+    fn format_tstp_prunes_unreachable_dead_derivations() {
+        let mut symbols = SymbolTable::new();
+        let p = symbols.intern("p");
+        let q = symbols.intern("q");
+
+        let ax_p = Clause::new(
+            ClauseId(1),
+            vec![Literal::pos(Atom::prop(p))],
+            ClauseSource::Input {
+                name: "ax_p".into(),
+                role: "axiom".into(),
+            },
+        );
+        let ax_np = Clause::new(
+            ClauseId(2),
+            vec![Literal::neg(Atom::prop(p))],
+            ClauseSource::Input {
+                name: "ax_np".into(),
+                role: "axiom".into(),
+            },
+        );
+        let ax_q = Clause::new(
+            ClauseId(3),
+            vec![Literal::pos(Atom::prop(q))],
+            ClauseSource::Input {
+                name: "ax_q".into(),
+                role: "axiom".into(),
+            },
+        );
+        let dead = Clause::new(
+            ClauseId(4),
+            vec![Literal::pos(Atom::prop(q))],
+            ClauseSource::Inference {
+                rule: "copy",
+                parents: vec![ClauseId(3)].into(),
+            },
+        );
+        let bot = Clause::new(
+            ClauseId(5),
+            vec![],
+            ClauseSource::Inference {
+                rule: "resolution",
+                parents: vec![ClauseId(1), ClauseId(2)].into(),
+            },
+        );
+
+        let output = format_tstp(&[ax_p, ax_np, ax_q, dead, bot], &symbols);
+        assert!(output.contains("cnf(c1,"));
+        assert!(output.contains("cnf(c2,"));
+        assert!(output.contains("cnf(c5, plain, $false,"));
+        assert!(
+            !output.contains("cnf(c3,"),
+            "dead input axiom must be pruned"
+        );
+        assert!(
+            !output.contains("cnf(c4,"),
+            "dead inference derivation must be pruned"
+        );
     }
 }

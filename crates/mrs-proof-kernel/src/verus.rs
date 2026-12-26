@@ -5609,7 +5609,7 @@ fn extend_ac_equality_nodes(
     Ok(equality_nodes)
 }
 
-fn dag_request(
+pub fn dag_request(
     problem: &mrs_tptp::TPTPProblem<'_>,
     proof: &mrs_tptp::TPTPProblem<'_>,
     source: Option<&str>,
@@ -7898,7 +7898,9 @@ fn dag_request(
         .iter()
         .any(|index| ancestors.contains(index));
     let mut prunable = HashSet::new();
-    if std::env::var("MRS_PRUNE_UNREFERENCED").as_deref() == Ok("1") {
+    let prune_unreferenced =
+        limits.prune_unreferenced || std::env::var("MRS_PRUNE_UNREFERENCED").as_deref() == Ok("1");
+    if prune_unreferenced && std::env::var("MRS_PRUNE_UNREFERENCED").as_deref() != Ok("0") {
         for idx in 0..nodes.len() {
             if !ancestors.contains(&idx) {
                 prunable.insert(idx);
