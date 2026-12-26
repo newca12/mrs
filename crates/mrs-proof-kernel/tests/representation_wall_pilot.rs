@@ -346,11 +346,11 @@ fn phase1_emits_enriched_arity_filter_diagnostic_for_no_clause_rows() {
                       cnf(bot, plain, $false, inference(resolution, [status(thm)], [step, goal])).";
     let proof = mrs_tptp::parse_tptp(proof_text).unwrap();
     let limits = VerificationLimits::default();
-    let cfg = mrs_proof_kernel::verus::VerusConfig {
-        executable: std::path::PathBuf::from("/nonexistent"),
-        expected_sha256: String::new(),
-        timeout: std::time::Duration::from_secs(1),
-    };
+    let cfg = mrs_proof_kernel::verus::VerusConfig::new(
+        std::path::PathBuf::from("/nonexistent"),
+        String::new(),
+        std::time::Duration::from_secs(1),
+    );
 
     let report =
         mrs_proof_kernel::verus::check_tptp_dag(&problem, &proof, Some("input"), limits, &cfg);
@@ -385,11 +385,11 @@ fn phase1_aligns_with_encodable_premise_among_same_named_duplicates() {
                       cnf(bot, plain, $false, inference(resolution, [status(thm)], [step, goal])).";
     let proof = mrs_tptp::parse_tptp(proof_text).unwrap();
     let limits = VerificationLimits::default();
-    let cfg = mrs_proof_kernel::verus::VerusConfig {
-        executable: std::path::PathBuf::from("/nonexistent"),
-        expected_sha256: String::new(),
-        timeout: std::time::Duration::from_secs(1),
-    };
+    let cfg = mrs_proof_kernel::verus::VerusConfig::new(
+        std::path::PathBuf::from("/nonexistent"),
+        String::new(),
+        std::time::Duration::from_secs(1),
+    );
 
     let report =
         mrs_proof_kernel::verus::check_tptp_dag(&problem, &proof, Some("input"), limits, &cfg);

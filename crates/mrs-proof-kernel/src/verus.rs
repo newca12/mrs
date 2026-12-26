@@ -44,6 +44,27 @@ pub struct VerusConfig {
     pub executable: PathBuf,
     pub expected_sha256: String,
     pub timeout: Duration,
+    pub wire_version: WireVersion,
+}
+
+impl VerusConfig {
+    pub fn new(executable: PathBuf, expected_sha256: String, timeout: Duration) -> Self {
+        let wire_version = match std::env::var("MRS_WIRE_VERSION").as_deref() {
+            Ok("2" | "v2" | "V2") => WireVersion::V2,
+            _ => WireVersion::V1,
+        };
+        Self {
+            executable,
+            expected_sha256,
+            timeout,
+            wire_version,
+        }
+    }
+
+    pub fn with_wire_version(mut self, version: WireVersion) -> Self {
+        self.wire_version = version;
+        self
+    }
 }
 
 /// Shadow results deliberately cannot be converted into `KernelVerdict`.
@@ -8449,7 +8470,13 @@ pub fn check_tptp_dag(
         (Ok(problem), Ok(proof)) => (problem, proof),
         (Err(error), _) | (_, Err(error)) => return unknown(error),
     };
-    match dag_request(problem.problem(), proof.problem(), source, limits) {
+    match dag_request_versioned(
+        problem.problem(),
+        proof.problem(),
+        source,
+        limits,
+        config.wire_version,
+    ) {
         Ok((bytes, count)) => run(config, bytes, count, true),
         Err(e) => unknown(e),
     }
@@ -9048,11 +9075,7 @@ mod process_tests {
         );
         std::fs::write(&binary, &script).unwrap();
         std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o700)).unwrap();
-        let config = VerusConfig {
-            executable: binary,
-            expected_sha256: digest(script.as_bytes()),
-            timeout: Duration::from_secs(2),
-        };
+        let config = VerusConfig::new(binary, digest(script.as_bytes()), Duration::from_secs(2));
 
         let report = run(&config, b"1 2 1000".to_vec(), 3, true);
         assert!(
@@ -9093,11 +9116,11 @@ mod process_tests {
             std::fs::write(&binary, &script).unwrap();
             std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o700)).unwrap();
             write_test_evidence(&binary, script.as_bytes());
-            let config = VerusConfig {
-                executable: binary.clone(),
-                expected_sha256: digest(script.as_bytes()),
-                timeout: Duration::from_millis(100),
-            };
+            let config = VerusConfig::new(
+                binary.clone(),
+                digest(script.as_bytes()),
+                Duration::from_millis(100),
+            );
             let start = Instant::now();
             let report = run(&config, b"1 2 1000".to_vec(), 3, true);
             assert!(
@@ -9132,11 +9155,11 @@ mod process_tests {
         std::fs::write(&binary, &script).unwrap();
         std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o700)).unwrap();
         write_test_evidence(&binary, script.as_bytes());
-        let config = VerusConfig {
-            executable: binary.clone(),
-            expected_sha256: digest(script.as_bytes()),
-            timeout: Duration::from_secs(2),
-        };
+        let config = VerusConfig::new(
+            binary.clone(),
+            digest(script.as_bytes()),
+            Duration::from_secs(2),
+        );
         let old_leak = std::env::var_os("LEAK_ME");
         unsafe {
             std::env::set_var("LEAK_ME", "must-not-be-inherited");

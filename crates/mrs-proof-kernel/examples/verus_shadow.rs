@@ -12,11 +12,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let proof = std::fs::read_to_string(&args[4])?;
     let parsed_problem = mrs_tptp::parse_tptp(&problem)?;
     let parsed_proof = mrs_tptp::parse_tptp(&proof)?;
-    let config = VerusConfig {
-        executable: args[1].clone().into(),
-        expected_sha256: args[2].clone(),
-        timeout: Duration::from_secs(10),
-    };
+    let config = VerusConfig::new(
+        args[1].clone().into(),
+        args[2].clone(),
+        Duration::from_secs(10),
+    );
     let verify = if args[0] == "gate" {
         verify_with_verus_gate
     } else {

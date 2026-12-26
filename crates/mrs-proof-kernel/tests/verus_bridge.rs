@@ -8,13 +8,13 @@ use sha2::{Digest, Sha256};
 use std::time::Duration;
 
 fn config() -> VerusConfig {
-    VerusConfig {
-        executable: std::env::var_os("MRS_VERUS_TEST_BINARY")
+    VerusConfig::new(
+        std::env::var_os("MRS_VERUS_TEST_BINARY")
             .expect("compiled Verus binary")
             .into(),
-        expected_sha256: std::env::var("MRS_VERUS_TEST_SHA256").expect("artifact SHA-256"),
-        timeout: Duration::from_secs(10),
-    }
+        std::env::var("MRS_VERUS_TEST_SHA256").expect("artifact SHA-256"),
+        Duration::from_secs(10),
+    )
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
@@ -1928,11 +1928,11 @@ fn archived_spass_syn343_proof_fails_closed_on_lowercase_tptp_constants() {
         "the raw TPTP proof must not treat lowercase constants as variables: {strict:?}"
     );
 
-    let cfg = VerusConfig {
-        executable: "unused-checker".into(),
-        expected_sha256: "0".repeat(64),
-        timeout: Duration::from_secs(1),
-    };
+    let cfg = VerusConfig::new(
+        "unused-checker".into(),
+        "0".repeat(64),
+        Duration::from_secs(1),
+    );
     let report = check_tptp_dag(
         &problem,
         &proof,
@@ -2852,11 +2852,11 @@ fn archived_swv406_leo_iii_thf_proof_fails_closed_before_lowering() {
     // The full independent THF proof is deliberately rejected at the explicit
     // typed-syntax boundary, before any input-leaf or inference lowering.
     let empty_problem = mrs_tptp::parse_tptp("").unwrap();
-    let cfg = VerusConfig {
-        executable: "unused-checker".into(),
-        expected_sha256: "0".repeat(64),
-        timeout: Duration::from_secs(1),
-    };
+    let cfg = VerusConfig::new(
+        "unused-checker".into(),
+        "0".repeat(64),
+        Duration::from_secs(1),
+    );
     let report = check_tptp_dag(
         &empty_problem,
         &proof,
@@ -3496,11 +3496,11 @@ fn unsupported_and_missing_checker_never_upgrade_kernel() {
         cnf(bot,plain,$false,inference(resolution,[status(thm)],[a,b])).",
     )
     .unwrap();
-    let cfg = VerusConfig {
-        executable: "/nonexistent/mrs-verus".into(),
-        expected_sha256: "0".repeat(64),
-        timeout: Duration::from_millis(100),
-    };
+    let cfg = VerusConfig::new(
+        "/nonexistent/mrs-verus".into(),
+        "0".repeat(64),
+        Duration::from_millis(100),
+    );
     let (kernel, shadow) = verify_with_shadow(
         &problem,
         &proof,
@@ -3525,11 +3525,11 @@ fn unsupported_and_missing_checker_never_upgrade_kernel() {
 
 #[test]
 fn unsupported_tptp_constructs_are_not_erased_by_lowering() {
-    let cfg = VerusConfig {
-        executable: "/nonexistent/mrs-verus".into(),
-        expected_sha256: "0".repeat(64),
-        timeout: Duration::from_millis(100),
-    };
+    let cfg = VerusConfig::new(
+        "/nonexistent/mrs-verus".into(),
+        "0".repeat(64),
+        Duration::from_millis(100),
+    );
     for atom in [
         "p(a,b,c)",
         "p($sum(a,b))",

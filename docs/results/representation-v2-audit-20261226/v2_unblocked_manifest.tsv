@@ -1,0 +1,225 @@
+edition	division	problem	unblock_category	v27_detail
+casc-30	epu	LAT260-2	pred_arity	node `c1`: predicate arity ceiling
+casc-30	epu	LAT261-2	pred_arity	node `c1`: predicate arity ceiling
+casc-30	epu	LAT264-2	pred_arity	node `c1`: predicate arity ceiling
+casc-30	epu	LAT265-2	pred_arity	node `c1`: predicate arity ceiling
+casc-30	epu	PUZ008-2	pred_arity	node `c0`: predicate arity ceiling
+casc-30	epu	PUZ036-1.005	pred_arity	node `c1`: predicate arity ceiling
+casc-30	epu	PUZ037-2	pred_arity	node `c11`: predicate arity ceiling
+casc-30	epu	PUZ037-3	pred_arity	node `c5`: predicate arity ceiling
+casc-30	epu	SET856-2	pred_arity	node `c1`: predicate arity ceiling
+casc-30	feq	COM125+1	no_clauses	clausified premise has no clauses
+casc-30	feq	CSR058+4	no_clauses	clausified premise has no clauses
+casc-30	feq	GEO087+1	no_clauses	clausified premise has no clauses
+casc-30	feq	GEO299+1	no_clauses	clausified premise has no clauses
+casc-30	feq	GEO331+1	no_clauses	clausified premise has no clauses
+casc-30	feq	GEO499+1	no_clauses	clausified premise has no clauses
+casc-30	feq	GEO504+1	no_clauses	clausified premise has no clauses
+casc-30	feq	GEO593+1	no_clauses	clausified premise has no clauses
+casc-30	feq	GEO605+1	no_clauses	clausified premise has no clauses
+casc-30	feq	GEO610+1	no_clauses	clausified premise has no clauses
+casc-30	feq	GEO625+1	no_clauses	clausified premise has no clauses
+casc-30	feq	ITP006+1	no_clauses	clausified premise has no clauses
+casc-30	feq	ITP013+1	no_clauses	clausified premise has no clauses
+casc-30	feq	MGT039+2	no_clauses	clausified premise has no clauses
+casc-30	feq	MGT061+1	no_clauses	clausified premise has no clauses
+casc-30	feq	MSC010+1	func_arity	node `c65`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	feq	PRO010+3	no_clauses	clausified premise has no clauses
+casc-30	feq	PRO018+2	no_clauses	clausified premise has no clauses
+casc-30	feq	SET082+1	no_clauses	clausified premise has no clauses
+casc-30	feq	SET649+3	no_clauses	clausified premise has no clauses
+casc-30	feq	SET668+3	no_clauses	clausified premise has no clauses
+casc-30	feq	SWB073+1	no_clauses	clausified premise has no clauses
+casc-30	feq	SWV034+1	func_arity	node `c485`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	feq	SWV053+1	no_clauses	clausified premise has no clauses
+casc-30	feq	SWV408+2	no_clauses	clausified premise has no clauses
+casc-30	feq	SWW314+1	no_clauses	clausified premise has no clauses
+casc-30	feq	SWW342+1	no_clauses	clausified premise has no clauses
+casc-30	feq	SWW470+1	no_clauses	clausified premise has no clauses
+casc-30	fne	CSR057+2	no_clauses	clausified premise has no clauses
+casc-30	fne	CSR062+2	no_clauses	clausified premise has no clauses
+casc-30	fne	CSR073+2	no_clauses	clausified premise has no clauses
+casc-30	fne	SYN353+1	no_clauses	clausified premise has no clauses
+casc-30	icu	CSI007+1	no_clauses	clausified premise has no clauses
+casc-30	ueq	BOO014-10	func_arity	node `c6`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	BOO017-10	func_arity	node `c6`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	BOO023-1	func_arity	node `c7`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	COL042-10	func_arity	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	CSR034-10	func_arity	node `c2829`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	CSR044-10	func_arity	node `c3215`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	CSR051-10	func_arity	node `c189`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	CSR055-10	func_arity	node `c3957`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	CSR059-10	func_arity	node `c2123`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	CSR072-10	func_arity	node `c5162`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	CSR073-10	func_arity	node `c12526`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	GRP048-10	func_arity	node `c9`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	GRP667-10	func_arity	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	GRP766-1	func_arity	node `c12`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	KLE145-10	func_arity	node `c10`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	KLE151-10	func_arity	node `c2`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	KLE152-10	func_arity	node `c12`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	KLE169-10	func_arity	node `c2`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	LCL024-10	func_arity	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	LCL026-10	func_arity	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	LCL042-10	func_arity	node `c7`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	LCL203-10	func_arity	node `c9`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	LCL218-10	func_arity	node `c5`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	LCL265-10	func_arity	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	LCL400-10	func_arity	node `c5`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	LCL890-10	func_arity	node `c7`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	PUZ131-10	func_arity	node `c10`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	RNG001-10	func_arity	node `c14`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	RNG006-10	func_arity	node `c9`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	SYN563-10	func_arity	node `c0`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	SYN598-10	func_arity	node `c20`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	SYN708-10	func_arity	node `c83`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	feq	COM129+1	no_clauses	clausified premise has no clauses
+casc-j12	feq	COM144+1	no_clauses	clausified premise has no clauses
+casc-j12	feq	CSR015+1	no_clauses	clausified premise has no clauses
+casc-j12	feq	CSR016+1	no_clauses	clausified premise has no clauses
+casc-j12	feq	GEO082+1	no_clauses	clausified premise has no clauses
+casc-j12	feq	GEO146+1	no_clauses	clausified premise has no clauses
+casc-j12	feq	GEO499+1	no_clauses	clausified premise has no clauses
+casc-j12	feq	GEO504+1	no_clauses	clausified premise has no clauses
+casc-j12	feq	GEO507+1	no_clauses	clausified premise has no clauses
+casc-j12	feq	GEO553+1	no_clauses	clausified premise has no clauses
+casc-j12	feq	GEO632+1	no_clauses	clausified premise has no clauses
+casc-j12	feq	GEO654+1	no_clauses	clausified premise has no clauses
+casc-j12	feq	GRA007+1	no_clauses	clausified premise has no clauses
+casc-j12	feq	GRA007+2	no_clauses	clausified premise has no clauses
+casc-j12	feq	ITP013+1	no_clauses	clausified premise has no clauses
+casc-j12	feq	LAT305+1	no_clauses	clausified premise has no clauses
+casc-j12	feq	MGT064+1	no_clauses	clausified premise has no clauses
+casc-j12	feq	MSC010+1	func_arity	node `c65`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	feq	NUM322+1	no_clauses	clausified premise has no clauses
+casc-j12	feq	NUN086+2	no_clauses	clausified premise has no clauses
+casc-j12	feq	SET095+1	no_clauses	clausified premise has no clauses
+casc-j12	feq	SET682+3	no_clauses	clausified premise has no clauses
+casc-j12	feq	SET956+1	no_clauses	clausified premise has no clauses
+casc-j12	feq	SEU362+1	no_clauses	clausified premise has no clauses
+casc-j12	feq	SWV028+1	func_arity	node `c484`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	feq	SWV050+1	no_clauses	clausified premise has no clauses
+casc-j12	feq	SWV055+1	func_arity	node `c464`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	feq	SWV157+1	func_arity	node `c489`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	feq	SWV202+1	func_arity	node `c470`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	feq	SWV366+1	no_clauses	clausified premise has no clauses
+casc-j12	feq	SWV408+2	no_clauses	clausified premise has no clauses
+casc-j12	fne	CSR027+2	no_clauses	clausified premise has no clauses
+casc-j12	fne	CSR034+2	no_clauses	clausified premise has no clauses
+casc-j12	fne	CSR048+2	no_clauses	clausified premise has no clauses
+casc-j12	fne	CSR056+2	no_clauses	clausified premise has no clauses
+casc-j12	fne	CSR060+2	no_clauses	clausified premise has no clauses
+casc-j12	fne	CSR113+11	no_clauses	clausified premise has no clauses
+casc-j12	fne	GRP012+5	no_clauses	clausified premise has no clauses
+casc-j12	fne	KRS190+1	pred_arity	node `c274`: predicate arity ceiling
+casc-j12	fne	KRS193+1	pred_arity	node `c274`: predicate arity ceiling
+casc-j12	fne	KRS195+1	pred_arity	node `c274`: predicate arity ceiling
+casc-j12	fne	KRS259+1	pred_arity	node `c263`: predicate arity ceiling
+casc-j12	fne	KRS262+1	pred_arity	node `c263`: predicate arity ceiling
+casc-j12	fne	KRS267+1	pred_arity	node `c263`: predicate arity ceiling
+casc-j12	fne	NUN062+1	pred_arity	node `c99`: predicate arity ceiling
+casc-j12	fne	NUN068+1	no_clauses	clausified premise has no clauses
+casc-j12	fne	NUN080+1	no_clauses	clausified premise has no clauses
+casc-j12	fne	SYN353+1	no_clauses	clausified premise has no clauses
+casc-j12	fne	SYN386+1	pred_arity	node `c5`: predicate arity ceiling
+casc-j12	icu	CSE010+1	func_arity	node `c528`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	icu	DRO006+1	no_clauses	clausified premise has no clauses
+casc-j12	ueq	ANA034-10	func_arity	node `c15`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	BOO023-1	func_arity	node `c4`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	BOO034-1	func_arity	node `c0`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	COL042-10	func_arity	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	CSR034-10	func_arity	node `c1279`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	CSR051-10	func_arity	node `c1025`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	CSR055-10	func_arity	node `c21623`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	CSR068-10	func_arity	node `c43272`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	CSR072-10	func_arity	node `c3779`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	CSR073-10	func_arity	node `c18522`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	GRP002-10	func_arity	node `c16`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	GRP667-10	func_arity	node `c9`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	GRP727-1	func_arity	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	GRP728-1	func_arity	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	GRP729-1	func_arity	node `c4`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	GRP730-1	func_arity	node `c18`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	GRP731-1	func_arity	node `c22`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	GRP767-1	func_arity	node `c9`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	GRP777-10	func_arity	node `c4`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	LAT005-10	func_arity	node `c14`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	LAT241-10	func_arity	node `c13`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	LCL026-10	func_arity	node `c2`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	LCL042-10	func_arity	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	LCL050-10	func_arity	node `c0`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	LCL109-10	func_arity	node `c12`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	LCL203-10	func_arity	node `c7`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	RNG006-10	func_arity	node `c16`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	ROB015-10	func_arity	node `c9`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	SYN563-10	func_arity	node `c4`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	TOP050-1	func_arity	node `c16`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	feq	GEO087+1	no_clauses	clausified premise has no clauses
+casc-j13	feq	GEO504+1	no_clauses	clausified premise has no clauses
+casc-j13	feq	ITP013+1	no_clauses	clausified premise has no clauses
+casc-j13	feq	MGT005+1	no_clauses	clausified premise has no clauses
+casc-j13	feq	MGT078+1	no_clauses	clausified premise has no clauses
+casc-j13	feq	MGT080+1	no_clauses	clausified premise has no clauses
+casc-j13	feq	MGT082+1	no_clauses	clausified premise has no clauses
+casc-j13	feq	MGT088+1	no_clauses	clausified premise has no clauses
+casc-j13	feq	NLP147+1	no_clauses	clausified premise has no clauses
+casc-j13	feq	SEV668+1	no_clauses	clausified premise has no clauses
+casc-j13	feq	SEV678+1	no_clauses	clausified premise has no clauses
+casc-j13	feq	SWB053+1	no_clauses	clausified premise has no clauses
+casc-j13	feq	SWW298+1	no_clauses	clausified premise has no clauses
+casc-j13	feq	SWX222+1	no_clauses	clausified premise has no clauses
+casc-j13	feq	SWX224+1	no_clauses	clausified premise has no clauses
+casc-j13	fne	CSR042+3	no_clauses	clausified premise has no clauses
+casc-j13	fne	CSR054+3	no_clauses	clausified premise has no clauses
+casc-j13	fne	CSR058+3	no_clauses	clausified premise has no clauses
+casc-j13	fne	CSR067+3	no_clauses	clausified premise has no clauses
+casc-j13	fne	KRS187+1	pred_arity	node `c321`: predicate arity ceiling
+casc-j13	fne	KRS190+1	pred_arity	node `c321`: predicate arity ceiling
+casc-j13	fne	KRS195+1	pred_arity	node `c321`: predicate arity ceiling
+casc-j13	fne	KRS196+1	pred_arity	node `c321`: predicate arity ceiling
+casc-j13	fne	KRS262+1	pred_arity	node `c350`: predicate arity ceiling
+casc-j13	fne	NUN080+1	no_clauses	clausified premise has no clauses
+casc-j13	fne	SYN353+1	no_clauses	clausified premise has no clauses
+casc-j13	ueq	BOO017-10	func_arity	node `c12`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	BOO023-1	func_arity	node `c0`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	COL003-10	func_arity	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	COL042-10	func_arity	node `c2`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	CSR034-10	func_arity	node `c4500`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	CSR044-10	func_arity	node `c1758`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	CSR051-10	func_arity	node `c7168`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	CSR057-10	func_arity	node `c40675`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	CSR059-10	func_arity	node `c4976`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	CSR068-10	func_arity	node `c38843`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	CSR072-10	func_arity	node `c6136`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	CSR073-10	func_arity	node `c4274`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	DAT436-1	func_arity	node `c14`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	DAT436-2	func_arity	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	GRP002-10	func_arity	node `c0`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	GRP048-10	func_arity	node `c7`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	GRP727-1	func_arity	node `c10`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	GRP766-1	func_arity	node `c13`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	GRP772-1	func_arity	node `c16`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	HEN010-10	func_arity	node `c8`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	KLE044-10	func_arity	node `c19`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	KLE084-10	func_arity	node `c11`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	KLE145-10	func_arity	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	KLE147-10	func_arity	node `c22`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	KLE152-10	func_arity	node `c13`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	KLE169-10	func_arity	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	LCL026-10	func_arity	node `c2`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	LCL042-10	func_arity	node `c7`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	LCL050-10	func_arity	node `c0`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	LCL203-10	func_arity	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	LCL218-10	func_arity	node `c5`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	LCL265-10	func_arity	node `c4`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	LCL890-10	func_arity	node `c4`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	NUN135-1.006	func_arity	node `c11`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	PLA017-10	func_arity	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	PUZ164-1	func_arity	node `c13`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	RNG001-10	func_arity	node `c5`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	RNG006-10	func_arity	node `c15`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	SWX203-1	func_arity	node `c4`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	SWX239-1	func_arity	node `c39`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	SYN563-10	func_arity	node `c11`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	SYN598-10	func_arity	node `c23`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	SYN708-10	func_arity	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term

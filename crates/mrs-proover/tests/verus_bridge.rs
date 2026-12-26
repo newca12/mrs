@@ -34,11 +34,11 @@ fn loaded_job_with_selected_include_closure_reaches_the_formal_checker() {
             .iter()
             .any(|f| f.name() == "unselected")
     );
-    let config = VerusConfig {
-        executable: std::env::var_os("MRS_VERUS_TEST_BINARY").unwrap().into(),
-        expected_sha256: std::env::var("MRS_VERUS_TEST_SHA256").unwrap(),
-        timeout: std::time::Duration::from_secs(10),
-    };
+    let config = VerusConfig::new(
+        std::env::var_os("MRS_VERUS_TEST_BINARY").unwrap().into(),
+        std::env::var("MRS_VERUS_TEST_SHA256").unwrap(),
+        std::time::Duration::from_secs(10),
+    );
     let (kernel, report) = mrs_proover::strict::verify_loaded_job_with_verus_gate(
         &job,
         VerificationLimits::default(),
