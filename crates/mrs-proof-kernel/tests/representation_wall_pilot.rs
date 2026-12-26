@@ -405,3 +405,66 @@ fn phase1_aligns_with_encodable_premise_among_same_named_duplicates() {
         _ => {}
     }
 }
+
+// ---------------------------------------------------------------------------
+// 5. Phase 2 Verification: Wire v2 Request Serialization & Dual-Version Dispatch
+// ---------------------------------------------------------------------------
+
+#[test]
+fn phase2_dag_request_v2_unblocks_arity3_and_serializes_wire_v2_header() {
+    let problem_text = "fof(ax, axiom, vtcheck(a, b, c)). \
+                        fof(goal, conjecture, vtcheck(a, b, c)).";
+    let problem = mrs_tptp::parse_tptp(problem_text).unwrap();
+
+    let proof_text = "fof(leaf, axiom, vtcheck(a, b, c), file('input', ax)). \
+                      fof(goal, conjecture, vtcheck(a, b, c), file('input', goal)). \
+                      cnf(c1, plain, vtcheck(a, b, c), inference(cnf_transformation, [status(thm)], [leaf])). \
+                      fof(c2_fof, negated_conjecture, ~vtcheck(a, b, c), inference(negated_conjecture, [status(cth)], [goal])). \
+                      cnf(c2, plain, ~vtcheck(a, b, c), inference(cnf_transformation, [status(thm)], [c2_fof])). \
+                      cnf(bot, plain, $false, inference(resolution, [status(thm)], [c1, c2])).";
+    let proof = mrs_tptp::parse_tptp(proof_text).unwrap();
+    let limits = VerificationLimits::default();
+
+    // In Wire v1 (dag_request):
+    // Aborts because arity 3 is rejected by check_supported_literal and Wire::clause!
+    let v1_result = mrs_proof_kernel::verus::dag_request(&problem, &proof, Some("input"), limits);
+    assert!(v1_result.is_err(), "Wire v1 fails closed on arity 3");
+
+    // In Wire v2 (dag_request_v2):
+    // Arity 3 is supported! It successfully encodes the request words!
+    let (bytes, node_count) =
+        mrs_proof_kernel::verus::dag_request_v2(&problem, &proof, Some("input"), limits)
+            .expect("dag_request_v2 succeeds on arity-3 problem");
+    let text = String::from_utf8(bytes).unwrap();
+    let words: Vec<&str> = text.split_whitespace().collect();
+    assert_eq!(words[0], "2", "Wire v2 starts with magic version 2");
+    assert_eq!(words[1], "2", "Wire command 2 (DAG certification)");
+    assert_eq!(words[2], "1000000000", "Work budget");
+    assert!(node_count >= 3, "proof DAG nodes encoded");
+}
+
+#[test]
+fn phase2_dual_version_header_preserves_v1_and_emits_v2() {
+    let problem_text = "cnf(ax, axiom, p(a)). cnf(goal, negated_conjecture, ~p(a)).";
+    let problem = mrs_tptp::parse_tptp(problem_text).unwrap();
+    let proof_text = "cnf(ax, axiom, p(a), file('input', ax)). \
+                      cnf(goal, negated_conjecture, ~p(a), file('input', goal)). \
+                      cnf(bot, plain, $false, inference(resolution, [status(thm)], [ax, goal])).";
+    let proof = mrs_tptp::parse_tptp(proof_text).unwrap();
+    let limits = VerificationLimits::default();
+
+    // V1 request:
+    let (v1_bytes, v1_nodes) =
+        mrs_proof_kernel::verus::dag_request(&problem, &proof, Some("input"), limits).unwrap();
+    let v1_text = String::from_utf8(v1_bytes).unwrap();
+    let v1_words: Vec<&str> = v1_text.split_whitespace().collect();
+    assert_eq!(v1_words[0], "1", "V1 request has magic version 1");
+
+    // V2 request:
+    let (v2_bytes, v2_nodes) =
+        mrs_proof_kernel::verus::dag_request_v2(&problem, &proof, Some("input"), limits).unwrap();
+    let v2_text = String::from_utf8(v2_bytes).unwrap();
+    let v2_words: Vec<&str> = v2_text.split_whitespace().collect();
+    assert_eq!(v2_words[0], "2", "V2 request has magic version 2");
+    assert_eq!(v1_nodes, v2_nodes, "Same DAG node count in both versions");
+}

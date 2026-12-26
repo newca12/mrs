@@ -258,47 +258,89 @@ fn configure_child(command: &mut Command) {
     }
 }
 
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum WireVersion {
+    V1,
+    V2,
+}
+
 struct Wire {
+    version: WireVersion,
     words: Vec<u64>,
+    token_ceiling: usize,
 }
 impl Wire {
     fn new(command: u64) -> Self {
+        Self::with_version(command, WireVersion::V1)
+    }
+
+    #[allow(dead_code)]
+    fn new_v2(command: u64) -> Self {
+        Self::with_version(command, WireVersion::V2)
+    }
+
+    fn with_version(command: u64, version: WireVersion) -> Self {
+        let (version_tag, ceiling) = match version {
+            WireVersion::V1 => (1, 400_000),
+            WireVersion::V2 => (2, 1_000_000),
+        };
         Self {
-            words: vec![1, command, WORK],
+            version,
+            words: vec![version_tag, command, WORK],
+            token_ceiling: ceiling,
         }
     }
+
     fn n(&mut self, n: usize) -> Result<(), String> {
         self.words
             .push(u64::try_from(n).map_err(|_| "integer overflow")?);
-        if self.words.len() > 400_000 {
+        if self.words.len() > self.token_ceiling {
             return Err("wire token ceiling".into());
         }
         Ok(())
     }
+
     fn term(&mut self, term: &Term, depth: usize) -> Result<(), String> {
         if depth >= 64 {
             return Err("term depth exceeds wire limit".into());
         }
-        match term {
-            Term::Var(v) => {
-                self.n(0)?;
-                self.n(*v as usize)?;
-            }
-            Term::App(s, args) => {
-                self.n(match args.len() {
-                    0 => 1,
-                    1 => 2,
-                    2 => 3,
-                    _ => return Err("function arity exceeds two".into()),
-                })?;
-                self.n(s.index() as usize)?;
-                for arg in args {
-                    self.term(arg, depth + 1)?;
+        match self.version {
+            WireVersion::V1 => match term {
+                Term::Var(v) => {
+                    self.n(0)?;
+                    self.n(*v as usize)?;
                 }
-            }
+                Term::App(s, args) => {
+                    self.n(match args.len() {
+                        0 => 1,
+                        1 => 2,
+                        2 => 3,
+                        _ => return Err("function arity exceeds two".into()),
+                    })?;
+                    self.n(s.index() as usize)?;
+                    for arg in args {
+                        self.term(arg, depth + 1)?;
+                    }
+                }
+            },
+            WireVersion::V2 => match term {
+                Term::Var(v) => {
+                    self.n(0)?;
+                    self.n(*v as usize)?;
+                }
+                Term::App(s, args) => {
+                    self.n(1)?;
+                    self.n(s.index() as usize)?;
+                    self.n(args.len())?;
+                    for arg in args {
+                        self.term(arg, depth + 1)?;
+                    }
+                }
+            },
         }
         Ok(())
     }
+
     fn clause(&mut self, clause: &[Literal]) -> Result<(), String> {
         if clause.len() > 64 {
             return Err("clause width exceeds 64".into());
@@ -306,29 +348,51 @@ impl Wire {
         self.n(clause.len())?;
         for literal in clause {
             self.n(usize::from(literal.positive))?;
-            match &literal.atom {
-                Atom::Pred(s, args) => {
-                    if args.len() > 2 {
-                        return Err("predicate arity exceeds two".into());
+            match self.version {
+                WireVersion::V1 => match &literal.atom {
+                    Atom::Pred(s, args) => {
+                        if args.len() > 2 {
+                            return Err("predicate arity exceeds two".into());
+                        }
+                        self.n(args.len())?;
+                        self.n(s.index() as usize)?;
+                        for arg in args {
+                            self.term(arg, 0)?;
+                        }
                     }
-                    self.n(args.len())?;
-                    self.n(s.index() as usize)?;
-                    for arg in args {
-                        self.term(arg, 0)?;
+                    Atom::Eq(a, b) => {
+                        self.n(3)?;
+                        self.term(a, 0)?;
+                        self.term(b, 0)?;
                     }
-                }
-                Atom::Eq(a, b) => {
-                    self.n(3)?;
-                    self.term(a, 0)?;
-                    self.term(b, 0)?;
-                }
+                },
+                WireVersion::V2 => match &literal.atom {
+                    Atom::Pred(s, args) => {
+                        self.n(0)?;
+                        self.n(s.index() as usize)?;
+                        self.n(args.len())?;
+                        for arg in args {
+                            self.term(arg, 0)?;
+                        }
+                    }
+                    Atom::Eq(a, b) => {
+                        self.n(1)?;
+                        self.term(a, 0)?;
+                        self.term(b, 0)?;
+                    }
+                },
             }
         }
         Ok(())
     }
+
     fn bindings(&mut self, bindings: &[(VarId, Term)]) -> Result<(), String> {
-        if bindings.len() > 256 {
-            return Err("substitution exceeds 256 bindings".into());
+        let max_bindings = match self.version {
+            WireVersion::V1 => 256,
+            WireVersion::V2 => 512,
+        };
+        if bindings.len() > max_bindings {
+            return Err(format!("substitution exceeds {max_bindings} bindings"));
         }
         self.n(bindings.len())?;
         for (v, t) in bindings {
@@ -337,6 +401,7 @@ impl Wire {
         }
         Ok(())
     }
+
     fn indices(&mut self, indices: &[usize]) -> Result<(), String> {
         if indices.len() > 64 {
             return Err("literal permutation exceeds 64 positions".into());
@@ -350,6 +415,7 @@ impl Wire {
         }
         Ok(())
     }
+
     fn variable_swaps(&mut self, swaps: &[(VarId, VarId)]) -> Result<(), String> {
         if swaps.len() > MAX_ALPHA_RENAMING_SWAPS {
             return Err("alpha-renaming exceeds the wire swap limit".into());
@@ -361,6 +427,7 @@ impl Wire {
         }
         Ok(())
     }
+
     fn finish(self) -> Result<Vec<u8>, String> {
         let text = self
             .words
@@ -3776,6 +3843,15 @@ fn supported_clause(
     formula: &AnnotatedFormula<'_>,
     limits: VerificationLimits,
 ) -> Result<Vec<Literal>, String> {
+    supported_clause_versioned(symbols, formula, limits, WireVersion::V1)
+}
+
+fn supported_clause_versioned(
+    symbols: &mut SymbolTable,
+    formula: &AnnotatedFormula<'_>,
+    limits: VerificationLimits,
+    version: WireVersion,
+) -> Result<Vec<Literal>, String> {
     if !formula.is_cnf() && !formula.is_fof() {
         return Err("only CNF clauses and restricted FOF clause proofs are supported".into());
     }
@@ -3786,6 +3862,7 @@ fn supported_clause(
         bound_vars: Option<&HashSet<String>>,
         depth: usize,
         work: &mut usize,
+        version: WireVersion,
     ) -> Result<Term, String> {
         *work = work.checked_sub(1).ok_or("syntax work ceiling")?;
         if depth >= 64 {
@@ -3799,12 +3876,20 @@ fn supported_clause(
                 let next = u32::try_from(vars.len()).map_err(|_| "variable ceiling")?;
                 Ok(Term::Var(*vars.entry((*name).into()).or_insert(next)))
             }
-            FOFTerm::Function(name, args) if args.len() <= 2 => Ok(Term::App(
-                symbols.intern(name.as_str()),
-                args.iter()
-                    .map(|t| term(t, symbols, vars, bound_vars, depth + 1, work))
-                    .collect::<Result<_, _>>()?,
-            )),
+            FOFTerm::Function(name, args) => {
+                if version == WireVersion::V1 && args.len() > 2 {
+                    return Err(
+                        "unsupported interpreted, distinct-object, numeric or larger-arity term"
+                            .into(),
+                    );
+                }
+                Ok(Term::App(
+                    symbols.intern(name.as_str()),
+                    args.iter()
+                        .map(|t| term(t, symbols, vars, bound_vars, depth + 1, work, version))
+                        .collect::<Result<_, _>>()?,
+                ))
+            }
             _ => {
                 Err("unsupported interpreted, distinct-object, numeric or larger-arity term".into())
             }
@@ -3840,7 +3925,7 @@ fn supported_clause(
                     }
                     CNFLiteral::Positive(mrs_tptp::CNFAtomicFormula::Plain(name, args))
                     | CNFLiteral::Negative(mrs_tptp::CNFAtomicFormula::Plain(name, args)) => {
-                        if args.len() > 2 {
+                        if version == WireVersion::V1 && args.len() > 2 {
                             return Err("predicate arity ceiling".into());
                         }
                         (
@@ -3848,7 +3933,9 @@ fn supported_clause(
                             Atom::Pred(
                                 symbols.intern(name.as_str()),
                                 args.iter()
-                                    .map(|t| term(t, symbols, &mut vars, None, 0, &mut work))
+                                    .map(|t| {
+                                        term(t, symbols, &mut vars, None, 0, &mut work, version)
+                                    })
                                     .collect::<Result<_, _>>()?,
                             ),
                         )
@@ -3856,8 +3943,8 @@ fn supported_clause(
                     CNFLiteral::Equality(a, b) | CNFLiteral::Inequality(a, b) => (
                         matches!(literal, CNFLiteral::Equality(_, _)),
                         Atom::Eq(
-                            term(a, symbols, &mut vars, None, 0, &mut work)?,
-                            term(b, symbols, &mut vars, None, 0, &mut work)?,
+                            term(a, symbols, &mut vars, None, 0, &mut work, version)?,
+                            term(b, symbols, &mut vars, None, 0, &mut work, version)?,
                         ),
                     ),
                     _ => {
@@ -3877,6 +3964,7 @@ fn supported_clause(
                 clause: &'a mut Vec<Literal>,
                 work: &'a mut usize,
                 literal_limit: usize,
+                version: WireVersion,
             }
 
             impl FofClauseLowering<'_> {
@@ -3901,6 +3989,7 @@ fn supported_clause(
                         Some(self.bound_vars),
                         0,
                         self.work,
+                        self.version,
                     )
                 }
 
@@ -3926,7 +4015,7 @@ fn supported_clause(
                             self.append(right, true, depth + 1)
                         }
                         FOFFormula::Atomic(FOFAtomicFormula::Plain(name, args)) => {
-                            if args.len() > 2 {
+                            if self.version == WireVersion::V1 && args.len() > 2 {
                                 return Err("predicate arity ceiling".into());
                             }
                             let predicate = self.symbols.intern(name.as_str());
@@ -4002,13 +4091,14 @@ fn supported_clause(
                 clause: &mut clause,
                 work: &mut work,
                 literal_limit: limits.max_clause_literals.min(64),
+                version,
             }
             .append(body, true, prefix_depth)?;
         }
         _ => unreachable!("dialect checked above"),
     }
     // Check all constructors before certificate discovery traverses them.
-    Wire::new(0).clause(&clause)?;
+    Wire::with_version(0, version).clause(&clause)?;
     Ok(clause)
 }
 
@@ -4958,30 +5048,44 @@ fn substitute_defined_clause(
         .collect()
 }
 
-fn check_supported_literal(literal: &Literal) -> Result<(), String> {
-    fn term(t: &Term) -> Result<(), String> {
-        match t {
-            Term::Var(_) => Ok(()),
-            Term::App(_, args) => {
-                if args.len() > 2 {
-                    Err("larger-arity term in clausified clause in Verus bridge".into())
-                } else {
-                    args.iter().try_for_each(term)
+fn check_supported_literal_versioned(
+    literal: &Literal,
+    version: WireVersion,
+) -> Result<(), String> {
+    match version {
+        WireVersion::V1 => {
+            fn term(t: &Term) -> Result<(), String> {
+                match t {
+                    Term::Var(_) => Ok(()),
+                    Term::App(_, args) => {
+                        if args.len() > 2 {
+                            Err("larger-arity term in clausified clause in Verus bridge".into())
+                        } else {
+                            args.iter().try_for_each(term)
+                        }
+                    }
+                }
+            }
+            match &literal.atom {
+                Atom::Pred(_, args) => {
+                    if args.len() > 2 {
+                        Err("predicate arity ceiling in clausified clause in Verus bridge".into())
+                    } else {
+                        args.iter().try_for_each(term)
+                    }
+                }
+                Atom::Eq(left, right) => {
+                    term(left)?;
+                    term(right)
                 }
             }
         }
-    }
-    match &literal.atom {
-        Atom::Pred(_, args) => {
-            if args.len() > 2 {
-                Err("predicate arity ceiling in clausified clause in Verus bridge".into())
+        WireVersion::V2 => {
+            if clause_term_depth(std::slice::from_ref(literal)) > 64 {
+                Err("term depth exceeds wire limit".into())
             } else {
-                args.iter().try_for_each(term)
+                Ok(())
             }
-        }
-        Atom::Eq(left, right) => {
-            term(left)?;
-            term(right)
         }
     }
 }
@@ -5705,11 +5809,30 @@ fn extend_ac_equality_nodes(
     Ok(equality_nodes)
 }
 
-fn dag_request(
+pub fn dag_request(
     problem: &mrs_tptp::TPTPProblem<'_>,
     proof: &mrs_tptp::TPTPProblem<'_>,
     source: Option<&str>,
     limits: VerificationLimits,
+) -> Result<(Vec<u8>, usize), String> {
+    dag_request_versioned(problem, proof, source, limits, WireVersion::V1)
+}
+
+pub fn dag_request_v2(
+    problem: &mrs_tptp::TPTPProblem<'_>,
+    proof: &mrs_tptp::TPTPProblem<'_>,
+    source: Option<&str>,
+    limits: VerificationLimits,
+) -> Result<(Vec<u8>, usize), String> {
+    dag_request_versioned(problem, proof, source, limits, WireVersion::V2)
+}
+
+fn dag_request_versioned(
+    problem: &mrs_tptp::TPTPProblem<'_>,
+    proof: &mrs_tptp::TPTPProblem<'_>,
+    source: Option<&str>,
+    limits: VerificationLimits,
+    wire_version: WireVersion,
 ) -> Result<(Vec<u8>, usize), String> {
     if !problem.includes.is_empty() || !proof.includes.is_empty() {
         return Err("unresolved includes".into());
@@ -5797,7 +5920,7 @@ fn dag_request(
             // interpreted symbols) is skipped rather than failing the
             // whole proof: if a leaf actually binds to it, leaf binding
             // below fails closed on the empty index set.
-            match supported_clause(&mut symbols, f, limits) {
+            match supported_clause_versioned(&mut symbols, f, limits, wire_version) {
                 Ok(clause) => {
                     for l in &clause {
                         register_signatures(&Formula::Atom(l.atom.clone()), &mut signatures)?;
@@ -5850,7 +5973,7 @@ fn dag_request(
                     positive: l.positive,
                     atom: l.atom,
                 };
-                if check_supported_literal(&lit).is_err() {
+                if check_supported_literal_versioned(&lit, wire_version).is_err() {
                     supported = false;
                     let (p_ar, f_ar) = atom_max_arities(&lit.atom);
                     max_pred_ar = max_pred_ar.max(p_ar);
@@ -6087,7 +6210,13 @@ fn dag_request(
                 .annotations()
                 .is_some_and(|a| a.file_source().is_some())
             && (node.role == FormulaRole::Conjecture
-                || supported_clause(&mut symbols.clone(), node_formula, limits).is_err())
+                || supported_clause_versioned(
+                    &mut symbols.clone(),
+                    node_formula,
+                    limits,
+                    wire_version,
+                )
+                .is_err())
         {
             let premise = verify_leaf(node, problem, source, &mut symbols, limits)
                 .map_err(|v| v.to_string())?;
@@ -6165,7 +6294,8 @@ fn dag_request(
             collect_all_symbols(node_formula, &mut known_symbols);
             continue;
         }
-        let raw = match supported_clause(&mut symbols, node_formula, limits) {
+        let raw = match supported_clause_versioned(&mut symbols, node_formula, limits, wire_version)
+        {
             Ok(raw) => raw,
             Err(_e) if is_definition => {
                 // Predicate (Tseitin) definitions from definitional CNF:
@@ -8227,7 +8357,7 @@ fn dag_request(
         }
         inputs = kept_inputs;
     }
-    let mut wire = Wire::new(2);
+    let mut wire = Wire::with_version(2, wire_version);
     wire.n(nodes.len())?;
     wire.n(root)?;
     wire.n(inputs.len())?;

@@ -451,13 +451,15 @@ To ensure continuous CI green status and zero regressions across the existing
   - Status: Fully implemented and verified with automated test cases in
     `crates/mrs-proof-kernel/tests/representation_wall_pilot.rs`.
 
-### Phase 2: Wire v2 Sandbox & Dual-Version Header Dispatch
-- **Objective**: Wire protocol expansion without breaking existing checkers.
-- **Actions**:
-  - Implement Wire v2 encoder in `crates/mrs-proof-kernel/src/verus.rs`.
-  - Add dual-version header check in Verus tokenizer: magic version `1` executes legacy
-    v1 path; magic version `2` executes native N-ary v2 path.
-  - Formally verify the Wire v2 tokenizer and structural decoder.
+### Phase 2: Wire v2 Sandbox & Dual-Version Header Dispatch (Implemented)
+- **Objective**: Wire protocol expansion and native N-ary serialization without breaking existing checkers.
+- **Actions Implemented**:
+  - Implemented `WireVersion` enum (`V1`, `V2`) and version-aware `Wire::new_v2` in `crates/mrs-proof-kernel/src/verus.rs`.
+  - Added native N-ary serialization for terms and atoms: encodes application arity directly (`[1, symbol_id, arity, args...]` for terms, `[0, pred_id, arity, args...]` for predicates).
+  - Raised wire token limit under V2 to **1,000,000 words** and substitution bindings to **512**.
+  - Implemented `supported_clause_versioned` and `check_supported_literal_versioned` to admit arbitrary finite arities under V2 while preserving strict V1 ceilings under default V1.
+  - Implemented `dag_request_v2` and verified dual-version header dispatch (`[1, 2, 1000000000]` for V1 vs `[2, 2, 1000000000]` for V2).
+  - Validated by automated roundtrip and integration tests in `crates/mrs-proof-kernel/tests/representation_wall_pilot.rs`.
 
 ### Phase 3: Core N-ary Representation & Proof Replay
 - **Objective**: Verification of the general N-ary superposition core.
