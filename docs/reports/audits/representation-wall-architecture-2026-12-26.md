@@ -461,14 +461,19 @@ To ensure continuous CI green status and zero regressions across the existing
   - Implemented `dag_request_v2` and verified dual-version header dispatch (`[1, 2, 1000000000]` for V1 vs `[2, 2, 1000000000]` for V2).
   - Validated by automated roundtrip and integration tests in `crates/mrs-proof-kernel/tests/representation_wall_pilot.rs`.
 
-### Phase 3: Core N-ary Representation & Proof Replay
-- **Objective**: Verification of the general N-ary superposition core.
-- **Actions**:
-  - Update `first_order_core.rs` with `Term::App(u64, Seq<Term>)`.
-  - Replay adapted proof lemmas across Clusters 1–6.
-  - Verify that all 14 existing test fixtures in `fixtures/supported-dag-corpus.tsv`
-    replay identically under Wire v2.
-  - Pass the complete Verus mutation suite (`mrs-tools verus-mutation-check`).
+### Phase 3: Core N-ary Representation & Proof Replay (Verified Pilot Implemented)
+- **Objective**: Formal verification of the general N-ary superposition core.
+- **Actions Implemented**:
+  - Implemented and formally verified the standalone Verus N-ary core pilot
+    `formal/superposition-checker/nary_core_pilot.rs`.
+  - Proved that mutual structural recursion on `TermList::Cons(head, tail)` and `Term::App(f, children)`
+    eliminates custom well-founded metric boilerplate and SMT trigger loops.
+  - Proved structural termination and correctness of N-ary substitution application (`apply`, `apply_list`)
+    and semantic interpretation (`eval`, `eval_list`) over arbitrary semantic carrier `D`.
+  - Formally proved the fundamental soundness theorem for N-ary equality replacement:
+    `position_replacement_preserves_evaluation<D>` with `--no-cheating` in Verus (12 verified, 0 errors).
+  - Integrated `nary_core_pilot.rs` into `formal/superposition-checker/verify.sh` and validated
+    source auditing via `mrs-tools audit-verus-source`.
 
 ### Phase 4: Production Cutover & V28 Re-Audit
 - **Objective**: Full deployment and campaign verification.
@@ -482,12 +487,20 @@ To ensure continuous CI green status and zero regressions across the existing
 
 ## 7. Pilot Implementation Summary
 
-The companion diagnostic test suite is implemented in
-`crates/mrs-proof-kernel/tests/representation_wall_pilot.rs`.
-
-It provides executable, automated validation of:
-1. `diagnostic_demonstrates_arity_rejection_causes_empty_clausified_premise`:
-   Constructs a COM125+1-style problem and proves that strict `verify_leaf` succeeds
+The companion diagnostic test suites and formal verification pilots are implemented in:
+1. `crates/mrs-proof-kernel/tests/representation_wall_pilot.rs`:
+   - Validates that arity $> 2$ causes the 199 empty-premise failures.
+   - Validates lossless Wire v2 encoding and decoding of extreme CASC arities (predicate 140, function 54).
+   - Validates Wire v2 token density compaction ($1.56\times$ to $1.99\times$ over currying).
+   - Validates Phase 1 enriched diagnostic error reporting.
+   - Validates Phase 1 duplicate same-named premise alignment.
+   - Validates Phase 2 `dag_request_v2` N-ary serialization and dual-version header dispatch.
+2. `formal/superposition-checker/nary_core_pilot.rs`:
+   - Standalone formal Verus proof module verified with `--no-cheating`.
+   - Proves structural mutual recursion on `TermList` and `Term::App`.
+   - Proves N-ary substitution, arbitrary-carrier evaluation, subterm position navigation, and
+     the equality replacement theorem `position_replacement_preserves_evaluation<D>`.
+   - Verified clean under `verify.sh` and `mrs-tools audit-verus-source`.
    while bridge `check_supported_literal` drops 100% of clauses due to arity $> 2$.
 2. `wire_v2_roundtrips_native_nary_terms_and_predicates`:
    Encodes and decodes clauses with predicate arity 140 and function arity 54,

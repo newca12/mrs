@@ -129,6 +129,8 @@ run_check mrs_tools validate-json "$(dirname "$0")/supported-rules.json"
 run_check "$VERUS_BIN" --no-cheating --triggers-mode silent --num-threads "$VERUS_THREADS" \
   "$(dirname "$0")/target_rigidity.rs"
 run_check "$VERUS_BIN" --no-cheating --triggers-mode silent --num-threads "$VERUS_THREADS" \
+  "$(dirname "$0")/nary_core_pilot.rs"
+run_check "$VERUS_BIN" --no-cheating --triggers-mode silent --num-threads "$VERUS_THREADS" \
   --rlimit "$CORE_SMT_RLIMIT" \
   "$(dirname "$0")/first_order_core.rs"
 run_check "$VERUS_BIN" --no-cheating --triggers-mode silent --num-threads "$VERUS_THREADS" \
