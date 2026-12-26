@@ -44,6 +44,27 @@ pub struct VerusConfig {
     pub executable: PathBuf,
     pub expected_sha256: String,
     pub timeout: Duration,
+    pub wire_version: WireVersion,
+}
+
+impl VerusConfig {
+    pub fn new(executable: PathBuf, expected_sha256: String, timeout: Duration) -> Self {
+        let wire_version = match std::env::var("MRS_WIRE_VERSION").as_deref() {
+            Ok("2" | "v2" | "V2") => WireVersion::V2,
+            _ => WireVersion::V1,
+        };
+        Self {
+            executable,
+            expected_sha256,
+            timeout,
+            wire_version,
+        }
+    }
+
+    pub fn with_wire_version(mut self, version: WireVersion) -> Self {
+        self.wire_version = version;
+        self
+    }
 }
 
 /// Shadow results deliberately cannot be converted into `KernelVerdict`.
@@ -258,47 +279,89 @@ fn configure_child(command: &mut Command) {
     }
 }
 
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum WireVersion {
+    V1,
+    V2,
+}
+
 struct Wire {
+    version: WireVersion,
     words: Vec<u64>,
+    token_ceiling: usize,
 }
 impl Wire {
     fn new(command: u64) -> Self {
+        Self::with_version(command, WireVersion::V1)
+    }
+
+    #[allow(dead_code)]
+    fn new_v2(command: u64) -> Self {
+        Self::with_version(command, WireVersion::V2)
+    }
+
+    fn with_version(command: u64, version: WireVersion) -> Self {
+        let (version_tag, ceiling) = match version {
+            WireVersion::V1 => (1, 400_000),
+            WireVersion::V2 => (2, 1_000_000),
+        };
         Self {
-            words: vec![1, command, WORK],
+            version,
+            words: vec![version_tag, command, WORK],
+            token_ceiling: ceiling,
         }
     }
+
     fn n(&mut self, n: usize) -> Result<(), String> {
         self.words
             .push(u64::try_from(n).map_err(|_| "integer overflow")?);
-        if self.words.len() > 400_000 {
+        if self.words.len() > self.token_ceiling {
             return Err("wire token ceiling".into());
         }
         Ok(())
     }
+
     fn term(&mut self, term: &Term, depth: usize) -> Result<(), String> {
         if depth >= 64 {
             return Err("term depth exceeds wire limit".into());
         }
-        match term {
-            Term::Var(v) => {
-                self.n(0)?;
-                self.n(*v as usize)?;
-            }
-            Term::App(s, args) => {
-                self.n(match args.len() {
-                    0 => 1,
-                    1 => 2,
-                    2 => 3,
-                    _ => return Err("function arity exceeds two".into()),
-                })?;
-                self.n(s.index() as usize)?;
-                for arg in args {
-                    self.term(arg, depth + 1)?;
+        match self.version {
+            WireVersion::V1 => match term {
+                Term::Var(v) => {
+                    self.n(0)?;
+                    self.n(*v as usize)?;
                 }
-            }
+                Term::App(s, args) => {
+                    self.n(match args.len() {
+                        0 => 1,
+                        1 => 2,
+                        2 => 3,
+                        _ => return Err("function arity exceeds two".into()),
+                    })?;
+                    self.n(s.index() as usize)?;
+                    for arg in args {
+                        self.term(arg, depth + 1)?;
+                    }
+                }
+            },
+            WireVersion::V2 => match term {
+                Term::Var(v) => {
+                    self.n(0)?;
+                    self.n(*v as usize)?;
+                }
+                Term::App(s, args) => {
+                    self.n(1)?;
+                    self.n(s.index() as usize)?;
+                    self.n(args.len())?;
+                    for arg in args {
+                        self.term(arg, depth + 1)?;
+                    }
+                }
+            },
         }
         Ok(())
     }
+
     fn clause(&mut self, clause: &[Literal]) -> Result<(), String> {
         if clause.len() > 64 {
             return Err("clause width exceeds 64".into());
@@ -306,29 +369,51 @@ impl Wire {
         self.n(clause.len())?;
         for literal in clause {
             self.n(usize::from(literal.positive))?;
-            match &literal.atom {
-                Atom::Pred(s, args) => {
-                    if args.len() > 2 {
-                        return Err("predicate arity exceeds two".into());
+            match self.version {
+                WireVersion::V1 => match &literal.atom {
+                    Atom::Pred(s, args) => {
+                        if args.len() > 2 {
+                            return Err("predicate arity exceeds two".into());
+                        }
+                        self.n(args.len())?;
+                        self.n(s.index() as usize)?;
+                        for arg in args {
+                            self.term(arg, 0)?;
+                        }
                     }
-                    self.n(args.len())?;
-                    self.n(s.index() as usize)?;
-                    for arg in args {
-                        self.term(arg, 0)?;
+                    Atom::Eq(a, b) => {
+                        self.n(3)?;
+                        self.term(a, 0)?;
+                        self.term(b, 0)?;
                     }
-                }
-                Atom::Eq(a, b) => {
-                    self.n(3)?;
-                    self.term(a, 0)?;
-                    self.term(b, 0)?;
-                }
+                },
+                WireVersion::V2 => match &literal.atom {
+                    Atom::Pred(s, args) => {
+                        self.n(0)?;
+                        self.n(s.index() as usize)?;
+                        self.n(args.len())?;
+                        for arg in args {
+                            self.term(arg, 0)?;
+                        }
+                    }
+                    Atom::Eq(a, b) => {
+                        self.n(1)?;
+                        self.term(a, 0)?;
+                        self.term(b, 0)?;
+                    }
+                },
             }
         }
         Ok(())
     }
+
     fn bindings(&mut self, bindings: &[(VarId, Term)]) -> Result<(), String> {
-        if bindings.len() > 256 {
-            return Err("substitution exceeds 256 bindings".into());
+        let max_bindings = match self.version {
+            WireVersion::V1 => 256,
+            WireVersion::V2 => 512,
+        };
+        if bindings.len() > max_bindings {
+            return Err(format!("substitution exceeds {max_bindings} bindings"));
         }
         self.n(bindings.len())?;
         for (v, t) in bindings {
@@ -337,6 +422,7 @@ impl Wire {
         }
         Ok(())
     }
+
     fn indices(&mut self, indices: &[usize]) -> Result<(), String> {
         if indices.len() > 64 {
             return Err("literal permutation exceeds 64 positions".into());
@@ -350,6 +436,7 @@ impl Wire {
         }
         Ok(())
     }
+
     fn variable_swaps(&mut self, swaps: &[(VarId, VarId)]) -> Result<(), String> {
         if swaps.len() > MAX_ALPHA_RENAMING_SWAPS {
             return Err("alpha-renaming exceeds the wire swap limit".into());
@@ -361,6 +448,7 @@ impl Wire {
         }
         Ok(())
     }
+
     fn finish(self) -> Result<Vec<u8>, String> {
         let text = self
             .words
@@ -3776,6 +3864,15 @@ fn supported_clause(
     formula: &AnnotatedFormula<'_>,
     limits: VerificationLimits,
 ) -> Result<Vec<Literal>, String> {
+    supported_clause_versioned(symbols, formula, limits, WireVersion::V1)
+}
+
+fn supported_clause_versioned(
+    symbols: &mut SymbolTable,
+    formula: &AnnotatedFormula<'_>,
+    limits: VerificationLimits,
+    version: WireVersion,
+) -> Result<Vec<Literal>, String> {
     if !formula.is_cnf() && !formula.is_fof() {
         return Err("only CNF clauses and restricted FOF clause proofs are supported".into());
     }
@@ -3786,6 +3883,7 @@ fn supported_clause(
         bound_vars: Option<&HashSet<String>>,
         depth: usize,
         work: &mut usize,
+        version: WireVersion,
     ) -> Result<Term, String> {
         *work = work.checked_sub(1).ok_or("syntax work ceiling")?;
         if depth >= 64 {
@@ -3799,12 +3897,20 @@ fn supported_clause(
                 let next = u32::try_from(vars.len()).map_err(|_| "variable ceiling")?;
                 Ok(Term::Var(*vars.entry((*name).into()).or_insert(next)))
             }
-            FOFTerm::Function(name, args) if args.len() <= 2 => Ok(Term::App(
-                symbols.intern(name.as_str()),
-                args.iter()
-                    .map(|t| term(t, symbols, vars, bound_vars, depth + 1, work))
-                    .collect::<Result<_, _>>()?,
-            )),
+            FOFTerm::Function(name, args) => {
+                if version == WireVersion::V1 && args.len() > 2 {
+                    return Err(
+                        "unsupported interpreted, distinct-object, numeric or larger-arity term"
+                            .into(),
+                    );
+                }
+                Ok(Term::App(
+                    symbols.intern(name.as_str()),
+                    args.iter()
+                        .map(|t| term(t, symbols, vars, bound_vars, depth + 1, work, version))
+                        .collect::<Result<_, _>>()?,
+                ))
+            }
             _ => {
                 Err("unsupported interpreted, distinct-object, numeric or larger-arity term".into())
             }
@@ -3840,7 +3946,7 @@ fn supported_clause(
                     }
                     CNFLiteral::Positive(mrs_tptp::CNFAtomicFormula::Plain(name, args))
                     | CNFLiteral::Negative(mrs_tptp::CNFAtomicFormula::Plain(name, args)) => {
-                        if args.len() > 2 {
+                        if version == WireVersion::V1 && args.len() > 2 {
                             return Err("predicate arity ceiling".into());
                         }
                         (
@@ -3848,7 +3954,9 @@ fn supported_clause(
                             Atom::Pred(
                                 symbols.intern(name.as_str()),
                                 args.iter()
-                                    .map(|t| term(t, symbols, &mut vars, None, 0, &mut work))
+                                    .map(|t| {
+                                        term(t, symbols, &mut vars, None, 0, &mut work, version)
+                                    })
                                     .collect::<Result<_, _>>()?,
                             ),
                         )
@@ -3856,8 +3964,8 @@ fn supported_clause(
                     CNFLiteral::Equality(a, b) | CNFLiteral::Inequality(a, b) => (
                         matches!(literal, CNFLiteral::Equality(_, _)),
                         Atom::Eq(
-                            term(a, symbols, &mut vars, None, 0, &mut work)?,
-                            term(b, symbols, &mut vars, None, 0, &mut work)?,
+                            term(a, symbols, &mut vars, None, 0, &mut work, version)?,
+                            term(b, symbols, &mut vars, None, 0, &mut work, version)?,
                         ),
                     ),
                     _ => {
@@ -3877,6 +3985,7 @@ fn supported_clause(
                 clause: &'a mut Vec<Literal>,
                 work: &'a mut usize,
                 literal_limit: usize,
+                version: WireVersion,
             }
 
             impl FofClauseLowering<'_> {
@@ -3901,6 +4010,7 @@ fn supported_clause(
                         Some(self.bound_vars),
                         0,
                         self.work,
+                        self.version,
                     )
                 }
 
@@ -3926,7 +4036,7 @@ fn supported_clause(
                             self.append(right, true, depth + 1)
                         }
                         FOFFormula::Atomic(FOFAtomicFormula::Plain(name, args)) => {
-                            if args.len() > 2 {
+                            if self.version == WireVersion::V1 && args.len() > 2 {
                                 return Err("predicate arity ceiling".into());
                             }
                             let predicate = self.symbols.intern(name.as_str());
@@ -4002,13 +4112,14 @@ fn supported_clause(
                 clause: &mut clause,
                 work: &mut work,
                 literal_limit: limits.max_clause_literals.min(64),
+                version,
             }
             .append(body, true, prefix_depth)?;
         }
         _ => unreachable!("dialect checked above"),
     }
     // Check all constructors before certificate discovery traverses them.
-    Wire::new(0).clause(&clause)?;
+    Wire::with_version(0, version).clause(&clause)?;
     Ok(clause)
 }
 
@@ -4958,32 +5069,142 @@ fn substitute_defined_clause(
         .collect()
 }
 
-fn check_supported_literal(literal: &Literal) -> Result<(), String> {
-    fn term(t: &Term) -> Result<(), String> {
-        match t {
-            Term::Var(_) => Ok(()),
-            Term::App(_, args) => {
-                if args.len() > 2 {
-                    Err("larger-arity term in clausified clause in Verus bridge".into())
-                } else {
-                    args.iter().try_for_each(term)
+fn check_supported_literal_versioned(
+    literal: &Literal,
+    version: WireVersion,
+) -> Result<(), String> {
+    match version {
+        WireVersion::V1 => {
+            fn term(t: &Term) -> Result<(), String> {
+                match t {
+                    Term::Var(_) => Ok(()),
+                    Term::App(_, args) => {
+                        if args.len() > 2 {
+                            Err("larger-arity term in clausified clause in Verus bridge".into())
+                        } else {
+                            args.iter().try_for_each(term)
+                        }
+                    }
+                }
+            }
+            match &literal.atom {
+                Atom::Pred(_, args) => {
+                    if args.len() > 2 {
+                        Err("predicate arity ceiling in clausified clause in Verus bridge".into())
+                    } else {
+                        args.iter().try_for_each(term)
+                    }
+                }
+                Atom::Eq(left, right) => {
+                    term(left)?;
+                    term(right)
                 }
             }
         }
-    }
-    match &literal.atom {
-        Atom::Pred(_, args) => {
-            if args.len() > 2 {
-                Err("predicate arity ceiling in clausified clause in Verus bridge".into())
+        WireVersion::V2 => {
+            if clause_term_depth(std::slice::from_ref(literal)) > 64 {
+                Err("term depth exceeds wire limit".into())
             } else {
-                args.iter().try_for_each(term)
+                Ok(())
             }
         }
-        Atom::Eq(left, right) => {
-            term(left)?;
-            term(right)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum PremiseSkipReason {
+    ArityCeiling {
+        max_pred_arity: usize,
+        max_func_arity: usize,
+    },
+    ZeroClauses,
+    UnencodableCnf(String),
+}
+
+fn atom_max_arities(atom: &Atom) -> (usize, usize) {
+    fn term_max_func(t: &Term) -> usize {
+        match t {
+            Term::Var(_) => 0,
+            Term::App(_, args) => {
+                let inner = args.iter().map(term_max_func).max().unwrap_or(0);
+                args.len().max(inner)
+            }
         }
     }
+    match atom {
+        Atom::Pred(_, args) => {
+            let func_max = args.iter().map(term_max_func).max().unwrap_or(0);
+            (args.len(), func_max)
+        }
+        Atom::Eq(left, right) => (2, term_max_func(left).max(term_max_func(right))),
+    }
+}
+
+fn formula_max_arities_core(formula: &Formula) -> (usize, usize) {
+    let mut max_pred = 0;
+    let mut max_func = 0;
+    fn walk(f: &Formula, max_p: &mut usize, max_f: &mut usize) {
+        match f {
+            Formula::Atom(atom) => {
+                let (p, f) = atom_max_arities(atom);
+                *max_p = (*max_p).max(p);
+                *max_f = (*max_f).max(f);
+            }
+            Formula::Neg(inner) => walk(inner, max_p, max_f),
+            Formula::And(list) | Formula::Or(list) => {
+                for item in list {
+                    walk(item, max_p, max_f);
+                }
+            }
+            Formula::Implies(l, r) | Formula::Iff(l, r) => {
+                walk(l, max_p, max_f);
+                walk(r, max_p, max_f);
+            }
+            Formula::Forall(_, inner) | Formula::Exists(_, inner) => {
+                walk(inner, max_p, max_f);
+            }
+            Formula::True | Formula::False => {}
+        }
+    }
+    walk(formula, &mut max_pred, &mut max_func);
+    (max_pred, max_func)
+}
+
+fn find_alternative_encodable_premise(
+    problem: &mrs_tptp::TPTPProblem<'_>,
+    input_indices: &[Vec<usize>],
+    primary_premise: usize,
+    leaf_formula: &AnnotatedFormula<'_>,
+    symbols: &mut SymbolTable,
+    limits: VerificationLimits,
+) -> Option<usize> {
+    let leaf_annotation = leaf_formula.annotations()?.file_source()?;
+    for (alt_idx, alt_formula) in problem.formulas.iter().enumerate() {
+        if alt_idx == primary_premise || alt_formula.name() != leaf_annotation.1 {
+            continue;
+        }
+        let alt_indices = input_indices.get(alt_idx)?;
+        if alt_indices.is_empty() {
+            continue;
+        }
+        let Ok(alt_lowered) = lower_annotated(&mut symbols.clone(), alt_formula, limits) else {
+            continue;
+        };
+        let Ok(leaf_lowered) = lower_annotated(&mut symbols.clone(), leaf_formula, limits) else {
+            continue;
+        };
+        if leaf_formula_equiv(
+            leaf_formula,
+            alt_formula,
+            &leaf_lowered,
+            &alt_lowered,
+            limits,
+        ) == MatchOutcome::Match
+        {
+            return Some(alt_idx);
+        }
+    }
+    None
 }
 
 fn literal_multiset_subset(needle: &[Literal], haystack: &[Literal]) -> bool {
@@ -5615,6 +5836,25 @@ pub fn dag_request(
     source: Option<&str>,
     limits: VerificationLimits,
 ) -> Result<(Vec<u8>, usize), String> {
+    dag_request_versioned(problem, proof, source, limits, WireVersion::V1)
+}
+
+pub fn dag_request_v2(
+    problem: &mrs_tptp::TPTPProblem<'_>,
+    proof: &mrs_tptp::TPTPProblem<'_>,
+    source: Option<&str>,
+    limits: VerificationLimits,
+) -> Result<(Vec<u8>, usize), String> {
+    dag_request_versioned(problem, proof, source, limits, WireVersion::V2)
+}
+
+fn dag_request_versioned(
+    problem: &mrs_tptp::TPTPProblem<'_>,
+    proof: &mrs_tptp::TPTPProblem<'_>,
+    source: Option<&str>,
+    limits: VerificationLimits,
+    wire_version: WireVersion,
+) -> Result<(Vec<u8>, usize), String> {
     if !problem.includes.is_empty() || !proof.includes.is_empty() {
         return Err("unresolved includes".into());
     }
@@ -5686,6 +5926,7 @@ pub fn dag_request(
     // producer's own clausifier) may map to several. Leaf binding uses
     // this map for kind-21 positions.
     let mut input_indices: Vec<Vec<usize>> = Vec::new();
+    let mut premise_skip_reasons: Vec<Option<PremiseSkipReason>> = Vec::new();
     for f in &problem.formulas {
         if !f.role().is_premise()
             && !matches!(
@@ -5700,15 +5941,30 @@ pub fn dag_request(
             // interpreted symbols) is skipped rather than failing the
             // whole proof: if a leaf actually binds to it, leaf binding
             // below fails closed on the empty index set.
-            match supported_clause(&mut symbols, f, limits) {
+            match supported_clause_versioned(&mut symbols, f, limits, wire_version) {
                 Ok(clause) => {
                     for l in &clause {
                         register_signatures(&Formula::Atom(l.atom.clone()), &mut signatures)?;
                     }
                     input_indices.push(vec![inputs.len()]);
                     inputs.push(clause);
+                    premise_skip_reasons.push(None);
                 }
-                Err(_) => input_indices.push(vec![]),
+                Err(err) => {
+                    let (max_p, max_f) = lower_annotated(&mut symbols.clone(), f, limits)
+                        .map(|lowered| formula_max_arities_core(&lowered))
+                        .unwrap_or((0, 0));
+                    let reason = if max_p > 2 || max_f > 2 {
+                        PremiseSkipReason::ArityCeiling {
+                            max_pred_arity: max_p,
+                            max_func_arity: max_f,
+                        }
+                    } else {
+                        PremiseSkipReason::UnencodableCnf(err)
+                    };
+                    input_indices.push(vec![]);
+                    premise_skip_reasons.push(Some(reason));
+                }
             }
             continue;
         }
@@ -5723,6 +5979,8 @@ pub fn dag_request(
         // Zero clausified clauses (or all skipped as unencodable) map
         // to an empty index set; leaf binding fails closed if used.
         let mut indices = Vec::new();
+        let mut max_pred_ar = 0usize;
+        let mut max_func_ar = 0usize;
         for clause in clauses {
             // Skip clauses outside the encodable fragment (arity > 2);
             // see the CNF branch above for the fail-closed-at-binding
@@ -5736,8 +5994,11 @@ pub fn dag_request(
                     positive: l.positive,
                     atom: l.atom,
                 };
-                if check_supported_literal(&lit).is_err() {
+                if check_supported_literal_versioned(&lit, wire_version).is_err() {
                     supported = false;
+                    let (p_ar, f_ar) = atom_max_arities(&lit.atom);
+                    max_pred_ar = max_pred_ar.max(p_ar);
+                    max_func_ar = max_func_ar.max(f_ar);
                     break;
                 }
                 converted.push(lit);
@@ -5751,7 +6012,20 @@ pub fn dag_request(
             indices.push(inputs.len());
             inputs.push(converted);
         }
+        let skip_reason = if indices.is_empty() {
+            if max_pred_ar > 2 || max_func_ar > 2 {
+                Some(PremiseSkipReason::ArityCeiling {
+                    max_pred_arity: max_pred_ar,
+                    max_func_arity: max_func_ar,
+                })
+            } else {
+                Some(PremiseSkipReason::ZeroClauses)
+            }
+        } else {
+            None
+        };
         input_indices.push(indices);
+        premise_skip_reasons.push(skip_reason);
     }
     let background_ac_inputs: Vec<usize> = inputs
         .iter()
@@ -5957,12 +6231,34 @@ pub fn dag_request(
                 .annotations()
                 .is_some_and(|a| a.file_source().is_some())
             && (node.role == FormulaRole::Conjecture
-                || supported_clause(&mut symbols.clone(), node_formula, limits).is_err())
+                || supported_clause_versioned(
+                    &mut symbols.clone(),
+                    node_formula,
+                    limits,
+                    wire_version,
+                )
+                .is_err())
         {
             let premise = verify_leaf(node, problem, source, &mut symbols, limits)
                 .map_err(|v| v.to_string())?;
-            let input_indices = input_indices
+            let matched_premise = if input_indices
                 .get(premise)
+                .is_none_or(|indices| indices.is_empty())
+            {
+                find_alternative_encodable_premise(
+                    problem,
+                    &input_indices,
+                    premise,
+                    node_formula,
+                    &mut symbols,
+                    limits,
+                )
+                .unwrap_or(premise)
+            } else {
+                premise
+            };
+            let input_indices = input_indices
+                .get(matched_premise)
                 .ok_or("missing clausified premise")?;
             let mut wire_indices = Vec::new();
             for &input_idx in input_indices {
@@ -5980,15 +6276,47 @@ pub fn dag_request(
                 synthetic_avatar_nodes.extend(wire_indices.iter().copied());
             }
             synthetic_input_groups.push(wire_indices.clone());
-            let first = *wire_indices
-                .first()
-                .ok_or("clausified premise has no clauses")?;
+            let first = match wire_indices.first() {
+                Some(first) => *first,
+                None => {
+                    let premise_name = problem
+                        .formulas
+                        .get(matched_premise)
+                        .map(|f| f.name())
+                        .unwrap_or("unknown");
+                    let reason = premise_skip_reasons
+                        .get(matched_premise)
+                        .and_then(|r| r.as_ref());
+                    return Err(match reason {
+                        Some(PremiseSkipReason::ArityCeiling {
+                            max_pred_arity,
+                            max_func_arity,
+                        }) => {
+                            format!(
+                                "clausified premise has no clauses (all dropped by wire-v1 arity filter on `{premise_name}`: max_pred_arity={max_pred_arity}, max_func_arity={max_func_arity})"
+                            )
+                        }
+                        Some(PremiseSkipReason::ZeroClauses) => {
+                            format!(
+                                "clausified premise has no clauses (`{premise_name}` clausified to 0 clauses)"
+                            )
+                        }
+                        Some(PremiseSkipReason::UnencodableCnf(err)) => {
+                            format!(
+                                "clausified premise has no clauses (`{premise_name}` unencodable in wire-v1: {err})"
+                            )
+                        }
+                        None => "clausified premise has no clauses".into(),
+                    });
+                }
+            };
             clause_sets.insert(node.name.to_string(), wire_indices);
             indices.insert(node.name, first);
             collect_all_symbols(node_formula, &mut known_symbols);
             continue;
         }
-        let raw = match supported_clause(&mut symbols, node_formula, limits) {
+        let raw = match supported_clause_versioned(&mut symbols, node_formula, limits, wire_version)
+        {
             Ok(raw) => raw,
             Err(_e) if is_definition => {
                 // Predicate (Tseitin) definitions from definitional CNF:
@@ -6307,14 +6635,50 @@ pub fn dag_request(
             } else {
                 let premise = verify_leaf(node, problem, source, &mut symbols, limits)
                     .map_err(|v| v.to_string())?;
-                // Use the clausified position of the premise that passed
-                // provenance; the later checked transport connects it to
-                // the raw leaf.
-                let input_idx = input_indices
+                let matched_premise = if input_indices
                     .get(premise)
+                    .is_none_or(|indices| indices.is_empty())
+                {
+                    find_alternative_encodable_premise(
+                        problem,
+                        &input_indices,
+                        premise,
+                        node.formula,
+                        &mut symbols,
+                        limits,
+                    )
+                    .unwrap_or(premise)
+                } else {
+                    premise
+                };
+                let input_idx = match input_indices
+                    .get(matched_premise)
                     .and_then(|indices| indices.first())
                     .copied()
-                    .ok_or("missing lowered premise")?;
+                {
+                    Some(idx) => idx,
+                    None => {
+                        let premise_name = problem
+                            .formulas
+                            .get(matched_premise)
+                            .map(|f| f.name())
+                            .unwrap_or("unknown");
+                        let reason = premise_skip_reasons
+                            .get(matched_premise)
+                            .and_then(|r| r.as_ref());
+                        return Err(match reason {
+                            Some(PremiseSkipReason::ArityCeiling {
+                                max_pred_arity,
+                                max_func_arity,
+                            }) => {
+                                format!(
+                                    "missing lowered premise (dropped by wire-v1 arity filter on `{premise_name}`: max_pred_arity={max_pred_arity}, max_func_arity={max_func_arity})"
+                                )
+                            }
+                            _ => "missing lowered premise".into(),
+                        });
+                    }
+                };
                 let input = inputs.get(input_idx).ok_or("missing lowered premise")?;
                 (Kind::IndexedInput(input_idx), input.clone(), parents)
             }
@@ -8058,7 +8422,7 @@ pub fn dag_request(
         }
         inputs = kept_inputs;
     }
-    let mut wire = Wire::new(2);
+    let mut wire = Wire::with_version(2, wire_version);
     wire.n(nodes.len())?;
     wire.n(root)?;
     wire.n(inputs.len())?;
@@ -8150,7 +8514,13 @@ pub fn check_tptp_dag(
         (Ok(problem), Ok(proof)) => (problem, proof),
         (Err(error), _) | (_, Err(error)) => return unknown(error),
     };
-    match dag_request(problem.problem(), proof.problem(), source, limits) {
+    match dag_request_versioned(
+        problem.problem(),
+        proof.problem(),
+        source,
+        limits,
+        config.wire_version,
+    ) {
         Ok((bytes, count)) => run(config, bytes, count, true),
         Err(e) => unknown(e),
     }
@@ -8749,11 +9119,7 @@ mod process_tests {
         );
         std::fs::write(&binary, &script).unwrap();
         std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o700)).unwrap();
-        let config = VerusConfig {
-            executable: binary,
-            expected_sha256: digest(script.as_bytes()),
-            timeout: Duration::from_secs(2),
-        };
+        let config = VerusConfig::new(binary, digest(script.as_bytes()), Duration::from_secs(2));
 
         let report = run(&config, b"1 2 1000".to_vec(), 3, true);
         assert!(
@@ -8794,11 +9160,11 @@ mod process_tests {
             std::fs::write(&binary, &script).unwrap();
             std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o700)).unwrap();
             write_test_evidence(&binary, script.as_bytes());
-            let config = VerusConfig {
-                executable: binary.clone(),
-                expected_sha256: digest(script.as_bytes()),
-                timeout: Duration::from_millis(100),
-            };
+            let config = VerusConfig::new(
+                binary.clone(),
+                digest(script.as_bytes()),
+                Duration::from_millis(100),
+            );
             let start = Instant::now();
             let report = run(&config, b"1 2 1000".to_vec(), 3, true);
             assert!(
@@ -8833,11 +9199,11 @@ mod process_tests {
         std::fs::write(&binary, &script).unwrap();
         std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o700)).unwrap();
         write_test_evidence(&binary, script.as_bytes());
-        let config = VerusConfig {
-            executable: binary.clone(),
-            expected_sha256: digest(script.as_bytes()),
-            timeout: Duration::from_secs(2),
-        };
+        let config = VerusConfig::new(
+            binary.clone(),
+            digest(script.as_bytes()),
+            Duration::from_secs(2),
+        );
         let old_leak = std::env::var_os("LEAK_ME");
         unsafe {
             std::env::set_var("LEAK_ME", "must-not-be-inherited");
