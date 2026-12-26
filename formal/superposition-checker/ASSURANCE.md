@@ -366,6 +366,25 @@ attempt for this run returned HTTP 404. Its binary SHA-256 is recorded in the
 gate log; this does not assert byte identity with the published release binary.
 Independent-runner reproduction was not run.
 
+### Strategy 3: Native N-ary AC Normalization and Subset Replacement Pilot (2026-12-26)
+
+A standalone formal pilot in `ac_core_pilot.rs` formally proves the semantic soundness theorem
+for native AC normalization and AC subset replacement over an arbitrary semantic domain `D`:
+1. **Semantic AC Operator Axiomatization**: Evaluates arbitrary interpretations where binary
+   operator `op` satisfies `is_associative` and `is_commutative`.
+2. **Associative Fold Invariance**: Proves `lemma_ac_swap_head`, `lemma_ac_adjacent_transposition`,
+   and `lemma_ac_fold_append`.
+3. **The Transposition Network Theorem**: Proves `theorem_ac_transposition_network_preserves_evaluation`,
+   establishing that any sequence of domain elements obtained by finite adjacent transposition
+   networks evaluates to the exact same domain element under any interpretation satisfying the AC axioms.
+4. **The Subset Replacement Theorem**: Proves `theorem_ac_subset_replacement_preserves_evaluation`,
+   establishing that replacing any subset of AC operands with an equal element preserves the semantic
+   evaluation of the entire AC expression.
+
+This pilot module is verified with `--no-cheating` under Verus (8 verified, 0 errors). It is a standalone
+formal proof module; the production decoded-IR checker (`first_order_core.rs`) remains hash-pinned and
+dispatches primitive first-order steps over wire v1.
+
 The actual archived c502 fixture is now parsed, translated and accepted as a
 local step through the subprocess boundary. Complete supported CNF DAGs,
 including an essential superposition plus exact-atom-resolution refutation,
