@@ -468,3 +468,31 @@ fn phase2_dual_version_header_preserves_v1_and_emits_v2() {
     assert_eq!(v2_words[0], "2", "V2 request has magic version 2");
     assert_eq!(v1_nodes, v2_nodes, "Same DAG node count in both versions");
 }
+
+#[test]
+fn test_lazy_clausification_skips_uncited_fof_axioms() {
+    let mut problem_text =
+        String::from("fof(cited_ax, axiom, p(a)). fof(goal, negated_conjecture, ~p(a)).\n");
+    for i in 0..500 {
+        problem_text.push_str(&format!(
+            "fof(uncited_{i}, axiom, ?[X]: (q(X, a) & ![Y]: (r(X, Y) => s(Y, X)))).\n"
+        ));
+    }
+    let problem = mrs_tptp::parse_tptp(&problem_text).unwrap();
+    let proof_text = "cnf(c1, axiom, p(a), file('input', cited_ax)). \
+                      cnf(c2, negated_conjecture, ~p(a), file('input', goal)). \
+                      cnf(c3, plain, $false, inference(resolution, [status(thm)], [c1, c2])).";
+    let proof = mrs_tptp::parse_tptp(proof_text).unwrap();
+    let limits = VerificationLimits::default();
+
+    let start = std::time::Instant::now();
+    let (bytes, nodes) =
+        mrs_proof_kernel::verus::dag_request(&problem, &proof, Some("input"), limits).unwrap();
+    let elapsed = start.elapsed();
+    assert_eq!(nodes, 3);
+    assert!(!bytes.is_empty());
+    assert!(
+        elapsed.as_millis() < 500,
+        "lazy clausification must be fast: took {elapsed:?}"
+    );
+}

@@ -5951,6 +5951,21 @@ fn dag_request_profiled(
     // this map for kind-21 positions.
     let mut input_indices: Vec<Vec<usize>> = Vec::new();
     let mut premise_skip_reasons: Vec<Option<PremiseSkipReason>> = Vec::new();
+
+    let mut cited_problem_formula_names: HashSet<&str> = HashSet::new();
+    let mut has_anonymous_leaf = false;
+    for formula in &proof.formulas {
+        if let Some(ann) = formula.annotations() {
+            if let Some((_, name)) = ann.file_source() {
+                if name == "unknown" {
+                    has_anonymous_leaf = true;
+                } else {
+                    cited_problem_formula_names.insert(name);
+                }
+            }
+        }
+    }
+
     for f in &problem.formulas {
         if !f.role().is_premise()
             && !matches!(
@@ -5959,6 +5974,19 @@ fn dag_request_profiled(
             )
         {
             return Err("unsupported problem role".into());
+        }
+
+        // Lazy inclusion: if a problem formula is not a conjecture, not anonymous,
+        // and its name is never cited by any proof leaf, skip expensive FOF clausification.
+        let is_cited = has_anonymous_leaf
+            || f.is_cnf()
+            || f.role() == FormulaRole::Conjecture
+            || f.role() == FormulaRole::NegatedConjecture
+            || cited_problem_formula_names.contains(f.name());
+        if !is_cited {
+            input_indices.push(vec![]);
+            premise_skip_reasons.push(Some(PremiseSkipReason::ZeroClauses));
+            continue;
         }
         if f.is_cnf() && f.role() != FormulaRole::Conjecture {
             // A premise outside the encodable fragment (arity > 2,

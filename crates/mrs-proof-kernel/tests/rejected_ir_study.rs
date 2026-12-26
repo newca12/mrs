@@ -10,12 +10,11 @@ fn unreferenced_dead_node_slices_soundly_to_root_cone() {
     if !runtime_path.is_file() {
         return;
     }
-    let cfg = VerusConfig {
-        executable: runtime_path,
-        expected_sha256: "5fef003798ae062135e8a0352ee9b9f0f207d9d5851a68903ae749adeee5ca67"
-            .to_string(),
-        timeout: std::time::Duration::from_secs(10),
-    };
+    let cfg = VerusConfig::new(
+        runtime_path,
+        "5fef003798ae062135e8a0352ee9b9f0f207d9d5851a68903ae749adeee5ca67".to_string(),
+        std::time::Duration::from_secs(10),
+    );
 
     let problem = mrs_tptp::parse_tptp(
         "cnf(ax_p, axiom, p). \
@@ -53,11 +52,11 @@ fn unreferenced_dead_node_slices_soundly_to_root_cone() {
 
 #[test]
 fn unsound_step_on_refutation_path_is_never_accepted() {
-    let cfg = VerusConfig {
-        executable: std::path::PathBuf::from("/nonexistent"),
-        expected_sha256: String::new(),
-        timeout: std::time::Duration::from_secs(1),
-    };
+    let cfg = VerusConfig::new(
+        std::path::PathBuf::from("/nonexistent"),
+        String::new(),
+        std::time::Duration::from_secs(1),
+    );
 
     let problem = mrs_tptp::parse_tptp(
         "cnf(ax_p, axiom, p). \
