@@ -329,3 +329,79 @@ fn token_economics_demonstrates_nary_vs_curried_compaction() {
         );
     }
 }
+
+// ---------------------------------------------------------------------------
+// 4. Phase 1 Verification: Diagnostic Error Enrichment & Premise Alignment
+// ---------------------------------------------------------------------------
+
+#[test]
+fn phase1_emits_enriched_arity_filter_diagnostic_for_no_clause_rows() {
+    let problem_text = "fof(ax, axiom, ![X, Y, Z]: (vtcheck(X, vabs(Y, Z, c), d) => p(X))). \
+                        fof(goal, conjecture, ?[X]: p(X)).";
+    let problem = mrs_tptp::parse_tptp(problem_text).unwrap();
+
+    let proof_text = "fof(leaf, axiom, ![X, Y, Z]: (vtcheck(X, vabs(Y, Z, c), d) => p(X)), file('input', ax)). \
+                      fof(goal, conjecture, ?[X]: p(X), file('input', goal)). \
+                      cnf(step, plain, ~vtcheck(X, vabs(Y, Z, c), d) | p(X), inference(cnf_transformation, [status(thm)], [leaf])). \
+                      cnf(bot, plain, $false, inference(resolution, [status(thm)], [step, goal])).";
+    let proof = mrs_tptp::parse_tptp(proof_text).unwrap();
+    let limits = VerificationLimits::default();
+    let cfg = mrs_proof_kernel::verus::VerusConfig {
+        executable: std::path::PathBuf::from("/nonexistent"),
+        expected_sha256: String::new(),
+        timeout: std::time::Duration::from_secs(1),
+    };
+
+    let report =
+        mrs_proof_kernel::verus::check_tptp_dag(&problem, &proof, Some("input"), limits, &cfg);
+    match report.verdict {
+        mrs_proof_kernel::verus::ShadowVerdict::Unknown(reason) => {
+            assert!(
+                reason.starts_with("clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax`:"),
+                "expected enriched arity diagnostic, got: {reason}"
+            );
+            assert!(
+                reason.contains("max_pred_arity=3"),
+                "reports maximum predicate arity 3 in detail: {reason}"
+            );
+        }
+        other => panic!("expected ShadowVerdict::Unknown, got {other:?}"),
+    }
+}
+
+#[test]
+fn phase1_aligns_with_encodable_premise_among_same_named_duplicates() {
+    // Problem has two same-named formulas 'ax' (common pattern with includes):
+    // First 'ax' has arity-3 predicate (unencodable in wire-v1).
+    // Second 'ax' has binary predicate (encodable in wire-v1).
+    let problem_text = "fof(ax, axiom, ![X, Y, Z]: (vtcheck(X, Y, Z) => q(X))). \
+                        fof(ax, axiom, ![X, Y]: (p(X, Y) => q(X))). \
+                        fof(goal, conjecture, ?[X]: q(X)).";
+    let problem = mrs_tptp::parse_tptp(problem_text).unwrap();
+
+    let proof_text = "fof(leaf, axiom, ![X, Y]: (p(X, Y) => q(X)), file('input', ax)). \
+                      fof(goal, conjecture, ?[X]: q(X), file('input', goal)). \
+                      cnf(step, plain, ~p(X, Y) | q(X), inference(cnf_transformation, [status(thm)], [leaf])). \
+                      cnf(bot, plain, $false, inference(resolution, [status(thm)], [step, goal])).";
+    let proof = mrs_tptp::parse_tptp(proof_text).unwrap();
+    let limits = VerificationLimits::default();
+    let cfg = mrs_proof_kernel::verus::VerusConfig {
+        executable: std::path::PathBuf::from("/nonexistent"),
+        expected_sha256: String::new(),
+        timeout: std::time::Duration::from_secs(1),
+    };
+
+    let report =
+        mrs_proof_kernel::verus::check_tptp_dag(&problem, &proof, Some("input"), limits, &cfg);
+    // Because the leaf aligns with the encodable second 'ax', it does NOT fail with
+    // "clausified premise has no clauses"!
+    match report.verdict {
+        mrs_proof_kernel::verus::ShadowVerdict::Unknown(reason) => {
+            assert!(
+                !reason.contains("clausified premise has no clauses"),
+                "Premise alignment successfully matched the encodable duplicate premise; reason was: {reason}"
+            );
+        }
+        _ => {}
+    }
+}

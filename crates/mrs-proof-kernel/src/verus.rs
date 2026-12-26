@@ -4986,6 +4986,102 @@ fn check_supported_literal(literal: &Literal) -> Result<(), String> {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum PremiseSkipReason {
+    ArityCeiling {
+        max_pred_arity: usize,
+        max_func_arity: usize,
+    },
+    ZeroClauses,
+    UnencodableCnf(String),
+}
+
+fn atom_max_arities(atom: &Atom) -> (usize, usize) {
+    fn term_max_func(t: &Term) -> usize {
+        match t {
+            Term::Var(_) => 0,
+            Term::App(_, args) => {
+                let inner = args.iter().map(term_max_func).max().unwrap_or(0);
+                args.len().max(inner)
+            }
+        }
+    }
+    match atom {
+        Atom::Pred(_, args) => {
+            let func_max = args.iter().map(term_max_func).max().unwrap_or(0);
+            (args.len(), func_max)
+        }
+        Atom::Eq(left, right) => (2, term_max_func(left).max(term_max_func(right))),
+    }
+}
+
+fn formula_max_arities_core(formula: &Formula) -> (usize, usize) {
+    let mut max_pred = 0;
+    let mut max_func = 0;
+    fn walk(f: &Formula, max_p: &mut usize, max_f: &mut usize) {
+        match f {
+            Formula::Atom(atom) => {
+                let (p, f) = atom_max_arities(atom);
+                *max_p = (*max_p).max(p);
+                *max_f = (*max_f).max(f);
+            }
+            Formula::Neg(inner) => walk(inner, max_p, max_f),
+            Formula::And(list) | Formula::Or(list) => {
+                for item in list {
+                    walk(item, max_p, max_f);
+                }
+            }
+            Formula::Implies(l, r) | Formula::Iff(l, r) => {
+                walk(l, max_p, max_f);
+                walk(r, max_p, max_f);
+            }
+            Formula::Forall(_, inner) | Formula::Exists(_, inner) => {
+                walk(inner, max_p, max_f);
+            }
+            Formula::True | Formula::False => {}
+        }
+    }
+    walk(formula, &mut max_pred, &mut max_func);
+    (max_pred, max_func)
+}
+
+fn find_alternative_encodable_premise(
+    problem: &mrs_tptp::TPTPProblem<'_>,
+    input_indices: &[Vec<usize>],
+    primary_premise: usize,
+    leaf_formula: &AnnotatedFormula<'_>,
+    symbols: &mut SymbolTable,
+    limits: VerificationLimits,
+) -> Option<usize> {
+    let leaf_annotation = leaf_formula.annotations()?.file_source()?;
+    for (alt_idx, alt_formula) in problem.formulas.iter().enumerate() {
+        if alt_idx == primary_premise || alt_formula.name() != leaf_annotation.1 {
+            continue;
+        }
+        let alt_indices = input_indices.get(alt_idx)?;
+        if alt_indices.is_empty() {
+            continue;
+        }
+        let Ok(alt_lowered) = lower_annotated(&mut symbols.clone(), alt_formula, limits) else {
+            continue;
+        };
+        let Ok(leaf_lowered) = lower_annotated(&mut symbols.clone(), leaf_formula, limits) else {
+            continue;
+        };
+        if leaf_formula_equiv(
+            leaf_formula,
+            alt_formula,
+            &leaf_lowered,
+            &alt_lowered,
+            limits,
+        ) == MatchOutcome::Match
+        {
+            return Some(alt_idx);
+        }
+    }
+    None
+}
+
 fn literal_multiset_subset(needle: &[Literal], haystack: &[Literal]) -> bool {
     if needle.len() > haystack.len() {
         return false;
@@ -5686,6 +5782,7 @@ fn dag_request(
     // producer's own clausifier) may map to several. Leaf binding uses
     // this map for kind-21 positions.
     let mut input_indices: Vec<Vec<usize>> = Vec::new();
+    let mut premise_skip_reasons: Vec<Option<PremiseSkipReason>> = Vec::new();
     for f in &problem.formulas {
         if !f.role().is_premise()
             && !matches!(
@@ -5707,8 +5804,23 @@ fn dag_request(
                     }
                     input_indices.push(vec![inputs.len()]);
                     inputs.push(clause);
+                    premise_skip_reasons.push(None);
                 }
-                Err(_) => input_indices.push(vec![]),
+                Err(err) => {
+                    let (max_p, max_f) = lower_annotated(&mut symbols.clone(), f, limits)
+                        .map(|lowered| formula_max_arities_core(&lowered))
+                        .unwrap_or((0, 0));
+                    let reason = if max_p > 2 || max_f > 2 {
+                        PremiseSkipReason::ArityCeiling {
+                            max_pred_arity: max_p,
+                            max_func_arity: max_f,
+                        }
+                    } else {
+                        PremiseSkipReason::UnencodableCnf(err)
+                    };
+                    input_indices.push(vec![]);
+                    premise_skip_reasons.push(Some(reason));
+                }
             }
             continue;
         }
@@ -5723,6 +5835,8 @@ fn dag_request(
         // Zero clausified clauses (or all skipped as unencodable) map
         // to an empty index set; leaf binding fails closed if used.
         let mut indices = Vec::new();
+        let mut max_pred_ar = 0usize;
+        let mut max_func_ar = 0usize;
         for clause in clauses {
             // Skip clauses outside the encodable fragment (arity > 2);
             // see the CNF branch above for the fail-closed-at-binding
@@ -5738,6 +5852,9 @@ fn dag_request(
                 };
                 if check_supported_literal(&lit).is_err() {
                     supported = false;
+                    let (p_ar, f_ar) = atom_max_arities(&lit.atom);
+                    max_pred_ar = max_pred_ar.max(p_ar);
+                    max_func_ar = max_func_ar.max(f_ar);
                     break;
                 }
                 converted.push(lit);
@@ -5751,7 +5868,20 @@ fn dag_request(
             indices.push(inputs.len());
             inputs.push(converted);
         }
+        let skip_reason = if indices.is_empty() {
+            if max_pred_ar > 2 || max_func_ar > 2 {
+                Some(PremiseSkipReason::ArityCeiling {
+                    max_pred_arity: max_pred_ar,
+                    max_func_arity: max_func_ar,
+                })
+            } else {
+                Some(PremiseSkipReason::ZeroClauses)
+            }
+        } else {
+            None
+        };
         input_indices.push(indices);
+        premise_skip_reasons.push(skip_reason);
     }
     let background_ac_inputs: Vec<usize> = inputs
         .iter()
@@ -5961,8 +6091,24 @@ fn dag_request(
         {
             let premise = verify_leaf(node, problem, source, &mut symbols, limits)
                 .map_err(|v| v.to_string())?;
-            let input_indices = input_indices
+            let matched_premise = if input_indices
                 .get(premise)
+                .is_none_or(|indices| indices.is_empty())
+            {
+                find_alternative_encodable_premise(
+                    problem,
+                    &input_indices,
+                    premise,
+                    node_formula,
+                    &mut symbols,
+                    limits,
+                )
+                .unwrap_or(premise)
+            } else {
+                premise
+            };
+            let input_indices = input_indices
+                .get(matched_premise)
                 .ok_or("missing clausified premise")?;
             let mut wire_indices = Vec::new();
             for &input_idx in input_indices {
@@ -5980,9 +6126,40 @@ fn dag_request(
                 synthetic_avatar_nodes.extend(wire_indices.iter().copied());
             }
             synthetic_input_groups.push(wire_indices.clone());
-            let first = *wire_indices
-                .first()
-                .ok_or("clausified premise has no clauses")?;
+            let first = match wire_indices.first() {
+                Some(first) => *first,
+                None => {
+                    let premise_name = problem
+                        .formulas
+                        .get(matched_premise)
+                        .map(|f| f.name())
+                        .unwrap_or("unknown");
+                    let reason = premise_skip_reasons
+                        .get(matched_premise)
+                        .and_then(|r| r.as_ref());
+                    return Err(match reason {
+                        Some(PremiseSkipReason::ArityCeiling {
+                            max_pred_arity,
+                            max_func_arity,
+                        }) => {
+                            format!(
+                                "clausified premise has no clauses (all dropped by wire-v1 arity filter on `{premise_name}`: max_pred_arity={max_pred_arity}, max_func_arity={max_func_arity})"
+                            )
+                        }
+                        Some(PremiseSkipReason::ZeroClauses) => {
+                            format!(
+                                "clausified premise has no clauses (`{premise_name}` clausified to 0 clauses)"
+                            )
+                        }
+                        Some(PremiseSkipReason::UnencodableCnf(err)) => {
+                            format!(
+                                "clausified premise has no clauses (`{premise_name}` unencodable in wire-v1: {err})"
+                            )
+                        }
+                        None => "clausified premise has no clauses".into(),
+                    });
+                }
+            };
             clause_sets.insert(node.name.to_string(), wire_indices);
             indices.insert(node.name, first);
             collect_all_symbols(node_formula, &mut known_symbols);
@@ -6307,14 +6484,50 @@ fn dag_request(
             } else {
                 let premise = verify_leaf(node, problem, source, &mut symbols, limits)
                     .map_err(|v| v.to_string())?;
-                // Use the clausified position of the premise that passed
-                // provenance; the later checked transport connects it to
-                // the raw leaf.
-                let input_idx = input_indices
+                let matched_premise = if input_indices
                     .get(premise)
+                    .is_none_or(|indices| indices.is_empty())
+                {
+                    find_alternative_encodable_premise(
+                        problem,
+                        &input_indices,
+                        premise,
+                        node.formula,
+                        &mut symbols,
+                        limits,
+                    )
+                    .unwrap_or(premise)
+                } else {
+                    premise
+                };
+                let input_idx = match input_indices
+                    .get(matched_premise)
                     .and_then(|indices| indices.first())
                     .copied()
-                    .ok_or("missing lowered premise")?;
+                {
+                    Some(idx) => idx,
+                    None => {
+                        let premise_name = problem
+                            .formulas
+                            .get(matched_premise)
+                            .map(|f| f.name())
+                            .unwrap_or("unknown");
+                        let reason = premise_skip_reasons
+                            .get(matched_premise)
+                            .and_then(|r| r.as_ref());
+                        return Err(match reason {
+                            Some(PremiseSkipReason::ArityCeiling {
+                                max_pred_arity,
+                                max_func_arity,
+                            }) => {
+                                format!(
+                                    "missing lowered premise (dropped by wire-v1 arity filter on `{premise_name}`: max_pred_arity={max_pred_arity}, max_func_arity={max_func_arity})"
+                                )
+                            }
+                            _ => "missing lowered premise".into(),
+                        });
+                    }
+                };
                 let input = inputs.get(input_idx).ok_or("missing lowered premise")?;
                 (Kind::IndexedInput(input_idx), input.clone(), parents)
             }

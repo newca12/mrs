@@ -436,13 +436,20 @@ To ensure continuous CI green status and zero regressions across the existing
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
-### Phase 1: Bridge Diagnostic & Premise Alignment
-- **Objective**: Host-only preparation.
-- **Actions**:
-  - Update `verus.rs` leaf matching telemetry to report whether a skipped premise
-    contained arity $> 2$ terms vs zero clauses.
-  - No changes to Verus formal code or wire format.
-  - Status: Validated by diagnostic tests in `representation_wall_pilot.rs`.
+### Phase 1: Bridge Diagnostic & Premise Alignment (Implemented)
+- **Objective**: Host-only preparation and diagnostic error enrichment.
+- **Actions Implemented**:
+  - Implemented `PremiseSkipReason` tracking in `crates/mrs-proof-kernel/src/verus.rs`:
+    tracks maximum observed predicate/function arities on problem premises whose clauses
+    were skipped by the wire-v1 arity filter.
+  - Implemented `find_alternative_encodable_premise` to align candidate extraction across
+    same-named duplicate problem premises (from includes) when one duplicate has arity $> 2$
+    and another is encodable.
+  - Enriched diagnostic error messages for FOF and clause-shaped leaves:
+    reports formula name and exact arity ceilings (`max_pred_arity`, `max_func_arity`) while
+    preserving the exact `"clausified premise has no clauses"` prefix for tooling compatibility.
+  - Status: Fully implemented and verified with automated test cases in
+    `crates/mrs-proof-kernel/tests/representation_wall_pilot.rs`.
 
 ### Phase 2: Wire v2 Sandbox & Dual-Version Header Dispatch
 - **Objective**: Wire protocol expansion without breaking existing checkers.
