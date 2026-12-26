@@ -55,6 +55,7 @@ fn main() -> ExitCode {
     let mut no_fmb = false;
     let mut strict = false;
     let mut no_prune = false;
+    let mut trace_stages = false;
     let mut audit_input_identity = false;
     let mut verus: Option<(PathBuf, bool)> = None;
     let mut verus_hash: Option<String> = None;
@@ -81,6 +82,7 @@ fn main() -> ExitCode {
             "--no-fmb" => no_fmb = true,
             "--strict" => strict = true,
             "--no-prune" => no_prune = true,
+            "--trace-stages" | "--profile" => trace_stages = true,
             "--audit-input-identity" => audit_input_identity = true,
             "--verus-shadow" | "--verus-gate" => {
                 if verus.is_some() {
@@ -234,22 +236,42 @@ fn main() -> ExitCode {
                 verus_hash.expect("validated Verus hash"),
                 Duration::from_secs(total_budget_secs.unwrap_or(10).min(600)),
             );
-            let verify = if gate {
-                mrs_proover::strict::verify_loaded_job_with_verus_gate
-            } else {
-                mrs_proover::strict::verify_loaded_job_with_verus_shadow
-            };
-            match verify(&job, limits, &config) {
-                Ok((kernel, report)) => {
-                    let report_json = serde_json::to_string(&report)
-                        .expect("Verus shadow reports are JSON serializable");
-                    eprintln!(
-                        "% Verus {}: {report_json}",
-                        if gate { "dual-check gate" } else { "shadow" }
-                    );
-                    kernel
+            if trace_stages && !gate {
+                let t_load_ms = started.elapsed().as_millis() as u64;
+                match mrs_proover::strict::verify_loaded_job_with_verus_shadow_profiled(
+                    &job, limits, &config,
+                ) {
+                    Ok((kernel, report, mut profile)) => {
+                        profile.t_load_ms = t_load_ms;
+                        profile.t_total_ms = started.elapsed().as_millis() as u64;
+                        let report_json = serde_json::to_string(&report)
+                            .expect("Verus shadow reports are JSON serializable");
+                        eprintln!("% Verus shadow: {report_json}");
+                        let trace_json = serde_json::to_string(&profile)
+                            .expect("Verus trace profiles are JSON serializable");
+                        eprintln!("% Verus trace: {trace_json}");
+                        kernel
+                    }
+                    Err(verdict) => verdict,
                 }
-                Err(verdict) => verdict,
+            } else {
+                let verify = if gate {
+                    mrs_proover::strict::verify_loaded_job_with_verus_gate
+                } else {
+                    mrs_proover::strict::verify_loaded_job_with_verus_shadow
+                };
+                match verify(&job, limits, &config) {
+                    Ok((kernel, report)) => {
+                        let report_json = serde_json::to_string(&report)
+                            .expect("Verus shadow reports are JSON serializable");
+                        eprintln!(
+                            "% Verus {}: {report_json}",
+                            if gate { "dual-check gate" } else { "shadow" }
+                        );
+                        kernel
+                    }
+                    Err(verdict) => verdict,
+                }
             }
         } else {
             mrs_proover::strict::verify_loaded_job(&job, limits)
