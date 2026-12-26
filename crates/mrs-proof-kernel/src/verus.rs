@@ -5955,13 +5955,13 @@ fn dag_request_profiled(
     let mut cited_problem_formula_names: HashSet<&str> = HashSet::new();
     let mut has_anonymous_leaf = false;
     for formula in &proof.formulas {
-        if let Some(ann) = formula.annotations() {
-            if let Some((_, name)) = ann.file_source() {
-                if name == "unknown" {
-                    has_anonymous_leaf = true;
-                } else {
-                    cited_problem_formula_names.insert(name);
-                }
+        if let Some(ann) = formula.annotations()
+            && let Some((_, name)) = ann.file_source()
+        {
+            if name == "unknown" {
+                has_anonymous_leaf = true;
+            } else {
+                cited_problem_formula_names.insert(name);
             }
         }
     }
