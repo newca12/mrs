@@ -1,0 +1,34 @@
+edition	division	problem	strict_verdict	shadow_verdict	failing_node	rule	parents	category	root_cause_diagnosis	has_recorded_trace
+casc-30	feq	ALG102+1	VerifiedGood	unknown	c21039	demodulation	c18064,c29	demodulation	Target c18064 is avatar_component_clause aliased to split parent c125; literal indices shifted	demodulation_steps
+casc-30	feq	ALG104+1	VerifiedGood	unknown	c16728	demodulation	c11939,c322	demodulation	Target c11939 is avatar_component_clause aliased to split parent c11937; literal indices shifted	demodulation_steps
+casc-30	feq	ALG107+1	VerifiedGood	unknown	c9368	superposition	c777,c2001	superposition	Reflexive disequality superposition on AVATAR component branch clause	none
+casc-30	feq	ALG127+1	VerifiedGood	unknown	c17961	demodulation	c13753,c478	demodulation	Target c13753 is avatar_component_clause aliased to split parent c13751; literal indices shifted	demodulation_steps
+casc-30	feq	GRP776+1	VerifiedGood	unknown	c9781	demodulation	c9722,c225	demodulation	Multi-literal clause with AVATAR trail marker ~spl0_2; beam=1 prune	demodulation_steps
+casc-30	feq	KLE071+1	VerifiedGood	unknown	c7852	demodulation	c7703,c190	demodulation	Target c7703 is avatar_component_clause aliased to split parent c7701; literal indices shifted	demodulation_steps
+casc-30	feq	LCL894+1	Unknown	unknown	c456	demodulation	c382,c442	demodulation	Multi-literal clause with AVATAR trail marker ~spl0_2; beam=1 prune	demodulation_steps
+casc-30	feq	LCL895+1	VerifiedGood	unknown	c276914	demodulation	c244895,c231515	demodulation	Deep multi-step rewrite chain with AVATAR marker; beam=1 state loss	demodulation_steps
+casc-30	feq	NUM835+1	VerifiedGood	unknown	c236	ac_normalization	c232,c88,c136	ac_normalization	Parent c232 failed demodulation due to avatar_component_clause aliasing on c178	none
+casc-30	feq	PUZ078+1	VerifiedGood	unknown	c45011	superposition	c620,c584	superposition	Wide disjunctive clause (19 literals); superposition search ceiling	none
+casc-30	ueq	GRP167-1	VerifiedGood	unknown	c16991	ac_superposition	c6932,c16917,c8,c14,c16,c19	transport	AC superposition variant found; conclusion differed by multi-step variable transport	none
+casc-30	ueq	GRP185-2	VerifiedGood	unknown	c33710	ac_superposition	c2296,c33660,c7,c13,c15,c18	transport	AC superposition variant found; conclusion differed by equality symmetry / variable transport	none
+casc-30	ueq	LAT168-1	VerifiedGood	unknown	c15283	ac_superposition	c10690,c12205,c2,c3,c4,c7	ac_superposition	Non-adjacent subset superposition; 192-state beam filled with irrelevant associative permutations	none
+casc-30	ueq	LAT171-1	VerifiedGood	unknown	c1072	ac_superposition	c15,c1048,c2,c3,c4,c7	ac_superposition	Non-adjacent subset superposition; 192-state beam exhausted before finding syntactic pair	none
+casc-30	ueq	LAT177-1	VerifiedGood	unknown	c736324	ac_superposition	c408837,c733893,c2,c3,c4,c7	ac_superposition	Deep AC superposition; state capacity exhausted on associative variations	none
+casc-30	ueq	MVA011-1	VerifiedGood	unknown	root	background_ac	none	special	Background AC replay materialized uncited problem premise leaving disconnected node	none
+casc-j12	feq	ALG047+1	VerifiedGood	unknown	c12979	demodulation	c10732,c70	demodulation	Target c10732 is avatar_component_clause aliased to split parent c10727; literal indices shifted	demodulation_steps
+casc-j12	feq	ALG049+1	VerifiedGood	unknown	c5727	demodulation	c1355,c225	demodulation	Target c1355 is avatar_component_clause aliased to split parent c1350; literal indices shifted	demodulation_steps
+casc-j12	feq	ALG050+1	VerifiedGood	unknown	c24371	demodulation	c4622,c7713	demodulation	Target c4622 is avatar_component_clause aliased to split parent c4619; literal indices shifted	demodulation_steps
+casc-j12	feq	ALG104+1	VerifiedGood	unknown	c7242	demodulation	c5409,c55	demodulation	Target c5409 is avatar_component_clause aliased to split parent c5405; literal indices shifted	demodulation_steps
+casc-j12	feq	ALG108+1	VerifiedGood	unknown	c19273	demodulation	c6931,c11398	demodulation	Target c6931 is avatar_component_clause aliased to split parent c6927; literal indices shifted	demodulation_steps
+casc-j12	feq	ALG128+1	VerifiedGood	unknown	c13839	demodulation	c11572,c343	demodulation	Target c11572 is avatar_component_clause aliased to split parent c11570; literal indices shifted	demodulation_steps
+casc-j12	fne	KRS159+1	VerifiedGood	unknown	c2619	subsumption_resolution	c2605,c1768	special	Wide clause (32 literals); literal permutation comparison fuel ceiling	none
+casc-j12	ueq	LAT171-1	VerifiedGood	unknown	c23	ac_normalization	c18,c6,c7,c8,c9	ac_normalization	Deep nested meet/join AC normalization; 4096 states saturated, 4M fuel exhausted	none
+casc-j12	ueq	NUN133-1	VerifiedGood	unknown	c3174	ac_superposition	c264,c3173,c4,c7,c12,c15	ac_superposition	Large polynomial addition/multiplication superposition; 192 states saturated	none
+casc-j12	ueq	REL024-2	VerifiedGood	unknown	c60630	ac_superposition	c55309,c55929,c1,c2	transport	AC superposition found variant; conclusion differed by variable transport	none
+casc-j13	feq	NUM835+1	VerifiedGood	unknown	c232	demodulation	c178,c227	demodulation	Target c178 is avatar_component_clause aliased to split parent c176; literal indices shifted	demodulation_steps
+casc-j13	ueq	LAT022-1	VerifiedGood	unknown	c124	ac_normalization	c98,c3,c4,c7,c8	ac_normalization	Nested meet/join AC normalization; >19,000 canonical states, 4M fuel exhausted	none
+casc-j13	ueq	LAT142-1	VerifiedGood	unknown	c26	ac_normalization	c22,c3,c4,c6,c9	ac_normalization	Nested lattice terms; 4096 states saturated, 4M fuel exhausted	none
+casc-j13	ueq	LAT171-1	VerifiedGood	unknown	c1073	ac_superposition	c15,c1049,c3,c4,c6,c9	ac_superposition	Non-adjacent subset superposition; 192-state beam exhausted before finding syntactic pair	none
+casc-j13	ueq	NUN133-1	VerifiedGood	unknown	c11256	ac_normalization	c11208,c0,c5,c10,c13	ac_normalization	Ring polynomial normalization; 4096 states saturated, 4M fuel exhausted	none
+casc-j13	ueq	REL010-2	VerifiedGood	unknown	c9117	ac_superposition	c6368,c6798,c4,c14	transport	AC superposition found variant; conclusion differed by dual negation/variable transport	none
+casc-j13	ueq	REL020-2	VerifiedGood	unknown	c14354	ac_superposition	c13930,c9146,c4,c14	transport	AC superposition found variant; conclusion differed by equality symmetry / transport	none

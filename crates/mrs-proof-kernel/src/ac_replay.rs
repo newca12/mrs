@@ -3153,16 +3153,16 @@ pub(super) enum AcWitnessKind {
 /// order per clause, so the producer's `X12` cannot be read as a kernel id —
 /// translation goes through each parent's recorded variable names.
 #[derive(Clone, Debug)]
-pub(super) struct AcWitness {
-    kind: AcWitnessKind,
+pub(crate) struct AcWitness {
+    pub(crate) kind: AcWitnessKind,
     /// Superposition: equation literal index. Resolution: left literal index.
-    first_lit: usize,
-    orientation_left: bool,
+    pub(crate) first_lit: usize,
+    pub(crate) orientation_left: bool,
     /// Superposition: target literal index. Resolution: right literal index.
-    second_lit: usize,
-    term_path: Vec<usize>,
-    consumed: Vec<usize>,
-    substitution: HashMap<VarId, Term>,
+    pub(crate) second_lit: usize,
+    pub(crate) term_path: Vec<usize>,
+    pub(crate) consumed: Vec<usize>,
+    pub(crate) substitution: HashMap<VarId, Term>,
 }
 
 fn ac_witness_var_number(name: &str) -> Option<usize> {

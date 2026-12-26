@@ -3,7 +3,7 @@
   "updated": "2026-12-24",
   "support_manifest": {
     "path": "formal/superposition-checker/supported-rules.json",
-    "sha256": "66993234f40c2a2cd589e6f73eb832857ef823de6c03ad4030126ba9a86edd16"
+    "sha256": "d2266b721531b0e68cfc304d7a9e7bbbb4337fccddcc6d5b54d0e80952f5162c"
   },
   "gates": [
     {

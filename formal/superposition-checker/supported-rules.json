@@ -239,6 +239,13 @@
       "production_certification": false
     },
     {
+      "id": "native-ac-transposition-network-and-subset-replacement",
+      "module": "ac_core_pilot.rs",
+      "status": "verified_pilot_soundness",
+      "description": "Formally verified semantic soundness theorem for native AC normalization and AC subset replacement over arbitrary semantic domains D, proving fold invariance under finite adjacent transposition networks and subset replacement under associative decomposition.",
+      "production_certification": false
+    },
+    {
       "id": "bounded-cnf-identifier-span-classification",
       "module": "first_order_core.rs",
       "checker": "classify_cnf_identifier_span",
