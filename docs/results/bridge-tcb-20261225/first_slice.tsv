@@ -1,0 +1,12 @@
+field	value
+slice_id	FS-01
+status	proposed_not_implemented
+title	proof_carrying_demodulation_trace_materialization
+target_subsystem	crates/mrs-proof-kernel/src/verus.rs (demodulation certificate synthesis)
+cohort_coverage_proofs	319 / 389 (82.0%)
+cohort_coverage_steps	13263 demodulation nodes (22037 rewrite steps)
+motivation	Demodulation is the single largest inference category in the certified cohort (82% of proofs). Currently, producer demodulation_steps annotations record only parent index and subterm path, forcing trusted host code to run unifier discovery and fall back to heuristic beam search.
+proposed_design	Enhance producer demodulation annotations or provide an intermediate self-contained certificate translator that binds explicit substitution mappings and orientation directly to DemodulationCertificate, bypassing find_demod_chain and fallback search entirely.
+prerequisites	Stable serialization of variable-binding pairs in producer demodulation annotations; regression tests covering all 319 demodulation-bearing cohort proofs.
+acceptance_criteria	All 13,263 demodulation steps in the 389 cohort proofs materialize into identical verified DemodulationCertificates with 0 search fuel consumed; verified Verus execution reproduces 100% of certified_dag_ir verdicts; zero regressions in strict or formal suites.
+out_of_scope	Adding new Verus inference rules or wire tags; modifying strict kernel verify_demodulation logic; changing AC superposition or AVATAR translation; altering production certification limits.

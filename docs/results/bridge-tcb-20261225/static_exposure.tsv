@@ -1,0 +1,16 @@
+subsystem	step_id	static_exposure_proofs	static_exposure_steps	exposure_pct_proofs	notes
+tptp_parser	TS-01	389	57289	100.0%	All proof AST formulas parsed by winnow parser
+formula_lowering	TS-03	389	57289	100.0%	All proof AST formulas lowered to mrs_core::Formula
+leaf_matcher	TS-06	389	3321	100.0%	All 3,321 proof file(...) leaves bound to problem IndexedInput
+superposition_resolution_discovery	TS-19	389	16467	100.0%	8,292 superposition + 8,175 resolution steps
+demodulation_trace_interpreter	TS-14	319	13263	82.0%	13,263 demodulation nodes with 22,037 total rewrite steps
+definition_precollection	TS-09	244	847	62.7%	847 introduced definition formulas in 244 proofs
+background_ac_enumeration	TS-17	124	9949	31.9%	124 proofs use AC background axioms for 9,949 ac_superpositions
+ac_normalization_discovery	TS-18	124	5533	31.9%	124 proofs use AC normalization for 5,533 steps
+conjecture_clausifier	TS-04	101	101	26.0%	101 negated conjecture formulas in 101 proofs
+definition_renaming_transport	TS-10	12	26	3.1%	26 definition_renaming steps in 12 proofs
+avatar_structural_preflight	TS-11	11	3115	2.8%	11 proofs use AVATAR; 3,115 split clauses, 11 SAT refutations
+superposition_condensation_transport	TS-20	8	11	2.1%	11 condensation steps across 8 proofs
+reflexive_demodulation_handling	TS-16	1	1	0.3%	GRP179-3 (sole V27 certification gain over V26)
+ac_witness	TS-none	0	0	0.0%	0 proofs carry producer ac_witness; all AC steps replayed by host
+sat_backed	TS-none	0	0	0.0%	0 proofs carry sat_backed_refutation in certified cohort

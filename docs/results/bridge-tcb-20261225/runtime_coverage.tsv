@@ -1,0 +1,15 @@
+dimension	cohort_value	measurement_type	source_authority	interpretation_and_boundary
+audit_formal_verdict	389 certified_dag_ir	audit_record	audit-v27.tsv:col5	Verus compiled artifact executed --wire-v1 and returned CertifiedDagIr
+audit_strict_verdict	389 VerifiedGood	audit_record	audit-v27.tsv:col4	Strict kernel verify_strict_with_source returned Certified
+audit_checked_nodes	84401 nodes	request_metadata	verus.rs:8444 / audit-v27.tsv:col7	Synthesized wire-v1 DAG nodes transmitted to Verus child process
+audit_elapsed_ms	716600 ms	runtime_duration	audit-v27.tsv:col8	Wall-clock duration of child process execution and response parsing
+proof_nodes_reported	57289 nodes	proof_metadata	audit-v27.tsv:col9	Producer-reported formula count in proof footer comment
+proof_bytes_reported	13134771 bytes	proof_metadata	audit-v27.tsv:col10	Raw byte count of proof text file
+proof_formulas_ast	57289 formulas	static_ast_census	bridge_tcb_census:proof_formulas	Exact AST count of annotated formulas in proof files
+proof_cnf_formulas	54220 formulas	static_ast_census	bridge_tcb_census:proof_cnf_formulas	Proof formulas written in CNF dialect
+proof_fof_formulas	3069 formulas	static_ast_census	bridge_tcb_census:proof_fof_formulas	Proof formulas written in FOF dialect
+proof_inference_steps	53121 steps	static_ast_census	bridge_tcb_census:inference_source	Formulas derived via inference(...) annotations
+proof_file_leaves	3321 leaves	static_ast_census	bridge_tcb_census:file_source	Formulas asserting problem premises via file(...) annotations
+proof_introduced_defs	847 definitions	static_ast_census	bridge_tcb_census:introduced_def	Formulas introducing equational definitions
+wire_expansion_overhead	27112 nodes	derived_delta	checked_nodes minus proof_formulas	Intermediate normalization nodes synthesized by bridge (symmetry, permutations, demod chains)
+runtime_rule_dispatches	unmeasured_internal	unmeasured_runtime	subprocess_boundary	Internal Verus DAG rule replay count is not logged per step by the compiled binary

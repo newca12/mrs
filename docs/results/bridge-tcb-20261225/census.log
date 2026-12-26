@@ -1,0 +1,22 @@
+started_utc=2026-12-26T11:15:00Z
+tptp_root=/mnt/data/EDLA/TPTP-v10.0.0
+casc30_proofs=/mnt/data/EDLA/campaign-casc-30-20261211/certification/proofs/mrs-starexec
+casc_j12_proofs=/mnt/data/EDLA/campaign-casc-j12-20261211/certification/proofs/mrs-starexec
+casc_j13_proofs=/mnt/data/EDLA/campaign-casc-j13-20261211/certification/proofs/mrs-starexec
+source_sha256=22ccb19b99d9d6dc2f858818edddf49a2d2fbd7fc25b33d1e20bed358687987a
+binary_sha256=1fe0146262c03f2942ae7d0c83471be692e1fd8904b3a0bee76eff5baad56976
+cohort_sha256=552f8ceb5151ef27aab9fb12b8a2e7c74adfbba4da597b98720cd353bf9c6e4f
+bridge_tcb_census: processed 50/389
+bridge_tcb_census: processed 100/389
+bridge_tcb_census: processed 150/389
+bridge_tcb_census: processed 200/389
+bridge_tcb_census: processed 250/389
+bridge_tcb_census: processed 300/389
+bridge_tcb_census: processed 350/389
+bridge_tcb_census: wrote 389 rows (389 measured, 0 unmeasured) to docs/results/bridge-tcb-20261225
+
+real	0m7.809s
+user	0m6.821s
+sys	0m0.968s
+census_sha256=e80f96dd2c5778934eb5b8b5358fe41947960c9ffa1c9e2d428a5ac59e93dc30
+finished_utc=2026-12-26T11:15:08Z
