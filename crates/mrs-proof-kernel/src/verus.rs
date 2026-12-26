@@ -3771,7 +3771,7 @@ fn condensation_certificate(
     Err("no supported condensation certificate".into())
 }
 
-fn supported_clause(
+pub(crate) fn supported_clause(
     symbols: &mut SymbolTable,
     formula: &AnnotatedFormula<'_>,
     limits: VerificationLimits,

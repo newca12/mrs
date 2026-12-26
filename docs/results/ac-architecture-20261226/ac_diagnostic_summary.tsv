@@ -1,0 +1,9 @@
+category	row_count	bottleneck_mechanism	recommended_architecture_solution
+demodulation_avatar_component	11	avatar_component_clause was aliased to split parent, shifting literal indices in demodulation_steps	Preserve genuine component clause literal indexing during AVATAR marker elimination
+demodulation_beam_starvation	2	MAX_RECORDED_DEMOD_BEAM_STATES = 1 with unpopulated AC symbol sets prunes valid rewrite paths	Widen recorded demodulation beam (e.g. 8-16 states) and populate AC symbols for shape distance
+ac_normalization_graph_explosion	5	Blind BFS/A* over nested AC operators saturates 4096 states and exhausts 4M comparison fuel	Implement deterministic AC transposition network compiler or native verified n-ary AC rule
+ac_superposition_non_adjacent_subset	5	Subsets of non-adjacent operands require 6-18 demodulation steps; 192-state beam misses syntactic match	Consume producer ac_witness advice to compile exact operand grouping transpositions
+transport_symmetry_permutation	5	AC superposition finds valid variant but conclusion differs by multi-step equality symmetry or variable transport	Extend ac_output_transport_possible to allow full multi-literal alpha/symmetry transport
+superposition_wide_clauses	2	Wide disjunctive clause or reflexive disequality superposition exceeds search budget	Bounded literal subset preflight and specialized reflexive disequality handling
+special_ac_pruning_and_ceiling	2	MVA011-1 background AC disconnect; KRS159+1 32-literal comparison work limit	Root-reachability filter on background AC premises; raised comparison fuel for wide clauses
+TOTAL	32	All 32 strictly VerifiedGood failures categorized with exact root causes	Combined Strategy 2 (Witness-Guided Replay) + AVATAR indexing fix unblocks ~28-30 rows

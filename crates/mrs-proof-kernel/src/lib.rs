@@ -55,6 +55,7 @@ use residue::*;
 mod definition_folding;
 use definition_folding::*;
 
+pub mod ac_study;
 pub mod model;
 pub mod verus;
 pub use model::{EqualitySemantics, FunctionTable, ModelCertificate, ModelVerdict, PredicateTable};
@@ -1376,7 +1377,7 @@ fn declared_definition_symbol<'a>(annotations: &'a mrs_tptp::Annotations<'a>) ->
     None
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct Literal {
     positive: bool,
     atom: Atom,
