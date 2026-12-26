@@ -211,6 +211,8 @@ pub struct VerificationLimits {
     /// AC unifier enumeration may branch factorially before comparing a goal.
     pub max_ac_unifier_steps: usize,
     pub max_avatar_steps: usize,
+    /// Maximum integer tokens emitted in the wire request buffer.
+    pub max_wire_tokens: usize,
 }
 
 // CaDiCaL literals use signed i32 values. Keep parsed AVATAR variable names
@@ -245,6 +247,7 @@ impl Default for VerificationLimits {
             max_equivalence_steps: 5_000,
             max_ac_unifier_steps: 50_000,
             max_avatar_steps: 100_000,
+            max_wire_tokens: 400_000,
         }
     }
 }

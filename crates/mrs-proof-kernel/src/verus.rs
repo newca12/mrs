@@ -71,6 +71,8 @@ pub struct ShadowReport {
     pub checked_nodes: usize,
     /// All reports remain shadow-only while the input bridge is unverified.
     pub production_certification: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile: Option<ShadowProfile>,
 }
 
 fn unknown(reason: impl Into<String>) -> ShadowReport {
@@ -84,6 +86,7 @@ fn unknown(reason: impl Into<String>) -> ShadowReport {
         protocol_version: 1,
         checked_nodes: 0,
         production_certification: false,
+        profile: None,
     }
 }
 
@@ -260,17 +263,19 @@ fn configure_child(command: &mut Command) {
 
 struct Wire {
     words: Vec<u64>,
+    max_tokens: usize,
 }
 impl Wire {
-    fn new(command: u64) -> Self {
+    fn new(command: u64, max_tokens: usize) -> Self {
         Self {
             words: vec![1, command, WORK],
+            max_tokens,
         }
     }
     fn n(&mut self, n: usize) -> Result<(), String> {
         self.words
             .push(u64::try_from(n).map_err(|_| "integer overflow")?);
-        if self.words.len() > 400_000 {
+        if self.words.len() > self.max_tokens {
             return Err("wire token ceiling".into());
         }
         Ok(())
@@ -4008,7 +4013,7 @@ fn supported_clause(
         _ => unreachable!("dialect checked above"),
     }
     // Check all constructors before certificate discovery traverses them.
-    Wire::new(0).clause(&clause)?;
+    Wire::new(0, limits.max_wire_tokens).clause(&clause)?;
     Ok(clause)
 }
 
@@ -4539,7 +4544,7 @@ pub fn check_tptp_step(
             register_signatures(&Formula::Atom(l.atom.clone()), &mut signatures)?;
         }
         let cert = certificate(&s, &t, &c, true, VerificationLimits::default())?;
-        let mut wire = Wire::new(1);
+        let mut wire = Wire::new(1, 400_000);
         cert.encode(&mut wire)?;
         wire.finish()
     })();
@@ -5609,12 +5614,41 @@ fn extend_ac_equality_nodes(
     Ok(equality_nodes)
 }
 
+pub fn dag_request_bytes(
+    problem: &mrs_tptp::TPTPProblem<'_>,
+    proof: &mrs_tptp::TPTPProblem<'_>,
+    source: Option<&str>,
+    limits: VerificationLimits,
+) -> Result<(Vec<u8>, usize), String> {
+    dag_request_profiled(problem, proof, source, limits).map(|prof| (prof.bytes, prof.node_count))
+}
+
+#[cfg(test)]
 fn dag_request(
     problem: &mrs_tptp::TPTPProblem<'_>,
     proof: &mrs_tptp::TPTPProblem<'_>,
     source: Option<&str>,
     limits: VerificationLimits,
 ) -> Result<(Vec<u8>, usize), String> {
+    dag_request_bytes(problem, proof, source, limits)
+}
+
+pub struct DagRequestProfile {
+    pub bytes: Vec<u8>,
+    pub node_count: usize,
+    pub token_count: usize,
+    pub prep_ms: u64,
+    pub search_ms: u64,
+    pub encode_ms: u64,
+}
+
+fn dag_request_profiled(
+    problem: &mrs_tptp::TPTPProblem<'_>,
+    proof: &mrs_tptp::TPTPProblem<'_>,
+    source: Option<&str>,
+    limits: VerificationLimits,
+) -> Result<DagRequestProfile, String> {
+    let t_prep_start = Instant::now();
     if !problem.includes.is_empty() || !proof.includes.is_empty() {
         return Err("unresolved includes".into());
     }
@@ -5798,6 +5832,8 @@ fn dag_request(
     let mut avatar_environments: HashMap<String, AvatarMarkerEnvironment> = HashMap::new();
     let mut nodes: Vec<WireNode> = Vec::new();
     let mut indices = HashMap::new();
+    let prep_ms = t_prep_start.elapsed().as_millis() as u64;
+    let t_search_start = Instant::now();
     for index in &dag.topo {
         let node = &dag.nodes[*index];
         let avatar_ancestor = avatar_ancestors.contains(index);
@@ -8014,7 +8050,9 @@ fn dag_request(
         }
         inputs = kept_inputs;
     }
-    let mut wire = Wire::new(2);
+    let search_ms = t_search_start.elapsed().as_millis() as u64;
+    let t_encode_start = Instant::now();
+    let mut wire = Wire::new(2, limits.max_wire_tokens);
     wire.n(nodes.len())?;
     wire.n(root)?;
     wire.n(inputs.len())?;
@@ -8091,7 +8129,71 @@ fn dag_request(
             Kind::Tautology => {}
         }
     }
-    Ok((wire.finish()?, nodes.len()))
+    let token_count = wire.words.len();
+    let bytes = wire.finish()?;
+    let encode_ms = t_encode_start.elapsed().as_millis() as u64;
+    Ok(DagRequestProfile {
+        bytes,
+        node_count: nodes.len(),
+        token_count,
+        prep_ms,
+        search_ms,
+        encode_ms,
+    })
+}
+
+/// Detailed stage-level timing and resource measurements for the Verus bridge.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct ShadowProfile {
+    pub t_load_ms: u64,
+    pub t_strict_ms: u64,
+    pub t_bridge_prep_ms: u64,
+    pub t_bridge_search_ms: u64,
+    pub t_encode_ms: u64,
+    pub t_verus_ms: u64,
+    pub t_bridge_total_ms: u64,
+    pub t_total_ms: u64,
+    pub wire_tokens: usize,
+    pub wire_bytes: usize,
+    pub dag_nodes: usize,
+}
+
+/// Run the compiled verified DAG checker as an independent shadow check, collecting stage profiling.
+pub fn check_tptp_dag_profiled(
+    problem: &mrs_tptp::TPTPProblem<'_>,
+    proof: &mrs_tptp::TPTPProblem<'_>,
+    source: Option<&str>,
+    limits: VerificationLimits,
+    config: &VerusConfig,
+) -> (ShadowReport, ShadowProfile) {
+    let mut profile = ShadowProfile::default();
+    let t_bridge_start = Instant::now();
+    let (problem, proof) = match (resolved_problem_snapshot(problem), owned_snapshot(proof)) {
+        (Ok(problem), Ok(proof)) => (problem, proof),
+        (Err(error), _) | (_, Err(error)) => return (unknown(error), profile),
+    };
+    match dag_request_profiled(problem.problem(), proof.problem(), source, limits) {
+        Ok(req) => {
+            profile.t_bridge_prep_ms = req.prep_ms;
+            profile.t_bridge_search_ms = req.search_ms;
+            profile.t_encode_ms = req.encode_ms;
+            profile.wire_tokens = req.token_count;
+            profile.wire_bytes = req.bytes.len();
+            profile.dag_nodes = req.node_count;
+            let t_child = Instant::now();
+            let mut report = run(config, req.bytes, req.node_count, true);
+            profile.t_verus_ms = t_child.elapsed().as_millis() as u64;
+            profile.t_bridge_total_ms = t_bridge_start.elapsed().as_millis() as u64;
+            report.profile = Some(profile.clone());
+            (report, profile)
+        }
+        Err(e) => {
+            profile.t_bridge_total_ms = t_bridge_start.elapsed().as_millis() as u64;
+            let mut report = unknown(e);
+            report.profile = Some(profile.clone());
+            (report, profile)
+        }
+    }
 }
 
 /// Run the compiled verified DAG checker as an independent shadow check.
@@ -8102,14 +8204,7 @@ pub fn check_tptp_dag(
     limits: VerificationLimits,
     config: &VerusConfig,
 ) -> ShadowReport {
-    let (problem, proof) = match (resolved_problem_snapshot(problem), owned_snapshot(proof)) {
-        (Ok(problem), Ok(proof)) => (problem, proof),
-        (Err(error), _) | (_, Err(error)) => return unknown(error),
-    };
-    match dag_request(problem.problem(), proof.problem(), source, limits) {
-        Ok((bytes, count)) => run(config, bytes, count, true),
-        Err(e) => unknown(e),
-    }
+    check_tptp_dag_profiled(problem, proof, source, limits, config).0
 }
 
 /// Make the included-premise closure explicit and owned before lowering.
@@ -8638,6 +8733,23 @@ pub fn verify_with_shadow(
     let kernel = verify_strict_with_source(problem, proof, source, limits);
     let shadow = check_tptp_dag(problem, proof, source, limits, config);
     (kernel, shadow)
+}
+
+/// Independent strict-kernel verdict plus formal-track shadow evidence with stage profiling.
+pub fn verify_with_shadow_profiled(
+    problem: &mrs_tptp::TPTPProblem<'_>,
+    proof: &mrs_tptp::TPTPProblem<'_>,
+    source: Option<&str>,
+    limits: VerificationLimits,
+    config: &VerusConfig,
+) -> (KernelVerdict, ShadowReport, ShadowProfile) {
+    let t_strict_start = Instant::now();
+    let kernel = verify_strict_with_source(problem, proof, source, limits);
+    let t_strict_ms = t_strict_start.elapsed().as_millis() as u64;
+    let (mut shadow, mut profile) = check_tptp_dag_profiled(problem, proof, source, limits, config);
+    profile.t_strict_ms = t_strict_ms;
+    shadow.profile = Some(profile.clone());
+    (kernel, shadow, profile)
 }
 
 /// Explicit dual-check gate. Certification requires both independent strict

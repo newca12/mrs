@@ -1,0 +1,92 @@
+edition	division	problem	actual_wire_tokens	actual_wire_bytes	dag_nodes	proof_nodes	proof_bytes	strict_verdict	shadow_verdict	shadow_detail	solo_retry_succeeded
+casc-30	epu	HWV078-1	0	0	0	52857	13363842	% SZS status VerifiedGood	unknown	node `c0`: predicate arity ceiling	false
+casc-30	epu	HWV092-1	20	50	2	4	687	% SZS status VerifiedGood	certified_dag_ir		false
+casc-30	epu	HWV094-1	20	50	2	4	685	% SZS status VerifiedGood	certified_dag_ir		false
+casc-30	epu	HWV107-1	0	0	0	1091	447115	% SZS status VerifiedGood	unknown	node `c1697755`: clause width ceiling	false
+casc-30	feq	AGT005+1	0	0	0	45571	13857919	% SZS status VerifiedGood	unknown	clausified premise has no clauses	false
+casc-30	feq	BIO005+1	1625	4158	40	49	454913	% SZS status VerifiedGood	certified_dag_ir		true
+casc-30	feq	BIO006+1	1877	4899	47	59	167524	% SZS status VerifiedGood	certified_dag_ir		true
+casc-30	feq	GRP776+1	0	0	0	47467	9700666	% SZS status VerifiedGood	unknown	node `c19`: instantiate atoms do not match under substitution	false
+casc-30	feq	ITP019+5	0	0	0	40	8856	% SZS status VerifiedGood	unknown	node `c132127`: instantiate atoms do not match under substitution	false
+casc-30	feq	LCL894+1	0	0	0	99050	18380241	% SZS status Unknown : node c2308: ac_normalization replay could not establish AC-equivalence within the implemented search	unknown	node `c456`: no supported demodulation certificate	false
+casc-30	feq	PUZ078+1	0	0	0	13515	3541516	% SZS status VerifiedGood	unknown	node `c114` conclusion requires an unsupported or unverified transport	false
+casc-30	feq	SET637+3	0	0	0	37728	9147330	% SZS status VerifiedGood	unknown	node `c15`: instantiate literal polarity mismatch	false
+casc-30	feq	SWV486+1	0	0	0	120550	29518335	% SZS status VerifiedGood	unknown	clausified premise has no clauses	false
+casc-30	feq	SWV486+2	0	0	0	42456	10950397	% SZS status VerifiedGood	unknown	clausified premise has no clauses	false
+casc-30	fne	CSR116+39	0	0	0	38771	10161369	% SZS status VerifiedGood	unknown	clausified premise has no clauses	false
+casc-30	fne	CSR116+6	0	0	0	41732	10105091	% SZS status VerifiedGood	unknown	clausified premise has no clauses	false
+casc-30	fne	GEO259+1	2525	5385	43	46	8584	% SZS status VerifiedGood	certified_dag_ir		false
+casc-30	fne	KRS203+1	0	0	0	51627	9785277	% SZS status VerifiedGood	unknown	node `c350`: instantiate parent and conclusion literal count mismatch	false
+casc-30	fne	LCL660+1.015	0	0	0	18424	4240538	% SZS status VerifiedGood	unknown	unsupported definition form in Verus bridge	false
+casc-30	fne	MED007+1	0	0	0	104859	26451468	% SZS status VerifiedGood	unknown	unsupported definition form in Verus bridge	false
+casc-30	fne	MED009+1	0	0	0	70761	16883122	% SZS status VerifiedGood	unknown	unsupported definition form in Verus bridge	false
+casc-30	icu	CSE007+1	0	0	0	49	454913	MISSING_PROBLEM	unknown	problem file not found in TPTP	false
+casc-30	icu	EEE001+1	0	0	0	506	733737	MISSING_PROBLEM	unknown	problem file not found in TPTP	false
+casc-30	ueq	COL002-5	1864	3783	23	17	3003	% SZS status VerifiedGood	certified_dag_ir		false
+casc-30	ueq	COL003-19	3387	6842	28	17	3570	% SZS status VerifiedGood	certified_dag_ir		false
+casc-30	ueq	COL006-6	4751	9577	30	24	5356	% SZS status VerifiedGood	certified_dag_ir		false
+casc-30	ueq	COL009-1	2570	5203	27	13	2502	% SZS status VerifiedGood	certified_dag_ir		false
+casc-30	ueq	COL042-6	2966	6009	31	18	3212	% SZS status VerifiedGood	certified_dag_ir		false
+casc-30	ueq	COL042-7	2795	5656	27	12	2410	% SZS status VerifiedGood	certified_dag_ir		false
+casc-30	ueq	COL042-9	2725	5514	26	15	3063	% SZS status VerifiedGood	certified_dag_ir		false
+casc-30	ueq	COL063-1	6522	13081	19	12	4761	% SZS status VerifiedGood	certified_dag_ir		false
+casc-30	ueq	GRP202-1	5275	10742	72	42	6666	% SZS status VerifiedGood	certified_dag_ir		false
+casc-30	ueq	GRP205-1	6541	13334	92	48	7659	% SZS status VerifiedGood	certified_dag_ir		false
+casc-30	ueq	GRP659-10	5222	10593	57	31	4530	% SZS status VerifiedGood	certified_dag_ir		false
+casc-30	ueq	GRP696-1	4268	8696	60	46	5928	% SZS status VerifiedGood	certified_dag_ir		false
+casc-30	ueq	GRP750-1	6495	13185	73	38	5604	% SZS status VerifiedGood	certified_dag_ir		false
+casc-30	ueq	LAT096-1	0	0	0	142	89269	% SZS status VerifiedGood	unknown	wire token ceiling	false
+casc-30	ueq	LAT097-1	0	0	0	232	315801	% SZS status VerifiedGood	unknown	wire token ceiling	false
+casc-30	ueq	LAT177-1	0	0	0	384	66803	% SZS status VerifiedGood	unknown	node `c736324`: no supported ordinary AC-superposition replay	false
+casc-j12	feq	ALG032+1	0	0	0	496	696849	% SZS status VerifiedGood	unknown	node `c6`: instantiate atoms do not match under substitution	false
+casc-j12	feq	ALG049+1	0	0	0	5976	1111490	% SZS status VerifiedGood	unknown	node `c3`: instantiate atoms do not match under substitution	true
+casc-j12	feq	CSR033+4	0	0	0	72076	12007948	% SZS status VerifiedGood	unknown	clausified premise has no clauses	false
+casc-j12	feq	CSR072+5	133	278	5	10	2138	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j12	feq	GEO112+1	0	0	0	53588	26972340	% SZS status VerifiedGood	unknown	clausified premise has no clauses	false
+casc-j12	feq	GEO271+1	0	0	0	36455	14543560	% SZS status Unknown : node c88757: subsumption_resolution exceeded strict matching-step limit	unknown	clausified premise has no clauses	false
+casc-j12	feq	GEO275+1	0	0	0	27411	12590874	% SZS status Unknown : node c25497: subsumption_resolution exceeded strict matching-step limit	unknown	clausified premise has no clauses	false
+casc-j12	feq	NUN065+2	0	0	0	42	6268	% SZS status VerifiedGood	unknown	node `c96`: no supported multi-parent CNF transport	false
+casc-j12	feq	NUN068+2	0	0	0	41	6498	% SZS status VerifiedGood	unknown	node `c93`: no supported multi-parent CNF transport	false
+casc-j12	feq	SWV380+1	0	0	0	61115	20540115	% SZS status VerifiedGood	unknown	clausified premise has no clauses	true
+casc-j12	feq	SWV459+1	0	0	0	82474	20934816	% SZS status VerifiedGood	unknown	unsupported definition form in Verus bridge	false
+casc-j12	feq	SWW383+1	0	0	0	49655	13934421	% SZS status VerifiedGood	unknown	clausified premise has no clauses	false
+casc-j12	feq	SWW963+1	0	0	0	69	11510	% SZS status VerifiedGood	unknown	node `c439`: instantiate literal polarity mismatch	false
+casc-j12	fne	GEO259+1	2582	5507	43	46	8598	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j12	fne	LCL414+1	990	2015	17	13	3270	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j12	fne	LCL642+1.010	0	0	0	41178	12400708	% SZS status VerifiedGood	unknown	unsupported definition form in Verus bridge	false
+casc-j12	fne	MED009+1	0	0	0	103609	24497389	% SZS status VerifiedGood	unknown	unsupported definition form in Verus bridge	false
+casc-j12	ueq	COL002-5	1735	3513	19	16	2838	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j12	ueq	COL003-17	3487	7048	30	17	3551	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j12	ueq	COL003-18	3268	6595	25	17	3573	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j12	ueq	COL003-20	3469	7012	30	17	3560	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j12	ueq	COL006-6	4751	9577	30	24	5356	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j12	ueq	COL023-1	986	1996	13	7	1276	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j12	ueq	COL042-6	2622	5298	23	15	3040	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j12	ueq	COL042-7	2795	5656	27	12	2410	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j12	ueq	COL042-8	2801	5668	27	12	2407	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j12	ueq	COL042-9	2834	5742	30	22	3983	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j12	ueq	LAT085-1	0	0	0	286	152442	% SZS status VerifiedGood	unknown	wire token ceiling	false
+casc-j12	ueq	LAT097-1	0	0	0	232	315801	% SZS status VerifiedGood	unknown	wire token ceiling	false
+casc-j12	ueq	LCL138-1	4229	8579	46	31	5282	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j13	feq	CSR025+5	133	278	5	10	1734	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j13	feq	GEO277+1	0	0	0	51852	14875083	% SZS status VerifiedGood	unknown	clausified premise has no clauses	false
+casc-j13	feq	GRP748+1	0	0	0	90	14144	% SZS status VerifiedGood	unknown	node `c51`: instantiate atoms do not match under substitution	false
+casc-j13	feq	LCL484+1	0	0	0	42	5750	% SZS status VerifiedGood	unknown	node `c304`: instantiate atoms do not match under substitution	false
+casc-j13	feq	MGT076+1	614	1258	15	22	2750	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j13	feq	MGT079+1	0	0	0	96548	15067884	% SZS status VerifiedGood	unknown	clausified premise has no clauses	false
+casc-j13	feq	SWV452+1	0	0	0	44242	10211743	% SZS status VerifiedGood	unknown	node `c24` conclusion requires an unsupported or unverified transport	false
+casc-j13	feq	SWV453+1	0	0	0	41537	9875445	% SZS status VerifiedGood	unknown	node `c24` conclusion requires an unsupported or unverified transport	false
+casc-j13	feq	SWW961+1	948	2042	20	22	3448	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j13	fne	CSR116+19	0	0	0	41534	9868031	% SZS status VerifiedGood	unknown	clausified premise has no clauses	false
+casc-j13	fne	GEO260+1	2540	5419	43	46	8606	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j13	fne	KRS261+1	0	0	0	53713	10162722	% SZS status VerifiedGood	unknown	node `c350`: predicate arity ceiling	false
+casc-j13	fne	SYO605+1	0	0	0	89849	19351608	% SZS status VerifiedGood	unknown	symbol 23 used with arities 2 and 1	false
+casc-j13	ueq	COL002-4	1285	2605	16	10	1908	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j13	ueq	COL002-5	1545	3116	13	10	2110	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j13	ueq	COL006-6	4797	9675	32	24	5358	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j13	ueq	GRP557-1	4028	8210	56	31	4559	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j13	ueq	GRP597-1	5224	10625	60	30	5827	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j13	ueq	GRP656-10	2638	5356	32	18	2750	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j13	ueq	GRP751-1	5756	11677	63	28	4696	% SZS status VerifiedGood	certified_dag_ir		false
+casc-j13	ueq	LAT096-1	0	0	0	142	89269	% SZS status VerifiedGood	unknown	wire token ceiling	false
+casc-j13	ueq	LAT097-1	0	0	0	232	315312	% SZS status VerifiedGood	unknown	wire token ceiling	false

@@ -87,3 +87,7 @@ path = "src/bin/prephase_dump.rs"
 [[bin]]
 name = "prephase_sweep"
 path = "src/bin/prephase_sweep.rs"
+
+[[bin]]
+name = "audit_harness"
+path = "src/bin/audit_harness.rs"

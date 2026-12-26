@@ -59,6 +59,33 @@ pub fn verify_loaded_job_with_verus_shadow(
     ))
 }
 
+/// Opt-in formal-track shadow report alongside strict kernel with stage profiling.
+pub fn verify_loaded_job_with_verus_shadow_profiled(
+    job: &LoadedJob,
+    limits: VerificationLimits,
+    config: &mrs_proof_kernel::verus::VerusConfig,
+) -> Result<
+    (
+        KernelVerdict,
+        mrs_proof_kernel::verus::ShadowReport,
+        mrs_proof_kernel::verus::ShadowProfile,
+    ),
+    KernelVerdict,
+> {
+    let problem = job.problem.as_ref().ok_or_else(|| {
+        KernelVerdict::Inconclusive(
+            "strict: proof has no linked problem file for provenance verification".into(),
+        )
+    })?;
+    Ok(mrs_proof_kernel::verus::verify_with_shadow_profiled(
+        problem.problem(),
+        job.proof.problem(),
+        job.expected_leaf_source(),
+        limits,
+        config,
+    ))
+}
+
 /// Opt-in dual-check certification: every failure on either path suppresses
 /// certification. The TPTP/IR adapter remains explicitly trusted.
 pub fn verify_loaded_job_with_verus_gate(
