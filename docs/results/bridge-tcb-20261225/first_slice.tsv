@@ -1,6 +1,6 @@
 field	value
 slice_id	FS-01
-status	proposed_not_implemented
+status	implemented_breadth_first_and_ranked
 title	proof_carrying_demodulation_trace_materialization
 target_subsystem	crates/mrs-proof-kernel/src/verus.rs (demodulation certificate synthesis)
 cohort_coverage_proofs	319 / 389 (82.0%)
