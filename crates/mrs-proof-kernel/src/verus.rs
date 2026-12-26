@@ -1451,22 +1451,22 @@ fn equality_factoring_with_symmetry(
     None
 }
 
-fn bounded_unify_atoms_with_symmetry_into(
-    left: &Atom,
-    right: &Atom,
+fn bounded_match_atoms_with_symmetry_into(
+    pattern: &Atom,
+    target: &Atom,
     subst: &HashMap<VarId, Term>,
     fuel: &mut usize,
 ) -> Result<Option<SymmetricAtomUnification>, String> {
     let mut direct = subst.clone();
-    if bounded_unify_atoms_into(left, right, &mut direct, fuel)? {
+    if bounded_match_atoms_into(pattern, target, &mut direct, fuel)? {
         return Ok(Some((direct, false)));
     }
-    if let (Atom::Eq(left_a, left_b), Atom::Eq(right_a, right_b)) = (left, right) {
-        let reversed = Atom::Eq(left_b.clone(), left_a.clone());
+    if let (Atom::Eq(pat_a, pat_b), Atom::Eq(tgt_a, tgt_b)) = (pattern, target) {
+        let reversed = Atom::Eq(pat_b.clone(), pat_a.clone());
         let mut symmetric = subst.clone();
-        if bounded_unify_atoms_into(
+        if bounded_match_atoms_into(
             &reversed,
-            &Atom::Eq(right_a.clone(), right_b.clone()),
+            &Atom::Eq(tgt_a.clone(), tgt_b.clone()),
             &mut symmetric,
             fuel,
         )? {
@@ -1522,7 +1522,7 @@ fn match_active_literals(
             continue;
         }
         if let Some((branch_subst, symmetric)) =
-            bounded_unify_atoms_with_symmetry_into(&act_lit.atom, &tgt_lit.atom, subst, fuel)?
+            bounded_match_atoms_with_symmetry_into(&act_lit.atom, &tgt_lit.atom, subst, fuel)?
         {
             matches.push(tgt_idx);
             if symmetric {
@@ -1591,7 +1591,7 @@ fn subsumption_resolution_certificate(
                 if fresh_active[active_pivot].positive == target[target_pivot].positive {
                     continue;
                 }
-                let Some((base_subst, pivot_symmetric)) = bounded_unify_atoms_with_symmetry_into(
+                let Some((base_subst, pivot_symmetric)) = bounded_match_atoms_with_symmetry_into(
                     &fresh_active[active_pivot].atom,
                     &target[target_pivot].atom,
                     &HashMap::new(),
