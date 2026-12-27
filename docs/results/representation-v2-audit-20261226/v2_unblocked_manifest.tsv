@@ -8,7 +8,6 @@ casc-30	epu	PUZ036-1.005	pred_arity	node `c1`: predicate arity ceiling
 casc-30	epu	PUZ037-2	pred_arity	node `c11`: predicate arity ceiling
 casc-30	epu	PUZ037-3	pred_arity	node `c5`: predicate arity ceiling
 casc-30	epu	SET856-2	pred_arity	node `c1`: predicate arity ceiling
-casc-30	feq	COM125+1	no_clauses	clausified premise has no clauses
 casc-30	feq	CSR058+4	no_clauses	clausified premise has no clauses
 casc-30	feq	GEO087+1	no_clauses	clausified premise has no clauses
 casc-30	feq	GEO299+1	no_clauses	clausified premise has no clauses
@@ -33,13 +32,16 @@ casc-30	feq	SWB073+1	no_clauses	clausified premise has no clauses
 casc-30	feq	SWV034+1	func_arity	node `c485`: unsupported interpreted, distinct-object, numeric or larger-arity term
 casc-30	feq	SWV053+1	no_clauses	clausified premise has no clauses
 casc-30	feq	SWV408+2	no_clauses	clausified premise has no clauses
+casc-30	feq	SWV452+1	other	unsupported definition form in Verus bridge
+casc-30	feq	SWV453+1	other	unsupported definition form in Verus bridge
+casc-30	feq	SWV473+1	other	unsupported definition form in Verus bridge
 casc-30	feq	SWW314+1	no_clauses	clausified premise has no clauses
 casc-30	feq	SWW342+1	no_clauses	clausified premise has no clauses
 casc-30	feq	SWW470+1	no_clauses	clausified premise has no clauses
 casc-30	fne	CSR057+2	no_clauses	clausified premise has no clauses
 casc-30	fne	CSR062+2	no_clauses	clausified premise has no clauses
 casc-30	fne	CSR073+2	no_clauses	clausified premise has no clauses
-casc-30	fne	SYN353+1	no_clauses	clausified premise has no clauses
+casc-30	fne	LCL640+1.005	other	unsupported definition form in Verus bridge
 casc-30	icu	CSI007+1	no_clauses	clausified premise has no clauses
 casc-30	ueq	BOO014-10	func_arity	node `c6`: unsupported interpreted, distinct-object, numeric or larger-arity term
 casc-30	ueq	BOO017-10	func_arity	node `c6`: unsupported interpreted, distinct-object, numeric or larger-arity term
@@ -59,6 +61,8 @@ casc-30	ueq	KLE145-10	func_arity	node `c10`: unsupported interpreted, distinct-o
 casc-30	ueq	KLE151-10	func_arity	node `c2`: unsupported interpreted, distinct-object, numeric or larger-arity term
 casc-30	ueq	KLE152-10	func_arity	node `c12`: unsupported interpreted, distinct-object, numeric or larger-arity term
 casc-30	ueq	KLE169-10	func_arity	node `c2`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-30	ueq	LAT096-1	other	wire token ceiling
+casc-30	ueq	LAT097-1	other	wire token ceiling
 casc-30	ueq	LCL024-10	func_arity	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term
 casc-30	ueq	LCL026-10	func_arity	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term
 casc-30	ueq	LCL042-10	func_arity	node `c7`: unsupported interpreted, distinct-object, numeric or larger-arity term
@@ -93,6 +97,7 @@ casc-j12	feq	MGT064+1	no_clauses	clausified premise has no clauses
 casc-j12	feq	MSC010+1	func_arity	node `c65`: unsupported interpreted, distinct-object, numeric or larger-arity term
 casc-j12	feq	NUM322+1	no_clauses	clausified premise has no clauses
 casc-j12	feq	NUN086+2	no_clauses	clausified premise has no clauses
+casc-j12	feq	SET020+1	other	unsupported definition form in Verus bridge
 casc-j12	feq	SET095+1	no_clauses	clausified premise has no clauses
 casc-j12	feq	SET682+3	no_clauses	clausified premise has no clauses
 casc-j12	feq	SET956+1	no_clauses	clausified premise has no clauses
@@ -104,12 +109,22 @@ casc-j12	feq	SWV157+1	func_arity	node `c489`: unsupported interpreted, distinct-
 casc-j12	feq	SWV202+1	func_arity	node `c470`: unsupported interpreted, distinct-object, numeric or larger-arity term
 casc-j12	feq	SWV366+1	no_clauses	clausified premise has no clauses
 casc-j12	feq	SWV408+2	no_clauses	clausified premise has no clauses
+casc-j12	feq	SWV448+1	other	unsupported definition form in Verus bridge
+casc-j12	feq	SWV451+1	other	unsupported definition form in Verus bridge
+casc-j12	feq	SWV465+1	other	unsupported definition form in Verus bridge
+casc-j12	feq	SWV466+1	other	unsupported definition form in Verus bridge
+casc-j12	feq	SWV467+1	other	unsupported definition form in Verus bridge
+casc-j12	feq	SWV468+1	other	unsupported definition form in Verus bridge
+casc-j12	feq	SWV470+1	other	unsupported definition form in Verus bridge
+casc-j12	feq	SWV473+1	other	unsupported definition form in Verus bridge
+casc-j12	feq	SWV474+1	other	unsupported definition form in Verus bridge
+casc-j12	feq	SWV479+1	other	unsupported definition form in Verus bridge
+casc-j12	feq	SWV480+1	other	unsupported definition form in Verus bridge
 casc-j12	fne	CSR027+2	no_clauses	clausified premise has no clauses
 casc-j12	fne	CSR034+2	no_clauses	clausified premise has no clauses
 casc-j12	fne	CSR048+2	no_clauses	clausified premise has no clauses
 casc-j12	fne	CSR056+2	no_clauses	clausified premise has no clauses
 casc-j12	fne	CSR060+2	no_clauses	clausified premise has no clauses
-casc-j12	fne	CSR113+11	no_clauses	clausified premise has no clauses
 casc-j12	fne	GRP012+5	no_clauses	clausified premise has no clauses
 casc-j12	fne	KRS190+1	pred_arity	node `c274`: predicate arity ceiling
 casc-j12	fne	KRS193+1	pred_arity	node `c274`: predicate arity ceiling
@@ -120,7 +135,6 @@ casc-j12	fne	KRS267+1	pred_arity	node `c263`: predicate arity ceiling
 casc-j12	fne	NUN062+1	pred_arity	node `c99`: predicate arity ceiling
 casc-j12	fne	NUN068+1	no_clauses	clausified premise has no clauses
 casc-j12	fne	NUN080+1	no_clauses	clausified premise has no clauses
-casc-j12	fne	SYN353+1	no_clauses	clausified premise has no clauses
 casc-j12	fne	SYN386+1	pred_arity	node `c5`: predicate arity ceiling
 casc-j12	icu	CSE010+1	func_arity	node `c528`: unsupported interpreted, distinct-object, numeric or larger-arity term
 casc-j12	icu	DRO006+1	no_clauses	clausified premise has no clauses
@@ -144,6 +158,7 @@ casc-j12	ueq	GRP731-1	func_arity	node `c22`: unsupported interpreted, distinct-o
 casc-j12	ueq	GRP767-1	func_arity	node `c9`: unsupported interpreted, distinct-object, numeric or larger-arity term
 casc-j12	ueq	GRP777-10	func_arity	node `c4`: unsupported interpreted, distinct-object, numeric or larger-arity term
 casc-j12	ueq	LAT005-10	func_arity	node `c14`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j12	ueq	LAT097-1	other	wire token ceiling
 casc-j12	ueq	LAT241-10	func_arity	node `c13`: unsupported interpreted, distinct-object, numeric or larger-arity term
 casc-j12	ueq	LCL026-10	func_arity	node `c2`: unsupported interpreted, distinct-object, numeric or larger-arity term
 casc-j12	ueq	LCL042-10	func_arity	node `c3`: unsupported interpreted, distinct-object, numeric or larger-arity term
@@ -157,7 +172,6 @@ casc-j12	ueq	TOP050-1	func_arity	node `c16`: unsupported interpreted, distinct-o
 casc-j13	feq	GEO087+1	no_clauses	clausified premise has no clauses
 casc-j13	feq	GEO504+1	no_clauses	clausified premise has no clauses
 casc-j13	feq	ITP013+1	no_clauses	clausified premise has no clauses
-casc-j13	feq	MGT005+1	no_clauses	clausified premise has no clauses
 casc-j13	feq	MGT078+1	no_clauses	clausified premise has no clauses
 casc-j13	feq	MGT080+1	no_clauses	clausified premise has no clauses
 casc-j13	feq	MGT082+1	no_clauses	clausified premise has no clauses
@@ -167,6 +181,7 @@ casc-j13	feq	SEV668+1	no_clauses	clausified premise has no clauses
 casc-j13	feq	SEV678+1	no_clauses	clausified premise has no clauses
 casc-j13	feq	SWB053+1	no_clauses	clausified premise has no clauses
 casc-j13	feq	SWW298+1	no_clauses	clausified premise has no clauses
+casc-j13	feq	SWX200+1	other	unsupported definition form in Verus bridge
 casc-j13	feq	SWX222+1	no_clauses	clausified premise has no clauses
 casc-j13	feq	SWX224+1	no_clauses	clausified premise has no clauses
 casc-j13	fne	CSR042+3	no_clauses	clausified premise has no clauses
@@ -179,7 +194,6 @@ casc-j13	fne	KRS195+1	pred_arity	node `c321`: predicate arity ceiling
 casc-j13	fne	KRS196+1	pred_arity	node `c321`: predicate arity ceiling
 casc-j13	fne	KRS262+1	pred_arity	node `c350`: predicate arity ceiling
 casc-j13	fne	NUN080+1	no_clauses	clausified premise has no clauses
-casc-j13	fne	SYN353+1	no_clauses	clausified premise has no clauses
 casc-j13	ueq	BOO017-10	func_arity	node `c12`: unsupported interpreted, distinct-object, numeric or larger-arity term
 casc-j13	ueq	BOO023-1	func_arity	node `c0`: unsupported interpreted, distinct-object, numeric or larger-arity term
 casc-j13	ueq	COL003-10	func_arity	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term
@@ -206,6 +220,8 @@ casc-j13	ueq	KLE145-10	func_arity	node `c3`: unsupported interpreted, distinct-o
 casc-j13	ueq	KLE147-10	func_arity	node `c22`: unsupported interpreted, distinct-object, numeric or larger-arity term
 casc-j13	ueq	KLE152-10	func_arity	node `c13`: unsupported interpreted, distinct-object, numeric or larger-arity term
 casc-j13	ueq	KLE169-10	func_arity	node `c1`: unsupported interpreted, distinct-object, numeric or larger-arity term
+casc-j13	ueq	LAT096-1	other	wire token ceiling
+casc-j13	ueq	LAT097-1	other	wire token ceiling
 casc-j13	ueq	LCL026-10	func_arity	node `c2`: unsupported interpreted, distinct-object, numeric or larger-arity term
 casc-j13	ueq	LCL042-10	func_arity	node `c7`: unsupported interpreted, distinct-object, numeric or larger-arity term
 casc-j13	ueq	LCL050-10	func_arity	node `c0`: unsupported interpreted, distinct-object, numeric or larger-arity term

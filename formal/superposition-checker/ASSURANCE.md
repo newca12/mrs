@@ -390,14 +390,32 @@ for backward-cone DAG validation without requiring 100% root-closure across unre
            (interp.clause_valid)(Clause { literals: Seq::empty() }) == false,
        ensures false
    ```
-   This proves that validating only the backward reachability cone of the empty clause soundly establishes
-   input unsatisfiability. Unreferenced dead nodes outside the cone have **zero impact** on the soundness
-   of the refutation.
+   This abstract theorem proves that, given a correctly constructed and
+   backward-closed cone and locally sound nodes in that cone, the cone cannot
+   have a model satisfying its input leaves. It does **not** verify that the
+   Rust host adapter computes the same cone, remaps every dependency, or
+   corresponds to the original TPTP proof. Host slicing and producer-side
+   pruning therefore remain part of the trusted bridge TCB. The production
+   Verus DAG checker still enforces its root-ancestor-closure contract on the
+   wire buffer it receives.
 
-### Strategy 3: Native N-ary AC Normalization and Subset Replacement Pilot (2026-12-26)
+### Wire-v2 / N-ary Representation Pilot (2026-12-26)
 
-A standalone formal pilot in `ac_core_pilot.rs` formally proves the semantic soundness theorem
-for native AC normalization and AC subset replacement over an arbitrary semantic domain `D`:
+The standalone `nary_core_pilot.rs` Verus module proves an arbitrary-carrier
+semantic replacement theorem for a mutually recursive, linked-list-shaped
+N-ary term representation. It specifies N-ary terms/atoms, substitution and
+evaluation functions, position lookup, and
+`position_replacement_preserves_evaluation`. It does not verify a wire decoder,
+unification or superposition rules, host encoding, or migration of
+`first_order_core.rs`. The recursive `TermList` pilot is proof-of-concept
+evidence for termination and replacement semantics, not the production N-ary
+decoded IR or a Wire-v2 protocol theorem.
+
+### Abstract AC Transposition and Witnessed Subset-Replacement Pilot (2026-12-26)
+
+A standalone formal pilot in `ac_core_pilot.rs` proves abstract fold-invariance
+and witness-gated subset-replacement lemmas over an arbitrary semantic domain
+`D`. It is not a native production AC rule:
 1. **Semantic AC Operator Axiomatization**: Evaluates arbitrary interpretations where binary
    operator `op` satisfies `is_associative` and `is_commutative`.
 2. **Associative Fold Invariance**: Proves `lemma_ac_swap_head`, `lemma_ac_adjacent_transposition`,
@@ -405,13 +423,23 @@ for native AC normalization and AC subset replacement over an arbitrary semantic
 3. **The Transposition Network Theorem**: Proves `theorem_ac_transposition_network_preserves_evaluation`,
    establishing that any sequence of domain elements obtained by finite adjacent transposition
    networks evaluates to the exact same domain element under any interpretation satisfying the AC axioms.
-4. **The Subset Replacement Theorem**: Proves `theorem_ac_subset_replacement_preserves_evaluation`,
-   establishing that replacing any subset of AC operands with an equal element preserves the semantic
-   evaluation of the entire AC expression.
+4. **Prefix Subset Replacement**: Proves
+   `theorem_ac_subset_replacement_preserves_evaluation`, whose pre/postcondition
+   explicitly requires the consumed operands to be a prefix followed by the
+   `remaining_operands` sequence. It is not a theorem about an arbitrary set
+   chosen from the middle of a sequence without a reordering witness.
+5. **Witness-Gated Non-Adjacent Replacement**: Proves
+   `theorem_ac_witnessed_subset_replacement_preserves_evaluation`. A caller must
+   supply a finite `TranspositionList` whose application exactly produces the
+   prefix decomposition `consumed.add(remaining)`. Under that precondition the
+   transposition theorem and prefix replacement theorem compose, so a
+   non-adjacent subset is covered only with an explicit checked witness.
 
-This pilot module is verified with `--no-cheating` under Verus (8 verified, 0 errors). It is a standalone
-formal proof module; the production decoded-IR checker (`first_order_core.rs`) remains hash-pinned and
-dispatches primitive first-order steps over wire v1.
+These modules are standalone abstract semantic pilots verified with
+`--no-cheating`. They do not verify host witness discovery, TPTP annotations,
+concrete term/atom decoding, or an executable AC rule in the production checker.
+The production decoded-IR checker (`first_order_core.rs`) remains hash-pinned
+and dispatches primitive first-order steps over wire v1.
 
 The actual archived c502 fixture is now parsed, translated and accepted as a
 local step through the subprocess boundary. Complete supported CNF DAGs,

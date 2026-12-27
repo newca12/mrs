@@ -1,7 +1,9 @@
-//! Phase 4 campaign re-audit and representation-wall unblocking measurement.
+//! Host-only Wire-v2 request-synthesis census.
 //!
-//! This diagnostic tool runs both Wire v1 and Wire v2 DAG request synthesis across
-//! the 892-proof campaign corpus, measuring the exact unblocking rate for:
+//! This diagnostic tool runs both Wire-v1 and the unverified V2 host encoder
+//! across the campaign corpus. It measures serialization reachability, not
+//! certification: the checked runtime currently has a V1-only decoder.
+//! The census categories are:
 //! 1. The 199 "clausified premise has no clauses" rows
 //! 2. The 127 "larger-arity term" rows
 //! 3. The 34 "predicate arity ceiling" rows
@@ -25,6 +27,7 @@ fn main() {
 struct Config {
     audit_file: PathBuf,
     out_dir: PathBuf,
+    skip: usize,
     limit: Option<usize>,
     roots: HashMap<String, (PathBuf, PathBuf)>,
 }
@@ -43,6 +46,7 @@ fn parse_args() -> Result<Config, String> {
     let args: Vec<String> = env::args().skip(1).collect();
     let mut audit_file = None;
     let mut out_dir = None;
+    let mut skip = 0usize;
     let mut limit = None;
     let mut roots: HashMap<String, (Option<PathBuf>, Option<PathBuf>)> = HashMap::new();
     let mut i = 0usize;
@@ -54,6 +58,11 @@ fn parse_args() -> Result<Config, String> {
         match key {
             "--audit" => audit_file = Some(PathBuf::from(value)),
             "--out" => out_dir = Some(PathBuf::from(value)),
+            "--skip" => {
+                skip = value
+                    .parse::<usize>()
+                    .map_err(|e| format!("invalid --skip {value}: {e}"))?;
+            }
             "--limit" => {
                 limit = Some(
                     value
@@ -93,6 +102,7 @@ fn parse_args() -> Result<Config, String> {
     Ok(Config {
         audit_file: audit_file.ok_or("missing --audit")?,
         out_dir: out_dir.ok_or("missing --out")?,
+        skip,
         limit,
         roots: complete,
     })
@@ -136,18 +146,23 @@ fn run() -> Result<(), String> {
         )
     })?;
     let rows = parse_audit_rows(&text)?;
+    let selected_rows = rows.iter().skip(config.skip);
 
     let mut processed = 0usize;
     let mut v1_success = 0usize;
     let mut v2_success = 0usize;
+    let mut v1_only = 0usize;
+    let mut v2_only = 0usize;
     let mut v2_unblocked_no_clauses = 0usize;
     let mut v2_unblocked_func_arity = 0usize;
     let mut v2_unblocked_pred_arity = 0usize;
+    let mut v2_unblocked_mixed = 0usize;
+    let mut v2_unblocked_other = 0usize;
     let mut unblocked_rows = Vec::new();
 
     let limits = VerificationLimits::default();
 
-    for row in &rows {
+    for row in selected_rows {
         if let Some(limit) = config.limit
             && processed >= limit
         {
@@ -179,48 +194,65 @@ fn run() -> Result<(), String> {
         if v2_res.is_ok() {
             v2_success += 1;
             if v1_res.is_err() {
+                v2_only += 1;
                 let detail = &row.audit_detail;
-                if detail.contains("clausified premise has no clauses") {
+                let no_clauses = detail.contains("clausified premise has no clauses");
+                let function_arity = detail.contains("larger-arity term");
+                let predicate_arity = detail.contains("predicate arity ceiling");
+                let category_count = usize::from(no_clauses)
+                    + usize::from(function_arity)
+                    + usize::from(predicate_arity);
+                let category = if category_count > 1 {
+                    v2_unblocked_mixed += 1;
+                    "mixed"
+                } else if no_clauses {
                     v2_unblocked_no_clauses += 1;
-                    unblocked_rows.push(format!(
-                        "{}\t{}\t{}\tno_clauses\t{}",
-                        row.edition, row.division, row.problem, detail
-                    ));
-                } else if detail.contains("larger-arity term") {
+                    "no_clauses"
+                } else if function_arity {
                     v2_unblocked_func_arity += 1;
-                    unblocked_rows.push(format!(
-                        "{}\t{}\t{}\tfunc_arity\t{}",
-                        row.edition, row.division, row.problem, detail
-                    ));
-                } else if detail.contains("predicate arity ceiling") {
+                    "func_arity"
+                } else if predicate_arity {
                     v2_unblocked_pred_arity += 1;
-                    unblocked_rows.push(format!(
-                        "{}\t{}\t{}\tpred_arity\t{}",
-                        row.edition, row.division, row.problem, detail
-                    ));
-                }
+                    "pred_arity"
+                } else {
+                    v2_unblocked_other += 1;
+                    "other"
+                };
+                unblocked_rows.push(format!(
+                    "{}\t{}\t{}\t{category}\t{}",
+                    row.edition, row.division, row.problem, detail
+                ));
             }
+        }
+        if v1_res.is_ok() && v2_res.is_err() {
+            v1_only += 1;
         }
 
         processed += 1;
         if processed.is_multiple_of(50) {
             eprintln!(
-                "representation_v2_audit: processed {processed} (v1={v1_success}, v2={v2_success}, unblocked_no_clauses={v2_unblocked_no_clauses})"
+                "representation_v2_audit: processed {} (shard={processed}, v1={v1_success}, v2={v2_success}, unblocked_no_clauses={v2_unblocked_no_clauses})",
+                config.skip + processed
             );
         }
     }
 
     let summary_path = config.out_dir.join("v2_audit_summary.tsv");
+    let net_gain = v2_success as isize - v1_success as isize;
     let summary_text = format!(
         "metric\tvalue\n\
          total_processed\t{processed}\n\
          v1_request_success\t{v1_success}\n\
          v2_request_success\t{v2_success}\n\
+         v1_only_request_success\t{v1_only}\n\
+         v2_only_request_success\t{v2_only}\n\
          v2_net_gain\t{}\n\
          unblocked_clausified_premise_rows\t{v2_unblocked_no_clauses}\n\
          unblocked_function_arity_rows\t{v2_unblocked_func_arity}\n\
-         unblocked_predicate_arity_rows\t{v2_unblocked_pred_arity}\n",
-        v2_success.saturating_sub(v1_success)
+         unblocked_predicate_arity_rows\t{v2_unblocked_pred_arity}\n\
+         unblocked_mixed_arity_rows\t{v2_unblocked_mixed}\n\
+         unblocked_other_rows\t{v2_unblocked_other}\n",
+        net_gain
     );
     fs::write(&summary_path, summary_text).map_err(|e| e.to_string())?;
 
@@ -234,8 +266,7 @@ fn run() -> Result<(), String> {
     fs::write(&unblocked_path, out_manifest).map_err(|e| e.to_string())?;
 
     eprintln!(
-        "representation_v2_audit: finished {processed} proofs. V1={v1_success}, V2={v2_success} (+{} net unblocked)",
-        v2_success.saturating_sub(v1_success)
+        "representation_v2_audit: finished {processed} proofs. host V1 synthesis={v1_success}, host V2 synthesis={v2_success} (+{v2_only} V2-only, -{v1_only} V1-only; not certified)"
     );
     Ok(())
 }

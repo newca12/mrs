@@ -5,8 +5,12 @@
 //! 1. Formal specification of a ProofDag and its backward reachability cone.
 //! 2. Well-formedness of the reachability cone: root is empty, and parents of reachable nodes are reachable.
 //! 3. Inductive entailment lemma: all nodes marked reachable in the cone are valid in any model of the input clauses.
-//! 4. The Cone-Gated Soundness Theorem: If all nodes in the cone are locally valid,
-//!    the input clauses are unsatisfiable, regardless of whether unreferenced dead nodes exist outside the cone.
+//! 4. The Cone-Gated Soundness Theorem: if a supplied cone is backward-closed
+//!    and all nodes in it are locally validated, the cone has no model of its
+//!    input leaves, regardless of unreferenced dead nodes outside the cone.
+//!
+//! This abstract pilot does not prove construction of a cone from Rust/TPTP
+//! data, host remapping, or correspondence to the production decoded IR.
 
 use vstd::prelude::*;
 
@@ -73,12 +77,14 @@ pub open spec fn local_step_sound<D>(node: Node, nodes: Seq<Node>, interp: Inter
 }
 
 /// A node in the DAG is locally validated:
-/// - If it is an input leaf, it is justified by an input clause.
+/// - If it is an input leaf, its literal sequence is exactly one input clause.
 /// - If it is an inference, it is sound with respect to its parents.
 pub open spec fn node_validated<D>(dag: Dag, i: int, interp: Interpretation<D>) -> bool {
     match dag.nodes[i].kind {
         NodeKind::Input(idx) => {
             idx < dag.input_clauses.len()
+                && dag.nodes[i].clause.literals
+                    =~= dag.input_clauses[idx as int].literals
                 && (interp.clause_valid)(dag.input_clauses[idx as int])
                 && (interp.clause_valid)(dag.nodes[i].clause)
         },

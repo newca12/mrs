@@ -2,20 +2,10 @@
 //! Resolving the semantic policy gap behind RejectedIr via backward-cone proof slicing.
 
 use mrs_proof_kernel::VerificationLimits;
-use mrs_proof_kernel::verus::{ShadowVerdict, VerusConfig, check_tptp_dag};
+use mrs_proof_kernel::verus::{ShadowVerdict, VerusConfig, check_tptp_dag, dag_request};
 
 #[test]
-fn unreferenced_dead_node_slices_soundly_to_root_cone() {
-    let runtime_path = std::path::PathBuf::from("/tmp/opencode/mrs-verus-runtime");
-    if !runtime_path.is_file() {
-        return;
-    }
-    let cfg = VerusConfig::new(
-        runtime_path,
-        "5fef003798ae062135e8a0352ee9b9f0f207d9d5851a68903ae749adeee5ca67".to_string(),
-        std::time::Duration::from_secs(10),
-    );
-
+fn unreferenced_dead_node_host_request_slices_to_root_cone() {
     let problem = mrs_tptp::parse_tptp(
         "cnf(ax_p, axiom, p). \
          cnf(ax_np, axiom, ~p). \
@@ -30,24 +20,29 @@ fn unreferenced_dead_node_slices_soundly_to_root_cone() {
     let proof = mrs_tptp::parse_tptp(proof_text).unwrap();
 
     // Control A: Baseline (prune_unreferenced: false).
-    // The unreferenced node `extra` survives into the wire request.
-    // The compiled Verus checker rejects the non-closed DAG with RejectedIr.
+    // The unreferenced node `extra` survives into the wire request; the
+    // verified checker still owns the root-closure rejection decision.
     let limits_baseline = VerificationLimits {
         prune_unreferenced: false,
         ..Default::default()
     };
-    let report_baseline = check_tptp_dag(&problem, &proof, Some("input"), limits_baseline, &cfg);
-    assert_eq!(report_baseline.verdict, ShadowVerdict::RejectedIr);
+    let (_, baseline_nodes) = dag_request(&problem, &proof, Some("input"), limits_baseline)
+        .expect("baseline request synthesis");
+    assert_eq!(
+        baseline_nodes, 4,
+        "the dead proof leaf remains in baseline IR"
+    );
 
     // Control B: Sliced (prune_unreferenced: true).
-    // The unreferenced node `extra` is soundly sliced from the DAG before wire emission.
-    // The compiled Verus checker certifies the self-contained refutation with CertifiedDagIr!
+    // The host adapter selects only the root cone. This tests request closure;
+    // it is not a substitute for the runtime or soundness integration tests.
     let limits_sliced = VerificationLimits {
         prune_unreferenced: true,
         ..Default::default()
     };
-    let report_sliced = check_tptp_dag(&problem, &proof, Some("input"), limits_sliced, &cfg);
-    assert_eq!(report_sliced.verdict, ShadowVerdict::CertifiedDagIr);
+    let (_, sliced_nodes) = dag_request(&problem, &proof, Some("input"), limits_sliced)
+        .expect("sliced request synthesis");
+    assert_eq!(sliced_nodes, 3, "the dead leaf is outside the root cone");
 }
 
 #[test]

@@ -6,10 +6,13 @@
 //! 3. Two-phase execution: parallel evaluation pool followed by automatic outlier isolation and solo retry.
 
 use std::fs;
-use std::io::Read;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
+
+#[cfg(unix)]
+use std::os::unix::process::CommandExt;
 
 use clap::Parser;
 use rayon::prelude::*;
@@ -139,10 +142,18 @@ fn parse_audit_file(path: &Path) -> Result<Vec<AuditInputRow>, String> {
             v27_strict: cols[3].to_string(),
             v27_shadow: cols[4].to_string(),
             v27_detail: cols[5].to_string(),
-            v27_checked_nodes: cols[6].parse().unwrap_or(0),
-            v27_elapsed_ms: cols[7].parse().unwrap_or(0),
-            v27_proof_nodes: cols[8].parse().unwrap_or(0),
-            v27_proof_bytes: cols[9].parse().unwrap_or(0),
+            v27_checked_nodes: cols[6]
+                .parse()
+                .map_err(|e| format!("line {} checked_nodes: {e}", i + 1))?,
+            v27_elapsed_ms: cols[7]
+                .parse()
+                .map_err(|e| format!("line {} elapsed_ms: {e}", i + 1))?,
+            v27_proof_nodes: cols[8]
+                .parse()
+                .map_err(|e| format!("line {} proof_nodes: {e}", i + 1))?,
+            v27_proof_bytes: cols[9]
+                .parse()
+                .map_err(|e| format!("line {} proof_bytes: {e}", i + 1))?,
         });
     }
     Ok(rows)
@@ -173,12 +184,93 @@ fn resolve_problem_file(tptp_root: &Path, problem: &str) -> Option<PathBuf> {
     if path.is_file() { Some(path) } else { None }
 }
 
+#[cfg(unix)]
+fn isolate_process_group(command: &mut Command) {
+    // SAFETY: setpgid(0, 0) only reads the inherited process state and creates
+    // a child-local group. No closures, pointers or Rust state are accessed.
+    unsafe {
+        command.pre_exec(|| {
+            if libc::setpgid(0, 0) == 0 {
+                Ok(())
+            } else {
+                Err(std::io::Error::last_os_error())
+            }
+        });
+    }
+}
+
+#[cfg(not(unix))]
+fn isolate_process_group(_command: &mut Command) {}
+
+fn terminate_tree(child: &mut Child) {
+    #[cfg(unix)]
+    // SAFETY: child.id() is a live process group leader installed above. kill
+    // affects only that group and the subsequent child wait reaps the parent.
+    unsafe {
+        let _ = libc::kill(-(child.id() as libc::pid_t), libc::SIGKILL);
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
 fn execute_verifier(
     args: &Args,
     proof_path: &Path,
     problem_path: &Path,
     timeout_secs: u64,
 ) -> (String, String, String, usize, StageTrace, bool) {
+    let mut stdout_file = match tempfile::tempfile() {
+        Ok(file) => file,
+        Err(error) => {
+            return (
+                format!("CaptureError: {error}"),
+                "unknown".to_string(),
+                error.to_string(),
+                0,
+                StageTrace::default(),
+                false,
+            );
+        }
+    };
+    let stdout_capture = match stdout_file.try_clone() {
+        Ok(file) => file,
+        Err(error) => {
+            return (
+                format!("CaptureError: {error}"),
+                "unknown".to_string(),
+                error.to_string(),
+                0,
+                StageTrace::default(),
+                false,
+            );
+        }
+    };
+    let mut stderr_file = match tempfile::tempfile() {
+        Ok(file) => file,
+        Err(error) => {
+            return (
+                format!("CaptureError: {error}"),
+                "unknown".to_string(),
+                error.to_string(),
+                0,
+                StageTrace::default(),
+                false,
+            );
+        }
+    };
+    let stderr_capture = match stderr_file.try_clone() {
+        Ok(file) => file,
+        Err(error) => {
+            return (
+                format!("CaptureError: {error}"),
+                "unknown".to_string(),
+                error.to_string(),
+                0,
+                StageTrace::default(),
+                false,
+            );
+        }
+    };
     let mut cmd = Command::new(&args.proover);
     cmd.arg("--strict")
         .arg("--trace-stages")
@@ -192,9 +284,10 @@ fn execute_verifier(
         .arg(problem_path)
         .arg(proof_path)
         .env("TPTP", &args.tptp)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+        .stdout(Stdio::from(stdout_capture))
+        .stderr(Stdio::from(stderr_capture));
 
+    isolate_process_group(&mut cmd);
     let started = Instant::now();
     let mut child = match cmd.spawn() {
         Ok(c) => c,
@@ -213,8 +306,7 @@ fn execute_verifier(
     let status = match child.wait_timeout(Duration::from_secs(timeout_secs)) {
         Ok(Some(s)) => s,
         Ok(None) => {
-            let _ = child.kill();
-            let _ = child.wait();
+            terminate_tree(&mut child);
             return (
                 "Timeout".to_string(),
                 "unknown".to_string(),
@@ -228,8 +320,7 @@ fn execute_verifier(
             );
         }
         Err(e) => {
-            let _ = child.kill();
-            let _ = child.wait();
+            terminate_tree(&mut child);
             return (
                 format!("WaitError: {e}"),
                 "unknown".to_string(),
@@ -241,31 +332,45 @@ fn execute_verifier(
         }
     };
 
+    const MAX_CAPTURE_BYTES: u64 = 8 * 1024 * 1024;
     let mut stdout_bytes = Vec::new();
-    if let Some(mut out) = child.stdout.take() {
-        let _ = out.read_to_end(&mut stdout_bytes);
+    if stdout_file.seek(SeekFrom::Start(0)).is_ok() {
+        let _ = (&mut stdout_file)
+            .take(MAX_CAPTURE_BYTES + 1)
+            .read_to_end(&mut stdout_bytes);
     }
     let mut stderr_bytes = Vec::new();
-    if let Some(mut err) = child.stderr.take() {
-        let _ = err.read_to_end(&mut stderr_bytes);
+    if stderr_file.seek(SeekFrom::Start(0)).is_ok() {
+        let _ = (&mut stderr_file)
+            .take(MAX_CAPTURE_BYTES + 1)
+            .read_to_end(&mut stderr_bytes);
     }
 
+    let capture_overflow = stdout_bytes.len() > MAX_CAPTURE_BYTES as usize
+        || stderr_bytes.len() > MAX_CAPTURE_BYTES as usize;
+    stdout_bytes.truncate(MAX_CAPTURE_BYTES as usize);
+    stderr_bytes.truncate(MAX_CAPTURE_BYTES as usize);
     let stdout_str = String::from_utf8_lossy(&stdout_bytes);
     let stderr_str = String::from_utf8_lossy(&stderr_bytes);
 
-    let strict_verdict = stdout_str
-        .lines()
-        .find(|l| l.starts_with("% SZS status"))
-        .map(|l| l.trim().to_string())
-        .unwrap_or_else(|| {
-            if status.code() == Some(124) {
-                "Timeout".to_string()
-            } else {
-                format!("ExitStatus: {status}")
-            }
-        });
+    let strict_verdict = if capture_overflow {
+        "CaptureOverflow".to_string()
+    } else {
+        stdout_str
+            .lines()
+            .find(|l| l.starts_with("% SZS status"))
+            .map(|l| l.trim().to_string())
+            .unwrap_or_else(|| {
+                if status.code() == Some(124) {
+                    "Timeout".to_string()
+                } else {
+                    format!("ExitStatus: {status}")
+                }
+            })
+    };
 
-    let is_timeout = strict_verdict.contains("Timeout")
+    let is_timeout = capture_overflow
+        || strict_verdict.contains("Timeout")
         || stderr_str.contains("deadline passed")
         || stderr_str.contains("checker timeout");
 
@@ -290,6 +395,14 @@ fn execute_verifier(
         if let Some(n) = val.get("checked_nodes").and_then(|n| n.as_u64()) {
             checked_nodes = n as usize;
         }
+    }
+
+    if capture_overflow {
+        shadow_verdict = "unknown".to_string();
+        shadow_detail = format!(
+            "captured verifier output exceeded the {} MiB audit-harness bound",
+            MAX_CAPTURE_BYTES / (1024 * 1024)
+        );
     }
 
     let mut trace = StageTrace::default();
@@ -379,7 +492,6 @@ fn main() {
 
                 // Check for contention timeout signatures
                 let is_outlier = is_timeout
-                    || (row.problem == "ALG049+1" && row.edition == "casc-j12")
                     || strict_v.contains("deadline passed")
                     || shadow_d.contains("checker timeout");
 

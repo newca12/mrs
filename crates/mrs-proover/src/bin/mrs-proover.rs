@@ -39,6 +39,7 @@ fn usage() -> ExitCode {
                        [--eprover PATH] [--vampire PATH]\n\
                        [--verus-shadow PATH|--verus-gate PATH] [--verus-sha256 HASH]\n\
                       [--only-mrs|--only-eprover|--only-vampire]\n\
+                      [--no-prune] [--trace-stages|--profile] [--audit-input-identity]\n\
                       [--time SECS] [--workers N] [--verbose] <proof.p>"
     );
     ExitCode::from(2)

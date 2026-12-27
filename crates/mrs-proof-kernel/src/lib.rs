@@ -214,7 +214,8 @@ pub struct VerificationLimits {
     pub max_avatar_steps: usize,
     /// Whether to soundly prune unreferenced nodes outside the backward reachability cone of the root.
     pub prune_unreferenced: bool,
-    /// Maximum integer tokens emitted in the wire request buffer.
+    /// Maximum integer tokens emitted in the wire request buffer. Production
+    /// V1 encoding is additionally clamped to the checked tokenizer's ceiling.
     pub max_wire_tokens: usize,
 }
 
@@ -251,6 +252,9 @@ impl Default for VerificationLimits {
             max_ac_unifier_steps: 50_000,
             max_avatar_steps: 100_000,
             prune_unreferenced: false,
+            // V2 request synthesis may measure requests up to this host-only
+            // ceiling. The checked V1 encoder clamps to its 500,000-token
+            // tokenizer limit before emitting a word stream.
             max_wire_tokens: 1_000_000,
         }
     }

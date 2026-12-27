@@ -1009,6 +1009,42 @@ fn ac_superposition_symmetry_transport_requires_citation_ancestry() {
 
 #[test]
 #[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
+fn uncited_fof_background_ac_replays_plain_superposition() {
+    let cfg = config();
+    let limits = VerificationLimits::default();
+    let problem_text = "fof(plus_commutative,axiom,![X,Y]:plus(X,Y)=plus(Y,X)).\n\
+         fof(one,axiom,plus(int_one,K)=K).\n\
+         fof(target,axiom,p(plus(K,int_one))|q).\n\
+         fof(np,axiom,~p(K)).\n\
+         fof(nq,axiom,~q).";
+    let proof_text = "fof(one,axiom,plus(int_one,K)=K,file('input',one)).\n\
+         fof(target,axiom,p(plus(K,int_one))|q,file('input',target)).\n\
+         fof(np,axiom,~p(K),file('input',np)).\n\
+         fof(nq,axiom,~q,file('input',nq)).\n\
+         cnf(sp,plain,p(K)|q,inference(superposition,[status(thm)],[one,target])).\n\
+         cnf(r1,plain,q,inference(resolution,[status(thm)],[sp,np])).\n\
+         cnf(bot,plain,$false,inference(resolution,[status(thm)],[r1,nq])).";
+    let problem = mrs_tptp::parse_tptp(problem_text).unwrap();
+    let proof = mrs_tptp::parse_tptp(proof_text).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert!(report.checked_nodes > proof.formulas.len());
+
+    let missing = mrs_tptp::parse_tptp(
+        "fof(one,axiom,plus(int_one,K)=K).\n\
+         fof(target,axiom,p(plus(K,int_one))|q).\n\
+         fof(np,axiom,~p(K)).\n\
+         fof(nq,axiom,~q).",
+    )
+    .unwrap();
+    let (strict, report) = verify_with_verus_gate(&missing, &proof, Some("input"), limits, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+}
+
+#[test]
+#[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
 fn background_ac_problem_premises_preserve_genuine_root_closure() {
     let cfg = config();
     let limits = VerificationLimits::default();

@@ -17,6 +17,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 const MAX_BYTES: usize = 256 * 1024 * 1024;
 const MAX_NODES: usize = 1_048_576;
+/// The hash-pinned runtime's verified `wire_tokenize` accepts at most this many
+/// integer words. Host encoders must never emit a larger V1 request merely
+/// because a caller raised its resource ceiling.
+const VERIFIED_V1_WIRE_MAX_TOKENS: usize = 500_000;
 const MAX_ALPHA_RENAMING_SWAPS: usize = 512;
 const MAX_DEFINITION_EXPANSION_DEPTH: usize = 512;
 const MAX_AC_NORMALIZATION_DEPTH: usize = 64;
@@ -44,10 +48,16 @@ pub struct VerusConfig {
     pub executable: PathBuf,
     pub expected_sha256: String,
     pub timeout: Duration,
+    /// Runtime dispatch remains V1-only. V2 is retained only so host-side
+    /// measurement requests can be configured explicitly; verifier execution
+    /// fails closed until a separately verified V2 decoder exists.
     pub wire_version: WireVersion,
 }
 
 impl VerusConfig {
+    /// Construct a V1 runtime configuration. `MRS_WIRE_VERSION=2|v2|V2`
+    /// intentionally selects the host-only V2 mode, which returns `Unknown`
+    /// before invoking the V1-only checked artifact.
     pub fn new(executable: PathBuf, expected_sha256: String, timeout: Duration) -> Self {
         let wire_version = match std::env::var("MRS_WIRE_VERSION").as_deref() {
             Ok("2" | "v2" | "V2") => WireVersion::V2,
@@ -61,6 +71,8 @@ impl VerusConfig {
         }
     }
 
+    /// Select host request synthesis mode. Selecting V2 is deliberately
+    /// fail-closed at runtime rather than sending V2 words to a V1 decoder.
     pub fn with_wire_version(mut self, version: WireVersion) -> Self {
         self.wire_version = version;
         self
@@ -282,6 +294,10 @@ fn configure_child(command: &mut Command) {
     }
 }
 
+/// Wire encodings understood by host request synthesis.
+///
+/// Only V1 is dispatched to the checked runtime. V2 is a host-only protocol
+/// prototype until its decoder and semantic bridge are independently verified.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum WireVersion {
     V1,
@@ -307,6 +323,10 @@ impl Wire {
         let version_tag = match version {
             WireVersion::V1 => 1,
             WireVersion::V2 => 2,
+        };
+        let token_ceiling = match version {
+            WireVersion::V1 => token_ceiling.min(VERIFIED_V1_WIRE_MAX_TOKENS),
+            WireVersion::V2 => token_ceiling,
         };
         Self {
             version,
@@ -4710,6 +4730,7 @@ pub fn check_tptp_step(
     conclusion: &str,
     config: &VerusConfig,
 ) -> ShadowReport {
+    let limits = VerificationLimits::default();
     let result = (|| {
         if text.len() > MAX_BYTES {
             return Err("TPTP byte ceiling".into());
@@ -4734,15 +4755,15 @@ pub fn check_tptp_step(
                 .iter()
                 .find(|f| f.name() == name)
                 .ok_or("missing step formula")?;
-            supported_clause(&mut symbols, f, VerificationLimits::default())
+            supported_clause(&mut symbols, f, limits)
         };
         let (s, t, c) = (get(source)?, get(target)?, get(conclusion)?);
         let mut signatures = HashMap::new();
         for l in s.iter().chain(&t).chain(&c) {
             register_signatures(&Formula::Atom(l.atom.clone()), &mut signatures)?;
         }
-        let cert = certificate(&s, &t, &c, true, VerificationLimits::default())?;
-        let mut wire = Wire::new(1, 400_000);
+        let cert = certificate(&s, &t, &c, true, limits)?;
+        let mut wire = Wire::new(1, limits.max_wire_tokens);
         cert.encode(&mut wire)?;
         wire.finish()
     })();
@@ -5232,6 +5253,129 @@ fn atom_max_arities(atom: &Atom) -> (usize, usize) {
     }
 }
 
+fn fof_function_parts<'term, 'input>(
+    term: &'term FOFTerm<'input>,
+) -> Option<(u8, &'input str, &'term [FOFTerm<'input>])> {
+    match term {
+        FOFTerm::Function(name, arguments) => Some((0, name.as_str(), arguments)),
+        FOFTerm::DefinedFunction(name, arguments) => Some((1, name.0, arguments)),
+        FOFTerm::SystemFunction(name, arguments) => Some((2, name.0, arguments)),
+        _ => None,
+    }
+}
+
+fn fof_variable<'input>(term: &FOFTerm<'input>) -> Option<&'input str> {
+    match term {
+        FOFTerm::Variable(name) => Some(name),
+        _ => None,
+    }
+}
+
+fn same_fof_variable(left: &FOFTerm<'_>, right: &FOFTerm<'_>) -> bool {
+    fof_variable(left).is_some_and(|left| fof_variable(right) == Some(left))
+}
+
+fn fof_function_head_matches(left: &FOFTerm<'_>, right: &FOFTerm<'_>) -> bool {
+    matches!(
+        (fof_function_parts(left), fof_function_parts(right)),
+        (Some((left_kind, left_name, _)), Some((right_kind, right_name, _)))
+            if left_kind == right_kind && left_name == right_name
+    )
+}
+
+fn is_fof_associativity_orientation(left: &FOFTerm<'_>, right: &FOFTerm<'_>) -> bool {
+    let Some((left_kind, left_name, left_args)) = fof_function_parts(left) else {
+        return false;
+    };
+    let Some((right_kind, right_name, right_args)) = fof_function_parts(right) else {
+        return false;
+    };
+    if left_kind != right_kind
+        || left_name != right_name
+        || left_args.len() != 2
+        || right_args.len() != 2
+    {
+        return false;
+    }
+    let Some((inner_left_kind, inner_left_name, inner_left_args)) =
+        fof_function_parts(&left_args[0])
+    else {
+        return false;
+    };
+    let Some((inner_right_kind, inner_right_name, inner_right_args)) =
+        fof_function_parts(&right_args[1])
+    else {
+        return false;
+    };
+    if inner_left_kind != left_kind
+        || inner_left_name != left_name
+        || inner_right_kind != left_kind
+        || inner_right_name != left_name
+        || inner_left_args.len() != 2
+        || inner_right_args.len() != 2
+    {
+        return false;
+    }
+    let (Some(x), Some(y), Some(z), Some(y_again), Some(z_again), Some(x_again)) = (
+        fof_variable(&inner_left_args[0]),
+        fof_variable(&inner_left_args[1]),
+        fof_variable(&left_args[1]),
+        fof_variable(&inner_right_args[0]),
+        fof_variable(&inner_right_args[1]),
+        fof_variable(&right_args[0]),
+    ) else {
+        return false;
+    };
+    x != y && x != z && y != z && x == x_again && y == y_again && z == z_again
+}
+
+fn is_fof_ac_equality(left: &FOFTerm<'_>, right: &FOFTerm<'_>) -> bool {
+    if let (Some((_, _, left_args)), Some((_, _, right_args))) =
+        (fof_function_parts(left), fof_function_parts(right))
+        && left_args.len() == 2
+        && right_args.len() == 2
+        && fof_function_head_matches(left, right)
+    {
+        let x = fof_variable(&left_args[0]);
+        let y = fof_variable(&left_args[1]);
+        if x.is_some_and(|x| {
+            y.is_some_and(|y| {
+                x != y
+                    && same_fof_variable(&right_args[0], &left_args[1])
+                    && same_fof_variable(&right_args[1], &left_args[0])
+            })
+        }) {
+            return true;
+        }
+    }
+    is_fof_associativity_orientation(left, right) || is_fof_associativity_orientation(right, left)
+}
+
+/// Cheap AST-level prefilter for uncited FOF background AC premises. This only
+/// controls which formulas we pay to lower/clausify; the resulting clause still
+/// has to pass `classify_ac_axiom` before it can enter background ancestry.
+fn is_fof_background_ac_candidate(formula: &AnnotatedFormula<'_>) -> bool {
+    let AnnotatedFormula::FOF(annotated) = formula else {
+        return false;
+    };
+    let FOFStatement::Logical(root) = &annotated.formula else {
+        return false;
+    };
+    let mut body = root;
+    loop {
+        match body {
+            FOFFormula::Parens(inner) => body = inner.as_ref(),
+            FOFFormula::Quantified {
+                quantifier: Quantifier::Forall,
+                formula,
+                ..
+            } => body = formula.as_ref(),
+            _ => break,
+        }
+    }
+    matches!(body, FOFFormula::Equality(left, right) if is_fof_ac_equality(left, right))
+}
+
 fn formula_max_arities_core(formula: &Formula) -> (usize, usize) {
     let mut max_pred = 0;
     let mut max_func = 0;
@@ -5262,41 +5406,44 @@ fn formula_max_arities_core(formula: &Formula) -> (usize, usize) {
     (max_pred, max_func)
 }
 
+fn effective_prune_unreferenced(enabled_by_limit: bool, environment: Option<&str>) -> bool {
+    enabled_by_limit && environment != Some("0")
+}
+
 fn find_alternative_encodable_premise(
+    node: &Node<'_>,
     problem: &mrs_tptp::TPTPProblem<'_>,
     input_indices: &[Vec<usize>],
     primary_premise: usize,
-    leaf_formula: &AnnotatedFormula<'_>,
+    expected_source: Option<&str>,
     symbols: &mut SymbolTable,
     limits: VerificationLimits,
-) -> Option<usize> {
-    let leaf_annotation = leaf_formula.annotations()?.file_source()?;
-    for (alt_idx, alt_formula) in problem.formulas.iter().enumerate() {
-        if alt_idx == primary_premise || alt_formula.name() != leaf_annotation.1 {
-            continue;
-        }
-        let alt_indices = input_indices.get(alt_idx)?;
-        if alt_indices.is_empty() {
-            continue;
-        }
-        let Ok(alt_lowered) = lower_annotated(&mut symbols.clone(), alt_formula, limits) else {
-            continue;
-        };
-        let Ok(leaf_lowered) = lower_annotated(&mut symbols.clone(), leaf_formula, limits) else {
-            continue;
-        };
-        if leaf_formula_equiv(
-            leaf_formula,
-            alt_formula,
-            &leaf_lowered,
-            &alt_lowered,
-            limits,
-        ) == MatchOutcome::Match
-        {
-            return Some(alt_idx);
-        }
+) -> Result<Option<usize>, KernelVerdict> {
+    match leaf_matching::verify_leaf_impl_filtered(
+        node,
+        problem,
+        expected_source,
+        symbols,
+        limits,
+        |index, _formula| {
+            index != primary_premise
+                && input_indices
+                    .get(index)
+                    .is_some_and(|indices| !indices.is_empty())
+        },
+    ) {
+        Ok(index) => Ok(Some(index)),
+        // The primary strict leaf match remains authoritative. A rejected
+        // secondary search simply means there is no encodable equivalent;
+        // the caller will retain the primary diagnostic. Budget and lowering
+        // failures are different: they did not decide that no alternative
+        // exists, so they must remain inconclusive.
+        Err(KernelVerdict::Rejected(_)) => Ok(None),
+        Err(KernelVerdict::Inconclusive(reason)) => Err(KernelVerdict::Inconclusive(reason)),
+        Err(KernelVerdict::Certified) => Err(KernelVerdict::Inconclusive(
+            "leaf candidate search returned a proof verdict unexpectedly".into(),
+        )),
     }
-    None
 }
 
 fn literal_multiset_subset(needle: &[Literal], haystack: &[Literal]) -> bool {
@@ -5922,6 +6069,82 @@ fn extend_ac_equality_nodes(
     Ok(equality_nodes)
 }
 
+#[allow(clippy::too_many_arguments)]
+fn background_ac_superposition_transport(
+    nodes: &mut Vec<WireNode>,
+    background_nodes: &mut HashSet<usize>,
+    synthetic_background: &mut HashSet<usize>,
+    background_inputs: &[usize],
+    inputs: &[Vec<Literal>],
+    source_parent: usize,
+    target_parent: usize,
+    conclusion: &[Literal],
+    limits: VerificationLimits,
+) -> Result<Option<(Certificate, usize, usize)>, String> {
+    let left = nodes[source_parent].clause.clone();
+    let right = nodes[target_parent].clause.clone();
+    let equality_nodes = extend_ac_equality_nodes(
+        nodes,
+        background_nodes,
+        synthetic_background,
+        &[],
+        background_inputs,
+        inputs,
+    )?;
+    let equalities: Vec<(usize, &[Literal])> = equality_nodes
+        .iter()
+        .map(|index| (*index, &nodes[*index].clause[..]))
+        .collect();
+    let mut left_variants = find_demod_variants(&left, &equalities, limits)
+        .ok_or("background AC-superposition left-variant search exhausted its fuel")?;
+    let mut right_variants = find_demod_variants(&right, &equalities, limits)
+        .ok_or("background AC-superposition right-variant search exhausted its fuel")?;
+    let mut found =
+        find_ac_superposition_variant(&left_variants, &right_variants, conclusion, limits, 32);
+    if found.is_none() {
+        left_variants = find_ranked_demod_variants(&left, &equalities, conclusion, limits)
+            .ok_or("ranked background AC-superposition left-variant search exhausted its fuel")?;
+        right_variants = find_ranked_demod_variants(&right, &equalities, conclusion, limits)
+            .ok_or("ranked background AC-superposition right-variant search exhausted its fuel")?;
+        found = find_ac_superposition_variant(
+            &left_variants,
+            &right_variants,
+            conclusion,
+            limits,
+            MAX_AC_VARIANT_PAIR_BUDGET,
+        );
+    }
+    if found.as_ref().is_some_and(|(certificate, _, _, _)| {
+        !ac_output_transport_possible(&certificate.conclusion, conclusion, true, limits)
+    }) {
+        found = None;
+    }
+    let Some((certificate, flipped, left_index, right_index)) = found else {
+        return Ok(None);
+    };
+    drop(equalities);
+    let left_index = materialize_demod_variant(
+        nodes,
+        source_parent,
+        &left,
+        &left_variants[left_index].chain,
+        limits,
+    )?;
+    let right_index = materialize_demod_variant(
+        nodes,
+        target_parent,
+        &right,
+        &right_variants[right_index].chain,
+        limits,
+    )?;
+    let (source_index, target_index) = if flipped {
+        (right_index, left_index)
+    } else {
+        (left_index, right_index)
+    };
+    Ok(Some((certificate, source_index, target_index)))
+}
+
 pub struct DagRequestProfile {
     pub bytes: Vec<u8>,
     pub node_count: usize,
@@ -5941,6 +6164,11 @@ pub fn dag_request(
         .map(|prof| (prof.bytes, prof.node_count))
 }
 
+/// Synthesize a host-only Wire-v2 measurement request.
+///
+/// This does **not** produce a certificate accepted by the current runtime:
+/// `first_order_core.rs` has only a verified V1 decoder. Use this function for
+/// shape/token census work, not production or formal-verifier dispatch.
 pub fn dag_request_v2(
     problem: &mrs_tptp::TPTPProblem<'_>,
     proof: &mrs_tptp::TPTPProblem<'_>,
@@ -6040,17 +6268,46 @@ fn dag_request_profiled(
     // this map for kind-21 positions.
     let mut input_indices: Vec<Vec<usize>> = Vec::new();
     let mut premise_skip_reasons: Vec<Option<PremiseSkipReason>> = Vec::new();
+    let may_need_background_ac = dag.nodes.iter().any(|node| {
+        matches!(
+            node.rule,
+            Some(
+                "superposition"
+                    | "paramodulation"
+                    | "paramodulate"
+                    | "paramod"
+                    | "ac_superposition"
+            )
+        )
+    });
 
-    let mut cited_problem_formula_names: HashSet<&str> = HashSet::new();
-    let mut has_anonymous_leaf = false;
+    let problem_formula_names: HashSet<&str> = problem
+        .formulas
+        .iter()
+        .map(|formula| formula.name())
+        .collect();
+    let mut direct_citations: HashMap<&str, Vec<FormulaRole>> = HashMap::new();
+    let mut provenance_citations: HashMap<&str, Vec<FormulaRole>> = HashMap::new();
+    let mut anonymous_citation_roles = Vec::new();
     for formula in &proof.formulas {
-        if let Some(ann) = formula.annotations()
-            && let Some((_, name)) = ann.file_source()
+        if let Some((_, name)) = formula
+            .annotations()
+            .and_then(|annotations| annotations.file_source())
         {
             if name == "unknown" {
-                has_anonymous_leaf = true;
+                anonymous_citation_roles.push(formula.role());
+            } else if problem_formula_names.contains(name) {
+                direct_citations
+                    .entry(name)
+                    .or_default()
+                    .push(formula.role());
             } else {
-                cited_problem_formula_names.insert(name);
+                // Strict leaf matching uses annotations' original formula names
+                // only when no problem formula has the cited top-level name.
+                provenance_citations
+                    .entry(name)
+                    .or_default()
+                    .push(formula.role());
             }
         }
     }
@@ -6065,13 +6322,38 @@ fn dag_request_profiled(
             return Err("unsupported problem role".into());
         }
 
-        // Lazy inclusion: if a problem formula is not a conjecture, not anonymous,
-        // and its name is never cited by any proof leaf, skip expensive FOF clausification.
-        let is_cited = has_anonymous_leaf
-            || f.is_cnf()
+        // Lazy inclusion mirrors strict leaf matching's candidate rules: an
+        // anonymous source may bind to any role-compatible formula; a named
+        // citation binds to same-named formulas if any exist, and otherwise to
+        // formulas whose own provenance annotation carries that cited name.
+        let role_matches = |roles: &[FormulaRole]| {
+            roles
+                .iter()
+                .any(|role| leaf_matching::roles_compatible(*role, f.role()))
+        };
+        let cited_by_name = direct_citations
+            .get(f.name())
+            .is_some_and(|roles| role_matches(roles));
+        let cited_by_provenance = f
+            .annotations()
+            .and_then(|annotations| annotations.file_source())
+            .and_then(|(_, original_name)| provenance_citations.get(original_name))
+            .is_some_and(|roles| role_matches(roles));
+        let ordinarily_included = f.is_cnf()
             || f.role() == FormulaRole::Conjecture
             || f.role() == FormulaRole::NegatedConjecture
-            || cited_problem_formula_names.contains(f.name());
+            || role_matches(&anonymous_citation_roles)
+            || cited_by_name
+            || cited_by_provenance;
+        // The bridge's omitted-parent AC fallback needs uncited problem
+        // commutativity/associativity axioms. Lower clause-shaped FOF AC
+        // axioms on a cloned symbol table to classify them, but do not pay the
+        // definitional-clausification cost for the rest of a large library.
+        let uncited_background_ac = may_need_background_ac
+            && !ordinarily_included
+            && f.role().is_premise()
+            && is_fof_background_ac_candidate(f);
+        let is_cited = ordinarily_included || uncited_background_ac;
         if !is_cited {
             input_indices.push(vec![]);
             premise_skip_reasons.push(Some(PremiseSkipReason::ZeroClauses));
@@ -6389,13 +6671,15 @@ fn dag_request_profiled(
                 .is_none_or(|indices| indices.is_empty())
             {
                 find_alternative_encodable_premise(
+                    node,
                     problem,
                     &input_indices,
                     premise,
-                    node_formula,
+                    source,
                     &mut symbols,
                     limits,
                 )
+                .map_err(|verdict| verdict.to_string())?
                 .unwrap_or(premise)
             } else {
                 premise
@@ -6650,8 +6934,76 @@ fn dag_request_profiled(
                             node.name
                         )
                     })?;
-                avatar_environments.insert(node.name.to_owned(), environment);
-                let output = parents[0];
+                avatar_environments.insert(node.name.to_owned(), environment.clone());
+                // Keep the component's producer-visible literal order. The
+                // earlier source alias kept the unsplit clause's indices and
+                // could reinterpret recorded demodulation positions against a
+                // different literal. Marker erasure reconstructs the original
+                // clause, so transport it with a checked literal/alpha
+                // permutation or duplicate-literal condensation before exposing
+                // this component to branch steps.
+                let component_clause = erase_avatar_markers(&raw, &environment, &symbols, false)?;
+                let parent = parents[0];
+                let mut literal_fuel = limits.max_comparison_steps;
+                let mut alpha_fuel = limits.max_comparison_steps;
+                let output = if nodes[parent].clause == component_clause {
+                    parent
+                } else if let Some((order, inverse)) = literal_permutation_witness_with_fuel(
+                    &nodes[parent].clause,
+                    &component_clause,
+                    &mut literal_fuel,
+                )? {
+                    let output = nodes.len();
+                    if output >= MAX_NODES {
+                        return Err("expanded DAG node ceiling".into());
+                    }
+                    nodes.push(WireNode {
+                        clause: component_clause.clone(),
+                        parents: vec![parent],
+                        kind: Kind::LiteralPermutation { order, inverse },
+                    });
+                    output
+                } else if let Some((swaps, order, inverse)) = alpha_permutation_witness_with_fuel(
+                    &nodes[parent].clause,
+                    &component_clause,
+                    &mut alpha_fuel,
+                )? {
+                    let output = nodes.len();
+                    if output >= MAX_NODES {
+                        return Err("expanded DAG node ceiling".into());
+                    }
+                    nodes.push(WireNode {
+                        clause: component_clause.clone(),
+                        parents: vec![parent],
+                        kind: Kind::AlphaPermutation {
+                            swaps,
+                            order,
+                            inverse,
+                        },
+                    });
+                    output
+                } else if let Ok(certificate) =
+                    condensation_certificate(&nodes[parent].clause, &component_clause, limits)
+                {
+                    let output = nodes.len();
+                    if output >= MAX_NODES {
+                        return Err("expanded DAG node ceiling".into());
+                    }
+                    nodes.push(WireNode {
+                        clause: component_clause.clone(),
+                        parents: vec![parent],
+                        kind: Kind::Condensation(certificate),
+                    });
+                    output
+                } else {
+                    return Err(format!(
+                        "node `{}`: AVATAR component is not a checked permutation of its source",
+                        node.name
+                    ));
+                };
+                if avatar_ancestor && output != parent {
+                    synthetic_avatar_nodes.insert(output);
+                }
                 indices.insert(node.name, output);
                 clause_sets.insert(node.name.to_owned(), vec![output]);
                 collect_all_symbols(node_formula, &mut known_symbols);
@@ -6783,13 +7135,15 @@ fn dag_request_profiled(
                     .is_none_or(|indices| indices.is_empty())
                 {
                     find_alternative_encodable_premise(
+                        node,
                         problem,
                         &input_indices,
                         premise,
-                        node.formula,
+                        source,
                         &mut symbols,
                         limits,
                     )
+                    .map_err(|verdict| verdict.to_string())?
                     .unwrap_or(premise)
                 } else {
                     premise
@@ -7595,6 +7949,49 @@ fn dag_request_profiled(
                             };
                             let conclusion = c.conclusion.clone();
                             (Kind::Instantiation(c), conclusion, vec![parent_idx])
+                        } else if !background_ac_inputs.is_empty()
+                            && let Some((c, source_index, target_index)) =
+                                background_ac_superposition_transport(
+                                    &mut nodes,
+                                    &mut background_ac_nodes,
+                                    &mut synthetic_background_ac_nodes,
+                                    &background_ac_inputs,
+                                    &inputs,
+                                    parents[0],
+                                    parents[1],
+                                    &raw,
+                                    limits,
+                                )?
+                        {
+                            let conclusion = c.conclusion.clone();
+                            let source_index = if c.source == nodes[source_index].clause {
+                                source_index
+                            } else {
+                                if !clause_single_equality_symmetry(
+                                    &nodes[source_index].clause,
+                                    &c.source,
+                                ) {
+                                    return Err(
+                                        "unsupported background-AC superposition source orientation"
+                                            .into(),
+                                    );
+                                }
+                                let oriented_index = nodes.len();
+                                if oriented_index >= MAX_NODES {
+                                    return Err("expanded DAG node ceiling".into());
+                                }
+                                nodes.push(WireNode {
+                                    clause: c.source.clone(),
+                                    parents: vec![source_index],
+                                    kind: Kind::Symmetry,
+                                });
+                                oriented_index
+                            };
+                            (
+                                Kind::Superposition(c),
+                                conclusion,
+                                vec![source_index, target_index],
+                            )
                         } else {
                             return Err(format!(
                                 "node `{}`: no supported superposition/paramodulation certificate",
@@ -8405,9 +8802,13 @@ fn dag_request_profiled(
         .iter()
         .any(|index| ancestors.contains(index));
     let mut prunable = HashSet::new();
+    // The programmatic limit is authoritative, in particular so an explicit
+    // `--no-prune` cannot be reversed by a process-global environment value.
+    // The environment may only opt an enabled caller back out for diagnostics.
+    let prune_environment = std::env::var("MRS_PRUNE_UNREFERENCED").ok();
     let prune_unreferenced =
-        limits.prune_unreferenced || std::env::var("MRS_PRUNE_UNREFERENCED").as_deref() == Ok("1");
-    if prune_unreferenced && std::env::var("MRS_PRUNE_UNREFERENCED").as_deref() != Ok("0") {
+        effective_prune_unreferenced(limits.prune_unreferenced, prune_environment.as_deref());
+    if prune_unreferenced {
         for idx in 0..nodes.len() {
             if !ancestors.contains(&idx) {
                 prunable.insert(idx);
@@ -8682,6 +9083,14 @@ pub fn check_tptp_dag_profiled(
     config: &VerusConfig,
 ) -> (ShadowReport, ShadowProfile) {
     let mut profile = ShadowProfile::default();
+    if config.wire_version != WireVersion::V1 {
+        profile.t_bridge_total_ms = 0;
+        let mut report = unknown(
+            "wire-v2 request synthesis is host-only; no verified V2 checker or decoder is installed",
+        );
+        report.profile = Some(profile.clone());
+        return (report, profile);
+    }
     let t_bridge_start = Instant::now();
     let (problem, proof) = match (resolved_problem_snapshot(problem), owned_snapshot(proof)) {
         (Ok(problem), Ok(proof)) => (problem, proof),
@@ -8701,8 +9110,19 @@ pub fn check_tptp_dag_profiled(
             profile.wire_tokens = req.token_count;
             profile.wire_bytes = req.bytes.len();
             profile.dag_nodes = req.node_count;
+            let mut child_config = config.clone();
+            if let Some(deadline) = limits.deadline {
+                let remaining = deadline.saturating_duration_since(Instant::now());
+                if remaining.is_zero() {
+                    profile.t_bridge_total_ms = t_bridge_start.elapsed().as_millis() as u64;
+                    let mut report = unknown("verification deadline expired before checker launch");
+                    report.profile = Some(profile.clone());
+                    return (report, profile);
+                }
+                child_config.timeout = child_config.timeout.min(remaining);
+            }
             let t_child = Instant::now();
-            let mut report = run(config, req.bytes, req.node_count, true);
+            let mut report = run(&child_config, req.bytes, req.node_count, true);
             profile.t_verus_ms = t_child.elapsed().as_millis() as u64;
             profile.t_bridge_total_ms = t_bridge_start.elapsed().as_millis() as u64;
             report.profile = Some(profile.clone());
@@ -8729,8 +9149,10 @@ pub fn check_tptp_dag(
 }
 
 /// Make the included-premise closure explicit and owned before lowering.
-/// Unresolved includes are rejected. Formula-level annotations are preserved
-/// exactly, and duplicate formula names fail closed.
+/// Unresolved includes are rejected and formula-level annotations are preserved
+/// exactly. Duplicate problem names are retained: strict leaf matching treats
+/// them existentially by role and bounded formula equivalence, and the bridge
+/// carries the matching premise's positional input index into V1 IR.
 fn resolved_problem_snapshot(
     problem: &mrs_tptp::TPTPProblem<'_>,
 ) -> Result<mrs_tptp::owned::OwnedTPTPProblem, String> {
@@ -8747,15 +9169,6 @@ fn resolved_problem_snapshot(
     }
     let owned = mrs_tptp::owned::parse_tptp_owned(source).map_err(|e| e.to_string())?;
     validate_snapshot_formulas(problem, owned.problem(), "problem")?;
-    let mut names = HashSet::new();
-    if !owned
-        .problem()
-        .formulas
-        .iter()
-        .all(|f| names.insert(f.name()))
-    {
-        return Err("duplicate formula name in resolved problem closure".into());
-    }
     Ok(owned)
 }
 
@@ -8805,6 +9218,43 @@ fn owned_snapshot(
 #[cfg(test)]
 mod snapshot_tests {
     use super::*;
+
+    #[test]
+    fn v1_wire_ceiling_is_clamped_to_verified_tokenizer_limit() {
+        assert_eq!(
+            Wire::new(2, 1_000_000).token_ceiling,
+            VERIFIED_V1_WIRE_MAX_TOKENS
+        );
+        assert_eq!(
+            Wire::new_v2(2, 1_000_000).token_ceiling,
+            1_000_000,
+            "V2 is a host-only measurement encoder"
+        );
+        assert_eq!(VerificationLimits::default().max_wire_tokens, 1_000_000);
+    }
+
+    #[test]
+    fn prune_environment_can_disable_but_not_enable_pruning() {
+        assert!(effective_prune_unreferenced(true, None));
+        assert!(effective_prune_unreferenced(true, Some("1")));
+        assert!(!effective_prune_unreferenced(true, Some("0")));
+        assert!(!effective_prune_unreferenced(false, None));
+        assert!(!effective_prune_unreferenced(false, Some("1")));
+    }
+
+    #[test]
+    fn problem_snapshot_preserves_duplicate_named_premises() {
+        let problem = mrs_tptp::parse_tptp("cnf(ax,axiom,p). cnf(ax,axiom,q). ").unwrap();
+        let snapshot = resolved_problem_snapshot(&problem).expect("lossless duplicate snapshot");
+        assert_eq!(snapshot.problem().formulas.len(), 2);
+        assert!(
+            snapshot
+                .problem()
+                .formulas
+                .iter()
+                .all(|formula| formula.name() == "ax")
+        );
+    }
 
     #[test]
     fn proof_snapshot_requires_exact_formula_and_inference_preservation() {
@@ -8982,6 +9432,152 @@ mod dag_boundary_tests {
     }
 
     #[test]
+    fn avatar_component_transport_preserves_producer_literal_order() {
+        let problem = mrs_tptp::parse_tptp(
+            "cnf(top,axiom,p(a)|p(a)|q(a)). cnf(eq,axiom,a=b). \
+             cnf(np,axiom,~p(b)). cnf(nq,axiom,~q(b)).",
+        )
+        .unwrap();
+        let proof = mrs_tptp::parse_tptp(
+            "cnf(top,axiom,p(a)|p(a)|q(a),file('input',top)).
+             cnf(eq,axiom,a=b,file('input',eq)).
+             cnf(np,axiom,~p(b),file('input',np)).
+             cnf(nq,axiom,~q(b),file('input',nq)).
+             cnf(split,plain,spl0_1|spl0_2,inference(avatar_split_clause,[status(esa),avatar_split([branch(0,spl0_1,[0,1]),branch(1,spl0_2,[2])],[])],[top])).
+             cnf(cp,plain,p(a)|~spl0_1,inference(avatar_component_clause,[status(esa),avatar_component(split,0,spl0_1)],[split])).
+             cnf(cq,plain,q(a)|~spl0_2,inference(avatar_component_clause,[status(esa),avatar_component(split,1,spl0_2)],[split])).
+             cnf(dp,plain,p(b)|~spl0_1,inference(demodulation,[status(thm),demodulation_steps(rule(1,0,[0]))],[cp,eq])).
+             cnf(dq,plain,q(b)|~spl0_2,inference(demodulation,[status(thm),demodulation_steps(rule(1,0,[0]))],[cq,eq])).
+             cnf(ep,plain,~spl0_1,inference(resolution,[status(thm)],[dp,np])).
+             cnf(eq_branch,plain,~spl0_2,inference(resolution,[status(thm)],[dq,nq])).
+             cnf(bp,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_context([spl0_1])],[ep])).
+             cnf(bq,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_context([spl0_2])],[eq_branch])).
+             cnf(bot,plain,$false,inference(avatar_sat_refutation,[status(thm),avatar_sat_refutation([split],[bp,bq])],[split,bp,bq])).",
+        )
+        .unwrap();
+        let limits = VerificationLimits::default();
+        assert_eq!(
+            verify_strict_with_source(&problem, &proof, Some("input"), limits),
+            KernelVerdict::Certified
+        );
+        let error = dag_request(&problem, &proof, Some("input"), limits).unwrap_err();
+        assert!(
+            error.contains("node `bot`"),
+            "component/demodulation transport must progress past dq; got: {error}"
+        );
+        assert!(
+            !error.contains("no supported demodulation"),
+            "literal zero of cq must refer to q(a), not the unsplit p(a): {error}"
+        );
+    }
+
+    #[test]
+    fn alternative_premise_alignment_uses_strict_leaf_semantics() {
+        let problem = mrs_tptp::parse_tptp(
+            "cnf(ax, axiom, p(a)). cnf(ax, axiom, p(a)). cnf(ax, conjecture, p(a)).",
+        )
+        .unwrap();
+        let proof = mrs_tptp::parse_tptp("cnf(leaf, axiom, p(a), file('input', ax)).").unwrap();
+        let node = Node {
+            name: proof.formulas[0].name(),
+            role: proof.formulas[0].role(),
+            parents: Vec::new(),
+            rule: None,
+            formula: &proof.formulas[0],
+            is_false: false,
+        };
+        let mut symbols = SymbolTable::new();
+        let alternative = find_alternative_encodable_premise(
+            &node,
+            &problem,
+            &[Vec::new(), vec![17], vec![18]],
+            0,
+            Some("input"),
+            &mut symbols,
+            VerificationLimits::default(),
+        )
+        .unwrap();
+        assert_eq!(
+            alternative,
+            Some(1),
+            "role-incompatible conjecture must not replace the matching premise"
+        );
+
+        let mut exhausted = VerificationLimits::default();
+        exhausted.max_comparison_steps = 0;
+        let verdict = find_alternative_encodable_premise(
+            &node,
+            &problem,
+            &[Vec::new(), vec![17], vec![18]],
+            0,
+            Some("input"),
+            &mut symbols,
+            exhausted,
+        )
+        .unwrap_err();
+        assert!(
+            matches!(verdict, KernelVerdict::Inconclusive(reason) if reason.contains("comparison-step limit"))
+        );
+    }
+
+    #[test]
+    fn fof_background_ac_prefilter_only_admits_exact_axiom_shapes() {
+        for source in [
+            "fof(comm,axiom,![X,Y]:f(X,Y)=f(Y,X)).",
+            "fof(assoc,axiom,![X,Y,Z]:f(f(X,Y),Z)=f(X,f(Y,Z))).",
+            "fof(assoc_reverse,axiom,f(X,f(Y,Z))=f(f(X,Y),Z)).",
+        ] {
+            let parsed = mrs_tptp::parse_tptp(source).unwrap();
+            assert!(
+                is_fof_background_ac_candidate(&parsed.formulas[0]),
+                "missed AC candidate: {source}"
+            );
+        }
+        for source in [
+            "fof(exists,axiom,?[X,Y]:f(X,Y)=f(Y,X)).",
+            "fof(same,axiom,![X]:f(X,X)=f(X,X)).",
+            "fof(nonassoc,axiom,![X,Y,Z]:f(f(X,Y),Z)=f(f(Y,Z),X)).",
+            "fof(predicate,axiom,![X,Y]:p(X,Y)).",
+        ] {
+            let parsed = mrs_tptp::parse_tptp(source).unwrap();
+            assert!(
+                !is_fof_background_ac_candidate(&parsed.formulas[0]),
+                "admitted non-AC shape: {source}"
+            );
+        }
+    }
+
+    #[test]
+    fn lazy_premise_scan_preserves_uncited_fof_background_ac_axioms() {
+        let problem = mrs_tptp::parse_tptp(
+            "fof(plus_commutative,axiom,![X,Y]:plus(X,Y)=plus(Y,X)).
+             fof(one,axiom,plus(int_one,K)=K).
+             fof(target,axiom,p(plus(K,int_one))|q).
+             fof(np,axiom,~p(K)).
+             fof(nq,axiom,~q).",
+        )
+        .unwrap();
+        let proof = mrs_tptp::parse_tptp(
+            "fof(one,axiom,plus(int_one,K)=K,file('input',one)).
+             fof(target,axiom,p(plus(K,int_one))|q,file('input',target)).
+             fof(np,axiom,~p(K),file('input',np)).
+             fof(nq,axiom,~q,file('input',nq)).
+             cnf(sp,plain,p(K)|q,inference(superposition,[status(thm)],[one,target])).
+             cnf(r1,plain,q,inference(resolution,[status(thm)],[sp,np])).
+             cnf(bot,plain,$false,inference(resolution,[status(thm)],[r1,nq])).",
+        )
+        .unwrap();
+        let limits = VerificationLimits::default();
+        assert_eq!(
+            verify_strict_with_source(&problem, &proof, Some("input"), limits),
+            KernelVerdict::Certified
+        );
+        let (_, node_count) = dag_request(&problem, &proof, Some("input"), limits)
+            .expect("uncited FOF commutativity must remain an IndexedInput ancestor candidate");
+        assert!(node_count >= proof.formulas.len());
+    }
+
+    #[test]
     fn background_ac_replay_requires_exact_problem_ancestry_and_root_closure() {
         let limits = VerificationLimits::default();
         let problem_text = "cnf(src,axiom,f(a,f(b,c))=d). \
@@ -9059,6 +9655,12 @@ fn run(config: &VerusConfig, bytes: Vec<u8>, nodes: usize, dag: bool) -> ShadowR
     report.request_sha256 = Some(digest(&bytes));
     report.checked_nodes = nodes;
     let result = (|| -> Result<ShadowVerdict, String> {
+        if config.wire_version != WireVersion::V1 {
+            return Err(
+                "wire-v2 request synthesis is host-only; no verified V2 checker or decoder is installed"
+                    .into(),
+            );
+        }
         if config.timeout.is_zero() || config.timeout > Duration::from_secs(CHILD_CPU_SECONDS) {
             return Err("invalid checker timeout".into());
         }

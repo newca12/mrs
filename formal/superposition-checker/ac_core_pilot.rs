@@ -1,6 +1,8 @@
-//! Formal verification pilot for Native N-ary AC Normalization (Strategy 3).
+//! Formal verification pilot for abstract AC transposition and subset replacement.
 //!
-//! This module formally proves the semantic soundness theorem for native AC normalization:
+//! This standalone semantic pilot proves fold invariance under AC laws and
+//! witness-gated subset replacement. It does not define or dispatch a native AC
+//! rule in the production decoded IR:
 //! 1. Formal specification of binary algebraic operations on a semantic domain `D`.
 //! 2. Axioms of Associativity and Commutativity over an arbitrary carrier `D`.
 //! 3. Fold-based evaluation of AC operand lists.
@@ -229,9 +231,9 @@ pub proof fn lemma_ac_fold_append<D>(
     }
 }
 
-/// The Fundamental Soundness Theorem of Native AC Subset Replacement:
-/// If a subset of operands evaluates to an element equal to `replacement`,
-/// replacing that subset preserves the semantic evaluation of the entire AC term.
+/// Soundness of a prefix decomposition followed by AC subset replacement.
+/// This theorem covers a prefix `consumed_operands`; arbitrary interior subsets
+/// require the separate, explicit transposition witness theorem below.
 pub proof fn theorem_ac_subset_replacement_preserves_evaluation<D>(
     interp: AcInterpretation<D>,
     consumed_operands: Seq<D>,
@@ -251,6 +253,44 @@ pub proof fn theorem_ac_subset_replacement_preserves_evaluation<D>(
     lemma_ac_fold_append(interp, consumed_operands, remaining_operands, default_val);
     lemma_ac_fold_append(interp, seq![replacement], remaining_operands, default_val);
     assert(eval_ac_fold(interp, seq![replacement], default_val) == replacement);
+}
+
+/// A non-adjacent subset is sound when a concrete adjacent-transposition
+/// witness reorders the operand list into the exact prefix decomposition. The
+/// transposition list is proof-carrying input; this theorem does not claim that
+/// host witness discovery is verified.
+pub proof fn theorem_ac_witnessed_subset_replacement_preserves_evaluation<D>(
+    interp: AcInterpretation<D>,
+    operands: Seq<D>,
+    consumed_operands: Seq<D>,
+    remaining_operands: Seq<D>,
+    replacement: D,
+    transpositions: TranspositionList,
+    default_val: D,
+)
+    requires
+        interp.is_ac(),
+        consumed_operands.len() >= 1,
+        remaining_operands.len() >= 1,
+        apply_transpositions(operands, transpositions) == consumed_operands.add(remaining_operands),
+        eval_ac_fold(interp, consumed_operands, default_val) == replacement,
+    ensures
+        eval_ac_fold(interp, operands, default_val) ==
+        eval_ac_fold(interp, seq![replacement].add(remaining_operands), default_val)
+{
+    theorem_ac_transposition_network_preserves_evaluation(
+        interp,
+        operands,
+        transpositions,
+        default_val,
+    );
+    theorem_ac_subset_replacement_preserves_evaluation(
+        interp,
+        consumed_operands,
+        remaining_operands,
+        replacement,
+        default_val,
+    );
 }
 
 fn main() {}

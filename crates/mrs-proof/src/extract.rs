@@ -46,7 +46,10 @@ fn ancestor_order<I: Copy + Eq + std::hash::Hash>(
     order
 }
 
-fn dependencies(source: &ClauseSource, certificate: Option<&ClauseCertificate>) -> Vec<ClauseId> {
+pub(crate) fn dependencies(
+    source: &ClauseSource,
+    certificate: Option<&ClauseCertificate>,
+) -> Vec<ClauseId> {
     let mut parents = match source {
         ClauseSource::Inference { parents, .. } | ClauseSource::Introduced { parents, .. } => {
             parents.to_vec()

@@ -15,7 +15,8 @@ In the formal shadow baseline audit (V27), exactly **34 proofs** exhibited a sha
 This study systematically investigates and resolves the semantic policy gap behind these 34 rows:
 1. **Exhaustive Root-Cause Audit**: We extracted and traced every node in all 34 proof artifacts. 
    - In **33 out of 34 proofs**, the raw TSTP proof derives a **100% sound, mathematically complete refutation of the empty clause ($\Box$)**.
-   - **Zero unsound steps exist**.
+   - **No unsound step was found by the study's strict replay and triage**; this
+     is an empirical observation, not a completeness proof for arbitrary proofs.
    - The rejection in Verus was caused entirely by a syntactic hygiene check in `certify_dag` (`check_root_ancestor_closure`) that fails closed with `RejectedIr` whenever the wire request buffer contains even a single unreferenced or disconnected node.
 2. **Provenance Taxonomy of Disconnected Nodes**:
    - **Provenance Category 1 (Unused Axiom Leaves & Instances, 28 rows)**: The prover or FOF clausifier emitted an axiom leaf into the proof file, but the final refutation branch did not cite it (or only cited some siblings). The bridge's synthetic pruning policy (`verus.rs` line 7937) intentionally refused to prune genuine leaves, allowing them to reach the checker and fail closed.
@@ -113,7 +114,11 @@ The presence of dead nodes $U$ disjoint from $\text{ancestors}(\Box)$ does **not
    - If an unsound step is outside $\text{ancestors}(\Box)$, it is deleted by backward slicing. Because $\Box$ does not depend on it, the derivation of $\Box$ is logically valid.
    - Furthermore, in our regression test `unsound_step_on_refutation_path_is_never_accepted`, a forged resolution step resolving $p$ and $q$ to $\Box$ was strictly rejected.
 2. **Could circularities or dangling inputs be disguised?**
-   - **No**. The backward reachability cone from $\Box$ is topologically ordered and closed under parent references. If any parent were missing, the reachability traversal or index remapping would fail closed.
+   - The bridge's host traversal/remapping code is designed to fail closed on
+     missing dependency indices. That code is unverified trusted adapter logic;
+     the Verus core proves soundness only for the already-decoded, closed wire
+     DAG it receives. The standalone cone pilot formalizes the abstract
+     argument, not host construction from TPTP.
 
 ---
 
@@ -122,7 +127,7 @@ The presence of dead nodes $U$ disjoint from $\text{ancestors}(\Box)$ does **not
 | Evaluation Dimension | Approach 1: Verified Slicing in Verus (`first_order_core.rs`) | Approach 2: Drop Root-Closure in Verus | Approach 3: Host-Side Backward-Cone Proof Slicing (`verus.rs`) | Approach 4: Producer-Side Strip in `mrs-proof` |
 |---|---|---|---|---|
 | **Mechanism** | Verus computes backward cone in verified code | Verus validates all nodes, but drops `check_root_ancestor_closure` | Host bridge slices to `ancestors` before wire emission | Engine strips dead derivations before TSTP output |
-| **TCB Impact** | Zero (verified in Verus) | Zero (verified core unchanged) | Zero (Verus verifies every wire node; derived $\Box$ is checked) | Zero |
+| **TCB impact** | No extra TCB only if cone construction itself is added to verified code | Changes proof policy and checker theorem; not a valid zero-proof relaxation | Host cone selection/remapping stays trusted; Verus verifies only the sliced buffer | Producer pruning stays trusted; exported closure must be independently checked |
 | **Proof Burden in Verus** | High (must prove reachability termination and closure lemmas) | None (delete 5 lines of code in `certify_dag`) | None (host bridge only) | None |
 | **Wire / Checker Speed** | Fast | Slower (verifies dead nodes) | Fastest (smaller wire buffer, fewer nodes to verify) | Fast |
 | **Campaign Replay Impact** | Re-compiles Verus runtime | Re-compiles Verus runtime | **Replays all 892 archived campaign proofs immediately** | Does not fix existing campaign archives |
@@ -135,7 +140,9 @@ The presence of dead nodes $U$ disjoint from $\text{ancestors}(\Box)$ does **not
 We implemented Approach 3 in `crates/mrs-proof-kernel/src/verus.rs`:
 ```rust
     let mut prunable = HashSet::new();
-    if std::env::var("MRS_PRUNE_UNREFERENCED").as_deref() == Ok("1") {
+    let prune_unreferenced = limits.prune_unreferenced
+        && std::env::var("MRS_PRUNE_UNREFERENCED").as_deref() != Ok("0");
+    if prune_unreferenced {
         for idx in 0..nodes.len() {
             if !ancestors.contains(&idx) {
                 prunable.insert(idx);
@@ -158,7 +165,10 @@ We implemented Approach 3 in `crates/mrs-proof-kernel/src/verus.rs`:
 
 1. **Short-Term Policy Recommendation**:
    - Enable backward-cone proof slicing in `crates/mrs-proof-kernel/src/verus.rs` by default.
-   - Slicing genuine unreferenced nodes before wire emission is sound, preserves the TCB completely, reduces wire token payloads by 10%–40%, and immediately raises the formal certification score from **389 to 422** (+33 refutations)!
+   - Slicing a correct root cone is mathematically sound, but host cone
+     selection/remapping remains trusted. The 422-row aggregate was an observed
+     shadow replay with one old runtime, not a new end-to-end or TCB-free score;
+     retain strict verification and fail-closed artifact gates.
 2. **Medium-Term Producer Recommendation**:
    - Add a backward reachability pass in `crates/mrs-proof/` so that dead derivations in `REL034-2` and `LAT018-1` are stripped before TSTP output is serialized to disk.
 3. **Long-Term Formal Core Recommendation**:

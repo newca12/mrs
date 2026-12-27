@@ -11,6 +11,23 @@ pub(super) fn verify_leaf_impl<'a>(
     symbols: &mut SymbolTable,
     limits: VerificationLimits,
 ) -> Result<usize, KernelVerdict> {
+    verify_leaf_impl_filtered(node, problem, expected_source, symbols, limits, |_, _| true)
+}
+
+/// Match a leaf with the same name/provenance, role and bounded formula
+/// semantics as [`verify_leaf_impl`], considering only candidates accepted by
+/// `candidate_allowed`. The bridge uses this for a second encodable candidate
+/// when the exact leaf match was found but its lowered clauses are outside the
+/// active wire fragment. Keeping the selection policy here prevents the
+/// host-only fallback from drifting from strict-kernel provenance semantics.
+pub(super) fn verify_leaf_impl_filtered<'a>(
+    node: &Node<'a>,
+    problem: &mrs_tptp::TPTPProblem<'_>,
+    expected_source: Option<&str>,
+    symbols: &mut SymbolTable,
+    limits: VerificationLimits,
+    candidate_allowed: impl Fn(usize, &AnnotatedFormula<'_>) -> bool,
+) -> Result<usize, KernelVerdict> {
     let annotation = node
         .formula
         .annotations()
@@ -36,7 +53,8 @@ pub(super) fn verify_leaf_impl<'a>(
         let mut role_match = false;
         let mut undecided = false;
         for (index, expected) in problem.formulas.iter().enumerate() {
-            if !roles_compatible(node.role, expected.role()) {
+            if !candidate_allowed(index, expected) || !roles_compatible(node.role, expected.role())
+            {
                 continue;
             }
             role_match = true;
@@ -86,7 +104,9 @@ pub(super) fn verify_leaf_impl<'a>(
         .formulas
         .iter()
         .enumerate()
-        .filter(|(_, formula)| formula.name() == annotation.1)
+        .filter(|(index, formula)| {
+            formula.name() == annotation.1 && candidate_allowed(*index, formula)
+        })
     {
         if !roles_compatible(node.role, expected.role()) {
             continue;
@@ -115,7 +135,8 @@ pub(super) fn verify_leaf_impl<'a>(
                 .unwrap_or(false)
         }) {
             provenance_match = true;
-            if !roles_compatible(node.role, expected.role()) {
+            if !candidate_allowed(index, expected) || !roles_compatible(node.role, expected.role())
+            {
                 continue;
             }
             role_match = true;

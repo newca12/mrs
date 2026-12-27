@@ -2,7 +2,7 @@
 //! Principled AC, Alpha-Renaming, and Literal-Permutation Replay Architecture.
 
 use mrs_proof_kernel::ac_study::{
-    PlannedVerifiedStep, canonicalize_tptp_clause, measure_tptp_clause_deduplication,
+    PlannedReplayStep, canonicalize_tptp_clause, measure_tptp_clause_deduplication,
     plan_witness_guided_superposition,
 };
 
@@ -46,6 +46,48 @@ fn canonical_clause_invariant_under_literal_permutation() {
     .unwrap();
     assert_eq!(perms[0], perms[1]);
     assert_eq!(perms[1], perms[2]);
+
+    // The first appearance of variables used to be recorded before literal
+    // sorting. Reordering these non-ground, sharing literals changed that map
+    // even though the clause is the same.
+    let shared = canonicalize_tptp_clause("cnf(a, plain, p(X, Y) | p(Y, Z) | q(X)).").unwrap();
+    let shared_permuted =
+        canonicalize_tptp_clause("cnf(b, plain, p(B, C) | q(A) | p(A, B)).").unwrap();
+    assert_eq!(
+        shared, shared_permuted,
+        "shared-variable clauses must be invariant under literal permutation and alpha-renaming"
+    );
+
+    // Canonical symbols are names, not SymbolId encounter order from a fresh
+    // table; the reverse literal order interns q before p in that parser pass.
+    let independent_tables = canonicalize_tptp_clause("cnf(a, plain, p(X) | q(Y)).").unwrap();
+    let independent_tables_reordered =
+        canonicalize_tptp_clause("cnf(b, plain, q(B) | p(A)).").unwrap();
+    assert_eq!(independent_tables, independent_tables_reordered);
+
+    // All three variables have the same occurrence profile in this cycle.
+    // Residual symmetric assignments must be enumerated rather than tied to
+    // raw variable IDs or to the original literal order.
+    let cycle = canonicalize_tptp_clause("cnf(a, plain, p(X, Y) | p(Y, Z) | p(Z, X)).").unwrap();
+    let cycle_permuted =
+        canonicalize_tptp_clause("cnf(b, plain, p(C, A) | p(B, C) | p(A, B)).").unwrap();
+    assert_eq!(cycle, cycle_permuted);
+
+    let symmetric_equality =
+        canonicalize_tptp_clause("cnf(a, plain, f(X, Y) = f(Y, X) | q(X, Y)).").unwrap();
+    let symmetric_equality_flipped =
+        canonicalize_tptp_clause("cnf(b, plain, q(C, A) | f(A, C) = f(C, A)).").unwrap();
+    assert_eq!(symmetric_equality, symmetric_equality_flipped);
+}
+
+#[test]
+fn canonical_clause_symmetry_exhaustion_is_fail_closed() {
+    let clause = "cnf(symmetric, plain, p(X0) | p(X1) | p(X2) | p(X3) | p(X4) | p(X5) | p(X6) | p(X7) | p(X8)).";
+    let error = canonicalize_tptp_clause(clause).unwrap_err();
+    assert!(
+        error.contains("work ceiling"),
+        "symmetric permutation search must not return a raw-ID-dependent key: {error}"
+    );
 }
 
 #[test]
@@ -92,10 +134,10 @@ fn witness_guided_superposition_planning_whole_and_subset() {
         bindings: vec![],
     };
 
-    let plan_whole = plan_witness_guided_superposition(&whole_witness, 10, 20, &[]).unwrap();
+    let plan_whole = plan_witness_guided_superposition(&whole_witness, 10, 20).unwrap();
     assert_eq!(
         plan_whole,
-        vec![PlannedVerifiedStep::Superposition {
+        vec![PlannedReplayStep::Superposition {
             equation_parent_idx: 10,
             target_parent_idx: 20,
             term_path: vec![0, 1],
@@ -112,14 +154,10 @@ fn witness_guided_superposition_planning_whole_and_subset() {
         bindings: vec![],
     };
 
-    let plan_subset = plan_witness_guided_superposition(&subset_witness, 12, 25, &[]).unwrap();
-    assert_eq!(
-        plan_subset,
-        vec![PlannedVerifiedStep::Superposition {
-            equation_parent_idx: 12,
-            target_parent_idx: 25,
-            term_path: vec![1],
-        }]
+    let subset_error = plan_witness_guided_superposition(&subset_witness, 12, 25).unwrap_err();
+    assert!(
+        subset_error.contains("not compilable") && subset_error.contains("concrete target"),
+        "incomplete subset advice must fail closed: {subset_error}"
     );
 
     let res_witness = mrs_tptp::proover::AcWitnessInfo {
@@ -132,10 +170,10 @@ fn witness_guided_superposition_planning_whole_and_subset() {
         bindings: vec![],
     };
 
-    let plan_res = plan_witness_guided_superposition(&res_witness, 5, 8, &[]).unwrap();
+    let plan_res = plan_witness_guided_superposition(&res_witness, 5, 8).unwrap();
     assert_eq!(
         plan_res,
-        vec![PlannedVerifiedStep::Resolution {
+        vec![PlannedReplayStep::Resolution {
             left_parent_idx: 5,
             right_parent_idx: 8,
         }]

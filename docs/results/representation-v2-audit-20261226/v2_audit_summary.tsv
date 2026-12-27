@@ -1,8 +1,12 @@
 metric	value
 total_processed	892
-v1_request_success	414
-v2_request_success	660
-v2_net_gain	246
-unblocked_clausified_premise_rows	89
+v1_request_success	403
+v2_request_success	643
+v1_only_request_success	0
+v2_only_request_success	240
+v2_net_gain	240
+unblocked_clausified_premise_rows	83
 unblocked_function_arity_rows	113
 unblocked_predicate_arity_rows	22
+unblocked_mixed_arity_rows	0
+unblocked_other_rows	22

@@ -2,11 +2,11 @@
 //!
 //! Evaluates:
 //! 1. Canonical state deduplication in AC search fallbacks.
-//! 2. Witness-guided AC replay (translating producer `ac_witness` into verified decoded IR).
+//! 2. Fail-closed structural planning from untrusted producer `ac_witness` advice.
 //! 3. Diagnostics and comparative metrics for the residual AC/transport failures.
 
 use crate::{Literal, VerificationLimits};
-use mrs_core::{Atom, SymbolId, SymbolTable, Term, VarId};
+use mrs_core::{Atom, SymbolTable, Term, VarId};
 use std::collections::{HashMap, HashSet};
 
 /// Parse a TPTP CNF formula clause and compute its unique `CanonicalClause`.
@@ -16,7 +16,7 @@ pub fn canonicalize_tptp_clause(input: &str) -> Result<CanonicalClause, String> 
     let mut symbols = SymbolTable::new();
     let lits =
         crate::verus::supported_clause(&mut symbols, formula, VerificationLimits::default())?;
-    Ok(canonicalize_clause(&lits))
+    canonicalize_clause(&lits, &symbols)
 }
 
 /// Parse multiple TPTP CNF formula clauses sharing one `SymbolTable`
@@ -31,7 +31,7 @@ pub fn canonicalize_tptp_clauses_shared_symbols(
         let parsed = mrs_tptp::parse_tptp(input).map_err(|e| e.to_string())?;
         let formula = parsed.formulas.first().ok_or("no formula in input")?;
         let lits = crate::verus::supported_clause(&mut symbols, formula, limits)?;
-        res.push(canonicalize_clause(&lits));
+        res.push(canonicalize_clause(&lits, &symbols)?);
     }
     Ok(res)
 }
@@ -46,20 +46,20 @@ pub fn measure_tptp_clause_deduplication(inputs: &[&str]) -> Result<Deduplicatio
         let lits = crate::verus::supported_clause(&mut symbols, formula, limits)?;
         clauses.push(lits);
     }
-    Ok(measure_clause_deduplication(&clauses))
+    measure_clause_deduplication(&clauses, &symbols)
 }
 
 /// A canonically normalized term representation for deterministic equivalence testing.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum CanonicalTerm {
     Var(u32),
-    App(SymbolId, Vec<CanonicalTerm>),
+    App(String, Vec<CanonicalTerm>),
 }
 
 /// A canonically normalized atom representation for deterministic equivalence testing.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum CanonicalAtom {
-    Pred(SymbolId, Vec<CanonicalTerm>),
+    Pred(String, Vec<CanonicalTerm>),
     Eq(CanonicalTerm, CanonicalTerm),
 }
 
@@ -71,122 +71,322 @@ pub struct CanonicalLiteral {
 }
 
 /// A canonical clause representation:
+/// - Symbol names, rather than per-parse `SymbolId` encounter order, are stored.
 /// - Equality literals are oriented canonically ($s \le t$).
-/// - Variables are numbered consecutively ($0, 1, 2, \dots$) by order of appearance.
+/// - Variable numbers minimize the key across alpha-equivalence class profiles.
 /// - Literals are sorted deterministically.
 ///
-/// Any two clauses that differ only by variable renaming (alpha-equivalence),
-/// equality orientation symmetry ($s = t$ vs $t = s$), or literal permutation
-/// produce identical `CanonicalClause` instances.
+/// Within the bounded work allowance, any two clauses that differ only by
+/// variable renaming (alpha-equivalence), equality orientation symmetry or
+/// literal permutation produce identical `CanonicalClause` instances. Work
+/// exhaustion returns an error; it never falls back to an unstable key.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct CanonicalClause {
     pub literals: Vec<CanonicalLiteral>,
 }
 
-/// Compare two terms structurally independent of specific variable names.
-pub fn canonical_term_cmp(a: &Term, b: &Term) -> std::cmp::Ordering {
-    match (a, b) {
-        (Term::Var(v1), Term::Var(v2)) => v1.cmp(v2),
-        (Term::Var(_), Term::App(_, _)) => std::cmp::Ordering::Less,
-        (Term::App(_, _), Term::Var(_)) => std::cmp::Ordering::Greater,
-        (Term::App(s1, args1), Term::App(s2, args2)) => s1
-            .index()
-            .cmp(&s2.index())
-            .then_with(|| args1.len().cmp(&args2.len()))
-            .then_with(|| {
-                for (t1, t2) in args1.iter().zip(args2.iter()) {
-                    let ord = canonical_term_cmp(t1, t2);
-                    if !ord.is_eq() {
-                        return ord;
-                    }
-                }
-                std::cmp::Ordering::Equal
+const MAX_CANONICAL_VARIABLE_WORK: usize = 200_000;
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum ShapeTerm {
+    Var,
+    App(String, Vec<ShapeTerm>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum ShapeAtom {
+    Pred(String, Vec<ShapeTerm>),
+    Eq(ShapeTerm, ShapeTerm),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct LiteralShape {
+    positive: bool,
+    atom: ShapeAtom,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct VariableOccurrence {
+    literal: LiteralShape,
+    path: Vec<usize>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct VariableProfile {
+    occurrences: Vec<VariableOccurrence>,
+}
+
+fn shape_term(term: &Term, symbols: &SymbolTable) -> ShapeTerm {
+    match term {
+        Term::Var(_) => ShapeTerm::Var,
+        Term::App(symbol, args) => ShapeTerm::App(
+            symbols.resolve(*symbol).to_owned(),
+            args.iter().map(|arg| shape_term(arg, symbols)).collect(),
+        ),
+    }
+}
+
+fn literal_shape(literal: &Literal, symbols: &SymbolTable) -> LiteralShape {
+    let atom = match &literal.atom {
+        Atom::Pred(symbol, args) => ShapeAtom::Pred(
+            symbols.resolve(*symbol).to_owned(),
+            args.iter().map(|arg| shape_term(arg, symbols)).collect(),
+        ),
+        Atom::Eq(left, right) => {
+            let mut terms = [shape_term(left, symbols), shape_term(right, symbols)];
+            terms.sort();
+            ShapeAtom::Eq(terms[0].clone(), terms[1].clone())
+        }
+    };
+    LiteralShape {
+        positive: literal.positive,
+        atom,
+    }
+}
+
+fn collect_term_occurrences(
+    term: &Term,
+    literal: &LiteralShape,
+    path: &mut Vec<usize>,
+    profiles: &mut HashMap<VarId, Vec<VariableOccurrence>>,
+) {
+    match term {
+        Term::Var(variable) => profiles
+            .entry(*variable)
+            .or_default()
+            .push(VariableOccurrence {
+                literal: literal.clone(),
+                path: path.clone(),
             }),
-    }
-}
-
-fn term_to_canonical(
-    t: &Term,
-    var_map: &mut HashMap<VarId, u32>,
-    next_var: &mut u32,
-) -> CanonicalTerm {
-    match t {
-        Term::Var(v) => {
-            let id = *var_map.entry(*v).or_insert_with(|| {
-                let fresh = *next_var;
-                *next_var += 1;
-                fresh
-            });
-            CanonicalTerm::Var(id)
-        }
-        Term::App(s, args) => {
-            let canon_args = args
-                .iter()
-                .map(|arg| term_to_canonical(arg, var_map, next_var))
-                .collect();
-            CanonicalTerm::App(*s, canon_args)
+        Term::App(_, args) => {
+            for (index, arg) in args.iter().enumerate() {
+                path.push(index + 1);
+                collect_term_occurrences(arg, literal, path, profiles);
+                path.pop();
+            }
         }
     }
 }
 
-/// Convert an unnormalized clause slice into its unique `CanonicalClause`.
-pub(crate) fn canonicalize_clause(clause: &[Literal]) -> CanonicalClause {
-    // Phase 1: Orient equality literals canonically based on structural term comparison.
-    let mut oriented_atoms: Vec<(bool, Atom)> = clause
-        .iter()
-        .map(|lit| {
-            let atom = match &lit.atom {
-                Atom::Eq(left, right) => {
-                    if canonical_term_cmp(left, right) == std::cmp::Ordering::Greater {
-                        Atom::Eq(right.clone(), left.clone())
-                    } else {
-                        Atom::Eq(left.clone(), right.clone())
+fn variable_profile_groups(clause: &[Literal], symbols: &SymbolTable) -> Vec<Vec<VarId>> {
+    let mut profiles: HashMap<VarId, Vec<VariableOccurrence>> = HashMap::new();
+    for literal in clause {
+        let shape = literal_shape(literal, symbols);
+        match &literal.atom {
+            Atom::Pred(_, args) => {
+                for (index, arg) in args.iter().enumerate() {
+                    collect_term_occurrences(arg, &shape, &mut vec![0, index], &mut profiles);
+                }
+            }
+            Atom::Eq(left, right) => {
+                let left_shape = shape_term(left, symbols);
+                let right_shape = shape_term(right, symbols);
+                match left_shape.cmp(&right_shape) {
+                    std::cmp::Ordering::Less => {
+                        collect_term_occurrences(left, &shape, &mut vec![1, 0], &mut profiles);
+                        collect_term_occurrences(right, &shape, &mut vec![1, 1], &mut profiles);
+                    }
+                    std::cmp::Ordering::Greater => {
+                        collect_term_occurrences(right, &shape, &mut vec![1, 0], &mut profiles);
+                        collect_term_occurrences(left, &shape, &mut vec![1, 1], &mut profiles);
+                    }
+                    // Equal alpha-abstract shapes are the equality-symmetric
+                    // case. Do not let the original side position create a
+                    // distinction that flipping the equality could erase.
+                    std::cmp::Ordering::Equal => {
+                        collect_term_occurrences(left, &shape, &mut vec![1], &mut profiles);
+                        collect_term_occurrences(right, &shape, &mut vec![1], &mut profiles);
                     }
                 }
-                Atom::Pred(s, args) => Atom::Pred(*s, args.clone()),
-            };
-            (lit.positive, atom)
+            }
+        }
+    }
+    let mut grouped: Vec<(VariableProfile, Vec<VarId>)> = profiles
+        .into_iter()
+        .map(|(variable, mut occurrences)| {
+            occurrences.sort();
+            (VariableProfile { occurrences }, vec![variable])
         })
         .collect();
+    grouped.sort_by(|left, right| left.0.cmp(&right.0));
+    let mut merged: Vec<(VariableProfile, Vec<VarId>)> = Vec::new();
+    for (profile, variables) in grouped {
+        if let Some((previous, existing)) = merged.last_mut()
+            && *previous == profile
+        {
+            existing.extend(variables);
+        } else {
+            merged.push((profile, variables));
+        }
+    }
+    merged
+        .into_iter()
+        .map(|(_, mut variables)| {
+            variables.sort_unstable();
+            variables
+        })
+        .collect()
+}
 
-    // Phase 2: Standardize variables to 0, 1, 2, ... by first appearance order.
-    let mut var_map = HashMap::new();
-    let mut next_var = 0u32;
-    let mut canonical_lits: Vec<CanonicalLiteral> = oriented_atoms
-        .drain(..)
-        .map(|(positive, atom)| {
-            let canon_atom = match atom {
+fn canonical_term(
+    term: &Term,
+    mapping: &HashMap<VarId, u32>,
+    symbols: &SymbolTable,
+) -> CanonicalTerm {
+    match term {
+        Term::Var(variable) => CanonicalTerm::Var(
+            *mapping
+                .get(variable)
+                .expect("all clause variables receive a canonical number"),
+        ),
+        Term::App(symbol, args) => CanonicalTerm::App(
+            symbols.resolve(*symbol).to_owned(),
+            args.iter()
+                .map(|arg| canonical_term(arg, mapping, symbols))
+                .collect(),
+        ),
+    }
+}
+
+fn canonical_with_mapping(
+    clause: &[Literal],
+    mapping: &HashMap<VarId, u32>,
+    symbols: &SymbolTable,
+) -> CanonicalClause {
+    let mut literals = clause
+        .iter()
+        .map(|literal| {
+            let atom = match &literal.atom {
+                Atom::Pred(symbol, args) => CanonicalAtom::Pred(
+                    symbols.resolve(*symbol).to_owned(),
+                    args.iter()
+                        .map(|arg| canonical_term(arg, mapping, symbols))
+                        .collect(),
+                ),
                 Atom::Eq(left, right) => {
-                    let c_left = term_to_canonical(&left, &mut var_map, &mut next_var);
-                    let c_right = term_to_canonical(&right, &mut var_map, &mut next_var);
-                    // Re-check orientation under canonical variable numbering
-                    if c_left > c_right {
-                        CanonicalAtom::Eq(c_right, c_left)
-                    } else {
-                        CanonicalAtom::Eq(c_left, c_right)
-                    }
-                }
-                Atom::Pred(s, args) => {
-                    let c_args = args
-                        .iter()
-                        .map(|arg| term_to_canonical(arg, &mut var_map, &mut next_var))
-                        .collect();
-                    CanonicalAtom::Pred(s, c_args)
+                    let mut terms = [
+                        canonical_term(left, mapping, symbols),
+                        canonical_term(right, mapping, symbols),
+                    ];
+                    terms.sort();
+                    CanonicalAtom::Eq(terms[0].clone(), terms[1].clone())
                 }
             };
             CanonicalLiteral {
-                positive,
-                atom: canon_atom,
+                positive: literal.positive,
+                atom,
             }
         })
-        .collect();
+        .collect::<Vec<_>>();
+    literals.sort();
+    CanonicalClause { literals }
+}
 
-    // Phase 3: Sort literals deterministically.
-    canonical_lits.sort();
-
-    CanonicalClause {
-        literals: canonical_lits,
+#[allow(clippy::too_many_arguments)]
+fn enumerate_group_permutations(
+    groups: &[Vec<VarId>],
+    group_index: usize,
+    next_label: u32,
+    mapping: &mut HashMap<VarId, u32>,
+    current_group: &mut [bool],
+    clause: &[Literal],
+    symbols: &SymbolTable,
+    work: &mut usize,
+    best: &mut Option<CanonicalClause>,
+) -> Result<(), String> {
+    *work = work
+        .checked_add(1)
+        .ok_or("canonical clause variable-permutation work overflow")?;
+    if *work > MAX_CANONICAL_VARIABLE_WORK {
+        return Err("canonical clause variable-permutation work ceiling".into());
     }
+    if group_index == groups.len() {
+        let candidate = canonical_with_mapping(clause, mapping, symbols);
+        if best.as_ref().is_none_or(|previous| candidate < *previous) {
+            *best = Some(candidate);
+        }
+        return Ok(());
+    }
+    if current_group.iter().all(|used| *used) {
+        if group_index + 1 == groups.len() {
+            enumerate_group_permutations(
+                groups,
+                group_index + 1,
+                next_label + groups[group_index].len() as u32,
+                mapping,
+                &mut [],
+                clause,
+                symbols,
+                work,
+                best,
+            )
+        } else {
+            enumerate_group_permutations(
+                groups,
+                group_index + 1,
+                next_label + groups[group_index].len() as u32,
+                mapping,
+                &mut vec![false; groups[group_index + 1].len()],
+                clause,
+                symbols,
+                work,
+                best,
+            )
+        }
+    } else {
+        let position = next_label + current_group.iter().filter(|used| **used).count() as u32;
+        for variable_index in 0..current_group.len() {
+            if current_group[variable_index] {
+                continue;
+            }
+            current_group[variable_index] = true;
+            mapping.insert(groups[group_index][variable_index], position);
+            let result = enumerate_group_permutations(
+                groups,
+                group_index,
+                next_label,
+                mapping,
+                current_group,
+                clause,
+                symbols,
+                work,
+                best,
+            );
+            mapping.remove(&groups[group_index][variable_index]);
+            current_group[variable_index] = false;
+            result?;
+        }
+        Ok(())
+    }
+}
+
+/// Convert an unnormalized clause into a deterministic canonical key modulo
+/// variable bijection, literal permutation and equality orientation.
+///
+/// The profile partition removes non-symmetric variable permutations. Residual
+/// symmetries are enumerated exactly under a bounded work budget; exhaustion is
+/// reported as an error instead of returning an alpha-dependent key.
+pub(crate) fn canonicalize_clause(
+    clause: &[Literal],
+    symbols: &SymbolTable,
+) -> Result<CanonicalClause, String> {
+    let groups = variable_profile_groups(clause, symbols);
+    let mut best = None;
+    let mut work = 0;
+    let mut mapping = HashMap::new();
+    let first_group = groups.first().map(Vec::len).unwrap_or(0);
+    enumerate_group_permutations(
+        &groups,
+        0,
+        0,
+        &mut mapping,
+        &mut vec![false; first_group],
+        clause,
+        symbols,
+        &mut work,
+        &mut best,
+    )?;
+    best.ok_or_else(|| "canonical clause has no variable assignment".into())
 }
 
 /// Statistics collected when measuring deduplication efficiency.
@@ -211,7 +411,10 @@ impl DeduplicationMetrics {
 
 /// Measures the difference between exact structural comparison (`variant.clause == next`)
 /// and canonical deduplication (`seen.insert(canonicalize_clause(next))`).
-pub(crate) fn measure_clause_deduplication(clauses: &[Vec<Literal>]) -> DeduplicationMetrics {
+pub(crate) fn measure_clause_deduplication(
+    clauses: &[Vec<Literal>],
+    symbols: &SymbolTable,
+) -> Result<DeduplicationMetrics, String> {
     let mut exact_set: Vec<Vec<Literal>> = Vec::new();
     let mut canonical_set: HashSet<CanonicalClause> = HashSet::new();
 
@@ -219,25 +422,29 @@ pub(crate) fn measure_clause_deduplication(clauses: &[Vec<Literal>]) -> Deduplic
         if !exact_set.iter().any(|existing| existing == clause) {
             exact_set.push(clause.clone());
         }
-        canonical_set.insert(canonicalize_clause(clause));
+        canonical_set.insert(canonicalize_clause(clause, symbols)?);
     }
 
     let exact_unique = exact_set.len();
     let canon_unique = canonical_set.len();
     let redundant = exact_unique.saturating_sub(canon_unique);
 
-    DeduplicationMetrics {
+    Ok(DeduplicationMetrics {
         raw_states_generated: clauses.len(),
         exact_structural_unique: exact_unique,
         canonical_unique: canon_unique,
         alpha_perm_redundant_states: redundant,
-    }
+    })
 }
 
-/// Specification of a planned sequence of verified primitive decoded-IR steps
-/// translating a high-level AC inference without heuristic search.
+/// Host-side advisory plan for primitive decoded-IR steps.
+///
+/// A plan is not a certificate: the bridge must materialize concrete clauses,
+/// witnesses and AC-axiom identities, and the checked runtime must validate
+/// every resulting step. This type therefore deliberately records neither a
+/// formal proof nor a verdict.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum PlannedVerifiedStep {
+pub enum PlannedReplayStep {
     /// Single-step unit equality demodulation at target subterm path.
     Demodulation {
         target_clause_idx: usize,
@@ -264,39 +471,40 @@ pub enum PlannedVerifiedStep {
     },
 }
 
-/// Translates a parsed `AcWitnessInfo` advice annotation into an explicit plan of
-/// primitive verified steps.
+/// Translate producer advice into a structural replay hint.
+///
+/// Whole and resolution hints identify the candidate ordinary primitive step.
+/// They are still untrusted and require concrete clause reconstruction and
+/// checked replay. `subset` and `assoc_segment` cannot be compiled from the
+/// annotation alone: grouping non-adjacent operands requires the actual target
+/// term, operator symbol, and exact cited associativity/commutativity steps.
+/// Emitting a bare superposition for those kinds is unsound advice, so the
+/// planner fails closed instead.
 pub fn plan_witness_guided_superposition(
     witness: &mrs_tptp::proover::AcWitnessInfo<'_>,
     equation_parent: usize,
     target_parent: usize,
-    _ac_axioms: &[(usize, SymbolId, crate::ac_replay::AcAxiomKind)],
-) -> Result<Vec<PlannedVerifiedStep>, String> {
+) -> Result<Vec<PlannedReplayStep>, String> {
     let mut plan = Vec::new();
 
     match witness.kind {
         "whole" => {
             // Whole AC match: equation matches entire subterm modulo AC reordering.
             // 1. Primitive Superposition step
-            plan.push(PlannedVerifiedStep::Superposition {
+            plan.push(PlannedReplayStep::Superposition {
                 equation_parent_idx: equation_parent,
                 target_parent_idx: target_parent,
                 term_path: witness.term_path.clone(),
             });
         }
         "subset" | "assoc_segment" => {
-            // Subset AC match: consumed operands must be grouped into an adjacent subterm.
-            // In a complete implementation, the adjacent transposition compiler emits
-            // at most O(k^2) Demodulation steps using the cited commutativity and associativity
-            // axioms before and after the Superposition step.
-            plan.push(PlannedVerifiedStep::Superposition {
-                equation_parent_idx: equation_parent,
-                target_parent_idx: target_parent,
-                term_path: witness.term_path.clone(),
-            });
+            return Err(format!(
+                "{} AC witness is not compilable without the concrete target clause and exact operator-specific AC axiom steps",
+                witness.kind
+            ));
         }
         "resolution" => {
-            plan.push(PlannedVerifiedStep::Resolution {
+            plan.push(PlannedReplayStep::Resolution {
                 left_parent_idx: equation_parent,
                 right_parent_idx: target_parent,
             });

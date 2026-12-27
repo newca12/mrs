@@ -1,11 +1,15 @@
-//! Formal verification pilot for N-ary term and atom representation (Phase 3).
+//! Standalone formal pilot for a linked N-ary term representation (Phase 3 study).
 //!
 //! This module formally proves:
 //! 1. Native N-ary term representation via structural mutually recursive `TermList` and `Term::App`.
-//! 2. N-ary substitution application (`apply`, `apply_list`) with automatic structural termination.
+//! 2. N-ary substitution functions (`apply`, `apply_list`) with structural termination.
 //! 3. Semantic interpretation (`eval`, `eval_list`) over an arbitrary carrier `D`.
 //! 4. N-ary subterm position lookup (`term_at_position`) and replacement (`replace_at_position`).
 //! 5. Soundness of equality replacement at arbitrary N-ary term positions (`position_replacement_preserves_evaluation`).
+//!
+//! These definitions and the replacement theorem are a standalone model only;
+//! this file does not prove a Wire-v2 decoder, host encoder, substitution
+//! composition, unification, or production superposition replay.
 
 use vstd::prelude::*;
 

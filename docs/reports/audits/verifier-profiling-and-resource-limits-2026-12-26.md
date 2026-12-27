@@ -21,7 +21,10 @@ This study systematically resolves Difficult Point #4 from the Verus proof-bridg
 - **Conducted Exact Resource Census**: Replaced heuristic static word proxies with exact measurements:
   - Discovered that `LAT096-1` (508,913 tokens) and `LAT097-1` (515,052 tokens) exceeded the 500,000-token tokenizer ceiling by **only 1.8% to 3.0%**, with tiny wire payloads (1.02–1.05 MB).
   - Diagnosed `GRP748+1`: The checker consumed only **88,719 work units out of 1,000,000,000** (0.008% of budget). The `Unknown` verdict was **not fuel exhaustion**, but a target pivot equality symmetry inversion in the bridge's `SubsumptionResolutionCertificate` generation at node 110.
-- **Calibrated Ceilings**: Proved that raising the wire token ceiling from 500,000 to 1,000,000 tokens consumes only **8 MB of child RAM** (0.2% of the 4 GiB child memory limit) with zero heap RSS cliff and <200 ms tokenization time.
+- **Calibrated a future-ceiling candidate**: Memory/tokenization measurements show
+  that a 1,000,000-token buffer would be small. This is a performance observation,
+  not an implemented assurance change: the verified V1 tokenizer still accepts at
+  most 500,000 tokens, and the host encoder is kept at that limit.
 - **Delivered a Self-Healing, Contention-Resistant Audit Harness (`audit_harness`)**: Implemented an automated two-phase harness in `crates/mrs-bench/src/bin/audit_harness.rs` that automatically detects contended timeouts during the parallel sweep and isolates them into an exclusive solo retry phase with adaptive deadlines, eliminating all manual bash intervention.
 
 ---
@@ -58,7 +61,10 @@ Using our new `--trace-stages` instrumentation in `mrs-proover` and `check_tptp_
 - **Root Cause**: `verus.rs` lines 5700–5750 unconditionally loops over all problem formulas and calls `mrs_cnf::clausify(&formula)` on every single FOF formula in the problem closure. `BIO005+1` includes `Axioms/BIO001+0.ax`, which contains **9,160 complex FOF axioms and 374,190 atoms**. Eagerly clausifying all 9,160 axioms takes **85–128 seconds**.
 - **Crucial Contrast**: The compiled Verus checker (`mrs-verus-runtime`) validates the proof DAG in only **154–165 ms**!
 - **Strict Kernel Efficiency**: The strict kernel (`verify_strict_with_source`) uses lazy on-demand leaf lookup, which is why strict replay takes only **499–879 ms** (174x faster than bridge prep).
-- **Remedy**: The bridge should only clausify problem formulas that are cited as leaves by the proof DAG.
+- **Implemented remedy**: The bridge now clausifies cited FOF premises,
+  mandatory conjecture/CNF inputs, and the small set of clause-shaped uncited FOF
+  commutativity/associativity axioms required by background AC replay. Named,
+  anonymous, role and provenance fallback matching use strict-leaf semantics.
 
 #### 2. Pure Equational Replay (`REL027-3`)
 - `REL027-3` contains 1,191 verified nodes (the largest certified DAG in CASC-J13 UEQ).
@@ -100,7 +106,8 @@ Historically, representation-wall censuses used a heuristic static word proxy ($
 3. **The 500k Token Ceiling Cliff**:
    - In `LAT096-1`, actual tokens are **508,913** (only **1.8% above** the 500,000 ceiling).
    - In `LAT097-1`, actual tokens are **515,052** (only **3.0% above** the 500,000 ceiling).
-   - The conservative 400k host ceiling in `verus.rs` and the 500k tokenizer ceiling in `first_order_core.rs` were the sole obstacles blocking formal certification of these five proofs!
+   - These ceilings identified five future candidates. Production certification still
+  requires a formally verified ceiling change; the runtime remains at 500,000 tokens.
 
 ---
 
@@ -133,17 +140,18 @@ By instrumenting `first_order_core.rs` and executing `mrs-verus-runtime --wire-v
 
 | Ceiling Parameter | Current Setting | Proposed Calibration | Memory Impact | Verification Time Impact | Safety Assessment |
 |---|---|---|---|---|---|
-| **Host Wire Encoder** | 400,000 words | **1,000,000 words** | +4.8 MB buffer | +5 ms encoding | 100% Safe (within 256 MiB request limit) |
-| **Verus Tokenizer** | 500,000 tokens | **1,000,000 tokens** | +4.0 MB vector | +8 ms tokenization | 100% Safe (child limit is 4 GiB) |
+| **Host V1 Encoder** | 500,000 words | 500,000 (future 1M only after V1/V2 re-verification) | +0 MB production change | None | Aligned with checked tokenizer |
+| **Verus V1 Tokenizer** | 500,000 tokens | 1,000,000 proposed | +4.0 MB vector if changed | +8 ms observed/proposed | Not assurance-safe until Verus theorem, mutations and pin update |
 | **DAG Node Ceiling** | 1,048,576 nodes | 1,048,576 nodes | None | None | Optimal (no proof exceeds 120k nodes) |
 | **Request Byte Cap** | 256 MiB | 256 MiB | None | None | Optimal (max observed is 1.67 MB) |
 | **Child Timeout** | 600 seconds | 600 seconds | None | None | Optimal (child verifies in <1 s) |
 
 ### Memory Cliff Analysis
-- Memory required to tokenize 1,000,000 `u64` tokens: $1,000,000 \times 8 \text{ bytes} = 8.0 \text{ MB}$.
-- The child process address space ceiling is **4 GiB** (`CHILD_MEMORY_BYTES = 4 * 1024 * 1024 * 1024`).
-- 8.0 MB represents **0.19%** of the address space ceiling.
-- There is **zero memory cliff** and **zero risk of OOM** from raising the tokenizer ceiling to 1,000,000 tokens.
+- Memory required to store 1,000,000 `u64` tokens is $8.0$ MB, only **0.19%**
+  of the 4 GiB child address-space ceiling.
+- This rules out a simple memory cliff as the reason not to consider a larger
+  bound. It does not verify the changed parser loop, postconditions, boundary
+  tests, or proof artifact. Those remain required before any production increase.
 
 ### Streaming vs. Buffered Serialization
 - Across all 892 proofs, the maximum serialized request size is **1.67 MB** (`LAT085-1`).
@@ -207,4 +215,8 @@ To eliminate manual bash scripts, ad-hoc timeouts, and spreadsheet patching, we 
    - docs/results/verifier-profiling-20261226/resource_census.tsv
 ```
 
-The harness completely eliminated manual intervention, recovered all 4 contended rows, and emitted deterministic, audit-ready datasets.
+The harness eliminated manual intervention and completed all four isolated
+retries. “Solo retry succeeded” means process completion under the extended
+budget, not certification: the archived run retained formal `unknown` for the
+two representation-bound rows, while both BIO rows certified. Results are
+kept separate from promotion claims.

@@ -185,7 +185,7 @@ performed by host bridge code before the Verus verified theorem takes effect.
 | **TS-19** | `sup_res_discovery` | Discovers unifiers & paths for sup/res steps | 389 (100.0%) | 16,467 steps | Emits verified Certificate / ResolutionCertificate |
 | **TS-20** | `condensation_transport`| Connects superposition resolvent to conclusion | 8 (2.1%) | 11 steps | Emits exact Superposition then Condensation |
 | **TS-21** | `synthetic_pruning` | Prunes tracked synthetic def/AVATAR/AC nodes | 244 (62.7%) | Tracked set | Strictly restricted to tracked set; others fail |
-| **TS-22** | `wire_encoder_runner` | Serializes wire words; sandboxes child process | 389 (100.0%) | 84,401 request nodes | Wire ceilings (400k tokens, 256MB); JSON sidecar |
+| **TS-22** | `wire_encoder_runner` | Serializes wire words; sandboxes child process | 389 (100.0%) | 84,401 request nodes | Verified V1 ceiling (500k tokens, 256 MiB); JSON sidecar |
 
 ---
 

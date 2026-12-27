@@ -44,11 +44,11 @@ fn main() {
         std::env::var("TPTP").unwrap_or_else(|_| "/mnt/data/EDLA/TPTP-v10.0.0".to_string()),
     );
     let limits = VerificationLimits::default();
-    let config = VerusConfig {
-        executable: PathBuf::from("/nonexistent"),
-        expected_sha256: String::new(),
-        timeout: std::time::Duration::from_secs(1),
-    };
+    let config = VerusConfig::new(
+        PathBuf::from("/nonexistent"),
+        String::new(),
+        std::time::Duration::from_secs(1),
+    );
 
     for (ed, div, prob) in cases {
         let proof_path = PathBuf::from(format!(

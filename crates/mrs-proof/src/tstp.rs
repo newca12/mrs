@@ -234,6 +234,15 @@ pub fn write_tstp(
     Ok(())
 }
 
+/// Retain the dependency closure of every unconditional clausal contradiction.
+///
+/// The input was dependency-validated and elaborated by the caller. Certificate
+/// edges are part of the DAG: AVATAR component/split and SAT manifest clauses
+/// are retained even when they do not appear in an ordinary inference parent
+/// list. Conditional AVATAR branch roots are not standalone roots; their
+/// non-empty `avatar` context excludes them until a final SAT roll-up cites the
+/// node. If no clausal root exists (for example an incomplete/non-clausal proof),
+/// pruning is deliberately disabled rather than manufacturing a root policy.
 fn prune_unreachable_clauses(clauses: Vec<Clause>) -> Vec<Clause> {
     let roots: Vec<ClauseId> = clauses
         .iter()
@@ -253,30 +262,11 @@ fn prune_unreachable_clauses(clauses: Vec<Clause>) -> Vec<Clause> {
     let mut stack = roots;
     let parent_map: std::collections::HashMap<ClauseId, Vec<ClauseId>> = clauses
         .iter()
-        .map(|c| {
-            let mut p = match &c.source {
-                ClauseSource::Inference { parents, .. }
-                | ClauseSource::Introduced { parents, .. } => parents.to_vec(),
-                ClauseSource::Input { .. } => Vec::new(),
-            };
-            if let Some(cert) = &c.certificate {
-                match cert {
-                    ClauseCertificate::AvatarComponent { split_parent, .. } => {
-                        p.push(*split_parent)
-                    }
-                    ClauseCertificate::AvatarSatRefutation {
-                        split_nodes,
-                        branch_roots,
-                        ..
-                    } => {
-                        p.extend(split_nodes);
-                        p.extend(branch_roots);
-                    }
-                    ClauseCertificate::SatBackedRefutation { inputs, .. } => p.extend(inputs),
-                    _ => {}
-                }
-            }
-            (c.id, p)
+        .map(|clause| {
+            (
+                clause.id,
+                crate::extract::dependencies(&clause.source, clause.certificate.as_ref()),
+            )
         })
         .collect();
 
@@ -1239,6 +1229,225 @@ mod tests {
         assert!(output.contains("inference(avatar_component_clause, [status(esa)"));
         assert!(output.contains("inference(avatar_branch_refutation, [status(esa)"));
         assert!(output.contains("inference(avatar_sat_refutation, [status(thm)"));
+    }
+
+    #[test]
+    fn pruning_preserves_avatar_certificate_dependencies() {
+        use mrs_core::clause::{AvatarComponent, ClauseCertificate};
+
+        let mut symbols = SymbolTable::new();
+        let p = symbols.intern("p");
+        let marker = symbols.intern("spl0_7");
+        assert_eq!(symbols.resolve(marker), "spl0_7");
+
+        let input = Clause::new(
+            ClauseId(1),
+            vec![Literal::pos(Atom::prop(p))],
+            ClauseSource::Input {
+                name: "input".into(),
+                role: "axiom".into(),
+            },
+        );
+        let mut split = Clause::new(
+            ClauseId(2),
+            vec![Literal::pos(Atom::prop(p))],
+            ClauseSource::Inference {
+                rule: "avatar_split_clause",
+                parents: vec![ClauseId(1)].into(),
+            },
+        );
+        split.certificate = Some(ClauseCertificate::AvatarSplit {
+            inherited: vec![],
+            components: vec![AvatarComponent {
+                branch_index: 0,
+                sat_var: 7,
+                literal_indices: vec![0],
+            }],
+        });
+        let mut component = Clause::new(
+            ClauseId(3),
+            vec![Literal::pos(Atom::prop(p))],
+            ClauseSource::Inference {
+                rule: "avatar_component_clause",
+                parents: vec![ClauseId(2)].into(),
+            },
+        );
+        component.avatar = vec![7];
+        component.certificate = Some(ClauseCertificate::AvatarComponent {
+            split_parent: ClauseId(2),
+            branch_index: 0,
+            sat_var: 7,
+        });
+        let mut branch = Clause::new(
+            ClauseId(4),
+            vec![],
+            ClauseSource::Inference {
+                rule: "avatar_branch_refutation",
+                parents: vec![ClauseId(3)].into(),
+            },
+        );
+        branch.avatar = vec![7];
+        branch.certificate = Some(ClauseCertificate::AvatarBranchRefutation { context: vec![7] });
+        let mut root = Clause::new(
+            ClauseId(5),
+            vec![],
+            ClauseSource::Inference {
+                rule: "avatar_sat_refutation",
+                parents: vec![].into(),
+            },
+        );
+        root.certificate = Some(ClauseCertificate::AvatarSatRefutation {
+            split_nodes: vec![ClauseId(2)],
+            branch_roots: vec![ClauseId(4)],
+            sat_trace: None,
+        });
+        let dead = Clause::new(
+            ClauseId(100),
+            vec![Literal::pos(Atom::prop(p))],
+            ClauseSource::Input {
+                name: "dead".into(),
+                role: "axiom".into(),
+            },
+        );
+
+        let output = format_tstp(&[input, split, component, branch, dead, root], &symbols);
+        for id in 1..=5 {
+            assert!(
+                output.contains(&format!("c{id},")),
+                "c{id} missing: {output}"
+            );
+        }
+        assert!(!output.contains("cnf(c100,"), "dead AVATAR input survived");
+        assert!(output.contains("avatar_sat_refutation([c2], [c4])"));
+    }
+
+    #[test]
+    fn pruning_preserves_sat_backed_input_manifest() {
+        use mrs_core::clause::ClauseCertificate;
+
+        let mut symbols = SymbolTable::new();
+        let p = symbols.intern("p");
+        let left = Clause::new(
+            ClauseId(1),
+            vec![Literal::pos(Atom::prop(p))],
+            ClauseSource::Input {
+                name: "left".into(),
+                role: "axiom".into(),
+            },
+        );
+        let right = Clause::new(
+            ClauseId(2),
+            vec![Literal::neg(Atom::prop(p))],
+            ClauseSource::Input {
+                name: "right".into(),
+                role: "axiom".into(),
+            },
+        );
+        let mut root = Clause::new(
+            ClauseId(3),
+            vec![],
+            ClauseSource::Inference {
+                rule: "sat_backed_refutation",
+                parents: vec![].into(),
+            },
+        );
+        root.certificate = Some(ClauseCertificate::SatBackedRefutation {
+            inputs: vec![ClauseId(1), ClauseId(2)],
+            sat_trace: None,
+        });
+        let dead = Clause::new(
+            ClauseId(100),
+            vec![Literal::pos(Atom::prop(p))],
+            ClauseSource::Input {
+                name: "dead".into(),
+                role: "axiom".into(),
+            },
+        );
+
+        let output = format_tstp(&[left, right, dead, root], &symbols);
+        assert!(output.contains("cnf(c1,"));
+        assert!(output.contains("cnf(c2,"));
+        assert!(output.contains("cnf(c3, plain, $false,"));
+        assert!(!output.contains("cnf(c100,"));
+        assert!(output.contains("sat_backed_refutation([c1, c2])"));
+    }
+
+    #[test]
+    fn pruning_after_elaboration_keeps_synthetic_ancestor_chain() {
+        let mut symbols = SymbolTable::new();
+        let p = symbols.intern("p");
+        let f = symbols.intern("f");
+        let a = symbols.intern("a");
+        let b = symbols.intern("b");
+        let fa = Term::app(f, vec![Term::constant(a)]);
+        let target = Clause::new(
+            ClauseId(1),
+            vec![Literal::pos(Atom::pred(p, vec![fa.clone()]))],
+            ClauseSource::Input {
+                name: "target".into(),
+                role: "axiom".into(),
+            },
+        );
+        let fa_to_a = Clause::new(
+            ClauseId(2),
+            vec![Literal::pos(Atom::eq(fa, Term::constant(a)))],
+            ClauseSource::Input {
+                name: "fa_to_a".into(),
+                role: "axiom".into(),
+            },
+        );
+        let a_to_b = Clause::new(
+            ClauseId(3),
+            vec![Literal::pos(Atom::eq(Term::constant(a), Term::constant(b)))],
+            ClauseSource::Input {
+                name: "a_to_b".into(),
+                role: "axiom".into(),
+            },
+        );
+        let neg_b = Clause::new(
+            ClauseId(4),
+            vec![Literal::neg(Atom::pred(p, vec![Term::constant(b)]))],
+            ClauseSource::Input {
+                name: "neg_b".into(),
+                role: "axiom".into(),
+            },
+        );
+        let demod = Clause::new(
+            ClauseId(5),
+            vec![Literal::pos(Atom::pred(p, vec![Term::constant(b)]))],
+            ClauseSource::Inference {
+                rule: "demodulation",
+                parents: vec![ClauseId(1), ClauseId(2), ClauseId(3)].into(),
+            },
+        );
+        let root = Clause::new(
+            ClauseId(6),
+            vec![],
+            ClauseSource::Inference {
+                rule: "resolution",
+                parents: vec![ClauseId(5), ClauseId(4)].into(),
+            },
+        );
+        let dead = Clause::new(
+            ClauseId(100),
+            vec![Literal::pos(Atom::pred(p, vec![Term::constant(a)]))],
+            ClauseSource::Input {
+                name: "dead".into(),
+                role: "axiom".into(),
+            },
+        );
+
+        let output = format_tstp(
+            &[target, fa_to_a, a_to_b, neg_b, demod, root, dead],
+            &symbols,
+        );
+        assert!(
+            output.contains("cnf(c101,"),
+            "elaborated intermediate missing: {output}"
+        );
+        assert!(output.contains("cnf(c5,"));
+        assert!(output.contains("cnf(c6, plain, $false,"));
+        assert!(!output.contains("cnf(c100,"));
     }
 
     #[test]

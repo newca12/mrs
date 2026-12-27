@@ -234,15 +234,34 @@
     {
       "id": "cone-gated-dag-validation-and-slicing",
       "module": "cone_slicing_pilot.rs",
-      "status": "verified_pilot_soundness",
-      "description": "Formally verified semantic soundness theorem for backward-cone DAG validation: proving that validating only the backward reachability cone of the empty clause soundly establishes input unsatisfiability without requiring 100% root reachability across unreferenced dead nodes.",
+      "semantic_lemma": "theorem_validated_cone_has_no_model",
+      "status": "verified_abstract_pilot_soundness",
+      "description": "Abstract semantic soundness theorem for a supplied backward-closed cone: locally validated cone nodes imply that no interpretation can satisfy the cone input leaves and validate its empty root. This does not verify construction of the cone, host DAG remapping, TPTP fidelity, or production decoded IR integration; the V1 runtime still enforces root-ancestor closure.",
+      "host_cone_construction_verified": false,
+      "production_certification": false
+    },
+    {
+      "id": "nary-term-position-replacement",
+      "module": "nary_core_pilot.rs",
+      "semantic_lemma": "position_replacement_preserves_evaluation",
+      "status": "verified_abstract_pilot_soundness",
+      "description": "Standalone arbitrary-carrier semantic replacement theorem for a mutually recursive N-ary term-list representation. It verifies structural position replacement, not a Wire-v2 decoder, unification, superposition, host encoding, or production decoded IR.",
+      "wire_dispatch": false,
+      "host_encoder_verified": false,
       "production_certification": false
     },
     {
       "id": "native-ac-transposition-network-and-subset-replacement",
       "module": "ac_core_pilot.rs",
-      "status": "verified_pilot_soundness",
-      "description": "Formally verified semantic soundness theorem for native AC normalization and AC subset replacement over arbitrary semantic domains D, proving fold invariance under finite adjacent transposition networks and subset replacement under associative decomposition.",
+      "semantic_lemmas": [
+        "theorem_ac_transposition_network_preserves_evaluation",
+        "theorem_ac_subset_replacement_preserves_evaluation",
+        "theorem_ac_witnessed_subset_replacement_preserves_evaluation"
+      ],
+      "status": "verified_abstract_pilot_soundness",
+      "description": "Abstract arbitrary-domain fold invariance under finite adjacent transpositions plus subset replacement. The unrestricted subset theorem assumes a prefix decomposition; a non-adjacent subset is covered only by a separate theorem with an explicit transposition witness. No production AC rule or host witness discovery is verified.",
+      "subset_theorem_scope": "prefix_or_explicit_transposition_witness",
+      "host_witness_discovery_verified": false,
       "production_certification": false
     },
     {
@@ -534,6 +553,9 @@
     "independent_runner_reproducibility_runner_count": 2,
     "independent_runner_reproducibility_image": "ubuntu-24.04",
     "serialized_interchange_version": 1,
+    "wire_max_tokens": 500000,
+    "wire_v2_verified": false,
+    "wire_v2_runtime_dispatch": false,
     "wire_max_bytes": 268435456,
     "wire_max_nodes": 1048576,
     "wire_max_term_depth": 64,

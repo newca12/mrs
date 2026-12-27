@@ -269,20 +269,20 @@ impl<'a> WireV2Decoder<'a> {
 
 #[test]
 fn wire_v2_roundtrips_native_nary_terms_and_predicates() {
-    // Construct a term with arity 54 and an atom with arity 140 (CASC maximums)
-    let arity54_args = (0..54).map(TermV2::Var).collect::<Vec<_>>();
-    let term54 = TermV2::App(1001, arity54_args);
-
+    // Exercise the observed CASC maxima: function arity 140 and predicate arity 54.
     let arity140_args = (0..140).map(TermV2::Var).collect::<Vec<_>>();
+    let term140 = TermV2::App(1001, arity140_args);
+
+    let arity54_args = (0..54).map(TermV2::Var).collect::<Vec<_>>();
     let clause = ClauseV2 {
         literals: vec![
             LiteralV2 {
                 positive: true,
-                atom: AtomV2::Pred(2001, arity140_args),
+                atom: AtomV2::Pred(2001, arity54_args),
             },
             LiteralV2 {
                 positive: false,
-                atom: AtomV2::Eq(term54.clone(), TermV2::Var(9999)),
+                atom: AtomV2::Eq(term140.clone(), TermV2::Var(9999)),
             },
         ],
     };
@@ -371,43 +371,74 @@ fn phase1_emits_enriched_arity_filter_diagnostic_for_no_clause_rows() {
 
 #[test]
 fn phase1_aligns_with_encodable_premise_among_same_named_duplicates() {
-    // Problem has two same-named formulas 'ax' (common pattern with includes):
-    // First 'ax' has arity-3 predicate (unencodable in wire-v1).
-    // Second 'ax' has binary predicate (encodable in wire-v1).
-    let problem_text = "fof(ax, axiom, ![X, Y, Z]: (vtcheck(X, Y, Z) => q(X))). \
-                        fof(ax, axiom, ![X, Y]: (p(X, Y) => q(X))). \
-                        fof(goal, conjecture, ?[X]: q(X)).";
+    // The first duplicate is unencodable, while the exact formula cited by the
+    // leaf is the second duplicate. This is a real same-name collision rather
+    // than an arbitrary assertion about an unrelated Unknown diagnostic.
+    let problem_text = "fof(ax, axiom, vtcheck(a, b, c)). \
+                        fof(ax, axiom, p(a)). \
+                        cnf(goal, negated_conjecture, ~p(a)).";
     let problem = mrs_tptp::parse_tptp(problem_text).unwrap();
 
-    let proof_text = "fof(leaf, axiom, ![X, Y]: (p(X, Y) => q(X)), file('input', ax)). \
-                      fof(goal, conjecture, ?[X]: q(X), file('input', goal)). \
-                      cnf(step, plain, ~p(X, Y) | q(X), inference(cnf_transformation, [status(thm)], [leaf])). \
-                      cnf(bot, plain, $false, inference(resolution, [status(thm)], [step, goal])).";
+    let proof_text = "cnf(leaf, axiom, p(a), file('input', ax)). \
+                      cnf(goal, negated_conjecture, ~p(a), file('input', goal)). \
+                      cnf(bot, plain, $false, inference(resolution, [status(thm)], [leaf, goal])).";
     let proof = mrs_tptp::parse_tptp(proof_text).unwrap();
     let limits = VerificationLimits::default();
-    let cfg = mrs_proof_kernel::verus::VerusConfig::new(
-        std::path::PathBuf::from("/nonexistent"),
-        String::new(),
-        std::time::Duration::from_secs(1),
-    );
+    let (bytes, nodes) =
+        mrs_proof_kernel::verus::dag_request(&problem, &proof, Some("input"), limits)
+            .expect("the exact second same-named premise is encodable");
+    assert_eq!(nodes, 3);
+    assert!(!bytes.is_empty());
+}
 
-    let report =
-        mrs_proof_kernel::verus::check_tptp_dag(&problem, &proof, Some("input"), limits, &cfg);
-    // Because the leaf aligns with the encodable second 'ax', it does NOT fail with
-    // "clausified premise has no clauses"!
-    match report.verdict {
-        mrs_proof_kernel::verus::ShadowVerdict::Unknown(reason) => {
-            assert!(
-                !reason.contains("clausified premise has no clauses"),
-                "Premise alignment successfully matched the encodable duplicate premise; reason was: {reason}"
-            );
-        }
-        _ => {}
-    }
+#[test]
+fn lazy_inclusion_preserves_anonymous_role_matched_leaves() {
+    let problem =
+        mrs_tptp::parse_tptp("fof(actual, axiom, p(a)). cnf(goal, negated_conjecture, ~p(a)).")
+            .unwrap();
+    let proof = mrs_tptp::parse_tptp(
+        "cnf(leaf, axiom, p(a), file('input', unknown)). \
+         cnf(goal, negated_conjecture, ~p(a), file('input', goal)). \
+         cnf(bot, plain, $false, inference(resolution, [status(thm)], [leaf, goal])).",
+    )
+    .unwrap();
+    let (_, nodes) = mrs_proof_kernel::verus::dag_request(
+        &problem,
+        &proof,
+        Some("input"),
+        VerificationLimits::default(),
+    )
+    .expect("anonymous role-compatible leaf must retain the formula-matched FOF premise");
+    assert_eq!(nodes, 3);
+}
+
+#[test]
+fn lazy_inclusion_preserves_provenance_fallback_leaves() {
+    let problem = mrs_tptp::parse_tptp(
+        "fof(actual, axiom, p(a), file('included.ax', cited_ax)). \
+         cnf(goal, negated_conjecture, ~p(a)).",
+    )
+    .unwrap();
+    let proof = mrs_tptp::parse_tptp(
+        "cnf(leaf, axiom, p(a), file('input', cited_ax)). \
+         cnf(goal, negated_conjecture, ~p(a), file('input', goal)). \
+         cnf(bot, plain, $false, inference(resolution, [status(thm)], [leaf, goal])).",
+    )
+    .unwrap();
+
+    let (bytes, nodes) = mrs_proof_kernel::verus::dag_request(
+        &problem,
+        &proof,
+        Some("input"),
+        VerificationLimits::default(),
+    )
+    .expect("provenance-fallback FOF premise must not be omitted by lazy inclusion");
+    assert_eq!(nodes, 3);
+    assert!(!bytes.is_empty());
 }
 
 // ---------------------------------------------------------------------------
-// 5. Phase 2 Verification: Wire v2 Request Serialization & Dual-Version Dispatch
+// 5. Phase 2 Verification: Wire v2 Host-Only Serialization
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -467,6 +498,39 @@ fn phase2_dual_version_header_preserves_v1_and_emits_v2() {
     let v2_words: Vec<&str> = v2_text.split_whitespace().collect();
     assert_eq!(v2_words[0], "2", "V2 request has magic version 2");
     assert_eq!(v1_nodes, v2_nodes, "Same DAG node count in both versions");
+}
+
+#[test]
+fn phase2_runtime_dispatch_refuses_unverified_wire_v2() {
+    let problem =
+        mrs_tptp::parse_tptp("cnf(ax, axiom, p). cnf(goal, negated_conjecture, ~p).").unwrap();
+    let proof = mrs_tptp::parse_tptp(
+        "cnf(ax, axiom, p, file('input', ax)). \
+         cnf(goal, negated_conjecture, ~p, file('input', goal)). \
+         cnf(bot, plain, $false, inference(resolution, [status(thm)], [ax, goal])).",
+    )
+    .unwrap();
+    let config = mrs_proof_kernel::verus::VerusConfig::new(
+        std::path::PathBuf::from("/nonexistent"),
+        String::new(),
+        std::time::Duration::from_secs(1),
+    )
+    .with_wire_version(mrs_proof_kernel::verus::WireVersion::V2);
+
+    let report = mrs_proof_kernel::verus::check_tptp_dag(
+        &problem,
+        &proof,
+        Some("input"),
+        VerificationLimits::default(),
+        &config,
+    );
+    match report.verdict {
+        mrs_proof_kernel::verus::ShadowVerdict::Unknown(reason) => assert!(
+            reason.contains("host-only") && reason.contains("no verified V2"),
+            "V2 must fail closed before the V1 runtime: {reason}"
+        ),
+        other => panic!("unverified V2 dispatch was not refused: {other:?}"),
+    }
 }
 
 #[test]

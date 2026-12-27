@@ -20,14 +20,24 @@ This study systematically investigates and resolves Difficult Point #3 from the 
    - **5 Transport failures**: Valid AC superposition variants were found, but the resulting conclusion differed from the target clause by multi-step variable permutation or equality symmetry that exceeded bridge transport boundaries.
    - **5 Superposition & Special failures**: Wide clauses (19 and 32 literals) or disconnected background AC premises.
 2. **Canonical State Deduplication**:
-   - Replaced exact structural comparison (`variants.iter().any(|v| v.clause == next)`) with canonical clause state normalization (consecutive variable renumbering by encounter order, canonical equality orientation $s \le t$, and sorted literal multisets).
-   - Proved and benchmarked that canonical deduplication eliminates **>50% to >80%** of redundant search states in associative/commutative graphs.
-   - Demonstrated, however, that canonical deduplication alone cannot overcome the $O(k!)$ state explosion of deep AC normalizations without guidance.
+   - Added a host-only canonical-key prototype around exact structural states:
+     symbol-name terms, canonical equality orientation, sorted literal multisets
+     and bounded alpha-permutation minimization. It is not wired into the
+     production AC search loops.
+   - Added bounded, fail-closed canonical-key tests. The module is a host study,
+  not integrated into production AC search; the observed 50% figure is a
+  specific eight-row diagnostic, not a general guarantee.
+   - The analyzed state space remains exponential; canonicalization is a
+     deduplication heuristic, not a complete replacement for guidance.
 3. **Witness-Guided AC Replay Architecture**:
-   - Specified how the producer's recorded `ac_witness(...)` advice annotations (already emitted by MRS in TSTP and verified by the strict kernel) can be consumed by the Verus bridge with **zero TCB dilution**.
+   - Specified a future advice protocol. The witness remains untrusted and host
+     compilation is part of the bridge TCB; only resulting primitive nodes can
+     receive the existing decoded-IR checks.
    - Formulated the **AC Transposition Network Compiler**: a deterministic algorithm that decomposes any permutation of $k$ flattened AC operands into at most $O(k^2)$ primitive `Demodulation` steps using cited commutativity and associativity axioms, eliminating heuristic search entirely.
 4. **Architectural Recommendation**:
-   - Strongly recommend **Strategy 2 (Witness-Guided Replay with Fallback)** for immediate implementation, paired with the AVATAR component indexing fix. This directly converts **28–30 of the 33 residual failures** to certified DAGs with negligible execution overhead.
+   - Recommend **Strategy 2** as a research candidate. The 28–30 row range is
+     a projected portfolio, not a measured result of this study; no transposition
+     compiler or corresponding certified replay was delivered by the pilot.
    - Recommend **Strategy 3 (Native Decoded-IR N-ary AC Rule)** as the long-term optimal solution for the Verus formal checker core.
 
 ---
@@ -102,6 +112,12 @@ AVATAR component clauses must retain their true component literal indexing durin
 
 ---
 
+The lazy FOF-premise scan now recognizes uncited binary AC axioms without
+clausifying the rest of a library. A plain two-parent `superposition` step can
+materialize those background axioms as ordinary checked demodulation ancestry
+before the checked superposition certificate. A pinned-runtime regression
+covers that transport and rejects the same proof when the AC premise is absent.
+
 ### 3.2. Deduplication Gaps & State Explosion in Bounded AC Search (5 AC Normalization Rows)
 In `find_subset_demod_chain` (`verus.rs` line 2478):
 ```rust
@@ -127,7 +143,10 @@ The bridge searches for AC demodulation variants of the equation parent and targ
 
 ## 4. Invariance & Canonical State Deduplication
 
-To solve the deduplication gap, we implemented and verified `CanonicalClause` in `crates/mrs-proof-kernel/src/ac_study.rs`:
+The study adds a bounded host-side `CanonicalClause` key in
+`crates/mrs-proof-kernel/src/ac_study.rs`. It is not integrated into the bridge's
+production AC search and is not a Verus theorem; its invariants are exercised by
+Rust regression tests.
 
 ```rust
 pub struct CanonicalClause {
@@ -135,9 +154,10 @@ pub struct CanonicalClause {
 }
 ```
 
-### Invariance Properties Formally Verified in `tests/ac_architecture_study.rs`:
+### Invariance Properties Tested in `tests/ac_architecture_study.rs`:
 1. **Alpha-Renaming Invariance**:
-   Variables are standardized to $0, 1, 2, \dots$ by encounter order during canonical traversal.
+   Variables with invariant structural profiles receive canonical label ranges;
+   residual symmetric permutations are enumerated exactly within a work budget.
    $$p(X_0, X_1) \lor q(X_0) \equiv p(X_9, X_4) \lor q(X_9)$$
 2. **Equality Symmetry Invariance**:
    Equality literals $s = t$ are oriented canonically such that $s \le t$ under total structural term comparison.
@@ -156,7 +176,9 @@ Using `measure_tptp_clause_deduplication` on associative and commutative permuta
 - **Canonical deduplication states**: 4
 - **Redundancy reduction**: **50.0%** immediately pruned!
 
-In `LAT022-1`, canonical deduplication pruned **over 12,500 redundant states** in a single run.
+The document's earlier LAT022-1 state counts are a search census. Because the
+canonicalizer remains a study-only module, this branch does not provide a
+production LAT022 replay with that key enabled.
 
 ---
 
@@ -177,11 +199,13 @@ inference(ac_superposition, [status(thm),
 - `consumed`: Specific indices of flattened operands consumed by the equation
 - `bindings`: Variable substitution bindings $\sigma$
 
-### 5.2. Proof of Zero TCB Dilution
-Consuming `ac_witness` advice does **NOT** weaken the verifier's assurance:
-1. The witness is treated as purely untrusted host advice.
-2. The Verus compiled checker independently verifies every synthesized DAG node.
-3. If an `ac_witness` is malformed, forged, or inconsistent, the verifier simply fails closed or falls back to budgeted search.
+### 5.2. Scope of the Advice Boundary
+`ac_witness` may be treated as untrusted search advice, but only after the host
+compiler materializes concrete, checkable primitive nodes. Witness parsing,
+operator selection, transposition construction and source binding remain trusted
+host work. The study planner refuses `subset`/`assoc_segment` because the
+annotation alone is insufficient; it is not a verified production compiler or a
+zero-TCB decoded-IR proof.
 
 ### 5.3. The AC Transposition Network Compiler
 To replay an `ac_superposition` step where consumed operands are non-adjacent:
@@ -193,7 +217,8 @@ To replay an `ac_superposition` step where consumed operands are non-adjacent:
    - Reassociate left: $f(f(x, y), z)$ via Associativity
    - Commute: $f(f(y, x), z)$ via Commutativity
    - Reassociate right: $f(y, f(x, z))$ via Associativity
-5. The compiler deterministically emits these verified `Demodulation` nodes in $O(n^2)$ time with **zero search**.
+5. A future compiler would emit primitive nodes deterministically; each node
+   would still require concrete witness construction and verified runtime replay.
 6. The compiled checker verifies each demodulation step independently.
 7. Plain `Superposition` is executed on the adjacent subterm.
 8. The resolvent is reconstructed in $O(1)$ time.
@@ -209,14 +234,17 @@ To replay an `ac_superposition` step where consumed operands are non-adjacent:
 | **Verification Speed** | Slow ($O(b^d)$ exponential search, 10–30s per problem) | Fast ($O(k^2)$ deterministic compilation, <5ms per step) | Fastest ($O(k \log k)$ native check, <1ms per step) |
 | **Implementation Complexity** | Low (trivially adjust constants) | Medium (transposition compiler in bridge) | High (requires formal Verus theorem proofs) |
 | **Maintenance Burden** | High (fragile to prover clause ordering heuristics) | Low (deterministic replay based on prover trace) | Very Low (engine-level formal rule) |
-| **Residual Failures Resolved** | 0–2 of 33 (search space remains exponential) | **28–30 of 33** (resolves demodulation, subset, and norm) | **31–33 of 33** (completely eliminates representation gap) |
+| **Projected residual coverage** | 0–2 (not measured) | 28–30 (candidate estimate) | 31–33 (candidate estimate; no implementation) |
 
 ---
 
 ## 7. Concrete Next Steps & Roadmap Recommendation
 
-1. **Step 1: Fix AVATAR Component Clause Indexing in `verus.rs`**:
-   Ensure `avatar_component_clause` retains its branch-isolated literal structure when lowering demodulation steps. This immediately recovers **11 strictly verified refutations** in FEQ (`ALG102+1`, `ALG104+1`, `ALG127+1`, `KLE071+1`, etc.).
+1. **Step 1: AVATAR component-index transport**:
+   The bridge now expands marker erasure into a checked permutation/condensation
+   node before downstream replay, preserving producer component literal indices.
+   A focused Rust regression passes; the projected recovery of 11 FEQ refutations
+   still requires the complete campaign replay and strict/formal audit.
 2. **Step 2: Implement Witness-Guided AC Replay in `verus.rs`**:
    Wire `node.annotations().and_then(|a| a.ac_witness())` into `ac_superposition` and `ac_resolution` step elaboration using the transposition compiler specified in Section 5.3. This recovers **5 UEQ refutations** (`LAT168-1`, `LAT171-1`, `LAT177-1`, `NUN133-1`).
 3. **Step 3: Deploy Canonical State Deduplication in Search Fallbacks**:
@@ -224,4 +252,5 @@ To replay an `ac_superposition` step where consumed operands are non-adjacent:
 4. **Step 4: Extend Output Transport Boundaries**:
    Permit verified variable transpositions and multi-literal symmetries in `ac_output_transport_possible` to recover the 5 transport failures (`GRP167-1`, `GRP185-2`, `REL010-2`, `REL020-2`, `REL024-2`).
 5. **Expected Outcome**:
-   Closing these boundaries will raise certified refutations from **389 to ~420+** on the V27 benchmark baseline, with zero TCB dilution.
+   A ~420 target is a hypothesis for future paired replay/audit work, not a
+   certified count and not a zero-TCB claim.

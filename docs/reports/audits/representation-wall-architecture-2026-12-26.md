@@ -1,11 +1,11 @@
 # Representation Wall Architectural Specification & Resolution Design — 2026-12-26
 
-> **Architectural Specification & Proof-Bridge Roadmap Design.** This document details
-> the design and formal proof obligations for resolving the representation wall in
-> the Verus superposition checker, addressing both **N-ary term/predicate representation**
-> and **proof-leaf premise clausification binding**. No breaking production changes
-> are deployed by this study; a companion prototype pilot is isolated in
-> `crates/mrs-proof-kernel/tests/representation_wall_pilot.rs`.
+> **Architectural study, not a verified Wire-v2 cutover.** This document records
+> the design obligations for resolving the representation wall. The branch adds
+> a host-only V2 encoder, a test-local V2 codec, an abstract N-ary Verus pilot,
+> and diagnostics. The hash-pinned production checker still verifies only Wire
+> v1. Runtime V2 selection fails closed; the 403→643 audit measures host request
+> synthesis, not certified proofs.
 
 ---
 
@@ -46,12 +46,14 @@ crossing the representation boundary.
    **Option A (`Term::App(u64, Seq<Term>)`) is the only sound and scalable architecture**.
    Option B is combinatorially unworkable (competition arities reach 54 for predicates
    and 140 for functions), and Option C alters superposition calculus semantics.
-3. **Wire v2 Protocol**: A native N-ary Wire v2 schema (`WireHeader` magic version 2)
-   achieves $1.25\times$ to $2.0\times$ token compaction over applicative/curried
-   encodings and preserves backwards compatibility via dual-version header dispatch.
-4. **Phased Roadmap**: A non-breaking 4-phase migration roadmap isolates Wire v2 and
-   core N-ary verification in parallel modules before production cutover, targeting
-   a post-migration certification total of **~750 out of 892 proofs**.
+3. **Host Wire-v2 Prototype**: A native N-ary host schema (magic version 2)
+   is denser than an applicative encoding in the local token study. There is no
+   verified V2 decoder, no V2 semantic theorem, and therefore no backwards- or
+   forwards-compatible runtime dispatch yet.
+4. **Phased Roadmap**: Phases 1–3 establish host diagnostics, a host serializer,
+   and an abstract formal pilot. Production cutover remains a future phase. The
+   old projection of ~750 certified proofs is not a measured outcome and has no
+   assurance value until V2 decoding and the complete N-ary calculus are verified.
 
 ---
 
@@ -360,20 +362,23 @@ We benchmarked the exact token footprint across competition arities (verified by
 | **54** | *Unsupported* | 111 tokens | 218 tokens | **1.96× more compact** |
 | **140** | *Unsupported* | 283 tokens | 562 tokens | **1.99× more compact** |
 
-For high-arity formulas, native Wire v2 prevents the catastrophic token expansion
-that would otherwise cause proofs to hit the 400,000 token ceiling.
+For high-arity formulas, the host V2 encoding avoids the applicative token
+expansion measured in this study. That does not change the checked V1
+500,000-token ceiling.
 
 ### 4.3 Safe Resource Ceilings
 
-To admit hard-tail proofs without causing memory exhaustion:
-- **Wire Token Ceiling**: Raise from **400,000 words** to **1,000,000 words**.
-  At 8 bytes per word, 1,000,000 words requires only 8 MiB of buffer space, well
-  within the sandboxed child memory ceiling of **4 GiB** (`CHILD_MEMORY_BYTES`).
-- **Maximum Term Depth**: Maintain at **64**.
-- **Maximum Clause Width**: Maintain at **64** literals (covers 99.4% of all clauses;
-  only 3 rows exceed width 64).
-- **Maximum Substitution Bindings**: Raise from **256** to **512** to accommodate
-  wide arity clauses.
+The checked V1 tokenizer currently caps requests at **500,000 integer tokens**.
+The host V1 encoder and `VerificationLimits` are therefore capped at the same
+value; a larger configured host value is clamped, not sent to a decoder that will
+reject it. Memory arithmetic alone is not sufficient reason to raise a verified
+parser bound: the bound, its proof and mutation tests must change together.
+
+The **1,000,000-token** and **512-binding** figures in this study belong only to
+the unverified V2 host experiment. Term depth remains 64 and clause width remains
+64 in the host prototype. Raising production bounds requires a new verified
+Wire-v2 (or V1) decoder, re-verification, artifact pinning and formal/runtime
+regression gates.
 
 ---
 
@@ -415,24 +420,24 @@ To ensure continuous CI green status and zero regressions across the existing
 └────────────────────────────────────┬────────────────────────────────────┘
                                      │
 ┌────────────────────────────────────▼────────────────────────────────────┐
-│ Phase 2: Wire v2 Sandbox & Dual-Version Parser                         │
-│ • Implement Wire v2 encoder in mrs-proof-kernel                         │
-│ • Implement and verify Wire v2 decoder in formal sandbox module         │
-│ • Maintain Wire v1 as default; test v2 on representation pilot suite   │
+│ Phase 2: Host Wire-v2 Serializer Experiment                            │
+│ • Implement and measure a host encoder                                  │
+│ • Do not dispatch V2 to the V1-only runtime                              │
+│ • Develop and verify a V2 decoder as an explicit future obligation      │
 └────────────────────────────────────┬────────────────────────────────────┘
                                      │
 ┌────────────────────────────────────▼────────────────────────────────────┐
-│ Phase 3: Core N-ary Representation & Proof Replay                       │
-│ • Migrate first_order_core.rs to Option A (Term::App(u64, Seq<Term>))   │
-│ • Replay adapted proofs for all 19 active rules                         │
-│ • Update mutation checks (76 verifier-negative + 57 runtime mutations)  │
+│ Phase 3: Core N-ary Representation (Pilot only)                        │
+│ • Standalone linked-list replacement pilot is verified                  │
+│ • Production migration and every active rule remain outstanding         │
+│ • Decoder, proof replay and mutation checks remain mandatory             │
 └────────────────────────────────────┬────────────────────────────────────┘
                                      │
 ┌────────────────────────────────────▼────────────────────────────────────┐
-│ Phase 4: Production Cutover & V28 Campaign Re-audit                     │
-│ • Switch default bridge encoding to Wire v2                             │
-│ • Run full 892-proof campaign re-audit                                  │
-│ • Projected target: ~750 / 892 proofs certified (+360 new solves)       │
+│ Phase 4: Verified Cutover & Campaign Re-audit (Not implemented)         │
+│ • Verify V2 decoding plus the complete N-ary calculus                   │
+│ • Pin and mutation-test the new runtime                                  │
+│ • Only then run a certified campaign comparison                           │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -451,46 +456,36 @@ To ensure continuous CI green status and zero regressions across the existing
   - Status: Fully implemented and verified with automated test cases in
     `crates/mrs-proof-kernel/tests/representation_wall_pilot.rs`.
 
-### Phase 2: Wire v2 Sandbox & Dual-Version Header Dispatch (Implemented)
-- **Objective**: Wire protocol expansion and native N-ary serialization without breaking existing checkers.
-- **Actions Implemented**:
-  - Implemented `WireVersion` enum (`V1`, `V2`) and version-aware `Wire::new_v2` in `crates/mrs-proof-kernel/src/verus.rs`.
-  - Added native N-ary serialization for terms and atoms: encodes application arity directly (`[1, symbol_id, arity, args...]` for terms, `[0, pred_id, arity, args...]` for predicates).
-  - Raised wire token limit under V2 to **1,000,000 words** and substitution bindings to **512**.
-  - Implemented `supported_clause_versioned` and `check_supported_literal_versioned` to admit arbitrary finite arities under V2 while preserving strict V1 ceilings under default V1.
-  - Implemented `dag_request_v2` and verified dual-version header dispatch (`[1, 2, 1000000000]` for V1 vs `[2, 2, 1000000000]` for V2).
-  - Validated by automated roundtrip and integration tests in `crates/mrs-proof-kernel/tests/representation_wall_pilot.rs`.
+### Phase 2: Host Wire-v2 Serializer Experiment (Implemented; not dispatchable)
+- Implemented `WireVersion` and an N-ary host encoder for terms and predicates.
+- `dag_request_v2` produces request bytes for census/testing only. The local
+  V2 decoder in the Rust test file is also test code, not Verus source.
+- Runtime dispatch rejects V2 with `Unknown`. The hash-pinned checker accepts
+  only the verified V1 protocol, so the V2 word stream has no certificate or
+  runtime meaning.
 
-### Phase 3: Core N-ary Representation & Proof Replay (Verified Pilot Implemented)
-- **Objective**: Formal verification of the general N-ary superposition core.
-- **Actions Implemented**:
-  - Implemented and formally verified the standalone Verus N-ary core pilot
-    `formal/superposition-checker/nary_core_pilot.rs`.
-  - Proved that mutual structural recursion on `TermList::Cons(head, tail)` and `Term::App(f, children)`
-    eliminates custom well-founded metric boilerplate and SMT trigger loops.
-  - Proved structural termination and correctness of N-ary substitution application (`apply`, `apply_list`)
-    and semantic interpretation (`eval`, `eval_list`) over arbitrary semantic carrier `D`.
-  - Formally proved the fundamental soundness theorem for N-ary equality replacement:
-    `position_replacement_preserves_evaluation<D>` with `--no-cheating` in Verus (12 verified, 0 errors).
-  - Integrated `nary_core_pilot.rs` into `formal/superposition-checker/verify.sh` and validated
-    source auditing via `mrs-tools audit-verus-source`.
+### Phase 3: Abstract N-ary Representation Pilot (Partially implemented)
+- `nary_core_pilot.rs` is a standalone `--no-cheating` Verus model with a
+  linked-list `TermList`, N-ary lookup/evaluation functions and a proved position
+  replacement theorem. It is not the proposed recursive `Seq<Term>` Option A:
+  the pilot deliberately uses a linked representation to simplify termination.
+- The pilot does **not** migrate `first_order_core.rs`, prove a V2 wire decoder,
+  prove substitution composition, verify unification or any inference rule, or
+  provide production N-ary DAG replay. These remain Phase 3/4 obligations.
 
-### Phase 4: Production Cutover & V28 Re-Audit (Implemented & Measured)
-- **Objective**: Full deployment, configurable cutover, and 892-proof campaign re-audit.
-- **Actions Implemented**:
-  - Connected `VerusConfig` to Wire v2 via `VerusConfig::with_wire_version` and environment variable `MRS_WIRE_VERSION` (`v2`/`2`).
-  - Wire v1 remains the strict default for existing CI regressions, while Wire v2 activates on demand or via configuration.
-  - Implemented `crates/mrs-proover/examples/representation_v2_audit.rs` and audited the entire 892-proof Dec-11 campaign corpus.
-  - **Empirical Campaign Audit Results** (`docs/results/representation-v2-audit-20261226/`):
-    - Total processed: **892 proofs**.
-    - Wire v1 request success: **414 proofs** (389 certified + 25 rejected).
-    - Wire v2 request success: **660 proofs**!
-    - **Net unblocked gain**: **+246 proofs** successfully synthesize valid Wire v2 requests!
-      - Unblocked clausified premise rows: **89 proofs**.
-      - Unblocked function arity rows: **113 proofs**.
-      - Unblocked predicate arity rows: **22 proofs**.
-      - Unblocked mixed arity rows: **22 proofs**.
-    - Preserved in `v2_audit_summary.tsv` and `v2_unblocked_manifest.tsv`.
+### Phase 4: Production Cutover & Re-Audit (Not implemented)
+- `MRS_WIRE_VERSION=2` is intentionally fail-closed in the runtime because no
+  verified V2 decoder exists.
+- The corrected 2026-12-27 diagnostic
+  (`docs/results/representation-v2-audit-20261226/`) processed all 892 rows in
+  four deterministic 223-row shards. V1 host synthesis, clamped to the checked
+  500,000-token boundary, succeeded on 403 rows; the unverified V2 host encoder
+  succeeded on 643. There are 240 V2-only rows and zero V1-only rows. These are
+  **host-encoder reachability** counts, not formal certifications, valid decoded
+  IRs, or unblocked solves.
+- The complete V2-only manifest categorizes 83 premise, 113 function-arity,
+  22 predicate-arity and 22 other failures. Categories locate serialization
+  opportunities only; they do not establish soundness or campaign score.
 
 ---
 
@@ -499,21 +494,23 @@ To ensure continuous CI green status and zero regressions across the existing
 The companion diagnostic test suites and formal verification pilots are implemented in:
 1. `crates/mrs-proof-kernel/tests/representation_wall_pilot.rs`:
    - Validates that arity $> 2$ causes the 199 empty-premise failures.
-   - Validates lossless Wire v2 encoding and decoding of extreme CASC arities (predicate 140, function 54).
+   - Exercises the host encoder and a test-local, unverified V2 decoder on extreme arities.
    - Validates Wire v2 token density compaction ($1.56\times$ to $1.99\times$ over currying).
    - Validates Phase 1 enriched diagnostic error reporting.
    - Validates Phase 1 duplicate same-named premise alignment.
-   - Validates Phase 2 `dag_request_v2` N-ary serialization and dual-version header dispatch.
+   - Validates host-only `dag_request_v2` serialization and V1/V2 header selection.
 2. `formal/superposition-checker/nary_core_pilot.rs`:
    - Standalone formal Verus proof module verified with `--no-cheating`.
    - Proves structural mutual recursion on `TermList` and `Term::App`.
-   - Proves N-ary substitution, arbitrary-carrier evaluation, subterm position navigation, and
-     the equality replacement theorem `position_replacement_preserves_evaluation<D>`.
+   - Defines N-ary substitution/evaluation and proves the arbitrary-carrier
+     position-replacement theorem; it does not prove those functions' composition
+     properties or production replay/calculus integration.
    - Verified clean under `verify.sh` and `mrs-tools audit-verus-source`.
 3. `crates/mrs-proover/examples/representation_v2_audit.rs`:
-   - Campaign-wide audit tool measuring Wire v1 vs Wire v2 request synthesis across all 892 proofs.
-   - Verified net gain of **+246 unblocked proofs** (from 414 to 660).
+   - Campaign-wide host audit of V1/V2 request synthesis across 892 proof rows.
+   - The corrected census reports **240 V2-only serializations** (403→643),
+     with V1 clamped to its checked 500,000-token boundary. It is not a
+     verified certification count or solved-problem count.
 
-All pilot tests pass cleanly under `cargo test -p mrs-proof-kernel --test representation_wall_pilot`.
-EOF
-ls -la docs/reports/audits/representation-wall-architecture-2026-12-26.md
+The pilot tests cover the host experiments; formal scope is limited to the
+standalone theorem documented above.
