@@ -1673,6 +1673,52 @@ fn subsumption_resolution_certificate(
     Err("no supported subsumption resolution certificate".into())
 }
 
+type PivotWeakenedSubsumptionResolution = (
+    SubsumptionResolutionCertificate,
+    bool,
+    Vec<Vec<Literal>>,
+    WeakeningCertificate,
+);
+
+fn subsumption_resolution_with_pivot_weakening_certificate(
+    p0: &[Literal],
+    p1: &[Literal],
+    goal: &[Literal],
+    limits: VerificationLimits,
+    allow_unordered_goal: bool,
+) -> Result<Option<PivotWeakenedSubsumptionResolution>, String> {
+    for (target, active, flipped) in [(p0, p1, false), (p1, p0, true)] {
+        for target_pivot in 0..target.len() {
+            let mut complement = target[target_pivot].clone();
+            complement.positive.toggle();
+            let mut next = max_var_clause(active)
+                .max(max_var_clause(target))
+                .checked_add(1)
+                .ok_or("variable-id overflow")?;
+            let (fresh_complement, _) = freshen(std::slice::from_ref(&complement), &mut next)?;
+            let mut weakened_active = active.to_vec();
+            weakened_active.extend(fresh_complement);
+            let Ok((certificate, certificate_flipped, symmetry_steps)) =
+                subsumption_resolution_certificate(
+                    target,
+                    &weakened_active,
+                    goal,
+                    limits,
+                    allow_unordered_goal,
+                )
+            else {
+                continue;
+            };
+            if certificate_flipped {
+                continue;
+            }
+            let weakening = weakening_certificate(active, &weakened_active)?;
+            return Ok(Some((certificate, flipped, symmetry_steps, weakening)));
+        }
+    }
+    Ok(None)
+}
+
 fn weakening_certificate(
     parent: &[Literal],
     goal: &[Literal],
@@ -8081,20 +8127,55 @@ fn dag_request_profiled(
                     }
                 }
                 Some("subsumption_resolution") => {
-                    let (c, flipped, symmetry_steps) = subsumption_resolution_certificate(
-                        left,
-                        right,
-                        &raw,
-                        limits,
-                        avatar_ancestor,
-                    )
-                    .map_err(|error| format!("node `{}`: {error}", node.name))?;
+                    let (c, flipped, symmetry_steps, pivot_weakening) =
+                        match subsumption_resolution_certificate(
+                            left,
+                            right,
+                            &raw,
+                            limits,
+                            avatar_ancestor,
+                        ) {
+                            Ok((c, flipped, symmetry_steps)) => (c, flipped, symmetry_steps, None),
+                            Err(error) => {
+                                let Some((c, flipped, symmetry_steps, weakening)) =
+                                    subsumption_resolution_with_pivot_weakening_certificate(
+                                        left,
+                                        right,
+                                        &raw,
+                                        limits,
+                                        avatar_ancestor,
+                                    )?
+                                else {
+                                    return Err(format!("node `{}`: {error}", node.name));
+                                };
+                                (c, flipped, symmetry_steps, Some(weakening))
+                            }
+                        };
                     let conclusion = c.conclusion.clone();
                     let (target_idx, mut active_idx) = if flipped {
                         (parents[1], parents[0])
                     } else {
                         (parents[0], parents[1])
                     };
+                    // The strict host SR rule can also accept an active clause
+                    // that subsumes the target after the target pivot is
+                    // complemented. The verified SR certificate requires that
+                    // complement to be an explicit active pivot, so materialize
+                    // it with one checked Weakening edge. This preserves both
+                    // cited parents in final ancestry instead of silently
+                    // rewriting the two-parent proof step as a one-parent one.
+                    if let Some(weakening) = pivot_weakening {
+                        let weakening_idx = nodes.len();
+                        if weakening_idx >= MAX_NODES {
+                            return Err("expanded DAG node ceiling".into());
+                        }
+                        nodes.push(WireNode {
+                            clause: weakening.conclusion.clone(),
+                            parents: vec![active_idx],
+                            kind: Kind::Weakening(weakening),
+                        });
+                        active_idx = weakening_idx;
+                    }
                     for symmetric in symmetry_steps {
                         let symmetry_idx = nodes.len();
                         if symmetry_idx >= MAX_NODES {
@@ -9614,6 +9695,63 @@ mod dag_boundary_tests {
         let (_, node_count) = dag_request(&problem, &proof, Some("input"), limits)
             .expect("uncited FOF commutativity must remain an IndexedInput ancestor candidate");
         assert!(node_count >= proof.formulas.len());
+    }
+
+    #[test]
+    fn subsumption_pivot_weakening_preserves_both_cited_parents() {
+        let problem = mrs_tptp::parse_tptp(
+            "cnf(target,axiom,~d|q(a)|r(a)). cnf(active,axiom,r(X)|q(X)). \
+             cnf(nq,axiom,~q(a)). cnf(nr,axiom,~r(a)).",
+        )
+        .unwrap();
+        let proof_text = "cnf(target,axiom,~d|q(a)|r(a),file('input',target)).
+            cnf(active,axiom,r(X)|q(X),file('input',active)).
+            cnf(nq,axiom,~q(a),file('input',nq)).
+            cnf(nr,axiom,~r(a),file('input',nr)).
+            cnf(cut,plain,q(a)|r(a),inference(subsumption_resolution,[status(thm)],[target,active])).
+            cnf(step,plain,r(a),inference(resolution,[status(thm)],[cut,nq])).
+            cnf(bot,plain,$false,inference(resolution,[status(thm)],[step,nr])).";
+        let proof = mrs_tptp::parse_tptp(proof_text).unwrap();
+        let unpruned = VerificationLimits::default();
+        assert_eq!(
+            verify_strict_with_source(&problem, &proof, Some("input"), unpruned),
+            KernelVerdict::Certified
+        );
+        let (_, node_count) = dag_request(&problem, &proof, Some("input"), unpruned).unwrap();
+        assert_eq!(node_count, 8, "the checked weakening retains both parents");
+
+        let sliced = VerificationLimits {
+            prune_unreferenced: true,
+            ..unpruned
+        };
+        let (_, node_count) = dag_request(&problem, &proof, Some("input"), sliced).unwrap();
+        assert_eq!(node_count, 8, "both citations remain in the sliced cone");
+
+        let forged = proof_text.replace("cnf(cut,plain,q(a)|r(a),", "cnf(cut,plain,q(a)|r(b),");
+        let forged = mrs_tptp::parse_tptp(&forged).unwrap();
+        assert!(
+            dag_request(&problem, &forged, Some("input"), sliced).is_err(),
+            "forged conclusion must fail"
+        );
+
+        let disconnected_problem = mrs_tptp::parse_tptp(
+            "cnf(target,axiom,~d|q(a)|r(a)). cnf(active,axiom,r(X)|q(X)). \
+             cnf(nq,axiom,~q(a)). cnf(nr,axiom,~r(a)). cnf(extra,axiom,s).",
+        )
+        .unwrap();
+        let disconnected_text = format!("{proof_text} cnf(extra,axiom,s,file('input',extra)).");
+        let disconnected = mrs_tptp::parse_tptp(&disconnected_text).unwrap();
+        let (_, node_count) = dag_request(
+            &disconnected_problem,
+            &disconnected,
+            Some("input"),
+            unpruned,
+        )
+        .unwrap();
+        assert_eq!(
+            node_count, 9,
+            "no-prune retains a genuinely disconnected proof node"
+        );
     }
 
     #[test]

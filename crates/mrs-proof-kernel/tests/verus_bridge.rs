@@ -1351,6 +1351,57 @@ fn subsumption_resolution_replays_symmetric_equalities() {
 
 #[test]
 #[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
+fn subsumption_pivot_weakening_preserves_both_cited_parents() {
+    let cfg = config();
+    let problem_text = "cnf(target,axiom,~d|q(a)|r(a)). \
+        cnf(active,axiom,r(X)|q(X)). cnf(nq,axiom,~q(a)). cnf(nr,axiom,~r(a)).";
+    let problem = mrs_tptp::parse_tptp(problem_text).unwrap();
+    let proof_text = "cnf(target,axiom,~d|q(a)|r(a),file('input',target)).
+        cnf(active,axiom,r(X)|q(X),file('input',active)).
+        cnf(nq,axiom,~q(a),file('input',nq)).
+        cnf(nr,axiom,~r(a),file('input',nr)).
+        cnf(cut,plain,q(a)|r(a),inference(subsumption_resolution,[status(thm)],[target,active])).
+        cnf(step,plain,r(a),inference(resolution,[status(thm)],[cut,nq])).
+        cnf(bot,plain,$false,inference(resolution,[status(thm)],[step,nr])).";
+    let proof = mrs_tptp::parse_tptp(proof_text).unwrap();
+    let unpruned = VerificationLimits::default();
+    let sliced = VerificationLimits {
+        prune_unreferenced: true,
+        ..unpruned
+    };
+    for limits in [unpruned, sliced] {
+        let (strict, report) =
+            verify_with_verus_gate(&problem, &proof, Some("input"), limits, &cfg);
+        assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+        assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+        assert_eq!(
+            report.checked_nodes, 8,
+            "checked weakening retains both cited parents"
+        );
+    }
+
+    let forged = proof_text.replace("cnf(cut,plain,q(a)|r(a),", "cnf(cut,plain,q(a)|r(b),");
+    let proof = mrs_tptp::parse_tptp(&forged).unwrap();
+    let (strict, report) = verify_with_verus_gate(&problem, &proof, Some("input"), sliced, &cfg);
+    assert_ne!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+
+    let disconnected_problem_text = format!("{problem_text} cnf(extra,axiom,s).");
+    let disconnected_problem = mrs_tptp::parse_tptp(&disconnected_problem_text).unwrap();
+    let disconnected_proof_text = format!("{proof_text} cnf(extra,axiom,s,file('input',extra)).");
+    let disconnected_proof = mrs_tptp::parse_tptp(&disconnected_proof_text).unwrap();
+    let report = check_tptp_dag(
+        &disconnected_problem,
+        &disconnected_proof,
+        Some("input"),
+        unpruned,
+        &cfg,
+    );
+    assert_eq!(report.verdict, ShadowVerdict::RejectedIr, "{report:?}");
+}
+
+#[test]
+#[ignore = "requires the pinned compiled Verus artifact; run by formal CI"]
 fn fof_unused_clausified_siblings_prune_without_dropping_genuine_nodes() {
     let cfg = config();
     let limits = VerificationLimits::default();
