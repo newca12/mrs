@@ -1553,3 +1553,42 @@ There are zero certification regressions, zero rejection-set changes, and no
 other audit-detail changes. This is trusted exact trace interpretation and
 witness discovery only: every retained no-op reaches an existing checked
 Demodulation node, and no n-ary rule or wire extension is introduced.
+
+## Addendum 2026-12-28 — refreshed cone audit and AVATAR freshening
+
+The refreshed bridge enables host backward-cone slicing by default in
+`mrs-proover`, while retaining the compiled Wire-v1 checker's full root-closure
+contract on the emitted buffer. Lazy premise inclusion avoids clausifying uncited
+library theories, exact producer demodulation certificates are retained, and
+AVATAR component clauses are transported in producer-visible literal order. One
+compatibility correction freshens variables in an inserted marker complement away
+from local component variables before transport. The strict AVATAR validator still
+requires disjoint source components, and the reconstructed clause must replay by
+an existing checked permutation, alpha or condensation edge.
+
+The exact refreshed replay used the V27 892-row manifest and the same pinned
+Wire-v1 runtime. It moved raw totals from **389 certified / 34 rejected / 469
+Unknown** to **425 certified / 0 rejected / 467 Unknown**. Strict status remains
+887 `VerifiedGood` and 5 `Unknown`. All 389 V27-certified proofs remain certified;
+all 34 prior `rejected_ir` rows become `certified_dag_ir`; V27 Unknown rows
+CASC-30 UEQ `MVA011-1` and CASC-30 FEQ `LCL518+1` also certify. There are zero
+certification regressions, outer exits, or audit timeouts.
+
+All 39 bridge tests, 386 proof-kernel unit tests, the loaded-job bridge test,
+full direct-Cargo battery, and refreshed formal gate pass. The latter verifies
+`5 / 12 / 729 / 5 / 5 / 3 / 9`, reproduces the Wire-v1 runtime/DAG regressions, and
+rejects all 76 verifier-negative plus 57 compiled-runtime mutations. The exact
+compatibility implementation/test commit is
+`277131e59273e9f1cd344d76b4f15500beed8345`. Raw results are
+`docs/results/verus-release-20261228-refreshed-cone-audit/audit-refresh.tsv`
+(SHA-256 `46d0202bf39eab5ae5ff2c01686f04d74f2b785ae16919091140ffc569aeff3d`),
+and the release audit binary is SHA-256
+`70058ba24ca81a3b3b1a888a5b20e31eff9c4f7e8d166fb607d95ea4db506068`.
+
+The 34 rejection transitions are host backward-cone selection, not a relaxation
+of the decoded-IR checker: the emitted root cone is fully closed and checked.
+Host cone construction/remapping, AVATAR marker-environment construction,
+freshening and original TPTP lowering remain trusted. The standalone cone pilot
+proves the abstract cone soundness condition only. Wire-v2 remains fail-closed in
+production; its 240 V2-only host serializations are not counted as formal
+certifications.

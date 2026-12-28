@@ -166,9 +166,11 @@ We implemented Approach 3 in `crates/mrs-proof-kernel/src/verus.rs`:
 1. **Short-Term Policy Recommendation**:
    - Enable backward-cone proof slicing in `crates/mrs-proof-kernel/src/verus.rs` by default.
    - Slicing a correct root cone is mathematically sound, but host cone
-     selection/remapping remains trusted. The 422-row aggregate was an observed
-     shadow replay with one old runtime, not a new end-to-end or TCB-free score;
-     retain strict verification and fail-closed artifact gates.
+     selection/remapping remains trusted. The exact refreshed 2026-12-28
+     replay is 425 certified / 0 rejected / 467 Unknown, with all 389 V27
+     certifications retained. The earlier 422-row aggregate was superseded;
+     neither count changes the decoded-IR boundary or the need for strict
+     verification and fail-closed artifact gates.
 2. **Medium-Term Producer Recommendation**:
    - Add a backward reachability pass in `crates/mrs-proof/` so that dead derivations in `REL034-2` and `LAT018-1` are stripped before TSTP output is serialized to disk.
 3. **Long-Term Formal Core Recommendation**:

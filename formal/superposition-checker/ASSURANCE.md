@@ -58,7 +58,7 @@ dual-check mode. The latter certifies only when both independent paths accept.
 Crashes, timeouts, unsupported syntax, malformed/version-mismatched responses,
 hash mismatches and disagreements suppress certification in that gate.
 
-### Trusted AVATAR bridge boundary (2026-12-21)
+### Trusted AVATAR bridge boundary (2026-12-21, refreshed 2026-12-28)
 
 The TPTP bridge now recognizes the producer's explicit
 `avatar_split_clause`, `avatar_component_clause`, `avatar_branch_refutation` and
@@ -71,22 +71,32 @@ SAT refutation. That structural check is trusted host logic, not a Verus theorem
 After that gate, the adapter carries a branch-local marker-to-component-complement
 environment through the cited proof ancestry. Split/component/branch wrappers
 alias their already-checked ordinary source clauses; marker occurrences in later
-ordinary conclusions are expanded and freshened only in host memory. Those
-ordinary steps must then replay as existing checked resolution, subsumption
+ordinary conclusions are expanded and freshened only in host memory. When a
+component clause erases a marker, the complement inserted from the split
+environment is freshly renamed away from every local component variable before
+the reconstructed clause is transported to the ordinary source. This prevents
+host-local VarId collisions between independently lowered component domains. The
+transport must still be an exact checked permutation/alpha edge or condensation.
+Those ordinary steps must then replay as existing checked resolution, subsumption
 resolution, condensation, weakening, permutation or other supported DAG nodes.
 The final SAT roll-up is attempted with bounded resolution saturation over the
 original AVATAR SAT-root ancestor closure. Any unexplained component, marker,
 branch, inference or roll-up fails closed. No n-ary AVATAR theorem, SAT trace or
 marker semantics are sent across the wire.
 
-Pruning is deliberately narrower than marker erasure: only ordinary wire nodes
-elaborated from the original AVATAR SAT-root ancestry are eligible for removal
-when an independently found refutation makes them redundant. A proof node that
-is disconnected from every AVATAR SAT root is rejected, and genuine non-AVATAR
-disconnected nodes remain in the checked DAG for the root-closure contract to
-reject. This extends decoded-IR coverage only for the explicitly replayed
-ordinary DAG; TPTP lowering, marker erasure, branch-environment selection and SAT
-metadata validation remain trusted.
+The narrow AVATAR-specific pruning rules remain distinct from marker erasure.
+Independently, an enabled caller may ask the host bridge to slice the complete
+backward cone of the selected empty root. `mrs-proover` enables that limit by
+default; `--no-prune` preserves the historical full-buffer policy. The off-cone
+set is remapped by host code, while every retained parent dependency remains in
+the emitted buffer and the production Verus checker still enforces its complete
+root-ancestor-closure contract. In the full-buffer policy, a disconnected AVATAR
+or non-AVATAR proof node therefore remains fail-closed. In the sliced policy,
+that node is outside the checked root cone rather than hidden inside the emitted
+DAG. Host cone selection, remapping and correspondence to the original TPTP
+proof remain trusted; the standalone cone pilot establishes only the abstract
+soundness condition. TPTP lowering, marker erasure, branch-environment selection
+and SAT metadata validation also remain trusted.
 
 ### Trusted condensation transport boundary (2026-12-21)
 
