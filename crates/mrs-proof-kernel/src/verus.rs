@@ -6121,6 +6121,232 @@ fn find_avatar_resolution_saturation_diagnosed(
     find_avatar_resolution_saturation_impl(Some(node_name), parents, nodes, limits)
 }
 
+fn single_first_order_resolvent_at_pivots(
+    l_clause: &[Literal],
+    r_clause: &[Literal],
+    l_p: ChainParent,
+    r_p: ChainParent,
+    lp: usize,
+    rp: usize,
+    limits: VerificationLimits,
+) -> Result<ChainStep, String> {
+    let mut fuel = limits.max_comparison_steps.min(200_000);
+    let mut next = max_var_clause(l_clause)
+        .max(max_var_clause(r_clause))
+        .checked_add(1)
+        .ok_or("variable-id overflow")?;
+    let (fresh_l, l_map) = freshen(l_clause, &mut next)?;
+    let (fresh_r, r_map) = freshen(r_clause, &mut next)?;
+    let l = fresh_l.get(lp).ok_or("left pivot index out of range")?;
+    let r = fresh_r.get(rp).ok_or("right pivot index out of range")?;
+    if !l.positive || r.positive {
+        return Err(
+            "first-order resolution requires positive left pivot and negative right pivot".into(),
+        );
+    }
+    let subst = bounded_unify_resolution_atoms(&l.atom, &r.atom, &mut fuel)?
+        .ok_or_else(|| "witness resolution pivots do not unify".to_string())?;
+    let mut expected = fresh_l
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| *i != lp)
+        .map(|(_, lit)| instantiate(lit, &subst, &mut fuel))
+        .collect::<Result<Vec<_>, _>>()?;
+    let r_part = fresh_r
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| *i != rp)
+        .map(|(_, lit)| instantiate(lit, &subst, &mut fuel))
+        .collect::<Result<Vec<_>, _>>()?;
+    expected.extend(r_part);
+    let mut unifier = subst
+        .iter()
+        .map(|(v, t)| Ok((*v, instance(t, &subst, &mut fuel, 0)?)))
+        .collect::<Result<Vec<_>, String>>()?;
+    unifier.sort_by_key(|(v, _)| *v);
+    let cert = ResolutionCertificate {
+        left: l_clause.to_vec(),
+        right: r_clause.to_vec(),
+        conclusion: expected.clone(),
+        left_map: l_map,
+        right_map: r_map,
+        unifier,
+        lp,
+        rp,
+    };
+    Ok(ChainStep {
+        kind: Kind::FirstOrderResolution(cert),
+        left: l_p,
+        right: r_p,
+        conclusion: expected,
+    })
+}
+
+fn replay_avatar_resolution_witness(
+    node_name: &str,
+    witness_chain: &[AvatarResolutionStep<'_>],
+    candidate_parents: &[usize],
+    nodes: &[WireNode],
+    indices: &HashMap<&str, usize>,
+    limits: VerificationLimits,
+) -> Result<Vec<ChainStep>, String> {
+    if witness_chain.is_empty() {
+        return Err(format!(
+            "node `{node_name}`: avatar_resolution_chain witness is empty"
+        ));
+    }
+    let candidate_set: HashSet<usize> = candidate_parents.iter().copied().collect();
+    let mut step_clauses: Vec<Vec<Literal>> = Vec::with_capacity(witness_chain.len());
+    let mut chain_steps: Vec<ChainStep> = Vec::with_capacity(witness_chain.len());
+
+    for (step_idx, step) in witness_chain.iter().enumerate() {
+        let resolve_parent = |parent_ref: AvatarChainParent<'_>,
+                              side: &str|
+         -> Result<(ChainParent, &[Literal]), String> {
+            match parent_ref {
+                AvatarChainParent::Step(s) => {
+                    if s >= step_idx {
+                        return Err(format!(
+                            "node `{node_name}`: witness step {step_idx} {side} references invalid or forward step {s}"
+                        ));
+                    }
+                    Ok((ChainParent::Step(s), step_clauses[s].as_slice()))
+                }
+                AvatarChainParent::Node(name) => {
+                    let wire_idx = *indices.get(name).ok_or_else(|| {
+                        format!(
+                            "node `{node_name}`: witness step {step_idx} {side} references unknown node `{name}`"
+                        )
+                    })?;
+                    if !candidate_set.contains(&wire_idx) {
+                        return Err(format!(
+                            "node `{node_name}`: witness step {step_idx} {side} references node `{name}` outside AVATAR SAT-root ancestor closure"
+                        ));
+                    }
+                    Ok((
+                        ChainParent::Original(wire_idx),
+                        nodes[wire_idx].clause.as_slice(),
+                    ))
+                }
+            }
+        };
+
+        let (left_parent, left_clause) = resolve_parent(step.left, "left")?;
+        let (right_parent, right_clause) = resolve_parent(step.right, "right")?;
+
+        if step.left_pivot >= left_clause.len() {
+            return Err(format!(
+                "node `{node_name}`: witness step {step_idx} left pivot index {} is out of range for clause of length {}",
+                step.left_pivot,
+                left_clause.len()
+            ));
+        }
+        if step.right_pivot >= right_clause.len() {
+            return Err(format!(
+                "node `{node_name}`: witness step {step_idx} right pivot index {} is out of range for clause of length {}",
+                step.right_pivot,
+                right_clause.len()
+            ));
+        }
+
+        let l_lit = &left_clause[step.left_pivot];
+        let r_lit = &right_clause[step.right_pivot];
+        if l_lit.positive == r_lit.positive {
+            return Err(format!(
+                "node `{node_name}`: witness step {step_idx} pivots have identical polarity ({})",
+                if l_lit.positive {
+                    "positive"
+                } else {
+                    "negative"
+                }
+            ));
+        }
+
+        let chain_step = if resolution_atoms_match(&l_lit.atom, &r_lit.atom) {
+            if l_lit.positive {
+                let expected: Vec<_> = left_clause
+                    .iter()
+                    .enumerate()
+                    .filter(|(idx, _)| *idx != step.left_pivot)
+                    .chain(
+                        right_clause
+                            .iter()
+                            .enumerate()
+                            .filter(|(idx, _)| *idx != step.right_pivot),
+                    )
+                    .map(|(_, lit)| lit.clone())
+                    .collect();
+                ChainStep {
+                    kind: Kind::Resolution(step.left_pivot, step.right_pivot),
+                    left: left_parent,
+                    right: right_parent,
+                    conclusion: expected,
+                }
+            } else {
+                let expected: Vec<_> = right_clause
+                    .iter()
+                    .enumerate()
+                    .filter(|(idx, _)| *idx != step.right_pivot)
+                    .chain(
+                        left_clause
+                            .iter()
+                            .enumerate()
+                            .filter(|(idx, _)| *idx != step.left_pivot),
+                    )
+                    .map(|(_, lit)| lit.clone())
+                    .collect();
+                ChainStep {
+                    kind: Kind::Resolution(step.right_pivot, step.left_pivot),
+                    left: right_parent,
+                    right: left_parent,
+                    conclusion: expected,
+                }
+            }
+        } else if l_lit.positive {
+            single_first_order_resolvent_at_pivots(
+                left_clause,
+                right_clause,
+                left_parent,
+                right_parent,
+                step.left_pivot,
+                step.right_pivot,
+                limits,
+            )
+            .map_err(|err| {
+                format!("node `{node_name}`: witness step {step_idx} FO resolution failed: {err}")
+            })?
+        } else {
+            single_first_order_resolvent_at_pivots(
+                right_clause,
+                left_clause,
+                right_parent,
+                left_parent,
+                step.right_pivot,
+                step.left_pivot,
+                limits,
+            )
+            .map_err(|err| {
+                format!("node `{node_name}`: witness step {step_idx} FO resolution failed: {err}")
+            })?
+        };
+
+        step_clauses.push(chain_step.conclusion.clone());
+        chain_steps.push(chain_step);
+    }
+
+    let last_step = chain_steps
+        .last()
+        .ok_or_else(|| format!("node `{node_name}`: avatar_resolution_chain witness is empty"))?;
+    if !clauses_alpha_equiv(&last_step.conclusion, &[]) {
+        return Err(format!(
+            "node `{node_name}`: witness resolution chain does not conclude in the empty clause (concludes in {} literals)",
+            last_step.conclusion.len()
+        ));
+    }
+    compact_resolution_chain(chain_steps)
+        .ok_or_else(|| format!("node `{node_name}`: witness resolution chain compaction failed"))
+}
+
 fn materialize_avatar_resolution_chain(
     nodes: &mut Vec<WireNode>,
     steps: &[ChainStep],
@@ -7426,7 +7652,35 @@ fn dag_request_profiled_with_avatar_diagnostics(
             let mut candidate_parents: Vec<_> = synthetic_avatar_nodes.iter().copied().collect();
             candidate_parents.sort_unstable();
             candidate_parents.dedup();
-            let steps = if let Some(observations) = avatar_saturations.as_deref_mut() {
+            let steps = if let Some(witness) = node
+                .formula
+                .annotations()
+                .and_then(|a| a.avatar_resolution_chain())
+            {
+                let steps = replay_avatar_resolution_witness(
+                    node.name,
+                    &witness,
+                    &candidate_parents,
+                    &nodes,
+                    &indices,
+                    limits,
+                )?;
+                if let Some(observations) = avatar_saturations.as_deref_mut() {
+                    observations.push(AvatarSaturationObservation {
+                        node: node.name.to_owned(),
+                        parent_count: candidate_parents.len(),
+                        clause_count: candidate_parents.len() + steps.len(),
+                        generated_step_count: steps.len(),
+                        active_count: 0,
+                        fuel_remaining: limits.max_comparison_steps,
+                        resolvent_fuel_depleted: false,
+                        outcome: AvatarSaturationOutcome::Refuted {
+                            chain_steps: steps.len(),
+                        },
+                    });
+                }
+                steps
+            } else if let Some(observations) = avatar_saturations.as_deref_mut() {
                 let run = find_avatar_resolution_saturation_diagnosed(
                     node.name,
                     &candidate_parents,
@@ -7436,16 +7690,22 @@ fn dag_request_profiled_with_avatar_diagnostics(
                 if let Some(observation) = run.observation {
                     observations.push(observation);
                 }
-                run.steps
+                run.steps.ok_or_else(|| {
+                    format!(
+                        "node `{}`: no supported AVATAR marker-erasure resolution chain",
+                        node.name
+                    )
+                })?
             } else {
-                find_avatar_resolution_saturation(&candidate_parents, &nodes, limits)
-            }
-            .ok_or_else(|| {
-                format!(
-                    "node `{}`: no supported AVATAR marker-erasure resolution chain",
-                    node.name
-                )
-            })?;
+                find_avatar_resolution_saturation(&candidate_parents, &nodes, limits).ok_or_else(
+                    || {
+                        format!(
+                            "node `{}`: no supported AVATAR marker-erasure resolution chain",
+                            node.name
+                        )
+                    },
+                )?
+            };
             materialize_avatar_resolution_chain(&mut nodes, &steps)?
         } else if node.rule == Some("ac_normalization") && parents.len() >= 2 {
             if parents[1..]
@@ -10660,5 +10920,111 @@ mod avatar_saturation_diagnostic_tests {
             observation.outcome,
             AvatarSaturationOutcome::Refuted { chain_steps } if chain_steps > 0
         ));
+    }
+
+    #[test]
+    fn avatar_resolution_witness_replays_and_verifies_positive_and_negative_mutations() {
+        let problem_text = "cnf(source,axiom,~p(X)|q(f(Y))). cnf(np,axiom,p(a)). cnf(nq,axiom,~q(f(b))). cnf(outside,axiom,r(c)).";
+        let base_proof_prefix = "cnf(source,axiom,~p(X)|q(f(Y)),file('input',source)).
+cnf(np,axiom,p(a),file('input',np)).
+cnf(nq,axiom,~q(f(b)),file('input',nq)).
+cnf(outside,axiom,r(c),file('input',outside)).
+cnf(split,plain,spl0_1|spl0_2,inference(avatar_split_clause,[status(esa),avatar_split([branch(0,spl0_1,[0]),branch(1,spl0_2,[1])],[])],[source])).
+cnf(cp,plain,~p(X)|~spl0_1,inference(avatar_component_clause,[status(esa),avatar_component(split,0,spl0_1)],[split])).
+cnf(cq,plain,q(f(Y))|~spl0_2,inference(avatar_component_clause,[status(esa),avatar_component(split,1,spl0_2)],[split])).
+cnf(ep,plain,~spl0_1,inference(resolution,[status(thm)],[cp,np])).
+cnf(eq,plain,~spl0_2,inference(resolution,[status(thm)],[cq,nq])).
+cnf(bp,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_context([spl0_1])],[ep])).
+cnf(bq,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_context([spl0_2])],[eq])).
+";
+
+        let parse_and_request = |witness_annotation: &str| {
+            let problem = mrs_tptp::parse_tptp(problem_text).unwrap();
+            let proof_text = format!(
+                "{base_proof_prefix}cnf(bot,plain,$false,inference(avatar_sat_refutation,[status(thm),avatar_sat_refutation([split],[bp,bq]),{witness_annotation}],[split,bp,bq]))."
+            );
+            let proof = mrs_tptp::parse_tptp(&proof_text).unwrap();
+            dag_request(
+                &problem,
+                &proof,
+                Some("input"),
+                VerificationLimits::default(),
+            )
+        };
+
+        // 1. Positive: Single-step witness resolving bp and nq directly
+        let res = parse_and_request("avatar_resolution_chain([step(bp, nq, 0, 0)])");
+        assert!(res.is_ok(), "{:?}", res.err());
+
+        // 2. Positive: Multi-step witness resolving np with split, then step(0) with nq
+        let res = parse_and_request(
+            "avatar_resolution_chain([step(np, split, 0, 0), step(step(0), nq, 0, 0)])",
+        );
+        assert!(res.is_ok(), "{:?}", res.err());
+
+        // 3. Negative Mutation 1: Tampered left pivot index (out of range)
+        let res = parse_and_request("avatar_resolution_chain([step(bp, nq, 5, 0)])");
+        let err = res.unwrap_err();
+        assert!(err.contains("left pivot index 5 is out of range"), "{err}");
+
+        // 4. Negative Mutation 2: Tampered right pivot index (out of range)
+        let res = parse_and_request("avatar_resolution_chain([step(bp, nq, 0, 9)])");
+        let err = res.unwrap_err();
+        assert!(err.contains("right pivot index 9 is out of range"), "{err}");
+
+        // 5. Negative Mutation 3: Identical polarity pivots (p(a) and q(f(Y)) are both positive)
+        let res = parse_and_request("avatar_resolution_chain([step(np, bp, 0, 0)])");
+        let err = res.unwrap_err();
+        assert!(err.contains("pivots have identical polarity"), "{err}");
+
+        // 6. Negative Mutation 4: Forward step reference (step(0) cites step(1))
+        let res = parse_and_request(
+            "avatar_resolution_chain([step(step(1), nq, 0, 0), step(np, split, 0, 0)])",
+        );
+        let err = res.unwrap_err();
+        assert!(
+            err.contains("references invalid or forward step 1"),
+            "{err}"
+        );
+
+        // 7. Negative Mutation 5: Truncated chain (does not conclude in empty clause)
+        let res = parse_and_request("avatar_resolution_chain([step(np, split, 0, 0)])");
+        let err = res.unwrap_err();
+        assert!(
+            err.contains("does not conclude in the empty clause"),
+            "{err}"
+        );
+
+        // 8. Negative Mutation 6: Non-unifying pivots (p(a) vs ~q(f(b)))
+        let res = parse_and_request("avatar_resolution_chain([step(np, nq, 0, 0)])");
+        let err = res.unwrap_err();
+        assert!(
+            err.contains("witness resolution pivots do not unify"),
+            "{err}"
+        );
+
+        // 9. Negative Mutation 7: Unsound parent citation (cites unknown node)
+        let res = parse_and_request("avatar_resolution_chain([step(ghost_node, nq, 0, 0)])");
+        let err = res.unwrap_err();
+        assert!(
+            err.contains("references unknown node `ghost_node`"),
+            "{err}"
+        );
+
+        // 10. Negative Mutation 8: Unsound parent citation (cites node outside AVATAR SAT closure)
+        let res = parse_and_request("avatar_resolution_chain([step(outside, nq, 0, 0)])");
+        let err = res.unwrap_err();
+        assert!(
+            err.contains("references node `outside` outside AVATAR SAT-root ancestor closure"),
+            "{err}"
+        );
+
+        // 11. Negative Mutation 9: Empty witness chain
+        let res = parse_and_request("avatar_resolution_chain([])");
+        let err = res.unwrap_err();
+        assert!(
+            err.contains("avatar_resolution_chain witness is empty"),
+            "{err}"
+        );
     }
 }

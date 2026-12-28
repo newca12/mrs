@@ -23,8 +23,8 @@ mod avatar_regressions;
 use mrs_core::{Atom, Formula, Substitution, SymbolTable, Term, VarId};
 use mrs_tptp::ast::common::{AtomicWord, GeneralTerm};
 use mrs_tptp::proover::{
-    AvatarBranchInfo, AvatarComponentInfo, AvatarSatInfo, AvatarSplitInfo, DemodStepRef, ParentRef,
-    SatBackedInfo,
+    AvatarBranchInfo, AvatarChainParent, AvatarComponentInfo, AvatarResolutionStep, AvatarSatInfo,
+    AvatarSplitInfo, DemodStepRef, ParentRef, SatBackedInfo,
 };
 use mrs_tptp::{AnnotatedFormula, BinaryConnective, CNFFormula, CNFLiteral, CNFStatement};
 use mrs_tptp::{FOFAtomicFormula, FOFFormula, FOFStatement, FOFTerm, FormulaRole, Quantifier};

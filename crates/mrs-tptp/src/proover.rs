@@ -72,6 +72,22 @@ pub struct AvatarBranchInfo<'a> {
     pub context: Vec<&'a str>,
 }
 
+/// Reference to a parent in an explicit AVATAR resolution chain witness.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AvatarChainParent<'a> {
+    Node(&'a str),
+    Step(usize),
+}
+
+/// One recorded step in an explicit AVATAR resolution chain witness.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AvatarResolutionStep<'a> {
+    pub left: AvatarChainParent<'a>,
+    pub right: AvatarChainParent<'a>,
+    pub left_pivot: usize,
+    pub right_pivot: usize,
+}
+
 /// Metadata carried by a `sat_backed_refutation` step: a SAT-backed
 /// refutation of a large grounded EPR set with no AVATAR splits. Unlike
 /// [`AvatarSatInfo`], there are no split/branch nodes — `inputs` names every
@@ -398,6 +414,38 @@ impl<'a> Annotations<'a> {
             _ => return None,
         };
         Some(AvatarBranchInfo { context })
+    }
+
+    /// Parse an explicit AVATAR resolution chain witness, if present.
+    ///
+    /// Supported shapes:
+    /// `avatar_resolution_chain([step(Left, Right, LeftPivot, RightPivot), ...])`
+    /// or `avatar_resolution_steps([res(Left, Right, LeftPivot, RightPivot), ...])`.
+    pub fn avatar_resolution_chain(&self) -> Option<Vec<AvatarResolutionStep<'a>>> {
+        let args = self
+            .info_function("avatar_resolution_chain")
+            .or_else(|| self.info_function("avatar_resolution_steps"))?;
+        let items = match args.first() {
+            Some(GeneralTerm::List(items)) => items.as_slice(),
+            _ => args,
+        };
+        items
+            .iter()
+            .map(|item| {
+                let GeneralTerm::Function(name, step_args) = item else {
+                    return None;
+                };
+                if (!word_is(name, "step") && !word_is(name, "res")) || step_args.len() != 4 {
+                    return None;
+                }
+                Some(AvatarResolutionStep {
+                    left: chain_parent_value(step_args.first()?)?,
+                    right: chain_parent_value(step_args.get(1)?)?,
+                    left_pivot: number_value(step_args.get(2)?)?,
+                    right_pivot: number_value(step_args.get(3)?)?,
+                })
+            })
+            .collect()
     }
 
     /// Parse the self-contained SAT payload carried by an AVATAR certificate.
@@ -730,6 +778,25 @@ fn number_value(term: &GeneralTerm<'_>) -> Option<usize> {
     }
 }
 
+fn chain_parent_value<'a>(term: &GeneralTerm<'a>) -> Option<AvatarChainParent<'a>> {
+    match term {
+        GeneralTerm::Function(name, args) if args.len() == 1 => {
+            if word_is(name, "step") {
+                Some(AvatarChainParent::Step(number_value(args.first()?)?))
+            } else if word_is(name, "node") {
+                Some(AvatarChainParent::Node(word_value(args.first()?)?))
+            } else {
+                None
+            }
+        }
+        GeneralTerm::Word(AtomicWord::Lower(value) | AtomicWord::SingleQuoted(value)) => {
+            Some(AvatarChainParent::Node(value))
+        }
+        GeneralTerm::Number(value) => Some(AvatarChainParent::Step(value.as_str().parse().ok()?)),
+        _ => None,
+    }
+}
+
 fn term_list<'a>(term: &GeneralTerm<'a>) -> Option<Vec<&'a str>> {
     match term {
         GeneralTerm::List(items) => items.iter().map(word_value).collect(),
@@ -1011,5 +1078,28 @@ mod tests {
         assert_eq!(sat.trace_cited_indices, vec![0]);
         assert_eq!(sat.trace_clauses, vec![vec![1]]);
         assert_eq!(sat.trace_bytes, Some("aa"));
+    }
+
+    #[test]
+    fn avatar_resolution_chain_is_parsed() {
+        let ann = parse_single(
+            "fof(bot, plain, $false, \
+             inference(avatar_sat_refutation, [status(thm), \
+               avatar_sat_refutation([split], [bp, bq]), \
+               avatar_resolution_chain([ \
+                 step(split, bp, 1, 0), \
+                 res(step(0), bq, 0, 0) \
+               ])], [split, bp, bq])).",
+        );
+        let chain = ann.avatar_resolution_chain().expect("resolution chain");
+        assert_eq!(chain.len(), 2);
+        assert_eq!(chain[0].left, AvatarChainParent::Node("split"));
+        assert_eq!(chain[0].right, AvatarChainParent::Node("bp"));
+        assert_eq!(chain[0].left_pivot, 1);
+        assert_eq!(chain[0].right_pivot, 0);
+        assert_eq!(chain[1].left, AvatarChainParent::Step(0));
+        assert_eq!(chain[1].right, AvatarChainParent::Node("bq"));
+        assert_eq!(chain[1].left_pivot, 0);
+        assert_eq!(chain[1].right_pivot, 0);
     }
 }
