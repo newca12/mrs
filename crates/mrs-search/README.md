@@ -16,6 +16,17 @@ The Otter-style loop maintains two sets of clauses — *processed* (already used
 
 `StrategySchedule::default_schedule(total_time)` runs 15 strategies in parallel, division-tuned using greedy set-cover, each with a fresh `SearchState`. Strategies vary clause selection, literal selection, SInE tolerance, and term ordering. The first refutation found wins.
 
+## Online search control
+
+Live control is opt-in and complements the static pre-phase:
+
+- `--online-control-observe` / `MRS_ONLINE_CONTROL=observe` classifies fixed-work trajectory windows without changing the search.
+- `--online-control` / `MRS_ONLINE_CONTROL=active` additionally permits bounded adaptations; temporary LRS and selection changes are restored automatically.
+- `--no-online-control` overrides an environment-enabled run for paired controls.
+- `TRACE_ONLINE=1` prints each observation, including the classified regime and applied action.
+
+The current controller can tighten or restore LRS boundaries, temporarily bias selection toward older clauses after repeated stalling, and relax a counterproductive set-of-support restriction. It never changes term ordering, calculus rules, symbol IDs, or the active proof state. Each strategy records observations, redirects, and an audit trail in `ScheduleReport` telemetry.
+
 ## Key API
 
 ```rust

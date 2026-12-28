@@ -57,9 +57,21 @@ See [Trust and verification](trust-and-verification.md).
 | `--no-instgen` | Disable the EPR InstGen prepass. |
 | `--no-lrs` | Disable limited-resource passive pruning. |
 | `--trace-lrs` | Emit LRS pruning diagnostics. |
+| `--online-control-observe` | Classify live search windows without changing the search. `MRS_ONLINE_CONTROL=observe` is equivalent. |
+| `--online-control` | Enable bounded online LRS/selection redirects after fixed-work evidence. `MRS_ONLINE_CONTROL=active` is equivalent. |
+| `--no-online-control` | Disable online control for this invocation, overriding `MRS_ONLINE_CONTROL`. |
 | `--no-sharing` | Set `MRS_SHARED_POOL_INTERVAL=0`. |
 | `--trace-bce` | Emit preprocessing diagnostics. |
 | `--trace-instgen` | Emit InstGen diagnostics. |
+
+Online control observes 100-iteration windows. Active mode acts immediately on
+explosive pressure or an SOS stall, but requires confirmation for backlog and
+selection redirects, restores temporary selection/LRS changes after three
+healthy windows, and defaults to an eight-transition cap per worker. Set
+`TRACE_ONLINE=1` for per-window diagnostics. The `% SZS detail` line records the
+requested mode, observation count, final regime, redirect count, and each
+applied transition. It does not alter term ordering, calculus rules, or the
+active clause/proof state.
 
 ### Redundancy-elimination telemetry
 

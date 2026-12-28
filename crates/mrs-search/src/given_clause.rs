@@ -35,6 +35,7 @@ use mrs_core::{Atom, Formula, SymbolId, Term};
 use mrs_index::fvi::FeatureVector;
 use mrs_proof::extract::extract_proof_ids;
 
+use crate::online::{OnlineController, Snapshot};
 use crate::select::select;
 use crate::state::SearchState;
 use crate::weight;
@@ -411,6 +412,10 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
     // Setup consumes the same allowance as inference. Previously AC setup ran
     // before the clock origin and could silently extend the schedule budget.
     let start = Instant::now();
+    state.stats.online_mode = config
+        .online_control
+        .is_enabled()
+        .then_some(config.online_control.mode);
     let mut trajectory = std::env::var("MRS_TRAJECTORY_DIGEST")
         .is_ok_and(|value| value == "1")
         .then(Sha256::new);
@@ -640,6 +645,25 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
     // Consecutive given-clause iterations that produced nothing, used to drop
     // a set-of-support restriction that is not paying for itself.
     let mut starved_iterations: u32 = 0;
+    let mut runtime_lrs_tuning = config.lrs_tuning;
+    let mut runtime_selection = config.selection.clone();
+    let trace_online = std::env::var("TRACE_ONLINE").is_ok();
+    let mut online_controller = OnlineController::new(
+        config.online_control,
+        config.lrs_policy != LrsPolicy::Disabled,
+        runtime_lrs_tuning,
+        runtime_selection.clone(),
+        sos_depth,
+        Snapshot::new(
+            iteration,
+            state.stats.processed,
+            state.stats.generated,
+            state.stats.forward_subsumed,
+            state.stats.backward_deleted,
+            state.stats.weight_discarded,
+            state.unprocessed.active_count(),
+        ),
+    );
 
     loop {
         // Ingest shared clauses (each entry is a full ancestor chain: input
@@ -800,7 +824,52 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
             }
         }
 
-        let lrs_interval = config.lrs_tuning.maintenance_interval.max(1);
+        if let Some(controller) = online_controller.as_mut()
+            && let Some(observation) = controller.observe(
+                Snapshot::new(
+                    iteration,
+                    state.stats.processed,
+                    state.stats.generated,
+                    state.stats.forward_subsumed,
+                    state.stats.backward_deleted,
+                    state.stats.weight_discarded,
+                    state.unprocessed.active_count(),
+                ),
+                sos_depth,
+            )
+        {
+            let action = observation
+                .event
+                .as_ref()
+                .map(|event| event.action.as_str());
+            state.stats.online_observations += 1;
+            state.stats.online_last_regime = Some(observation.regime);
+            runtime_lrs_tuning = observation.lrs_tuning;
+            runtime_selection = observation.selection;
+            sos_depth = observation.sos_depth;
+            if trace_online {
+                eprintln!(
+                    "[ONLINE] strategy={} iter={} regime={} action={} processed={} generated={} \
+                     subsumed={} backward_deleted={} weight_discarded={} passive={}",
+                    config.strategy_id,
+                    iteration,
+                    observation.regime.as_str(),
+                    action.unwrap_or("none"),
+                    observation.metrics.processed,
+                    observation.metrics.generated,
+                    observation.metrics.forward_subsumed,
+                    observation.metrics.backward_deleted,
+                    observation.metrics.weight_discarded,
+                    observation.metrics.passive_after,
+                );
+            }
+            if let Some(event) = observation.event {
+                state.stats.online_redirects += 1;
+                state.stats.online_events.push(event);
+            }
+        }
+
+        let lrs_interval = runtime_lrs_tuning.maintenance_interval.max(1);
         if iteration.is_multiple_of(lrs_interval) && iteration >= lrs_interval {
             let elapsed = start.elapsed();
             if let Some(target_size) = lrs_target_size(
@@ -808,7 +877,7 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
                 iteration,
                 elapsed,
                 config.time_limit,
-                config.lrs_tuning.target_floor,
+                runtime_lrs_tuning.target_floor,
             ) {
                 let active = state.unprocessed.active_count();
                 // Start pruning early once the process is using a large enough
@@ -823,16 +892,17 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
                     (Some(mem_mb), Some(limit)) if limit > 0 => {
                         mem_mb
                             >= limit
-                                .saturating_mul(config.lrs_tuning.memory_pressure_percent.min(100))
+                                .saturating_mul(runtime_lrs_tuning.memory_pressure_percent.min(100))
                                 / 100
                     }
                     (Some(mem_mb), None) => {
-                        mem_mb > config.lrs_tuning.unbounded_memory_threshold_mb
+                        mem_mb > runtime_lrs_tuning.unbounded_memory_threshold_mb
                     }
                     _ => false,
                 };
-                let target_with_margin = target_size.saturating_add(config.lrs_tuning.prune_margin);
-                let should_prune = if active > config.lrs_tuning.active_threshold {
+                let target_with_margin =
+                    target_size.saturating_add(runtime_lrs_tuning.prune_margin);
+                let should_prune = if active > runtime_lrs_tuning.active_threshold {
                     active > target_with_margin
                 } else {
                     mem_pressure && active > target_with_margin
@@ -842,7 +912,7 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
                     let age_reserve = std::env::var("MRS_LRS_AGE_RESERVE")
                         .ok()
                         .and_then(|value| value.parse::<usize>().ok())
-                        .unwrap_or(config.lrs_tuning.age_reserve_percent);
+                        .unwrap_or(runtime_lrs_tuning.age_reserve_percent);
                     let discarded = state.unprocessed.prune(target_size, age_reserve);
                     state.stats.lrs_discarded += discarded as u64;
                     state.term_bank.clear_pattern_renames();
@@ -930,7 +1000,7 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
 
         let given_id = match select(
             &mut state.unprocessed,
-            &config.selection,
+            &runtime_selection,
             iteration,
             sos_depth,
         ) {

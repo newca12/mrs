@@ -45,6 +45,7 @@ pub mod fvo;
 pub mod given_clause;
 pub mod goal_distance;
 pub mod instgen;
+pub mod online;
 pub mod prephase;
 
 pub use mrs_prephase::preprocessing;
@@ -72,6 +73,9 @@ pub use instgen::{
 };
 pub use mrs_calculus::literal_selection::LiteralSelection;
 pub use mrs_calculus::ordering::{LpoBudgetGuard, TermOrdering, lpo_budget_expired};
+pub use online::{
+    OnlineAction, OnlineControlConfig, OnlineControlMode, OnlineEvent, OnlineMetrics, OnlineRegime,
+};
 
 /// Default step budget for one LPO comparison.
 ///
@@ -180,6 +184,16 @@ pub struct SearchStats {
     pub backward_deleted: u64,
     /// Clauses discarded by the Limited Resource Strategy (LRS) passive pruning.
     pub lrs_discarded: u64,
+    /// Online controller mode requested for this strategy.
+    pub online_mode: Option<OnlineControlMode>,
+    /// Fixed-work trajectory windows classified by the online controller.
+    pub online_observations: u64,
+    /// Number of online runtime transitions actually applied (zero in observe mode).
+    pub online_redirects: u64,
+    /// Most recently classified live-search regime.
+    pub online_last_regime: Option<OnlineRegime>,
+    /// Bounded audit trail of applied online transitions.
+    pub online_events: Vec<OnlineEvent>,
     /// Shared unit-equality chains published by this strategy.
     pub shared_published: u64,
     /// Shared unit-equality chains imported by this strategy.
@@ -472,6 +486,91 @@ impl ScheduleReport {
                 state.generated,
                 state.passive
             ));
+        }
+
+        let online_modes = self
+            .strategies
+            .iter()
+            .filter_map(|strategy| {
+                strategy
+                    .stats
+                    .online_mode
+                    .map(|mode| (strategy.strategy_idx, mode.as_str()))
+            })
+            .collect::<std::collections::BTreeMap<_, _>>()
+            .into_iter()
+            .map(|(slot, mode)| format!("{slot}:{mode}"))
+            .collect::<Vec<_>>()
+            .join(";");
+        if !online_modes.is_empty() {
+            detail.push_str(" online_mode=");
+            detail.push_str(&online_modes);
+        }
+
+        let online_observations = self
+            .strategies
+            .iter()
+            .map(|strategy| strategy.stats.online_observations)
+            .sum::<u64>();
+        if online_observations > 0 {
+            let regimes = self
+                .strategies
+                .iter()
+                .filter_map(|strategy| {
+                    strategy
+                        .stats
+                        .online_last_regime
+                        .map(|regime| (strategy.strategy_idx, regime.as_str()))
+                })
+                .collect::<std::collections::BTreeMap<_, _>>()
+                .into_iter()
+                .map(|(slot, regime)| format!("{slot}:{regime}"))
+                .collect::<Vec<_>>()
+                .join(";");
+            detail.push_str(&format!(
+                " online_observations={} online_redirects={} online_regimes={}",
+                online_observations,
+                self.strategies
+                    .iter()
+                    .map(|strategy| strategy.stats.online_redirects)
+                    .sum::<u64>(),
+                regimes,
+            ));
+            let mut events = self
+                .strategies
+                .iter()
+                .flat_map(|strategy| {
+                    strategy.stats.online_events.iter().map(move |event| {
+                        (
+                            strategy.strategy_idx,
+                            event.iteration,
+                            format!(
+                                "{}:{}:{}/{}:p{}/g{}/s{}/w{}/q{}>{}",
+                                strategy.strategy_idx,
+                                event.iteration,
+                                event.regime.as_str(),
+                                event.action.as_str(),
+                                event.metrics.processed,
+                                event.metrics.generated,
+                                event.metrics.forward_subsumed,
+                                event.metrics.weight_discarded,
+                                event.metrics.passive_before,
+                                event.metrics.passive_after,
+                            ),
+                        )
+                    })
+                })
+                .collect::<Vec<_>>();
+            events.sort_unstable_by_key(|(slot, iteration, _)| (*slot, *iteration));
+            let events = events
+                .into_iter()
+                .map(|(_, _, event)| event)
+                .collect::<Vec<_>>()
+                .join(";");
+            if !events.is_empty() {
+                detail.push_str(" online_events=");
+                detail.push_str(&events);
+            }
         }
 
         let sat_simplification_strategies = self
@@ -1081,6 +1180,8 @@ pub struct SearchConfig {
     pub lrs_policy: LrsPolicy,
     /// Runtime boundaries used by the LRS controller.
     pub lrs_tuning: LrsTuning,
+    /// Opt-in fixed-work observation and reversible redirection during search.
+    pub online_control: OnlineControlConfig,
     /// Run the bounded condensed-detachment pre-pass before this schedule.
     /// Normally selected by the pre-phase for a recognized compact-Horn shape;
     /// disabled by default and independent of the legacy environment opt-in.
@@ -1218,6 +1319,7 @@ impl Default for SearchConfig {
             goal_transformation: None,
             lrs_policy: LrsPolicy::WallClock,
             lrs_tuning: LrsTuning::default(),
+            online_control: OnlineControlConfig::default(),
             enable_condensed_detachment_prepass: false,
             cd_max_facts: None,
             cd_max_inferences: None,
@@ -1333,8 +1435,49 @@ mod tests {
     }
 
     #[test]
-    fn default_configuration_disables_cross_strategy_sharing() {
-        assert_eq!(SearchConfig::default().shared_pool_poll_interval, 0);
+    fn default_configuration_disables_cross_strategy_sharing_and_online_control() {
+        let config = SearchConfig::default();
+        assert_eq!(config.shared_pool_poll_interval, 0);
+        assert_eq!(config.online_control, OnlineControlConfig::default());
+    }
+
+    #[test]
+    fn schedule_telemetry_preserves_online_decision_evidence() {
+        let event = OnlineEvent {
+            iteration: 100,
+            regime: OnlineRegime::Explosive,
+            action: OnlineAction::TightenLrs,
+            metrics: OnlineMetrics {
+                processed: 100,
+                generated: 1_000,
+                passive_before: 500,
+                passive_after: 5_000,
+                ..OnlineMetrics::default()
+            },
+        };
+        let report = ScheduleReport {
+            strategies: vec![StrategyReport {
+                strategy_idx: 0,
+                strategy_id: 1,
+                result: SearchResult::Timeout,
+                stats: SearchStats {
+                    online_mode: Some(OnlineControlMode::Active),
+                    online_observations: 1,
+                    online_redirects: 1,
+                    online_last_regime: Some(OnlineRegime::Explosive),
+                    online_events: vec![event],
+                    ..SearchStats::default()
+                },
+                elapsed_ms: 1,
+            }],
+            ..ScheduleReport::default()
+        };
+
+        let detail = report.telemetry_detail("Timeout");
+        assert!(detail.contains("online_mode=0:active"));
+        assert!(detail.contains("online_observations=1 online_redirects=1"));
+        assert!(detail.contains("online_regimes=0:explosive"));
+        assert!(detail.contains("online_events=0:100:explosive/tighten_lrs"));
     }
 
     #[test]
