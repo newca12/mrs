@@ -1,0 +1,185 @@
+edition	division	problem	strict_verdict	formal_status	audit_detail	checked_nodes	elapsed_ms	proof_nodes	proof_bytes
+casc-30	epu	HWV078-1	VerifiedGood	unknown	node `c0`: predicate arity ceiling	0	21701	52857	13363842
+casc-30	epu	PUZ008-2	VerifiedGood	unknown	node `c0`: predicate arity ceiling	0	25	109	18113
+casc-30	feq	AGT005+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `a1_6`: max_pred_arity=3, max_func_arity=0)	0	14765	45571	13857919
+casc-30	feq	ALG102+1	VerifiedGood	unknown	node `c21451`: no supported superposition/paramodulation certificate	0	1293	3803	667157
+casc-30	feq	ALG104+1	VerifiedGood	unknown	node `c16893`: no supported superposition/paramodulation certificate	0	730	5005	796264
+casc-30	feq	ALG107+1	VerifiedGood	unknown	node `c9368`: no supported superposition/paramodulation certificate	0	424	2334	380387
+casc-30	feq	ALG127+1	VerifiedGood	unknown	node `c15438`: no supported demodulation certificate	0	601	3020	533686
+casc-30	feq	COM130+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `T-Strong`: max_pred_arity=3, max_func_arity=3)	0	189	953	195297
+casc-30	feq	COM133+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `T-subst-abs`: max_pred_arity=3, max_func_arity=3)	0	33	113	28341
+casc-30	feq	COM141+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `T-Weak-abs-IH`: max_pred_arity=3, max_func_arity=0)	0	32	84	20671
+casc-30	feq	COM149+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `reduce2`: max_pred_arity=2, max_func_arity=3)	0	47	233	46811
+casc-30	feq	CSR058+4	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax3_3973`: max_pred_arity=2, max_func_arity=3)	0	4044	8303	1616458
+casc-30	feq	CSR117+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `where`: max_pred_arity=5, max_func_arity=0)	0	105	1023	147945
+casc-30	feq	GEO111+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `between_c_defn`: max_pred_arity=4, max_func_arity=0)	0	73	399	97278
+casc-30	feq	GEO125+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `meet_defn`: max_pred_arity=3, max_func_arity=0)	0	328	1715	513794
+casc-30	feq	GEO126+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `theorem_4_11`: max_pred_arity=3, max_func_arity=0)	0	98	523	109973
+casc-30	feq	GEO127+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `o1`: max_pred_arity=3, max_func_arity=0)	0	98	521	130085
+casc-30	feq	GEO300+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ass(cond(conseq(271), 3), 0)`: max_pred_arity=3, max_func_arity=0)	0	2050	3559	1185453
+casc-30	feq	GEO524+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `aExtPerp6`: max_pred_arity=3, max_func_arity=0)	0	26	36	6244
+casc-30	feq	GRP776+1	VerifiedGood	unknown	node `c9781`: no supported demodulation certificate	0	9602	47467	9700666
+casc-30	feq	KLE071+1	VerifiedGood	unknown	node `c11667`: no supported AVATAR marker-erasure resolution chain	0	1242	1737	322591
+casc-30	feq	KRS133+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `axiom_32`: max_pred_arity=3, max_func_arity=0)	0	265	1320	177734
+casc-30	feq	LCL894+1	Unknown	unknown	node `c456`: no supported demodulation certificate	0	20679	99050	18380241
+casc-30	feq	LCL895+1	VerifiedGood	unknown	node `c276914`: no supported demodulation certificate	0	70	144	20517
+casc-30	feq	NUM835+1	VerifiedGood	unknown	node `c236`: no supported AC-normalization rewrite chain	0	960	4937	1004361
+casc-30	feq	NUM926+2	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `fact_648_zcong__eq__zdvd__prop`: max_pred_arity=3, max_func_arity=0)	0	4432	19483	5247391
+casc-30	feq	PRO010+3	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `sos_42`: max_pred_arity=3, max_func_arity=0)	0	39	245	39671
+casc-30	feq	PRO012+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `sos_28`: max_pred_arity=3, max_func_arity=0)	0	4175	17059	4613955
+casc-30	feq	PUZ078+1	VerifiedGood	unknown	node `c45011`: no supported superposition/paramodulation certificate	0	13432	13515	3541516
+casc-30	feq	SET637+3	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	8748	37728	9147330
+casc-30	feq	SWV092+1	VerifiedGood	unknown	node `c455`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	385	1796	335927
+casc-30	feq	SWV198+1	VerifiedGood	unknown	node `c491`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	121	469	89189
+casc-30	feq	SWV199+1	VerifiedGood	unknown	node `c1863`: no supported AVATAR marker-erasure resolution chain	0	282	344	66264
+casc-30	feq	SWV374+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax51`: max_pred_arity=2, max_func_arity=3)	0	678	3282	725477
+casc-30	feq	SWV455+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	565	1913	434421
+casc-30	feq	SWV486+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `qih`: max_pred_arity=6, max_func_arity=0)	0	30802	120550	29518335
+casc-30	feq	SWV486+2	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `qil`: max_pred_arity=7, max_func_arity=0)	0	11262	42456	10950397
+casc-30	feq	SWV487+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `qiu`: max_pred_arity=6, max_func_arity=0)	0	3107	12377	2885813
+casc-30	feq	SWW963+1	VerifiedGood	unknown	node `c58503`: no supported AVATAR marker-erasure resolution chain	0	207	328	46454
+casc-30	feq	SWW967+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax171`: max_pred_arity=2, max_func_arity=3)	0	26	147	24823
+casc-30	fne	CSR026+3	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax2_2893`: max_pred_arity=3, max_func_arity=1)	0	992	7014	1209659
+casc-30	fne	CSR033+3	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax2_2893`: max_pred_arity=3, max_func_arity=1)	0	1294	9856	1637445
+casc-30	fne	CSR034+2	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax1_496`: max_pred_arity=3, max_func_arity=1)	0	104	835	131557
+casc-30	fne	CSR056+3	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax2_2893`: max_pred_arity=3, max_func_arity=1)	0	1279	9662	1708787
+casc-30	fne	CSR057+2	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax1_496`: max_pred_arity=3, max_func_arity=1)	0	86	631	98696
+casc-30	fne	CSR060+2	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax1_496`: max_pred_arity=3, max_func_arity=1)	0	159	1363	215514
+casc-30	fne	CSR062+2	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax1_496`: max_pred_arity=3, max_func_arity=1)	0	86	609	95745
+casc-30	fne	CSR062+3	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax2_2893`: max_pred_arity=3, max_func_arity=1)	0	982	6978	1236786
+casc-30	fne	CSR073+2	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax1_496`: max_pred_arity=3, max_func_arity=1)	0	102	799	121758
+casc-30	fne	CSR115+31	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `agtrel__actor_attch_pred`: max_pred_arity=3, max_func_arity=0)	0	3086	15954	3145816
+casc-30	fne	CSR115+91	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `agtrel__actor_attch_pred`: max_pred_arity=3, max_func_arity=0)	0	2133	9056	1538551
+casc-30	fne	CSR116+39	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `agtrel__actor_attch_pred`: max_pred_arity=3, max_func_arity=0)	0	10760	38771	10161369
+casc-30	fne	CSR116+6	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `aufruf_1_1_lancieren1_1__aufrufen_1_1`: max_pred_arity=3, max_func_arity=0)	0	8764	41732	10105091
+casc-30	fne	KRS203+1	VerifiedGood	unknown	node `c261`: predicate arity ceiling	0	9860	51627	9785277
+casc-30	fne	KRS234+1	VerifiedGood	unknown	node `c261`: predicate arity ceiling	0	6828	35032	6190734
+casc-30	fne	KRS258+1	VerifiedGood	unknown	node `c304`: predicate arity ceiling	0	905	4783	782173
+casc-30	fne	KRS260+1	VerifiedGood	unknown	node `c304`: predicate arity ceiling	0	2789	14165	2369322
+casc-30	fne	LCL370+2	VerifiedGood	certified_dag_ir		99	1614	1626	347874
+casc-30	fne	LCL373+2	VerifiedGood	certified_dag_ir		107	1608	1633	350344
+casc-30	fne	LCL390+2	VerifiedGood	certified_dag_ir		117	1534	1715	364123
+casc-30	fne	LCL403+2	VerifiedGood	certified_dag_ir		123	1541	1722	365356
+casc-30	fne	LCL642+1.010	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	4832	10357	2822234
+casc-30	fne	LCL660+1.015	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	12807	18424	4240538
+casc-30	fne	LCL660+1.020	Unknown	unknown	unsupported definition form in Verus bridge	0	3667	16678	3788747
+casc-30	fne	MED007+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	26611	104859	26451468
+casc-30	fne	MED009+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	17211	70761	16883122
+casc-30	fne	MGT067+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax149`: max_pred_arity=9, max_func_arity=0)	0	51	251	64685
+casc-30	fne	SYN938+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	2179	1702	264353
+casc-30	fne	SYO606+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	2120	9963	2192474
+casc-j12	feq	ALG047+1	VerifiedGood	unknown	node `c18020`: no supported superposition/paramodulation certificate	0	1623	5491	855813
+casc-j12	feq	ALG049+1	VerifiedGood	unknown	node `c14672`: no supported superposition/paramodulation certificate	0	1986	5976	1111490
+casc-j12	feq	ALG050+1	VerifiedGood	unknown	node `c7457`: no supported superposition/paramodulation certificate	0	1169	6523	1051310
+casc-j12	feq	ALG104+1	VerifiedGood	unknown	node `c7236`: no supported demodulation certificate	0	767	4974	786470
+casc-j12	feq	ALG108+1	VerifiedGood	unknown	node `c11224`: no supported superposition/paramodulation certificate	0	636	3704	601120
+casc-j12	feq	ALG128+1	VerifiedGood	unknown	node `c14701`: no supported superposition/paramodulation certificate	0	756	3606	652863
+casc-j12	feq	COM130+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `T-Strong`: max_pred_arity=3, max_func_arity=3)	0	243	1321	264064
+casc-j12	feq	COM141+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `T-Weak-abs-2`: max_pred_arity=3, max_func_arity=3)	0	36	158	35397
+casc-j12	feq	CSR020+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `startedin_defn`: max_pred_arity=3, max_func_arity=0)	0	3039	14548	2734141
+casc-j12	feq	CSR033+4	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax3_3`: max_pred_arity=2, max_func_arity=3)	0	11342	72076	12007948
+casc-j12	feq	CSR117+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `where`: max_pred_arity=3, max_func_arity=0)	0	155	1516	215563
+casc-j12	feq	GEO094+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `meet_defn`: max_pred_arity=3, max_func_arity=0)	0	426	2181	561095
+casc-j12	feq	GEO112+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `between_c_defn`: max_pred_arity=4, max_func_arity=0)	0	13861	53588	26972340
+casc-j12	feq	GEO126+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `theorem_4_11`: max_pred_arity=3, max_func_arity=0)	0	81	499	101263
+casc-j12	feq	GEO146+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `t12`: max_pred_arity=3, max_func_arity=0)	0	13	36	5922
+casc-j12	feq	GEO271+1	Unknown	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `qu(cond(axiom(61), 0), imp(cond(axiom(61), 0)))`: max_pred_arity=4, max_func_arity=0)	0	17882	36455	14543560
+casc-j12	feq	GEO275+1	Unknown	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `qu(cond(axiom(107), 0), imp(cond(axiom(107), 0)))`: max_pred_arity=3, max_func_arity=0)	0	14794	27411	12590874
+casc-j12	feq	GEO300+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ass(cond(conseq(271), 3), 0)`: max_pred_arity=3, max_func_arity=0)	0	436	700	222412
+casc-j12	feq	GEO342+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `qu(cond(axiom(188), 0), imp(cond(axiom(188), 0)))`: max_pred_arity=4, max_func_arity=0)	0	2496	3301	2177503
+casc-j12	feq	GRA004+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `length_defn`: max_pred_arity=3, max_func_arity=0)	0	897	4042	1184241
+casc-j12	feq	KRS133+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `axiom_32`: max_pred_arity=3, max_func_arity=0)	0	162	1320	177816
+casc-j12	feq	MGT063+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `assumption_15`: max_pred_arity=3, max_func_arity=0)	0	599	3540	696924
+casc-j12	feq	NUM842+2	Unknown	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ass(cond(goal(177), 0), 0)`: max_pred_arity=3, max_func_arity=0)	0	7695	41104	8767631
+casc-j12	feq	NUM857+2	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ass(cond(goal(216), 0), 0)`: max_pred_arity=4, max_func_arity=0)	0	92	655	106948
+casc-j12	feq	PRO010+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `sos_28`: max_pred_arity=3, max_func_arity=0)	0	206	1398	255453
+casc-j12	feq	SET020+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	31	184	36328
+casc-j12	feq	SET056+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `unordered_pair_defn`: max_pred_arity=3, max_func_arity=0)	0	120	821	145583
+casc-j12	feq	SET956+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `t103_zfmisc_1`: max_pred_arity=3, max_func_arity=0)	0	17	74	15474
+casc-j12	feq	SEU119+2	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `d3_xboole_0`: max_pred_arity=3, max_func_arity=0)	0	225	1327	268985
+casc-j12	feq	SEU387+1	VerifiedGood	unknown	node `c3504`: no supported AVATAR marker-erasure resolution chain	0	1772	1015	203039
+casc-j12	feq	SWB010+2	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `owl_bool_complementof_class`: max_pred_arity=3, max_func_arity=0)	0	903	4807	1431037
+casc-j12	feq	SWC258+1	VerifiedGood	certified_dag_ir		31	197	279	41589
+casc-j12	feq	SWV092+1	VerifiedGood	unknown	node `c456`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	199	967	163932
+casc-j12	feq	SWV161+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `sum_plus_base_float`: max_pred_arity=2, max_func_arity=3)	0	1948	7121	1683515
+casc-j12	feq	SWV167+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `sum_plus_base_float`: max_pred_arity=2, max_func_arity=3)	0	1921	6880	1699623
+casc-j12	feq	SWV198+1	VerifiedGood	unknown	node `c491`: unsupported interpreted, distinct-object, numeric or larger-arity term	0	1126	4432	944004
+casc-j12	feq	SWV237+1	VerifiedGood	certified_dag_ir		25	111	86	12400
+casc-j12	feq	SWV374+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax51`: max_pred_arity=2, max_func_arity=3)	0	395	1949	397343
+casc-j12	feq	SWV380+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax51`: max_pred_arity=2, max_func_arity=3)	0	97701	61115	20540115
+casc-j12	feq	SWV454+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	611	1866	434449
+casc-j12	feq	SWV455+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	524	1766	387536
+casc-j12	feq	SWV459+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	23667	82474	20934816
+casc-j12	feq	SWW383+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `fact_card_Ounion__inter__neutral`: max_pred_arity=3, max_func_arity=0)	0	11332	49655	13934421
+casc-j12	feq	SWW963+1	VerifiedGood	unknown	node `c22075`: no supported AVATAR marker-erasure resolution chain	0	15308	69	11510
+casc-j12	feq	SWW967+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax171`: max_pred_arity=2, max_func_arity=3)	0	31	227	35422
+casc-j12	fne	CSR027+2	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax1_81`: max_pred_arity=3, max_func_arity=1)	0	156	1339	211634
+casc-j12	fne	CSR029+3	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax2_14`: max_pred_arity=3, max_func_arity=1)	0	1253	10678	1813661
+casc-j12	fne	CSR034+2	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax1_81`: max_pred_arity=3, max_func_arity=1)	0	100	821	129408
+casc-j12	fne	CSR044+2	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax1_81`: max_pred_arity=3, max_func_arity=1)	0	222	1860	283818
+casc-j12	fne	CSR048+2	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax1_81`: max_pred_arity=3, max_func_arity=1)	0	92	712	110718
+casc-j12	fne	CSR048+3	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax2_14`: max_pred_arity=3, max_func_arity=1)	0	1168	9819	1635215
+casc-j12	fne	CSR056+2	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax1_81`: max_pred_arity=3, max_func_arity=1)	0	93	725	112879
+casc-j12	fne	CSR057+3	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax2_14`: max_pred_arity=3, max_func_arity=1)	0	1170	9855	1635682
+casc-j12	fne	CSR060+2	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax1_81`: max_pred_arity=3, max_func_arity=1)	0	156	1331	210045
+casc-j12	fne	CSR070+3	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax2_14`: max_pred_arity=3, max_func_arity=1)	0	1246	10636	1807848
+casc-j12	fne	CSR074+3	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax2_14`: max_pred_arity=3, max_func_arity=1)	0	1258	10678	1813678
+casc-j12	fne	CSR113+11	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `agtrel__actor_attch_sub`: max_pred_arity=3, max_func_arity=0)	0	288	397	88521
+casc-j12	fne	CSR115+7	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `agtrel__actor_attch_sub`: max_pred_arity=3, max_func_arity=0)	0	442	646	142361
+casc-j12	fne	CSR116+12	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `agtrel__actor_attch_sub`: max_pred_arity=3, max_func_arity=0)	0	2673	9117	1809593
+casc-j12	fne	CSR116+13	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `agtrel__actor_attch_sub`: max_pred_arity=3, max_func_arity=0)	0	6114	19194	5224174
+casc-j12	fne	CSR116+4	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `agtrel__actor_attch_sub`: max_pred_arity=3, max_func_arity=0)	0	1873	8647	1695397
+casc-j12	fne	GEO230+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `bf_def`: max_pred_arity=3, max_func_arity=0)	0	3949	16859	3825285
+casc-j12	fne	KRS159+1	VerifiedGood	unknown	node `c2631`: no supported first-order resolution certificate	0	1296	7956	1325716
+casc-j12	fne	KRS258+1	VerifiedGood	unknown	node `c263`: predicate arity ceiling	0	510	2967	472809
+casc-j12	fne	KRS263+1	VerifiedGood	unknown	node `c263`: predicate arity ceiling	0	1588	8512	1411733
+casc-j12	fne	LCL642+1.010	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	17330	41178	12400708
+casc-j12	fne	LCL660+1.005	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	2247	8333	1926477
+casc-j12	fne	LCL660+1.010	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	2035	6203	1352964
+casc-j12	fne	MED009+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	23768	103609	24497389
+casc-j12	fne	MGT067+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax141`: max_pred_arity=7, max_func_arity=0)	0	48	161	36236
+casc-j12	fne	SYN938+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	2950	3087	799720
+casc-j13	feq	CSR117+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `where`: max_pred_arity=5, max_func_arity=0)	0	162	1103	179492
+casc-j13	feq	GEO111+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `between_c_defn`: max_pred_arity=4, max_func_arity=0)	0	245	1042	382821
+casc-j13	feq	GEO277+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `qu(cond(axiom(127), 0), imp(cond(axiom(127), 0)))`: max_pred_arity=3, max_func_arity=0)	0	19307	51852	14875083
+casc-j13	feq	GEO331+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `qu(cond(axiom(21), 0), imp(cond(axiom(21), 0)))`: max_pred_arity=3, max_func_arity=0)	0	2678	4705	1381950
+casc-j13	feq	GEO343+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `qu(cond(axiom(117), 0), imp(cond(axiom(117), 0)))`: max_pred_arity=3, max_func_arity=0)	0	5980	7221	2145637
+casc-j13	feq	GEO523+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `aExtPerp6`: max_pred_arity=3, max_func_arity=0)	0	2736	10435	2887382
+casc-j13	feq	GEO526+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `aExtPerp6`: max_pred_arity=4, max_func_arity=0)	0	6608	22278	7116370
+casc-j13	feq	MGT077+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `odrl327`: max_pred_arity=3, max_func_arity=0)	0	246	1916	263266
+casc-j13	feq	MGT079+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `in_lopen`: max_pred_arity=3, max_func_arity=0)	0	18074	96548	15067884
+casc-j13	feq	MGT085+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `in_lopen`: max_pred_arity=3, max_func_arity=0)	0	94	787	108117
+casc-j13	feq	MGT086+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `in_lopen`: max_pred_arity=3, max_func_arity=0)	0	258	1846	257966
+casc-j13	feq	NUM835+1	VerifiedGood	unknown	node `c349` conclusion requires an unsupported or unverified transport	0	139	905	161359
+casc-j13	feq	NUM840+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ass(cond(goal(177), 0), 0)`: max_pred_arity=3, max_func_arity=0)	0	25	206	28444
+casc-j13	feq	PRO011+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `sos_28`: max_pred_arity=3, max_func_arity=0)	0	90	621	103109
+casc-j13	feq	PUZ129+2	VerifiedGood	unknown	node `c30`: predicate arity ceiling	0	20	89	15606
+casc-j13	feq	SEV678+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `$_inversion_Coq.setoid_ring.Ring_theory.power_theory`: max_pred_arity=8, max_func_arity=0)	0	4751	249	129896
+casc-j13	feq	SWB013+2	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `owl_chain_003`: max_pred_arity=5, max_func_arity=0)	0	1050	4705	1706305
+casc-j13	feq	SWV114+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `sel3_update_3`: max_pred_arity=4, max_func_arity=0)	0	1885	6856	1677116
+casc-j13	feq	SWV390+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax51`: max_pred_arity=2, max_func_arity=3)	0	38	215	37572
+casc-j13	feq	SWV452+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	10881	44242	10211743
+casc-j13	feq	SWV453+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	10076	41537	9875445
+casc-j13	feq	SWV454+1	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	517	1786	398894
+casc-j13	feq	SWV488+3	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `qii`: max_pred_arity=7, max_func_arity=0)	0	778	3319	716560
+casc-j13	feq	SYN077+1	VerifiedGood	unknown	node `c3012`: no supported AVATAR marker-erasure resolution chain	0	2007	1078	275398
+casc-j13	fne	CSR030+3	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax2_1972`: max_pred_arity=1, max_func_arity=3)	0	962	6807	1170961
+casc-j13	fne	CSR033+3	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax2_1972`: max_pred_arity=1, max_func_arity=3)	0	1435	10877	1879119
+casc-j13	fne	CSR042+3	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax2_1972`: max_pred_arity=1, max_func_arity=3)	0	665	3513	701270
+casc-j13	fne	CSR048+3	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax2_1972`: max_pred_arity=1, max_func_arity=3)	0	1009	6871	1185461
+casc-j13	fne	CSR054+3	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax2_1972`: max_pred_arity=1, max_func_arity=3)	0	1053	7593	1333669
+casc-j13	fne	CSR056+3	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax2_1972`: max_pred_arity=1, max_func_arity=3)	0	991	6997	1240852
+casc-j13	fne	CSR058+3	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax2_1972`: max_pred_arity=1, max_func_arity=3)	0	667	3508	700979
+casc-j13	fne	CSR067+3	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax2_1972`: max_pred_arity=1, max_func_arity=3)	0	661	3513	701270
+casc-j13	fne	CSR113+13	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `gehen_1_2__verleihen_1_1`: max_pred_arity=3, max_func_arity=0)	0	238	107	34668
+casc-j13	fne	CSR113+30	VerifiedGood	certified_dag_ir		36	903	100	30438
+casc-j13	fne	CSR113+4	VerifiedGood	certified_dag_ir		33	895	89	29506
+casc-j13	fne	CSR114+8	VerifiedGood	certified_dag_ir		36	695	91	21908
+casc-j13	fne	CSR115+8	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `gehen_1_2__verleihen_1_1`: max_pred_arity=3, max_func_arity=0)	0	3254	16512	3418386
+casc-j13	fne	CSR116+19	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `gehen_1_2__verleihen_1_1`: max_pred_arity=3, max_func_arity=0)	0	8127	41534	9868031
+casc-j13	fne	KRS261+1	VerifiedGood	unknown	node `c350`: predicate arity ceiling	0	11816	53713	10162722
+casc-j13	fne	LCL373+2	VerifiedGood	certified_dag_ir		107	1343	1603	339917
+casc-j13	fne	LCL390+2	VerifiedGood	certified_dag_ir		117	1359	1656	350561
+casc-j13	fne	LCL688+1.001	VerifiedGood	unknown	unsupported definition form in Verus bridge	0	1074	5556	1050419
+casc-j13	fne	MGT067+1	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax141`: max_pred_arity=7, max_func_arity=0)	0	32	164	37738
+casc-j13	fne	SYO605+1	VerifiedGood	unknown	node `c27867`: no supported first-order resolution certificate	0	19880	89849	19351608

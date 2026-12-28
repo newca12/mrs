@@ -1,0 +1,24 @@
+study_date_utc=2026-12-28T17:01:59Z
+git_head=8102adcc0994c144a1288ae42a3d669b296d54b3
+git_branch=study/proof-elaboration-avatar-2026-12-28
+base_commit=8102adcc0994c144a1288ae42a3d669b296d54b3
+working_tree_state=study changes recorded in source-identities.sha256; vendor submodule excluded
+audit_path=docs/results/verus-release-20261228-sr-pivot-weakening/audit-sr-pivot-weakening.tsv
+audit_sha256=69dfccacc6c1f132326e610fbf13bcc6edc341ebea9d3881cd3f6e0810349330
+proof_root=/mnt/data/EDLA/campaign-{casc-30,casc-j12,casc-j13}-20261211/certification/proofs/mrs-starexec
+static_problem_root=/mnt/data/EDLA/problems/{casc-30,casc-j12,casc-j13}/<DIV>/<problem>.p
+recorded_audit_problem_root=/mnt/data/EDLA/TPTP-v10.0.0/Problems/<domain>/<problem>.p (audit_harness default)
+cargo_toolchain=rustc 1.100.1 (20ddd0171 2026-11-25)
+census_binary_sha256=bde40ce50fe59a6bef7778fb1ed15274d2c55c90bffb53965e64c82f79c8cc50
+diagnostic_binary_sha256=bfb212c712b5b5c00c51cce7c379f8131cc4176277edcab64dbda72e7c2029a2
+build_elapsed_ms=237
+static_census_elapsed_ms=150665
+six_case_diagnostic_elapsed_ms=16853
+verus_binary=/home/fr22192/.local/opt/mrs-verus/0.2026.12.06.d8ac11a/verus
+verus_binary_sha256=e3ae645e2621ca57ad29425dbd440fde8ea6e9616b051daf8d08951849530cb8
+command=cargo build --release -p mrs-proover --example avatar_elaboration_census --example avatar_saturation_diagnostic
+command=target/release/examples/avatar_elaboration_census --audit docs/results/verus-release-20261228-sr-pivot-weakening/audit-sr-pivot-weakening.tsv --out /home/fr22192/EDLA/git/worktrees/study/proof-elaboration-avatar-2026-12-28/docs/results/proof-elaboration-avatar-20261228 --casc30-proofs /mnt/data/EDLA/campaign-casc-30-20261211/certification/proofs/mrs-starexec --casc30-problems /mnt/data/EDLA/problems/casc-30 --casc-j12-proofs /mnt/data/EDLA/campaign-casc-j12-20261211/certification/proofs/mrs-starexec --casc-j12-problems /mnt/data/EDLA/problems/casc-j12 --casc-j13-proofs /mnt/data/EDLA/campaign-casc-j13-20261211/certification/proofs/mrs-starexec --casc-j13-problems /mnt/data/EDLA/problems/casc-j13
+command=target/release/examples/avatar_saturation_diagnostic --campaign-root /mnt/data/EDLA --problems-root /mnt/data/EDLA/problems --out /home/fr22192/EDLA/git/worktrees/study/proof-elaboration-avatar-2026-12-28/docs/results/proof-elaboration-avatar-20261228/saturation_diagnostics.tsv
+formal_gate_command=nix develop .#verus -c env VERUS=/home/fr22192/.local/opt/mrs-verus/0.2026.12.06.d8ac11a/verus VERUS_THREADS=1 VERUS_MUTATION_WORKERS=1 VERUS_LOG=/home/fr22192/EDLA/git/worktrees/study/proof-elaboration-avatar-2026-12-28/docs/results/proof-elaboration-avatar-20261228/verus-verification.log MRS_VERUS_TIMING=1 formal/superposition-checker/verify.sh
+classification=static producer annotation census; not proof certification
+diagnostic=host bridge profile at max_comparison_steps=200000; not a Verus replay

@@ -1,0 +1,4 @@
+audit_class	proofs	avatar_rule_nodes	avatar_split_nodes	avatar_component_nodes	avatar_branch_nodes	avatar_sat_nodes	avatar_ancestor_nodes	avatar_ancestor_parent_refs
+strict_verified_certified_dag_ir	11	3287	3115	103	58	11	10600	20669
+strict_verified_formal_unknown	168	968923	827908	77125	63722	168	2198413	4106719
+strict_unknown_formal_unknown	5	108111	92568	8674	6864	5	220698	491204

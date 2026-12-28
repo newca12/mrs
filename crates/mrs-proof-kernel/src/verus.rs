@@ -5899,11 +5899,62 @@ fn find_resolution_chain(
     None
 }
 
-fn find_avatar_resolution_saturation(
+/// Why a bounded AVATAR roll-up resolution search stopped.
+///
+/// This is diagnostic-only: production proof elaboration only observes whether
+/// the search returned a chain, so the ran-out cases remain fail-closed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AvatarSaturationOutcome {
+    /// An empty clause was derived and compacted into a candidate resolution chain.
+    Refuted { chain_steps: usize },
+    /// The pending queue emptied without deriving the empty clause.
+    QueueExhausted,
+    /// The outer per-resolvent acceptance fuel check failed.
+    FuelExhausted,
+    /// The derived-clause frontier reached the fixed 4,096-clause ceiling.
+    StateCeiling,
+    /// An empty clause was derived, but chain compaction rejected it.
+    ChainCompactionFailed,
+}
+
+/// Structured diagnostic for one AVATAR SAT-root resolution saturation attempt.
+///
+/// The search is only a host-side way to find an existing checked proof; a
+/// negative outcome never rejects the producer proof in the strict kernel and
+/// the host bridge still fails closed when no chain is found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AvatarSaturationObservation {
+    pub node: String,
+    pub parent_count: usize,
+    pub clause_count: usize,
+    pub generated_step_count: usize,
+    pub active_count: usize,
+    pub fuel_remaining: usize,
+    /// Whether any inner `find_all_resolvents` call depleted the shared fuel.
+    /// This can coexist with queue exhaustion because the inner search returns
+    /// partial results (possibly none) rather than propagating an error.
+    pub resolvent_fuel_depleted: bool,
+    pub outcome: AvatarSaturationOutcome,
+}
+
+/// Result of one diagnostic bridge request together with every observed AVATAR
+/// saturation attempt (including successful ones).
+pub struct DagRequestDiagnostics {
+    pub result: Result<DagRequestProfile, String>,
+    pub avatar_saturations: Vec<AvatarSaturationObservation>,
+}
+
+struct AvatarSaturationRun {
+    steps: Option<Vec<ChainStep>>,
+    observation: Option<AvatarSaturationObservation>,
+}
+
+fn find_avatar_resolution_saturation_impl(
+    node_name: Option<&str>,
     parents: &[usize],
     nodes: &[WireNode],
     limits: VerificationLimits,
-) -> Option<Vec<ChainStep>> {
+) -> AvatarSaturationRun {
     #[derive(Clone)]
     struct SearchClause {
         clause: Vec<Literal>,
@@ -5923,6 +5974,26 @@ fn find_avatar_resolution_saturation(
         pending.push(clauses.len() - 1);
     }
     let mut active: Vec<usize> = Vec::new();
+    let mut resolvent_fuel_depleted = false;
+
+    let observe = |generated_step_count: usize,
+                   clauses: &[SearchClause],
+                   active: &[usize],
+                   fuel: usize,
+                   resolvent_fuel_depleted: bool,
+                   outcome: AvatarSaturationOutcome|
+     -> Option<AvatarSaturationObservation> {
+        Some(AvatarSaturationObservation {
+            node: node_name?.to_owned(),
+            parent_count: parents.len(),
+            clause_count: clauses.len(),
+            generated_step_count,
+            active_count: active.len(),
+            fuel_remaining: fuel,
+            resolvent_fuel_depleted,
+            outcome,
+        })
+    };
 
     while let Some((position, _)) = pending
         .iter()
@@ -5931,17 +6002,50 @@ fn find_avatar_resolution_saturation(
     {
         let given_index = pending.remove(position);
         for &other_index in &active {
-            for step in find_all_resolvents(
+            let fuel_before_resolvents = fuel;
+            let resolvents = find_all_resolvents(
                 &clauses[other_index].clause,
                 &clauses[given_index].clause,
                 clauses[other_index].source,
                 clauses[given_index].source,
                 &mut fuel,
-            ) {
-                consume_search_fuel(&mut fuel).ok()?;
+            );
+            resolvent_fuel_depleted |= fuel_before_resolvents > 0 && fuel == 0;
+            for step in resolvents {
+                if consume_search_fuel(&mut fuel).is_err() {
+                    return AvatarSaturationRun {
+                        steps: None,
+                        observation: observe(
+                            steps.len(),
+                            &clauses,
+                            &active,
+                            fuel,
+                            resolvent_fuel_depleted,
+                            AvatarSaturationOutcome::FuelExhausted,
+                        ),
+                    };
+                }
                 if clauses_alpha_equiv(&step.conclusion, &[]) {
                     steps.push(step);
-                    return compact_resolution_chain(steps);
+                    let generated = steps.len();
+                    let chain = compact_resolution_chain(steps);
+                    let outcome = match chain.as_ref() {
+                        Some(chain) => AvatarSaturationOutcome::Refuted {
+                            chain_steps: chain.len(),
+                        },
+                        None => AvatarSaturationOutcome::ChainCompactionFailed,
+                    };
+                    return AvatarSaturationRun {
+                        steps: chain,
+                        observation: observe(
+                            generated,
+                            &clauses,
+                            &active,
+                            fuel,
+                            resolvent_fuel_depleted,
+                            outcome,
+                        ),
+                    };
                 }
                 let duplicate = clauses.iter().any(|known| {
                     if known.clause == step.conclusion {
@@ -5971,13 +6075,50 @@ fn find_avatar_resolution_saturation(
                 });
                 pending.push(clause_index);
                 if clauses.len() >= max_states {
-                    return None;
+                    return AvatarSaturationRun {
+                        steps: None,
+                        observation: observe(
+                            steps.len(),
+                            &clauses,
+                            &active,
+                            fuel,
+                            resolvent_fuel_depleted,
+                            AvatarSaturationOutcome::StateCeiling,
+                        ),
+                    };
                 }
             }
         }
         active.push(given_index);
     }
-    None
+    AvatarSaturationRun {
+        steps: None,
+        observation: observe(
+            steps.len(),
+            &clauses,
+            &active,
+            fuel,
+            resolvent_fuel_depleted,
+            AvatarSaturationOutcome::QueueExhausted,
+        ),
+    }
+}
+
+fn find_avatar_resolution_saturation(
+    parents: &[usize],
+    nodes: &[WireNode],
+    limits: VerificationLimits,
+) -> Option<Vec<ChainStep>> {
+    find_avatar_resolution_saturation_impl(None, parents, nodes, limits).steps
+}
+
+fn find_avatar_resolution_saturation_diagnosed(
+    node_name: &str,
+    parents: &[usize],
+    nodes: &[WireNode],
+    limits: VerificationLimits,
+) -> AvatarSaturationRun {
+    find_avatar_resolution_saturation_impl(Some(node_name), parents, nodes, limits)
 }
 
 fn materialize_avatar_resolution_chain(
@@ -6200,6 +6341,39 @@ pub struct DagRequestProfile {
     pub encode_ms: u64,
 }
 
+/// Diagnostic V1 bridge request that also returns every observed AVATAR
+/// saturation attempt for the supplied limits. It executes the same lowering
+/// as [`dag_request`]; the observation vector is ignored by production paths.
+pub fn diagnostic_dag_request_profile(
+    problem: &mrs_tptp::TPTPProblem<'_>,
+    proof: &mrs_tptp::TPTPProblem<'_>,
+    source: Option<&str>,
+    limits: VerificationLimits,
+) -> DagRequestDiagnostics {
+    let (problem, proof) = match (resolved_problem_snapshot(problem), owned_snapshot(proof)) {
+        (Ok(problem), Ok(proof)) => (problem, proof),
+        (Err(error), _) | (_, Err(error)) => {
+            return DagRequestDiagnostics {
+                result: Err(error),
+                avatar_saturations: Vec::new(),
+            };
+        }
+    };
+    let mut avatar_saturations = Vec::new();
+    let result = dag_request_profiled_with_avatar_diagnostics(
+        problem.problem(),
+        proof.problem(),
+        source,
+        limits,
+        WireVersion::V1,
+        Some(&mut avatar_saturations),
+    );
+    DagRequestDiagnostics {
+        result,
+        avatar_saturations,
+    }
+}
+
 pub fn dag_request(
     problem: &mrs_tptp::TPTPProblem<'_>,
     proof: &mrs_tptp::TPTPProblem<'_>,
@@ -6240,6 +6414,17 @@ fn dag_request_profiled(
     source: Option<&str>,
     limits: VerificationLimits,
     wire_version: WireVersion,
+) -> Result<DagRequestProfile, String> {
+    dag_request_profiled_with_avatar_diagnostics(problem, proof, source, limits, wire_version, None)
+}
+
+fn dag_request_profiled_with_avatar_diagnostics(
+    problem: &mrs_tptp::TPTPProblem<'_>,
+    proof: &mrs_tptp::TPTPProblem<'_>,
+    source: Option<&str>,
+    limits: VerificationLimits,
+    wire_version: WireVersion,
+    mut avatar_saturations: Option<&mut Vec<AvatarSaturationObservation>>,
 ) -> Result<DagRequestProfile, String> {
     let t_prep_start = Instant::now();
     if !problem.includes.is_empty() || !proof.includes.is_empty() {
@@ -7241,13 +7426,26 @@ fn dag_request_profiled(
             let mut candidate_parents: Vec<_> = synthetic_avatar_nodes.iter().copied().collect();
             candidate_parents.sort_unstable();
             candidate_parents.dedup();
-            let steps = find_avatar_resolution_saturation(&candidate_parents, &nodes, limits)
-                .ok_or_else(|| {
-                    format!(
-                        "node `{}`: no supported AVATAR marker-erasure resolution chain",
-                        node.name
-                    )
-                })?;
+            let steps = if let Some(observations) = avatar_saturations.as_deref_mut() {
+                let run = find_avatar_resolution_saturation_diagnosed(
+                    node.name,
+                    &candidate_parents,
+                    &nodes,
+                    limits,
+                );
+                if let Some(observation) = run.observation {
+                    observations.push(observation);
+                }
+                run.steps
+            } else {
+                find_avatar_resolution_saturation(&candidate_parents, &nodes, limits)
+            }
+            .ok_or_else(|| {
+                format!(
+                    "node `{}`: no supported AVATAR marker-erasure resolution chain",
+                    node.name
+                )
+            })?;
             materialize_avatar_resolution_chain(&mut nodes, &steps)?
         } else if node.rule == Some("ac_normalization") && parents.len() >= 2 {
             if parents[1..]
@@ -10254,5 +10452,213 @@ mod process_tests {
         drop(snapshot);
         assert!(!dir.join("unused").exists());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod avatar_saturation_diagnostic_tests {
+    use super::*;
+
+    fn prop_literal(symbols: &mut SymbolTable, name: &str, positive: bool) -> Literal {
+        let id = symbols.intern(name);
+        Literal {
+            positive,
+            atom: Atom::prop(id),
+        }
+    }
+
+    fn clause_node(clause: Vec<Literal>) -> WireNode {
+        WireNode {
+            clause,
+            parents: Vec::new(),
+            kind: Kind::Reflexivity,
+        }
+    }
+
+    fn observation(run: &AvatarSaturationRun) -> &AvatarSaturationObservation {
+        run.observation.as_ref().expect("diagnostic observation")
+    }
+
+    #[test]
+    fn saturation_diagnostic_distinguishes_queue_fuel_refutation_and_ceiling() {
+        let mut symbols = SymbolTable::new();
+        let p = prop_literal(&mut symbols, "p", true);
+        let not_p = prop_literal(&mut symbols, "p", false);
+        let q = prop_literal(&mut symbols, "q", true);
+        let no_chain_nodes = vec![clause_node(vec![p.clone()]), clause_node(vec![q.clone()])];
+
+        let limit = |fuel| VerificationLimits {
+            max_comparison_steps: fuel,
+            ..VerificationLimits::default()
+        };
+        let queue = find_avatar_resolution_saturation_diagnosed(
+            "queue",
+            &[0, 1],
+            &no_chain_nodes,
+            limit(10),
+        );
+        assert!(queue.steps.is_none());
+        assert_eq!(observation(&queue).parent_count, 2);
+        assert_eq!(observation(&queue).clause_count, 2);
+        assert_eq!(observation(&queue).generated_step_count, 0);
+        assert_eq!(observation(&queue).fuel_remaining, 10);
+        assert_eq!(
+            observation(&queue).outcome,
+            AvatarSaturationOutcome::QueueExhausted
+        );
+        assert!(!observation(&queue).resolvent_fuel_depleted);
+        assert_eq!(
+            find_avatar_resolution_saturation(&[0, 1], &no_chain_nodes, limit(10)).is_some(),
+            queue.steps.is_some()
+        );
+
+        // The inner resolvent search returns a partial result when its shared
+        // fuel reaches zero. Since this clause pair derives no resolvent, the
+        // outer queue can still exhaust normally rather than hit its own
+        // consume-search-fuel failure.
+        let depleted_nodes = vec![
+            clause_node(vec![prop_literal(&mut symbols, "r", true)]),
+            clause_node(vec![prop_literal(&mut symbols, "s", false)]),
+        ];
+        let depleted = find_avatar_resolution_saturation_diagnosed(
+            "resolvent-fuel",
+            &[0, 1],
+            &depleted_nodes,
+            limit(1),
+        );
+        assert_eq!(
+            observation(&depleted).outcome,
+            AvatarSaturationOutcome::QueueExhausted
+        );
+        assert_eq!(observation(&depleted).fuel_remaining, 0);
+        assert!(observation(&depleted).resolvent_fuel_depleted);
+        assert_eq!(
+            find_avatar_resolution_saturation(&[0, 1], &depleted_nodes, limit(1)).is_some(),
+            depleted.steps.is_some()
+        );
+
+        let refuting_nodes = vec![
+            clause_node(vec![p.clone()]),
+            clause_node(vec![not_p.clone()]),
+        ];
+        let exhausted =
+            find_avatar_resolution_saturation_diagnosed("fuel", &[0, 1], &refuting_nodes, limit(1));
+        assert!(exhausted.steps.is_none());
+        assert_eq!(observation(&exhausted).fuel_remaining, 0);
+        assert_eq!(observation(&exhausted).generated_step_count, 0);
+        assert_eq!(
+            observation(&exhausted).outcome,
+            AvatarSaturationOutcome::FuelExhausted
+        );
+        assert!(observation(&exhausted).resolvent_fuel_depleted);
+        assert_eq!(
+            find_avatar_resolution_saturation(&[0, 1], &refuting_nodes, limit(1)).is_some(),
+            exhausted.steps.is_some()
+        );
+
+        let refuted = find_avatar_resolution_saturation_diagnosed(
+            "refuted",
+            &[0, 1],
+            &refuting_nodes,
+            limit(3),
+        );
+        assert_eq!(refuted.steps.as_ref().expect("empty clause chain").len(), 1);
+        assert_eq!(observation(&refuted).generated_step_count, 1);
+        assert_eq!(observation(&refuted).fuel_remaining, 0);
+        assert_eq!(
+            observation(&refuted).outcome,
+            AvatarSaturationOutcome::Refuted { chain_steps: 1 }
+        );
+        assert_eq!(
+            find_avatar_resolution_saturation(&[0, 1], &refuting_nodes, limit(3))
+                .expect("production path returns a chain")
+                .len(),
+            refuted.steps.as_ref().expect("diagnostic chain").len()
+        );
+
+        // 4,095 parents leave room for one derived clause before the fixed
+        // 4,096-state frontier ceiling is reached.
+        let mut ceiling_nodes = vec![
+            clause_node(vec![p.clone(), q.clone()]),
+            clause_node(vec![not_p, q]),
+        ];
+        for index in 0..4093 {
+            let a = prop_literal(&mut symbols, &format!("a{index}"), true);
+            let b = prop_literal(&mut symbols, &format!("b{index}"), true);
+            let c = prop_literal(&mut symbols, &format!("c{index}"), true);
+            ceiling_nodes.push(clause_node(vec![a, b, c]));
+        }
+        let ceiling = find_avatar_resolution_saturation_diagnosed(
+            "ceiling",
+            &(0..ceiling_nodes.len()).collect::<Vec<_>>(),
+            &ceiling_nodes,
+            limit(100_000),
+        );
+        assert!(ceiling.steps.is_none());
+        assert_eq!(observation(&ceiling).clause_count, 4096);
+        assert_eq!(
+            observation(&ceiling).outcome,
+            AvatarSaturationOutcome::StateCeiling
+        );
+        assert_eq!(
+            find_avatar_resolution_saturation(
+                &(0..ceiling_nodes.len()).collect::<Vec<_>>(),
+                &ceiling_nodes,
+                limit(100_000),
+            )
+            .is_some(),
+            ceiling.steps.is_some()
+        );
+    }
+
+    #[test]
+    fn diagnostic_bridge_request_records_successful_avatar_rollup() {
+        let problem = mrs_tptp::parse_tptp(
+            "cnf(source,axiom,~p(X)|q(f(Y))). cnf(np,axiom,p(a)). \
+             cnf(nq,axiom,~q(f(b))).",
+        )
+        .unwrap();
+        let proof = mrs_tptp::parse_tptp(
+            "cnf(source,axiom,~p(X)|q(f(Y)),file('input',source)).
+             cnf(np,axiom,p(a),file('input',np)).
+             cnf(nq,axiom,~q(f(b)),file('input',nq)).
+             cnf(split,plain,spl0_1|spl0_2,inference(avatar_split_clause,[status(esa),avatar_split([branch(0,spl0_1,[0]),branch(1,spl0_2,[1])],[])],[source])).
+             cnf(cp,plain,~p(X)|~spl0_1,inference(avatar_component_clause,[status(esa),avatar_component(split,0,spl0_1)],[split])).
+             cnf(cq,plain,q(f(Y))|~spl0_2,inference(avatar_component_clause,[status(esa),avatar_component(split,1,spl0_2)],[split])).
+             cnf(ep,plain,~spl0_1,inference(resolution,[status(thm)],[cp,np])).
+             cnf(eq,plain,~spl0_2,inference(resolution,[status(thm)],[cq,nq])).
+             cnf(bp,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_context([spl0_1])],[ep])).
+             cnf(bq,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_context([spl0_2])],[eq])).
+             cnf(bot,plain,$false,inference(avatar_sat_refutation,[status(thm),avatar_sat_refutation([split],[bp,bq])],[split,bp,bq])).",
+        )
+        .unwrap();
+        let diagnostics = diagnostic_dag_request_profile(
+            &problem,
+            &proof,
+            Some("input"),
+            VerificationLimits::default(),
+        );
+        assert!(
+            diagnostics.result.is_ok(),
+            "{:?}",
+            diagnostics.result.as_ref().err()
+        );
+        let diagnostic_profile = diagnostics.result.as_ref().expect("diagnostic profile");
+        let (production_bytes, production_nodes) = dag_request(
+            &problem,
+            &proof,
+            Some("input"),
+            VerificationLimits::default(),
+        )
+        .expect("production V1 request");
+        assert_eq!(production_bytes, diagnostic_profile.bytes);
+        assert_eq!(production_nodes, diagnostic_profile.node_count);
+        assert_eq!(diagnostics.avatar_saturations.len(), 1);
+        let observation = &diagnostics.avatar_saturations[0];
+        assert_eq!(observation.node, "bot");
+        assert!(matches!(
+            observation.outcome,
+            AvatarSaturationOutcome::Refuted { chain_steps } if chain_steps > 0
+        ));
     }
 }
