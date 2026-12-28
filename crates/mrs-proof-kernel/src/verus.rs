@@ -6942,7 +6942,7 @@ fn dag_request_profiled(
                 // clause, so transport it with a checked literal/alpha
                 // permutation or duplicate-literal condensation before exposing
                 // this component to branch steps.
-                let component_clause = erase_avatar_markers(&raw, &environment, &symbols, false)?;
+                let component_clause = erase_avatar_markers(&raw, &environment, &symbols, true)?;
                 let parent = parents[0];
                 let mut literal_fuel = limits.max_comparison_steps;
                 let mut alpha_fuel = limits.max_comparison_steps;
@@ -9469,6 +9469,45 @@ mod dag_boundary_tests {
             !error.contains("no supported demodulation"),
             "literal zero of cq must refer to q(a), not the unsplit p(a): {error}"
         );
+    }
+
+    #[test]
+    fn avatar_component_transport_freshens_inserted_complement_variables() {
+        let problem = mrs_tptp::parse_tptp(
+            "cnf(source,axiom,~p(X)|q(f(Y))). cnf(np,axiom,p(a)). \
+             cnf(nq,axiom,~q(f(b))).",
+        )
+        .unwrap();
+        let proof_text = "cnf(source,axiom,~p(X)|q(f(Y)),file('input',source)).
+            cnf(np,axiom,p(a),file('input',np)).
+            cnf(nq,axiom,~q(f(b)),file('input',nq)).
+            cnf(split,plain,spl0_1|spl0_2,inference(avatar_split_clause,[status(esa),avatar_split([branch(0,spl0_1,[0]),branch(1,spl0_2,[1])],[])],[source])).
+            cnf(cp,plain,~p(X)|~spl0_1,inference(avatar_component_clause,[status(esa),avatar_component(split,0,spl0_1)],[split])).
+            cnf(cq,plain,q(f(Y))|~spl0_2,inference(avatar_component_clause,[status(esa),avatar_component(split,1,spl0_2)],[split])).
+            cnf(ep,plain,~spl0_1,inference(resolution,[status(thm)],[cp,np])).
+            cnf(eq,plain,~spl0_2,inference(resolution,[status(thm)],[cq,nq])).
+            cnf(bp,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_context([spl0_1])],[ep])).
+            cnf(bq,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_context([spl0_2])],[eq])).
+            cnf(bot,plain,$false,inference(avatar_sat_refutation,[status(thm),avatar_sat_refutation([split],[bp,bq])],[split,bp,bq])).";
+        let proof = mrs_tptp::parse_tptp(proof_text).unwrap();
+        let limits = VerificationLimits::default();
+        assert_eq!(
+            verify_strict_with_source(&problem, &proof, Some("input"), limits),
+            KernelVerdict::Certified
+        );
+        let (_, node_count) = dag_request(&problem, &proof, Some("input"), limits).unwrap();
+        assert_eq!(node_count, 6, "component complement variables are fresh");
+
+        for forged in [
+            proof_text.replace("q(f(Y))|~spl0_2", "q(g(Y))|~spl0_2"),
+            proof_text.replace("branch(1,spl0_2,[1])", "branch(1,spl0_2,[0])"),
+        ] {
+            let proof = mrs_tptp::parse_tptp(&forged).unwrap();
+            assert!(
+                dag_request(&problem, &proof, Some("input"), limits).is_err(),
+                "forged component unexpectedly lowered: {forged}"
+            );
+        }
     }
 
     #[test]

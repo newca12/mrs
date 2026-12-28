@@ -1207,6 +1207,43 @@ fn avatar_split_branches_elaborate_and_forged_structure_fails_closed() {
         assert_ne!(report.verdict, ShadowVerdict::CertifiedDagIr, "{forged}");
     }
 
+    let collision_problem = mrs_tptp::parse_tptp(
+        "cnf(source,axiom,~p(X)|q(f(Y))). cnf(np,axiom,p(a)). \
+         cnf(nq,axiom,~q(f(b))).",
+    )
+    .unwrap();
+    let collision_text = "cnf(source,axiom,~p(X)|q(f(Y)),file('input',source)).
+        cnf(np,axiom,p(a),file('input',np)).
+        cnf(nq,axiom,~q(f(b)),file('input',nq)).
+        cnf(split,plain,spl0_1|spl0_2,inference(avatar_split_clause,[status(esa),avatar_split([branch(0,spl0_1,[0]),branch(1,spl0_2,[1])],[])],[source])).
+        cnf(cp,plain,~p(X)|~spl0_1,inference(avatar_component_clause,[status(esa),avatar_component(split,0,spl0_1)],[split])).
+        cnf(cq,plain,q(f(Y))|~spl0_2,inference(avatar_component_clause,[status(esa),avatar_component(split,1,spl0_2)],[split])).
+        cnf(ep,plain,~spl0_1,inference(resolution,[status(thm)],[cp,np])).
+        cnf(eq,plain,~spl0_2,inference(resolution,[status(thm)],[cq,nq])).
+        cnf(bp,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_context([spl0_1])],[ep])).
+        cnf(bq,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_context([spl0_2])],[eq])).
+        cnf(bot,plain,$false,inference(avatar_sat_refutation,[status(thm),avatar_sat_refutation([split],[bp,bq])],[split,bp,bq])).";
+    let collision = mrs_tptp::parse_tptp(collision_text).unwrap();
+    let (strict, report) =
+        verify_with_verus_gate(&collision_problem, &collision, Some("input"), limits, &cfg);
+    assert_eq!(strict, KernelVerdict::Certified, "{report:?}");
+    assert_eq!(report.verdict, ShadowVerdict::CertifiedDagIr, "{report:?}");
+    assert_eq!(
+        report.checked_nodes, 6,
+        "inserted AVATAR complement variables are fresh"
+    );
+    for forged in [
+        collision_text.replace("q(f(Y))|~spl0_2", "q(g(Y))|~spl0_2"),
+        collision_text.replace("branch(1,spl0_2,[1])", "branch(1,spl0_2,[0])"),
+    ] {
+        let proof = mrs_tptp::parse_tptp(&forged).unwrap();
+        assert_ne!(
+            check_tptp_dag(&collision_problem, &proof, Some("input"), limits, &cfg).verdict,
+            ShadowVerdict::CertifiedDagIr,
+            "{forged}"
+        );
+    }
+
     let reused_problem = mrs_tptp::parse_tptp(
         "cnf(top1,axiom,p(X)|f(X)=a|f(X)=a|q). \
          cnf(top2,axiom,p(Y)|f(Y)=a|a=f(Y)|r). \
