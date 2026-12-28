@@ -1592,3 +1592,21 @@ freshening and original TPTP lowering remain trusted. The standalone cone pilot
 proves the abstract cone soundness condition only. Wire-v2 remains fail-closed in
 production; its 240 V2-only host serializations are not counted as formal
 certifications.
+
+## Addendum 2026-12-28 — subsumption pivot weakening
+
+A producer `subsumption_resolution` node can use an active clause that subsumes
+the target after the target pivot is complemented without already containing the
+complementary active pivot. The bridge now adds that freshly separated literal
+through an existing checked Weakening edge, then replays the ordinary checked SR
+node. Both original citations remain in the final ancestry with or without cone
+slicing. Focused forged-conclusion and genuinely disconnected-buffer regressions
+remain fail-closed.
+
+The exact replay of the refreshed 892-row corpus moves **425 certified / 0
+rejected / 467 Unknown** to **426 certified / 0 rejected / 466 Unknown**. The
+only transition is CASC-J12 FEQ `PUZ078+1`, which now certifies with 356 checked
+nodes while retaining both `c93300` and `c469`. All prior certifications, strict
+statuses and all other row details are unchanged, with no outer exit or audit
+timeout. The same row certifies under `--no-prune`; this adds no Verus rule or
+wire extension and does not promote any host-only V2 row.

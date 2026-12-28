@@ -118,6 +118,19 @@ extends host witness discovery only. Original TPTP lowering, goal selection,
 freshening and certificate search remain trusted, and no rule or wire extension
 is introduced.
 
+A producer `subsumption_resolution` annotation can use an active clause that
+subsumes the target after the target pivot is complemented without the active
+clause already containing that complementary pivot. The verified SR checker
+requires an explicit active pivot, so the adapter may construct a fresh,
+variable-separated complement and derive the augmented active clause through
+the existing checked Weakening rule. It then emits the ordinary checked SR node.
+Target/active selection, freshening and witness discovery remain host logic,
+but both resulting decoded-IR nodes are replayed independently. Both original
+cited parents remain in final root ancestry, including in `--no-prune` mode;
+an unrelated disconnected proof node is still rejected by the verified
+root-closure contract. No citation is erased and no producer label is treated as
+a certificate.
+
 ### Trusted symmetry/alpha output transport boundary (2026-12-21)
 
 For ordinary inference labels, a replayed conclusion may differ from the
