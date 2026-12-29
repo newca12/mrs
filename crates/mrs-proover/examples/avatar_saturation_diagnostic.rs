@@ -1,9 +1,9 @@
-//! Branch-only diagnostic for AVATAR SAT-root resolution saturation.
+//! Branch-only diagnostic for AVATAR SAT-root resolution roll-up.
 //!
-//! This example runs the same V1 bridge lowering as production and reports the
-//! structured stop reason of each observed AVATAR SAT-root saturation search.
-//! It does not change verification behavior, certify proofs, or replace the
-//! strict kernel. A non-refuted saturation remains fail-closed in production.
+//! This example runs the same V1 bridge lowering as production and reports each
+//! AVATAR SAT-root saturation or explicit-witness outcome. It does not change
+//! verification behavior, certify proofs, or replace the strict kernel. A
+//! non-refuted roll-up remains fail-closed in production.
 
 use std::env;
 use std::fs;
@@ -123,6 +123,9 @@ fn parse_args() -> Result<Config, String> {
 
 fn outcome_name(outcome: AvatarSaturationOutcome) -> String {
     match outcome {
+        AvatarSaturationOutcome::WitnessRefuted { chain_steps } => {
+            format!("witness_refuted:chain_steps={chain_steps}")
+        }
         AvatarSaturationOutcome::Refuted { chain_steps } => {
             format!("refuted:chain_steps={chain_steps}")
         }
@@ -159,11 +162,26 @@ fn observation_row(
         observation.node.clone(),
         max_comparison_steps.to_string(),
         observation.parent_count.to_string(),
-        observation.clause_count.to_string(),
-        observation.generated_step_count.to_string(),
-        observation.active_count.to_string(),
-        observation.fuel_remaining.to_string(),
-        observation.resolvent_fuel_depleted.to_string(),
+        observation
+            .clause_count
+            .map(|value| value.to_string())
+            .unwrap_or_default(),
+        observation
+            .generated_step_count
+            .map(|value| value.to_string())
+            .unwrap_or_default(),
+        observation
+            .active_count
+            .map(|value| value.to_string())
+            .unwrap_or_default(),
+        observation
+            .fuel_remaining
+            .map(|value| value.to_string())
+            .unwrap_or_default(),
+        observation
+            .resolvent_fuel_depleted
+            .map(|value| value.to_string())
+            .unwrap_or_default(),
         outcome_name(observation.outcome),
         bridge_status.to_string(),
         escape_tsv(detail),

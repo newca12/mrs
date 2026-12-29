@@ -5899,13 +5899,16 @@ fn find_resolution_chain(
     None
 }
 
-/// Why a bounded AVATAR roll-up resolution search stopped.
+/// Why an AVATAR SAT-root resolution attempt stopped or succeeded.
 ///
 /// This is diagnostic-only: production proof elaboration only observes whether
-/// the search returned a chain, so the ran-out cases remain fail-closed.
+/// the attempt returned a chain, so the ran-out cases remain fail-closed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AvatarSaturationOutcome {
-    /// An empty clause was derived and compacted into a candidate resolution chain.
+    /// An explicit `avatar_resolution_chain` witness was replayed and compacted.
+    /// Heuristic saturation was not invoked.
+    WitnessRefuted { chain_steps: usize },
+    /// Bounded saturation derived the empty clause and compacted a resolution chain.
     Refuted { chain_steps: usize },
     /// The pending queue emptied without deriving the empty clause.
     QueueExhausted,
@@ -5917,23 +5920,25 @@ pub enum AvatarSaturationOutcome {
     ChainCompactionFailed,
 }
 
-/// Structured diagnostic for one AVATAR SAT-root resolution saturation attempt.
+/// Structured diagnostic for one AVATAR SAT-root resolution attempt.
 ///
-/// The search is only a host-side way to find an existing checked proof; a
-/// negative outcome never rejects the producer proof in the strict kernel and
-/// the host bridge still fails closed when no chain is found.
+/// The search or witness replay is only a host-side way to find an existing
+/// checked proof; a negative outcome never rejects the producer proof in the
+/// strict kernel and the host bridge still fails closed when no chain is found.
+/// Saturation-search measurements are `None` when an explicit witness bypassed
+/// saturation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AvatarSaturationObservation {
     pub node: String,
     pub parent_count: usize,
-    pub clause_count: usize,
-    pub generated_step_count: usize,
-    pub active_count: usize,
-    pub fuel_remaining: usize,
+    pub clause_count: Option<usize>,
+    pub generated_step_count: Option<usize>,
+    pub active_count: Option<usize>,
+    pub fuel_remaining: Option<usize>,
     /// Whether any inner `find_all_resolvents` call depleted the shared fuel.
     /// This can coexist with queue exhaustion because the inner search returns
     /// partial results (possibly none) rather than propagating an error.
-    pub resolvent_fuel_depleted: bool,
+    pub resolvent_fuel_depleted: Option<bool>,
     pub outcome: AvatarSaturationOutcome,
 }
 
@@ -5986,11 +5991,11 @@ fn find_avatar_resolution_saturation_impl(
         Some(AvatarSaturationObservation {
             node: node_name?.to_owned(),
             parent_count: parents.len(),
-            clause_count: clauses.len(),
-            generated_step_count,
-            active_count: active.len(),
-            fuel_remaining: fuel,
-            resolvent_fuel_depleted,
+            clause_count: Some(clauses.len()),
+            generated_step_count: Some(generated_step_count),
+            active_count: Some(active.len()),
+            fuel_remaining: Some(fuel),
+            resolvent_fuel_depleted: Some(resolvent_fuel_depleted),
             outcome,
         })
     };
@@ -6187,7 +6192,7 @@ fn replay_avatar_resolution_witness(
     witness_chain: &[AvatarResolutionStep<'_>],
     candidate_parents: &[usize],
     nodes: &[WireNode],
-    indices: &HashMap<&str, usize>,
+    clause_sets: &HashMap<String, Vec<usize>>,
     limits: VerificationLimits,
 ) -> Result<Vec<ChainStep>, String> {
     if witness_chain.is_empty() {
@@ -6213,20 +6218,36 @@ fn replay_avatar_resolution_witness(
                     Ok((ChainParent::Step(s), step_clauses[s].as_slice()))
                 }
                 AvatarChainParent::Node(name) => {
-                    let wire_idx = *indices.get(name).ok_or_else(|| {
+                    let wire_indices = clause_sets.get(name).ok_or_else(|| {
                         format!(
                             "node `{node_name}`: witness step {step_idx} {side} references unknown node `{name}`"
                         )
                     })?;
+                    let wire_idx = match wire_indices.as_slice() {
+                        [wire_idx] => *wire_idx,
+                        [] => {
+                            return Err(format!(
+                                "node `{node_name}`: witness step {step_idx} {side} references node `{name}` with no lowered clauses"
+                            ));
+                        }
+                        many => {
+                            return Err(format!(
+                                "node `{node_name}`: witness step {step_idx} {side} references node `{name}` with {} lowered clauses, which is ambiguous for an explicit witness",
+                                many.len()
+                            ));
+                        }
+                    };
                     if !candidate_set.contains(&wire_idx) {
                         return Err(format!(
                             "node `{node_name}`: witness step {step_idx} {side} references node `{name}` outside AVATAR SAT-root ancestor closure"
                         ));
                     }
-                    Ok((
-                        ChainParent::Original(wire_idx),
-                        nodes[wire_idx].clause.as_slice(),
-                    ))
+                    let clause = nodes.get(wire_idx).ok_or_else(|| {
+                        format!(
+                            "node `{node_name}`: witness step {step_idx} {side} references out-of-range clause {wire_idx} for node `{name}`"
+                        )
+                    })?;
+                    Ok((ChainParent::Original(wire_idx), clause.clause.as_slice()))
                 }
             }
         };
@@ -6681,23 +6702,32 @@ fn dag_request_profiled_with_avatar_diagnostics(
     }) {
         check_avatar_structure(problem, proof, limits).map_err(|verdict| verdict.to_string())?;
     }
-    let mut avatar_pending: Vec<_> = dag
+    let avatar_sat_roots: Vec<_> = dag
         .nodes
         .iter()
         .enumerate()
         .filter_map(|(index, node)| (node.rule == Some("avatar_sat_refutation")).then_some(index))
         .collect();
-    let mut avatar_ancestors = HashSet::new();
-    while let Some(index) = avatar_pending.pop() {
-        if !avatar_ancestors.insert(index) {
-            continue;
+    let mut avatar_sat_ancestors: HashMap<usize, HashSet<usize>> = HashMap::new();
+    for &root_index in &avatar_sat_roots {
+        let mut ancestors = HashSet::new();
+        let mut pending = vec![root_index];
+        while let Some(index) = pending.pop() {
+            if !ancestors.insert(index) {
+                continue;
+            }
+            pending.extend(
+                dag.nodes[index]
+                    .parents
+                    .iter()
+                    .filter_map(|parent| dag.by_name.get(parent.name).copied()),
+            );
         }
-        avatar_pending.extend(
-            dag.nodes[index]
-                .parents
-                .iter()
-                .filter_map(|parent| dag.by_name.get(parent.name).copied()),
-        );
+        avatar_sat_ancestors.insert(root_index, ancestors);
+    }
+    let mut avatar_ancestors = HashSet::new();
+    for ancestors in avatar_sat_ancestors.values() {
+        avatar_ancestors.extend(ancestors.iter().copied());
     }
     if let Some(node) = dag.nodes.iter().enumerate().find_map(|(index, node)| {
         (matches!(
@@ -6951,6 +6981,10 @@ fn dag_request_profiled_with_avatar_diagnostics(
     let mut raw_clauses: HashMap<String, Vec<Literal>> = HashMap::new();
     let mut avatar_environments: HashMap<String, AvatarMarkerEnvironment> = HashMap::new();
     let mut nodes: Vec<WireNode> = Vec::new();
+    // Wire nodes emitted while lowering each proof-DAG node, indexed by DAG
+    // node position. Each AVATAR SAT root authorizes only the wire nodes
+    // emitted for its own source-DAG ancestor closure.
+    let mut lowered_wire_nodes: Vec<Vec<usize>> = vec![Vec::new(); dag.nodes.len()];
     let mut indices = HashMap::new();
     let prep_ms = t_prep_start.elapsed().as_millis() as u64;
     let t_search_start = Instant::now();
@@ -7159,6 +7193,7 @@ fn dag_request_profiled_with_avatar_diagnostics(
             if avatar_ancestor {
                 synthetic_avatar_nodes.extend(wire_indices.iter().copied());
             }
+            lowered_wire_nodes[*index].extend(wire_indices.iter().copied());
             synthetic_input_groups.push(wire_indices.clone());
             let first = match wire_indices.first() {
                 Some(first) => *first,
@@ -7241,6 +7276,7 @@ fn dag_request_profiled_with_avatar_diagnostics(
                 if avatar_ancestor {
                     synthetic_avatar_nodes.extend(wire_indices.iter().copied());
                 }
+                lowered_wire_nodes[*index].extend(wire_indices.iter().copied());
                 synthetic_input_groups.push(wire_indices.clone());
                 let first = *wire_indices
                     .first()
@@ -7461,6 +7497,9 @@ fn dag_request_profiled_with_avatar_diagnostics(
                 if avatar_ancestor && output != parent {
                     synthetic_avatar_nodes.insert(output);
                 }
+                if output != parent {
+                    lowered_wire_nodes[*index].push(output);
+                }
                 indices.insert(node.name, output);
                 clause_sets.insert(node.name.to_owned(), vec![output]);
                 collect_all_symbols(node_formula, &mut known_symbols);
@@ -7649,32 +7688,43 @@ fn dag_request_profiled_with_avatar_diagnostics(
             // than depending on the now-reflexive synthetic definition aliases.
             (Kind::Reflexivity, raw, Vec::new())
         } else if node.rule == Some("avatar_sat_refutation") {
-            let mut candidate_parents: Vec<_> = synthetic_avatar_nodes.iter().copied().collect();
+            let root_ancestors = avatar_sat_ancestors.get(index).ok_or_else(|| {
+                format!(
+                    "node `{}`: missing AVATAR SAT-root ancestor closure",
+                    node.name
+                )
+            })?;
+            let mut candidate_parents: Vec<_> = root_ancestors
+                .iter()
+                .flat_map(|ancestor| lowered_wire_nodes[*ancestor].iter().copied())
+                .collect();
             candidate_parents.sort_unstable();
             candidate_parents.dedup();
-            let steps = if let Some(witness) = node
-                .formula
-                .annotations()
-                .and_then(|a| a.avatar_resolution_chain())
-            {
+            let witness = match node.formula.annotations() {
+                Some(annotations) => annotations
+                    .avatar_resolution_chain()
+                    .map_err(|error| format!("node `{}`: {error}", node.name))?,
+                None => None,
+            };
+            let steps = if let Some(witness) = witness {
                 let steps = replay_avatar_resolution_witness(
                     node.name,
                     &witness,
                     &candidate_parents,
                     &nodes,
-                    &indices,
+                    &clause_sets,
                     limits,
                 )?;
                 if let Some(observations) = avatar_saturations.as_deref_mut() {
                     observations.push(AvatarSaturationObservation {
                         node: node.name.to_owned(),
                         parent_count: candidate_parents.len(),
-                        clause_count: candidate_parents.len() + steps.len(),
-                        generated_step_count: steps.len(),
-                        active_count: 0,
-                        fuel_remaining: limits.max_comparison_steps,
-                        resolvent_fuel_depleted: false,
-                        outcome: AvatarSaturationOutcome::Refuted {
+                        clause_count: None,
+                        generated_step_count: None,
+                        active_count: None,
+                        fuel_remaining: None,
+                        resolvent_fuel_depleted: None,
+                        outcome: AvatarSaturationOutcome::WitnessRefuted {
                             chain_steps: steps.len(),
                         },
                     });
@@ -9294,6 +9344,7 @@ fn dag_request_profiled_with_avatar_diagnostics(
         if avatar_ancestor {
             synthetic_avatar_nodes.extend(avatar_node_start..nodes.len());
         }
+        lowered_wire_nodes[*index].extend(avatar_node_start..nodes.len());
         indices.insert(node.name, output_index);
         clause_sets.insert(node.name.to_string(), vec![output_index]);
         if is_definition || identity_from_synthetic_definition || collapsed_definition_reflexivity {
@@ -10735,6 +10786,22 @@ mod avatar_saturation_diagnostic_tests {
         }
     }
 
+    fn predicate_literal(
+        symbols: &mut SymbolTable,
+        predicate: &str,
+        arguments: Vec<Term>,
+        positive: bool,
+    ) -> Literal {
+        Literal {
+            positive,
+            atom: Atom::Pred(symbols.intern(predicate), arguments),
+        }
+    }
+
+    fn constant(symbols: &mut SymbolTable, name: &str) -> Term {
+        Term::App(symbols.intern(name), Vec::new())
+    }
+
     fn observation(run: &AvatarSaturationRun) -> &AvatarSaturationObservation {
         run.observation.as_ref().expect("diagnostic observation")
     }
@@ -10759,14 +10826,14 @@ mod avatar_saturation_diagnostic_tests {
         );
         assert!(queue.steps.is_none());
         assert_eq!(observation(&queue).parent_count, 2);
-        assert_eq!(observation(&queue).clause_count, 2);
-        assert_eq!(observation(&queue).generated_step_count, 0);
-        assert_eq!(observation(&queue).fuel_remaining, 10);
+        assert_eq!(observation(&queue).clause_count, Some(2));
+        assert_eq!(observation(&queue).generated_step_count, Some(0));
+        assert_eq!(observation(&queue).fuel_remaining, Some(10));
         assert_eq!(
             observation(&queue).outcome,
             AvatarSaturationOutcome::QueueExhausted
         );
-        assert!(!observation(&queue).resolvent_fuel_depleted);
+        assert_eq!(observation(&queue).resolvent_fuel_depleted, Some(false));
         assert_eq!(
             find_avatar_resolution_saturation(&[0, 1], &no_chain_nodes, limit(10)).is_some(),
             queue.steps.is_some()
@@ -10790,8 +10857,8 @@ mod avatar_saturation_diagnostic_tests {
             observation(&depleted).outcome,
             AvatarSaturationOutcome::QueueExhausted
         );
-        assert_eq!(observation(&depleted).fuel_remaining, 0);
-        assert!(observation(&depleted).resolvent_fuel_depleted);
+        assert_eq!(observation(&depleted).fuel_remaining, Some(0));
+        assert_eq!(observation(&depleted).resolvent_fuel_depleted, Some(true));
         assert_eq!(
             find_avatar_resolution_saturation(&[0, 1], &depleted_nodes, limit(1)).is_some(),
             depleted.steps.is_some()
@@ -10804,13 +10871,13 @@ mod avatar_saturation_diagnostic_tests {
         let exhausted =
             find_avatar_resolution_saturation_diagnosed("fuel", &[0, 1], &refuting_nodes, limit(1));
         assert!(exhausted.steps.is_none());
-        assert_eq!(observation(&exhausted).fuel_remaining, 0);
-        assert_eq!(observation(&exhausted).generated_step_count, 0);
+        assert_eq!(observation(&exhausted).fuel_remaining, Some(0));
+        assert_eq!(observation(&exhausted).generated_step_count, Some(0));
         assert_eq!(
             observation(&exhausted).outcome,
             AvatarSaturationOutcome::FuelExhausted
         );
-        assert!(observation(&exhausted).resolvent_fuel_depleted);
+        assert_eq!(observation(&exhausted).resolvent_fuel_depleted, Some(true));
         assert_eq!(
             find_avatar_resolution_saturation(&[0, 1], &refuting_nodes, limit(1)).is_some(),
             exhausted.steps.is_some()
@@ -10823,8 +10890,8 @@ mod avatar_saturation_diagnostic_tests {
             limit(3),
         );
         assert_eq!(refuted.steps.as_ref().expect("empty clause chain").len(), 1);
-        assert_eq!(observation(&refuted).generated_step_count, 1);
-        assert_eq!(observation(&refuted).fuel_remaining, 0);
+        assert_eq!(observation(&refuted).generated_step_count, Some(1));
+        assert_eq!(observation(&refuted).fuel_remaining, Some(0));
         assert_eq!(
             observation(&refuted).outcome,
             AvatarSaturationOutcome::Refuted { chain_steps: 1 }
@@ -10855,7 +10922,7 @@ mod avatar_saturation_diagnostic_tests {
             limit(100_000),
         );
         assert!(ceiling.steps.is_none());
-        assert_eq!(observation(&ceiling).clause_count, 4096);
+        assert_eq!(observation(&ceiling).clause_count, Some(4096));
         assert_eq!(
             observation(&ceiling).outcome,
             AvatarSaturationOutcome::StateCeiling
@@ -10923,6 +10990,239 @@ mod avatar_saturation_diagnostic_tests {
     }
 
     #[test]
+    fn explicit_avatar_witness_materializes_exact_and_first_order_steps() {
+        let mut symbols = SymbolTable::new();
+        let a = constant(&mut symbols, "a");
+        let b = constant(&mut symbols, "b");
+        let p_a = predicate_literal(&mut symbols, "p", vec![a.clone()], true);
+        let not_p_a = predicate_literal(&mut symbols, "p", vec![a.clone()], false);
+        let q_a = predicate_literal(&mut symbols, "q", vec![a.clone()], true);
+        let not_q_a = predicate_literal(&mut symbols, "q", vec![a.clone()], false);
+
+        let mut nodes = vec![
+            clause_node(vec![p_a.clone(), q_a.clone()]),
+            clause_node(vec![not_p_a]),
+            clause_node(vec![not_q_a]),
+        ];
+        let mut clause_sets = HashMap::new();
+        clause_sets.insert("first".to_string(), vec![0]);
+        clause_sets.insert("second".to_string(), vec![1]);
+        clause_sets.insert("third".to_string(), vec![2]);
+        let witness = [
+            AvatarResolutionStep {
+                left: AvatarChainParent::Node("first"),
+                right: AvatarChainParent::Node("second"),
+                left_pivot: 0,
+                right_pivot: 0,
+            },
+            AvatarResolutionStep {
+                left: AvatarChainParent::Step(0),
+                right: AvatarChainParent::Node("third"),
+                left_pivot: 0,
+                right_pivot: 0,
+            },
+        ];
+        let chain = replay_avatar_resolution_witness(
+            "bot",
+            &witness,
+            &[0, 1, 2],
+            &nodes,
+            &clause_sets,
+            VerificationLimits::default(),
+        )
+        .expect("exact two-step witness");
+        assert_eq!(chain.len(), 2);
+        assert!(matches!(&chain[0].kind, Kind::Resolution(0, 0)));
+        assert_eq!(chain[0].conclusion, vec![q_a.clone()]);
+        assert!(matches!(&chain[1].kind, Kind::Resolution(0, 0)));
+        assert!(chain[1].conclusion.is_empty());
+
+        let (final_kind, final_clause, final_parents) =
+            materialize_avatar_resolution_chain(&mut nodes, &chain)
+                .expect("materialized exact witness");
+        assert_eq!(
+            nodes.len(),
+            4,
+            "the first witness step is an intermediate wire node"
+        );
+        assert_eq!(nodes[3].clause, vec![q_a]);
+        assert_eq!(nodes[3].parents, vec![0, 1]);
+        assert!(matches!(&nodes[3].kind, Kind::Resolution(0, 0)));
+        assert!(matches!(final_kind, Kind::Resolution(0, 0)));
+        assert!(final_clause.is_empty());
+        assert_eq!(final_parents, vec![3, 2]);
+
+        // First-order replay standardizes the parents apart and constructs the
+        // certificate unifier itself. Reversing witness parent order must still
+        // serialize the positive parent on the formal checker's left side.
+        let not_p_x = predicate_literal(&mut symbols, "p", vec![Term::Var(0)], false);
+        let r_x = predicate_literal(&mut symbols, "r", vec![Term::Var(0)], true);
+        let p_a = predicate_literal(&mut symbols, "p", vec![a.clone()], true);
+        let r_a = predicate_literal(&mut symbols, "r", vec![a.clone()], true);
+        let not_r_a = predicate_literal(&mut symbols, "r", vec![a.clone()], false);
+        let mut fo_nodes = vec![
+            clause_node(vec![not_p_x.clone(), r_x.clone()]),
+            clause_node(vec![p_a.clone()]),
+            clause_node(vec![not_r_a.clone()]),
+        ];
+        let mut fo_clause_sets = HashMap::new();
+        fo_clause_sets.insert("negative".to_string(), vec![0]);
+        fo_clause_sets.insert("positive".to_string(), vec![1]);
+        fo_clause_sets.insert("not_r".to_string(), vec![2]);
+        let fo_witness = [
+            AvatarResolutionStep {
+                left: AvatarChainParent::Node("negative"),
+                right: AvatarChainParent::Node("positive"),
+                left_pivot: 0,
+                right_pivot: 0,
+            },
+            AvatarResolutionStep {
+                left: AvatarChainParent::Step(0),
+                right: AvatarChainParent::Node("not_r"),
+                left_pivot: 0,
+                right_pivot: 0,
+            },
+        ];
+        let fo_chain = replay_avatar_resolution_witness(
+            "fo_bot",
+            &fo_witness,
+            &[0, 1, 2],
+            &fo_nodes,
+            &fo_clause_sets,
+            VerificationLimits::default(),
+        )
+        .expect("first-order witness");
+        assert_eq!(fo_chain.len(), 2);
+        assert_eq!(fo_chain[0].left, ChainParent::Original(1));
+        assert_eq!(fo_chain[0].right, ChainParent::Original(0));
+        let Kind::FirstOrderResolution(certificate) = &fo_chain[0].kind else {
+            panic!("non-identical pivots must produce a first-order certificate");
+        };
+        assert_eq!(certificate.left, vec![p_a]);
+        assert_eq!(certificate.right, vec![not_p_x, r_x]);
+        assert_eq!((certificate.lp, certificate.rp), (0, 0));
+        assert_eq!(certificate.unifier.len(), 1);
+        assert_eq!(certificate.conclusion, vec![r_a.clone()]);
+        assert!(matches!(&fo_chain[1].kind, Kind::Resolution(0, 0)));
+        assert!(fo_chain[1].conclusion.is_empty());
+        let (fo_final_kind, fo_final_clause, fo_final_parents) =
+            materialize_avatar_resolution_chain(&mut fo_nodes, &fo_chain)
+                .expect("materialized first-order witness");
+        assert!(matches!(&fo_nodes[3].kind, Kind::FirstOrderResolution(_)));
+        assert_eq!(fo_nodes[3].clause, vec![r_a]);
+        assert_eq!(fo_nodes[3].parents, vec![1, 0]);
+        assert!(matches!(fo_final_kind, Kind::Resolution(0, 0)));
+        assert!(fo_final_clause.is_empty());
+        assert_eq!(fo_final_parents, vec![3, 2]);
+
+        // A forged intermediate such as q(b) must not replace the actual
+        // unifier-applied result q(a): the next selected pivots remain
+        // non-unifiable and the witness is rejected.
+        let p_x = predicate_literal(&mut symbols, "p", vec![Term::Var(1)], true);
+        let q_x = predicate_literal(&mut symbols, "q", vec![Term::Var(1)], true);
+        let not_p_a = predicate_literal(&mut symbols, "p", vec![a.clone()], false);
+        let not_q_b = predicate_literal(&mut symbols, "q", vec![b], false);
+        let mismatch_nodes = vec![
+            clause_node(vec![p_x, q_x]),
+            clause_node(vec![not_p_a]),
+            clause_node(vec![not_q_b]),
+        ];
+        let mut mismatch_clause_sets = HashMap::new();
+        mismatch_clause_sets.insert("pq".to_string(), vec![0]);
+        mismatch_clause_sets.insert("not_p".to_string(), vec![1]);
+        mismatch_clause_sets.insert("not_q".to_string(), vec![2]);
+        let mismatch_error = replay_avatar_resolution_witness(
+            "mismatch_bot",
+            &[
+                AvatarResolutionStep {
+                    left: AvatarChainParent::Node("pq"),
+                    right: AvatarChainParent::Node("not_p"),
+                    left_pivot: 0,
+                    right_pivot: 0,
+                },
+                AvatarResolutionStep {
+                    left: AvatarChainParent::Step(0),
+                    right: AvatarChainParent::Node("not_q"),
+                    left_pivot: 0,
+                    right_pivot: 0,
+                },
+            ],
+            &[0, 1, 2],
+            &mismatch_nodes,
+            &mismatch_clause_sets,
+            VerificationLimits::default(),
+        )
+        .expect_err("the witness cannot forge a mismatched intermediate unifier");
+        assert!(
+            mismatch_error.contains(
+                "witness step 1 FO resolution failed: witness resolution pivots do not unify"
+            ),
+            "{mismatch_error}"
+        );
+
+        // Exact equality resolution permits the symmetric equality orientation
+        // checked by the V1 ExactResolution rule.
+        let x = constant(&mut symbols, "x");
+        let y = constant(&mut symbols, "y");
+        let eq_xy = Literal {
+            positive: true,
+            atom: Atom::Eq(x.clone(), y.clone()),
+        };
+        let not_eq_yx = Literal {
+            positive: false,
+            atom: Atom::Eq(y, x),
+        };
+        let equality_nodes = vec![clause_node(vec![eq_xy]), clause_node(vec![not_eq_yx])];
+        let mut equality_clause_sets = HashMap::new();
+        equality_clause_sets.insert("eq_left".to_string(), vec![0]);
+        equality_clause_sets.insert("eq_right".to_string(), vec![1]);
+        let equality_chain = replay_avatar_resolution_witness(
+            "eq_bot",
+            &[AvatarResolutionStep {
+                left: AvatarChainParent::Node("eq_left"),
+                right: AvatarChainParent::Node("eq_right"),
+                left_pivot: 0,
+                right_pivot: 0,
+            }],
+            &[0, 1],
+            &equality_nodes,
+            &equality_clause_sets,
+            VerificationLimits::default(),
+        )
+        .expect("symmetric equality witness");
+        assert!(matches!(&equality_chain[0].kind, Kind::Resolution(0, 0)));
+        assert!(equality_chain[0].conclusion.is_empty());
+    }
+
+    #[test]
+    fn explicit_avatar_witness_rejects_ambiguous_clause_set_parent() {
+        let mut symbols = SymbolTable::new();
+        let p = prop_literal(&mut symbols, "p", true);
+        let not_p = prop_literal(&mut symbols, "p", false);
+        let nodes = vec![clause_node(vec![p]), clause_node(vec![not_p])];
+        let mut clause_sets = HashMap::new();
+        clause_sets.insert("ambiguous".to_string(), vec![0, 1]);
+        let error = replay_avatar_resolution_witness(
+            "bot",
+            &[AvatarResolutionStep {
+                left: AvatarChainParent::Node("ambiguous"),
+                right: AvatarChainParent::Node("ambiguous"),
+                left_pivot: 0,
+                right_pivot: 0,
+            }],
+            &[0, 1],
+            &nodes,
+            &clause_sets,
+            VerificationLimits::default(),
+        )
+        .expect_err("ambiguous proof-node aliases must fail closed");
+        assert!(
+            error.contains("2 lowered clauses, which is ambiguous"),
+            "{error}"
+        );
+    }
+
+    #[test]
     fn avatar_resolution_witness_replays_and_verifies_positive_and_negative_mutations() {
         let problem_text = "cnf(source,axiom,~p(X)|q(f(Y))). cnf(np,axiom,p(a)). cnf(nq,axiom,~q(f(b))). cnf(outside,axiom,r(c)).";
         let base_proof_prefix = "cnf(source,axiom,~p(X)|q(f(Y)),file('input',source)).
@@ -10938,6 +11238,19 @@ cnf(bp,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_conte
 cnf(bq,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_context([spl0_2])],[eq])).
 ";
 
+        let parse_and_diagnostics = |witness_annotation: &str| {
+            let problem = mrs_tptp::parse_tptp(problem_text).unwrap();
+            let proof_text = format!(
+                "{base_proof_prefix}cnf(bot,plain,$false,inference(avatar_sat_refutation,[status(thm),avatar_sat_refutation([split],[bp,bq]),{witness_annotation}],[split,bp,bq]))."
+            );
+            let proof = mrs_tptp::parse_tptp(&proof_text).unwrap();
+            diagnostic_dag_request_profile(
+                &problem,
+                &proof,
+                Some("input"),
+                VerificationLimits::default(),
+            )
+        };
         let parse_and_request = |witness_annotation: &str| {
             let problem = mrs_tptp::parse_tptp(problem_text).unwrap();
             let proof_text = format!(
@@ -10953,14 +11266,41 @@ cnf(bq,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_conte
         };
 
         // 1. Positive: Single-step witness resolving bp and nq directly
-        let res = parse_and_request("avatar_resolution_chain([step(bp, nq, 0, 0)])");
-        assert!(res.is_ok(), "{:?}", res.err());
+        let single = parse_and_diagnostics("avatar_resolution_chain([step(bp, nq, 0, 0)])");
+        assert!(single.result.is_ok(), "{:?}", single.result.as_ref().err());
+        assert!(matches!(
+            single.avatar_saturations[0].outcome,
+            AvatarSaturationOutcome::WitnessRefuted { chain_steps: 1 }
+        ));
+        assert_eq!(single.avatar_saturations[0].clause_count, None);
+        assert_eq!(single.avatar_saturations[0].generated_step_count, None);
+        assert_eq!(single.avatar_saturations[0].active_count, None);
+        assert_eq!(single.avatar_saturations[0].fuel_remaining, None);
+        assert_eq!(single.avatar_saturations[0].resolvent_fuel_depleted, None);
 
         // 2. Positive: Multi-step witness resolving np with split, then step(0) with nq
-        let res = parse_and_request(
-            "avatar_resolution_chain([step(np, split, 0, 0), step(step(0), nq, 0, 0)])",
+        let multi_annotation =
+            "avatar_resolution_chain([step(np, split, 0, 0), step(step(0), nq, 0, 0)])";
+        let multi = parse_and_diagnostics(multi_annotation);
+        assert!(multi.result.is_ok(), "{:?}", multi.result.as_ref().err());
+        assert!(matches!(
+            multi.avatar_saturations[0].outcome,
+            AvatarSaturationOutcome::WitnessRefuted { chain_steps: 2 }
+        ));
+        let profile = multi.result.as_ref().expect("witness bridge profile");
+        let problem = mrs_tptp::parse_tptp(problem_text).unwrap();
+        let proof_text = format!(
+            "{base_proof_prefix}cnf(bot,plain,$false,inference(avatar_sat_refutation,[status(thm),avatar_sat_refutation([split],[bp,bq]),{multi_annotation}],[split,bp,bq]))."
         );
-        assert!(res.is_ok(), "{:?}", res.err());
+        let proof = mrs_tptp::parse_tptp(&proof_text).unwrap();
+        let production = dag_request(
+            &problem,
+            &proof,
+            Some("input"),
+            VerificationLimits::default(),
+        )
+        .expect("production path replays the explicit witness");
+        assert_eq!(production, (profile.bytes.clone(), profile.node_count));
 
         // 3. Negative Mutation 1: Tampered left pivot index (out of range)
         let res = parse_and_request("avatar_resolution_chain([step(bp, nq, 5, 0)])");
@@ -10980,6 +11320,16 @@ cnf(bq,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_conte
         // 6. Negative Mutation 4: Forward step reference (step(0) cites step(1))
         let res = parse_and_request(
             "avatar_resolution_chain([step(step(1), nq, 0, 0), step(np, split, 0, 0)])",
+        );
+        let err = res.unwrap_err();
+        assert!(
+            err.contains("references invalid or forward step 1"),
+            "{err}"
+        );
+
+        // A step cannot cite itself or create a cycle through a later step.
+        let res = parse_and_request(
+            "avatar_resolution_chain([step(np, split, 0, 0), step(step(1), nq, 0, 0)])",
         );
         let err = res.unwrap_err();
         assert!(
@@ -11025,6 +11375,74 @@ cnf(bq,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_conte
         assert!(
             err.contains("avatar_resolution_chain witness is empty"),
             "{err}"
+        );
+
+        // Intermediate clauses and substitutions are derived by replay, not
+        // accepted as producer-supplied witness data. Extra fields fail in the
+        // parser, and the production bridge must not fall back to saturation.
+        for (annotation, expected) in [
+            (
+                "avatar_resolution_chain([step(np, split, 0, 0, forged_clause)])",
+                "expects 4 arguments",
+            ),
+            (
+                "avatar_resolution_chain([step(np, split, 0, 0, unifier)])",
+                "expects 4 arguments",
+            ),
+            ("avatar_resolution_chain", "found bare annotation"),
+            (
+                "avatar_resolution_chain([step(bp, nq, 0, 0)]), avatar_resolution_steps([res(bp, nq, 0, 0)])",
+                "duplicate or ambiguous",
+            ),
+        ] {
+            let error = parse_and_request(annotation).unwrap_err();
+            assert!(
+                error.contains(expected),
+                "expected `{expected}`, got `{error}`"
+            );
+        }
+    }
+
+    #[test]
+    fn avatar_sat_witness_cannot_cite_another_sat_roots_ancestor() {
+        let problem = mrs_tptp::parse_tptp(
+            "cnf(source,axiom,~p(X)|q(f(Y))). cnf(np,axiom,p(a)). \
+             cnf(nq,axiom,~q(f(b))). cnf(nq2,axiom,~q(f(c))).",
+        )
+        .unwrap();
+        let proof = mrs_tptp::parse_tptp(
+            "cnf(source,axiom,~p(X)|q(f(Y)),file('input',source)).
+             cnf(np,axiom,p(a),file('input',np)).
+             cnf(nq,axiom,~q(f(b)),file('input',nq)).
+             cnf(nq2,axiom,~q(f(c)),file('input',nq2)).
+             cnf(split1,plain,spl0_1|spl0_2,inference(avatar_split_clause,[status(esa),avatar_split([branch(0,spl0_1,[0]),branch(1,spl0_2,[1])],[])],[source])).
+             cnf(cp1,plain,~p(X)|~spl0_1,inference(avatar_component_clause,[status(esa),avatar_component(split1,0,spl0_1)],[split1])).
+             cnf(cq1,plain,q(f(Y))|~spl0_2,inference(avatar_component_clause,[status(esa),avatar_component(split1,1,spl0_2)],[split1])).
+             cnf(ep1,plain,~spl0_1,inference(resolution,[status(thm)],[cp1,np])).
+             cnf(eq1,plain,~spl0_2,inference(resolution,[status(thm)],[cq1,nq])).
+             cnf(bp1,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_context([spl0_1])],[ep1])).
+             cnf(bq1,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_context([spl0_2])],[eq1])).
+             cnf(bot1,plain,$false,inference(avatar_sat_refutation,[status(thm),avatar_sat_refutation([split1],[bp1,bq1])],[split1,bp1,bq1])).
+             cnf(split2,plain,spl0_3|spl0_4,inference(avatar_split_clause,[status(esa),avatar_split([branch(0,spl0_3,[0]),branch(1,spl0_4,[1])],[])],[source])).
+             cnf(cp2,plain,~p(X)|~spl0_3,inference(avatar_component_clause,[status(esa),avatar_component(split2,0,spl0_3)],[split2])).
+             cnf(cq2,plain,q(f(Y))|~spl0_4,inference(avatar_component_clause,[status(esa),avatar_component(split2,1,spl0_4)],[split2])).
+             cnf(ep2,plain,~spl0_3,inference(resolution,[status(thm)],[cp2,np])).
+             cnf(eq2,plain,~spl0_4,inference(resolution,[status(thm)],[cq2,nq2])).
+             cnf(bp2,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_context([spl0_3])],[ep2])).
+             cnf(bq2,plain,$false,inference(avatar_branch_refutation,[status(esa),avatar_context([spl0_4])],[eq2])).
+             cnf(bot2,plain,$false,inference(avatar_sat_refutation,[status(thm),avatar_sat_refutation([split2],[bp2,bq2]),avatar_resolution_chain([step(np,split2,0,0),step(step(0),nq,0,0)])],[split2,bp2,bq2])).",
+        )
+        .unwrap();
+        let error = dag_request(
+            &problem,
+            &proof,
+            Some("input"),
+            VerificationLimits::default(),
+        )
+        .expect_err("root-local witness must reject the first SAT root's nq clause");
+        assert!(
+            error.contains("references node `nq` outside AVATAR SAT-root ancestor closure"),
+            "{error}"
         );
     }
 }

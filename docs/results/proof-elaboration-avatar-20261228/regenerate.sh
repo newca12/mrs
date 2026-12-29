@@ -4,7 +4,9 @@
 # The TSV measurements are derived from the recorded 892-row audit, archived
 # Dec-11 proof trees, and edition-staged problems under /mnt/data/EDLA. This
 # The census is not certification. The focused diagnostic runs AVATAR host
-# preflight but does not invoke the final verifier or the Verus theorem.
+# preflight but does not invoke the final verifier or the Verus theorem. When
+# an explicit resolution witness is present, saturation-only TSV counters are
+# blank and the outcome is `witness_refuted:chain_steps=N`.
 
 set -euo pipefail
 export LC_ALL=C
@@ -279,8 +281,22 @@ FNR == 1 { next }
     bad = 1
   }
   seen[key] = 1
-  outcome[$15]++
-  if ($8 != 200000 || $16 != "error" || $14 != "true") bad = 1
+  if ($15 ~ /^witness_refuted:chain_steps=[1-9][0-9]*$/) {
+    witness_outcome++
+    if ($8 != 200000 || ($16 != "ok" && $16 != "error") ||
+        $10 != "" || $11 != "" ||
+        $12 != "" || $13 != "" || $14 != "") bad = 1
+  } else if ($15 == "queue_exhausted" || $15 == "fuel_exhausted" ||
+             $15 == "state_ceiling" || $15 == "chain_compaction_failed" ||
+             $15 ~ /^refuted:chain_steps=[1-9][0-9]*$/) {
+    saturation_outcome[$15]++
+    if ($8 != 200000 || ($16 != "ok" && $16 != "error") ||
+        (!($15 ~ /^refuted:/) && $16 != "error") ||
+        ($14 != "true" && $14 != "false") ||
+        $10 == "" || $11 == "" || $12 == "" || $13 == "") bad = 1
+  } else {
+    bad = 1
+  }
   node[key] = $7
   parent_count[key] = $9
   clause_count[key] = $10
@@ -303,7 +319,9 @@ END {
         active[key] != values[5] || fuel[key] != values[6] ||
         diagnostic_outcome[key] != values[7]) bad = 1
   }
-  if (length(seen) != 6 || outcome["queue_exhausted"] != 5 || outcome["fuel_exhausted"] != 1) bad = 1
+  if (length(seen) != 6 || witness_outcome != 0 ||
+      saturation_outcome["queue_exhausted"] != 5 ||
+      saturation_outcome["fuel_exhausted"] != 1) bad = 1
   if (bad) {
     print "regenerate: default-limit AVATAR saturation diagnostics changed; review before accepting" > "/dev/stderr"
     exit 1

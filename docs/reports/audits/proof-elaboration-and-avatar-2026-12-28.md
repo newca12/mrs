@@ -158,16 +158,20 @@ CaDiCaL. This is a host-side gate and is not a Verus theorem. In this census,
 no parsed AVATAR SAT root had a trace payload, and two roots lacked parseable
 SAT metadata.
 
-Separately, the bridge gathers synthetic wire nodes in the AVATAR SAT-root
-source closure, sorts and deduplicates their indices, and runs
-shortest-clause-first resolution saturation. The bounded search tries exact
-propositional resolution and freshened first-order resolution. It uses shared
-fuel `min(max_comparison_steps, 2,000,000)` and a 4,096-clause frontier. On an
+When a SAT root has no explicit resolution witness, the bridge gathers
+synthetic wire nodes in that root's own source-DAG ancestor closure, sorts and
+deduplicates their indices, and runs shortest-clause-first resolution
+saturation. The bounded search tries exact propositional resolution and
+freshened first-order resolution. It uses shared fuel
+`min(max_comparison_steps, 2,000,000)` and a 4,096-clause frontier. On an
 empty-clause discovery, `compact_resolution_chain` retains only the ancestors
 of the final step and remaps step indices; the bridge materializes those steps
-as ordinary `Resolution` / `FirstOrderResolution` nodes. The empty root is
-then eligible for checking by the decoded-IR proof-DAG theorem. If search or
-materialization cannot produce a chain, no bridge request is returned.
+as ordinary `Resolution` / `FirstOrderResolution` nodes. A supplied explicit
+witness takes this search out of the path: the bridge validates its syntax,
+parents and pivots, computes any first-order unifier, and replays the resulting
+chain through those same ordinary inference kinds. In either path, the empty
+root is eligible for checking by the decoded-IR proof-DAG theorem; failure to
+find or replay a chain returns no bridge request.
 
 The strict SAT gate and the formal roll-up have different jobs. A CaDiCaL
 `UNSAT` answer alone is not the formal proof. For the 11 AVATAR-bearing
@@ -249,15 +253,15 @@ recorded audit.
 
 ## 5. Six bounded roll-up failures
 
-The diagnostic uses the recorded `VerificationLimits::default()` fuel of
-200,000; it does not raise limits or alter acceptance. `parent_count` is the
-number of candidate synthetic wire clauses given to saturation. `clause_count`
-includes original candidates and generated nonduplicate clauses. “Resolver
-fuel depleted” means an inner `find_all_resolvents` call consumed the shared
-fuel down to zero; that helper may return partial/empty results without
-propagating an error. “Outer fuel exhausted” means the subsequent per-resolvent
-acceptance check itself failed. Hence zero fuel does not imply the outer
-`FuelExhausted` outcome.
+The six recorded diagnostics exercise the no-witness fallback with the
+recorded `VerificationLimits::default()` fuel of 200,000; they do not raise
+limits or alter acceptance. `parent_count` is the number of candidate
+synthetic wire clauses given to saturation. `clause_count` includes original
+candidates and generated nonduplicate clauses. “Resolver fuel depleted” means
+an inner `find_all_resolvents` call consumed the shared fuel down to zero; that
+helper may return partial/empty results without propagating an error. “Outer
+fuel exhausted” means the subsequent per-resolvent acceptance check itself
+failed. Hence zero fuel does not imply the outer `FuelExhausted` outcome.
 
 | Edition / problem | Node | Parents | Clauses | Generated steps | Active | Final fuel | Inner fuel depleted | Outcome |
 |---|---|---:|---:|---:|---:|---:|---|---|
@@ -323,13 +327,29 @@ a certificate.
 | **C — proof-carrying bridge elaboration** | Add a separate elaboration certificate: source-clause identity, complete disjoint partition, marker-to-complement clauses, variable renaming, literal-origin map, context lineage and exact ordinary inference witnesses. Independently validate each relation before producing ordinary wire nodes. | Turns the trusted derivation into a bounded, inspectable witness; supports mutation tests at every AVATAR mapping boundary while retaining the existing IR calculus. | The validator is still host Rust unless its checks are moved into Verus; TPTP syntax/lowering remains trusted. |
 | **D — native formal AVATAR calculus** | Extend decoded IR with checked split/component/branch/SAT rules, including a formal relation from split markers to source components and a checked SAT proof object. | Can bring marker semantics and roll-up under the formal theorem instead of elaborating them away. | Largest scope: prove variable/partition/context semantics, bind SAT proof clauses to first-order components, validate trace or a proof DAG, then revise the assurance inventory and supported-rules manifest. |
 
-Recommended sequence: A for measurement, then B/C as compatibility-preserving
-proof-carrying input, and only then evaluate D. The existing FRAT/LRAT replay
+The study's recommended sequence was A for measurement, then B/C as
+compatibility-preserving proof-carrying input, and only then evaluate D. The
+existing FRAT/LRAT replay
 path demonstrates how a SAT proof can be bound to an exact clause manifest;
 however, an LRAT proof of the Boolean abstraction alone does not prove that
 host marker erasure or source-clause partitioning was correct. The final
 ordinary resolution chain is the closest existing artifact to an explicit,
 checkable roll-up and should remain the acceptance witness.
+
+**Bounded B slice on this branch.** The host bridge now accepts
+`avatar_resolution_chain([step(Left,Right,LeftPivot,RightPivot), ...])` or
+`avatar_resolution_steps([res(Left,Right,LeftPivot,RightPivot), ...])` on an
+`avatar_sat_refutation` node. It replays each selected pivot against the
+current root's own AVATAR source-DAG ancestor closure, computes any
+first-order unifier itself, and materializes the resulting ordinary
+resolution/first-order-resolution chain. A malformed or invalid supplied
+witness fails closed; heuristic saturation remains the fallback only when no
+witness is present. Every emitted edge is still replayed by the existing
+decoded-IR checker. This changes neither Wire-v1 nor the formal rules and does
+not verify marker erasure, environment construction, or source-to-wire
+correspondence. The six-row saturation artifact remains a host-search baseline;
+it does not measure witness coverage or establish certification of those six
+failures, the 184-proof cohort, or any archived campaign.
 
 ## 8. Reproduction and artifact map
 

@@ -416,36 +416,94 @@ impl<'a> Annotations<'a> {
         Some(AvatarBranchInfo { context })
     }
 
-    /// Parse an explicit AVATAR resolution chain witness, if present.
+    /// Parse an explicit AVATAR resolution chain witness when one is present.
     ///
     /// Supported shapes:
     /// `avatar_resolution_chain([step(Left, Right, LeftPivot, RightPivot), ...])`
-    /// or `avatar_resolution_steps([res(Left, Right, LeftPivot, RightPivot), ...])`.
-    pub fn avatar_resolution_chain(&self) -> Option<Vec<AvatarResolutionStep<'a>>> {
-        let args = self
-            .info_function("avatar_resolution_chain")
-            .or_else(|| self.info_function("avatar_resolution_steps"))?;
-        let items = match args.first() {
-            Some(GeneralTerm::List(items)) => items.as_slice(),
-            _ => args,
+    /// and
+    /// `avatar_resolution_steps([res(Left, Right, LeftPivot, RightPivot), ...])`.
+    ///
+    /// Returns `Ok(None)` when neither annotation is present. A present but
+    /// malformed, mixed-alias, or duplicated annotation is an error so callers
+    /// can fail closed instead of silently falling back to heuristic search.
+    pub fn avatar_resolution_chain(&self) -> Result<Option<Vec<AvatarResolutionStep<'a>>>, String> {
+        let mut found: Option<(&str, &str, &[GeneralTerm<'a>])> = None;
+        for item in self.info_items() {
+            let alias = match item {
+                GeneralTerm::Function(function, args) => avatar_resolution_chain_alias(function)
+                    .map(|(annotation, constructor)| {
+                        (annotation, constructor, Some(args.as_slice()))
+                    }),
+                GeneralTerm::Word(word) => avatar_resolution_chain_alias(word)
+                    .map(|(annotation, constructor)| (annotation, constructor, None)),
+                _ => None,
+            };
+            let Some((annotation, constructor, args)) = alias else {
+                continue;
+            };
+            if found.is_some() {
+                return Err(
+                    "duplicate or ambiguous AVATAR resolution witness annotation".to_string(),
+                );
+            }
+            let Some(args) = args else {
+                return Err(format!(
+                    "`{annotation}` expects exactly one list argument, found bare annotation"
+                ));
+            };
+            found = Some((annotation, constructor, args));
+        }
+        let Some((annotation, constructor, args)) = found else {
+            return Ok(None);
         };
-        items
-            .iter()
-            .map(|item| {
-                let GeneralTerm::Function(name, step_args) = item else {
-                    return None;
-                };
-                if (!word_is(name, "step") && !word_is(name, "res")) || step_args.len() != 4 {
-                    return None;
-                }
-                Some(AvatarResolutionStep {
-                    left: chain_parent_value(step_args.first()?)?,
-                    right: chain_parent_value(step_args.get(1)?)?,
-                    left_pivot: number_value(step_args.get(2)?)?,
-                    right_pivot: number_value(step_args.get(3)?)?,
-                })
-            })
-            .collect()
+        if args.len() != 1 {
+            return Err(format!(
+                "`{annotation}` expects exactly one list argument, found {} arguments",
+                args.len()
+            ));
+        }
+        let GeneralTerm::List(items) = &args[0] else {
+            return Err(format!(
+                "`{annotation}` expects a list of `{constructor}(...)` steps"
+            ));
+        };
+        let mut steps = Vec::with_capacity(items.len());
+        for (index, item) in items.iter().enumerate() {
+            let GeneralTerm::Function(name, step_args) = item else {
+                return Err(format!(
+                    "`{annotation}` step {index} is not a `{constructor}(...)` term"
+                ));
+            };
+            if !word_is(name, constructor) {
+                return Err(format!(
+                    "`{annotation}` step {index} must use `{constructor}(...)`"
+                ));
+            }
+            if step_args.len() != 4 {
+                return Err(format!(
+                    "`{annotation}` step {index} expects 4 arguments, found {}",
+                    step_args.len()
+                ));
+            }
+            let left = chain_parent_value(&step_args[0]).ok_or_else(|| {
+                format!("`{annotation}` step {index} has a malformed left parent")
+            })?;
+            let right = chain_parent_value(&step_args[1]).ok_or_else(|| {
+                format!("`{annotation}` step {index} has a malformed right parent")
+            })?;
+            let left_pivot = number_value(&step_args[2])
+                .ok_or_else(|| format!("`{annotation}` step {index} has a malformed left pivot"))?;
+            let right_pivot = number_value(&step_args[3]).ok_or_else(|| {
+                format!("`{annotation}` step {index} has a malformed right pivot")
+            })?;
+            steps.push(AvatarResolutionStep {
+                left,
+                right,
+                left_pivot,
+                right_pivot,
+            });
+        }
+        Ok(Some(steps))
     }
 
     /// Parse the self-contained SAT payload carried by an AVATAR certificate.
@@ -729,6 +787,16 @@ fn word_is(word: &AtomicWord<'_>, expected: &str) -> bool {
         word,
         AtomicWord::Lower(value) | AtomicWord::SingleQuoted(value) if *value == expected
     )
+}
+
+fn avatar_resolution_chain_alias(word: &AtomicWord<'_>) -> Option<(&'static str, &'static str)> {
+    if word_is(word, "avatar_resolution_chain") {
+        Some(("avatar_resolution_chain", "step"))
+    } else if word_is(word, "avatar_resolution_steps") {
+        Some(("avatar_resolution_steps", "res"))
+    } else {
+        None
+    }
 }
 
 fn inference_parent_terms_well_formed(args: &[GeneralTerm<'_>]) -> bool {
@@ -1080,18 +1148,25 @@ mod tests {
         assert_eq!(sat.trace_bytes, Some("aa"));
     }
 
-    #[test]
-    fn avatar_resolution_chain_is_parsed() {
-        let ann = parse_single(
+    fn resolution_witness_annotation(info: &str) -> String {
+        format!(
             "fof(bot, plain, $false, \
              inference(avatar_sat_refutation, [status(thm), \
                avatar_sat_refutation([split], [bp, bq]), \
-               avatar_resolution_chain([ \
-                 step(split, bp, 1, 0), \
-                 res(step(0), bq, 0, 0) \
-               ])], [split, bp, bq])).",
+               {info}], [split, bp, bq]))."
+        )
+    }
+
+    #[test]
+    fn avatar_resolution_chain_is_parsed() {
+        let annotation = resolution_witness_annotation(
+            "avatar_resolution_chain([step(split, bp, 1, 0), step(step(0), bq, 0, 0)])",
         );
-        let chain = ann.avatar_resolution_chain().expect("resolution chain");
+        let ann = parse_single(&annotation);
+        let chain = ann
+            .avatar_resolution_chain()
+            .expect("well-formed resolution chain")
+            .expect("resolution chain present");
         assert_eq!(chain.len(), 2);
         assert_eq!(chain[0].left, AvatarChainParent::Node("split"));
         assert_eq!(chain[0].right, AvatarChainParent::Node("bp"));
@@ -1101,5 +1176,80 @@ mod tests {
         assert_eq!(chain[1].right, AvatarChainParent::Node("bq"));
         assert_eq!(chain[1].left_pivot, 0);
         assert_eq!(chain[1].right_pivot, 0);
+
+        let annotation = resolution_witness_annotation(
+            "avatar_resolution_steps([res(node(split), bp, 1, 0), res(0, bq, 0, 0)])",
+        );
+        let ann = parse_single(&annotation);
+        let chain = ann
+            .avatar_resolution_chain()
+            .expect("well-formed resolution steps")
+            .expect("resolution steps present");
+        assert_eq!(chain.len(), 2);
+        assert_eq!(chain[0].left, AvatarChainParent::Node("split"));
+        assert_eq!(chain[1].left, AvatarChainParent::Step(0));
+
+        let ann = parse_single(
+            "fof(bot, plain, $false, inference(avatar_sat_refutation, [status(thm)], [split, bp, bq])).",
+        );
+        assert_eq!(ann.avatar_resolution_chain().expect("absent witness"), None);
+    }
+
+    #[test]
+    fn avatar_resolution_chain_rejects_malformed_or_ambiguous_annotations() {
+        for (info, expected) in [
+            (
+                "avatar_resolution_chain(step(split, bp, 1, 0))",
+                "expects a list",
+            ),
+            (
+                "avatar_resolution_chain([step(split, bp, 1, 0)], extra)",
+                "expects exactly one list argument",
+            ),
+            (
+                "avatar_resolution_chain",
+                "expects exactly one list argument, found bare annotation",
+            ),
+            (
+                "avatar_resolution_chain([res(split, bp, 1, 0)])",
+                "must use `step(...)`",
+            ),
+            (
+                "avatar_resolution_steps([step(split, bp, 1, 0)])",
+                "must use `res(...)`",
+            ),
+            (
+                "avatar_resolution_chain([step(split, bp, 1)])",
+                "expects 4 arguments",
+            ),
+            (
+                "avatar_resolution_chain([step(step(x), bp, 1, 0)])",
+                "malformed left parent",
+            ),
+            (
+                "avatar_resolution_chain([step(split, bp, bad, 0)])",
+                "malformed left pivot",
+            ),
+            (
+                "avatar_resolution_chain([step(split, bp, 1, 0)]), \
+                 avatar_resolution_chain([step(split, bp, 1, 0)])",
+                "duplicate or ambiguous",
+            ),
+            (
+                "avatar_resolution_chain([step(split, bp, 1, 0)]), \
+                 avatar_resolution_steps([res(split, bp, 1, 0)])",
+                "duplicate or ambiguous",
+            ),
+        ] {
+            let annotation = resolution_witness_annotation(info);
+            let ann = parse_single(&annotation);
+            let error = ann
+                .avatar_resolution_chain()
+                .expect_err("malformed witness must be rejected");
+            assert!(
+                error.contains(expected),
+                "expected `{expected}` in error for `{info}`, got `{error}`"
+            );
+        }
     }
 }
