@@ -57,6 +57,10 @@
 //! `native` and `haswell` variants, supplies the build provenance, applies the
 //! memory budget, and calls both subcommands.
 
+#[cfg(not(target_env = "msvc"))]
+#[global_allocator]
+static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
+
 use std::fmt::Write as _;
 use std::fs;
 use std::io::{self, Write as _};

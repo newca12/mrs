@@ -32,6 +32,9 @@ num_cpus = { workspace = true }
 libc = { workspace = true }
 wait-timeout = { workspace = true }
 
+[target.'cfg(not(target_env = "msvc"))'.dependencies]
+tikv-jemallocator = { workspace = true }
+
 [[bin]]
 name = "mrs_tools"
 path = "src/bin/mrs_tools.rs"

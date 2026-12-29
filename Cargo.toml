@@ -39,7 +39,7 @@ clap = { version = "4.6.10", features = ["derive"] }
 csv = "1.4.0"
 crossbeam-channel = "0.5.17"
 libc = "0.2.191"
-mimalloc = { version = "0.1.52", default-features = false }
+tikv-jemallocator = "0.7"
 num_cpus = "1.17.0"
 num-bigint = "0.5.1"
 num-integer = "0.1.47"
@@ -59,6 +59,15 @@ walkdir = "3.1.0"
 [profile.dev]
 debug = 0
 strip = true
+
+# Nix enables _FORTIFY_SOURCE; jemalloc's configure probes fail at -O0 because
+# glibc warns that fortify needs optimization (the probe treats that warning as
+# an error). Keep only the jemalloc C build optimized in debug/test profiles.
+[profile.dev.package."tikv-jemalloc-sys"]
+opt-level = 1
+
+[profile.test.package."tikv-jemalloc-sys"]
+opt-level = 1
 
 [profile.release]
 lto = "fat"
@@ -102,11 +111,13 @@ mrs-cadical = { workspace = true }
 mrs-prephase = { workspace = true }
 wincode = { workspace = true, optional = true }
 num_cpus = { workspace = true }
-mimalloc = { workspace = true }
 burn = { workspace = true, optional = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tempfile = { workspace = true }
+
+[target.'cfg(not(target_env = "msvc"))'.dependencies]
+tikv-jemallocator = { workspace = true }
 
 [features]
 default = []

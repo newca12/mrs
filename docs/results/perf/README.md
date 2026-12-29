@@ -149,6 +149,16 @@ If the measurement runner cannot access Git metadata, both `commit` and `dirty`
 are recorded as `unknown`; do not infer a clean worktree from a missing revision.
 The binary SHA-256 still identifies the measured executable.
 
+## Allocator provenance
+
+On non-MSVC targets, both the `mrs` executable and `perf_probe` use
+`tikv-jemallocator`. Older fixed-work probe rows were produced before the probe
+installed its own global allocator, so they used Rust's system allocator (glibc
+`malloc` on Linux), even when the `mrs` executable used a different allocator.
+The bank has no allocator column; use the binary hash and the dated report when
+interpreting allocator comparisons. The 2026-12-29 i7-10610U report records the
+system-allocator control and Jemalloc candidate separately.
+
 `complete = 1` means the run stopped at the intended `max_processed` ceiling.
 Any other stop (`saturated`, `time_limit`, `memory`, `max_passive`, `refutation`)
 means the row measured something else, and the report files it under "Not
