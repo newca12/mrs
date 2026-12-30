@@ -319,6 +319,46 @@ fn shared_pool_ready_entries_are_sorted_and_epoch_gated() {
 }
 
 #[test]
+fn shared_publication_reports_duplicate_and_full_pool_outcomes() {
+    let mut symbols = SymbolTable::new();
+    let a = symbols.intern("a");
+    let b = symbols.intern("b");
+    let mut id_gen = ClauseIdGen::new();
+    let equality = input_clause(
+        &mut id_gen,
+        vec![Literal::pos(Atom::Eq(Term::constant(a), Term::constant(b)))],
+        "equality",
+        "axiom",
+    );
+    let mut state = SearchState::new(
+        vec![equality],
+        id_gen,
+        Arc::new(SymbolConfig::default()),
+        Arc::new(symbols),
+        false,
+    );
+    let given = state.clause_store.values().next().unwrap().clone();
+    let pool = Arc::new(std::sync::RwLock::new(Vec::new()));
+    state.shared_pool = Some(Arc::clone(&pool));
+
+    publish_shared_chain_counted(&mut state, &given, 1, 1);
+    publish_shared_chain_counted(&mut state, &given, 2, 1);
+    assert_eq!(state.stats.shared_published, 1);
+    assert_eq!(state.stats.shared_duplicate, 1);
+
+    *pool.write().unwrap() = (0..SHARED_POOL_CAP)
+        .map(|index| SharedClauseChain {
+            epoch: 0,
+            key: format!("pre-filled-{index}"),
+            symbol_names: Vec::new(),
+            chain: Vec::new(),
+        })
+        .collect();
+    publish_shared_chain_counted(&mut state, &given, 3, 1);
+    assert_eq!(state.stats.shared_pool_full, 1);
+}
+
+#[test]
 #[should_panic(expected = "superposition partner differs between processed index and clause store")]
 fn superposition_partner_consistency_check_catches_stale_index_copy() {
     let mut symbols = SymbolTable::new();
@@ -393,7 +433,140 @@ fn search_imports_shared_chain_at_poll_epoch() {
     };
     let _ = search(&mut state, &config);
     assert_eq!(state.stats.shared_imported, 1);
+    assert_eq!(state.stats.shared_enqueued, 1);
+    assert_eq!(state.stats.shared_subsumed, 0);
     assert!(state.symbols.resolve_name("q").is_some());
+}
+
+#[test]
+fn imported_shared_head_subsumed_by_processed_clause_is_counted() {
+    let mut symbols = SymbolTable::new();
+    let p = symbols.intern("p");
+    let a = symbols.intern("a");
+    let mut id_gen = ClauseIdGen::new();
+    let initial = input_clause(
+        &mut id_gen,
+        vec![Literal::pos(Atom::pred(p, vec![Term::constant(a)]))],
+        "initial",
+        "axiom",
+    );
+    let shared = Clause::new(
+        ClauseId(100),
+        vec![Literal::pos(Atom::pred(p, vec![Term::constant(a)]))],
+        ClauseSource::Input {
+            name: "shared-copy".into(),
+            role: "axiom".into(),
+        },
+    );
+    let mut state = SearchState::new(
+        vec![initial],
+        id_gen,
+        Arc::new(SymbolConfig::default()),
+        Arc::new(symbols.clone()),
+        false,
+    );
+    state.shared_pool = Some(Arc::new(std::sync::RwLock::new(vec![SharedClauseChain {
+        epoch: 0,
+        key: "subsumed-shared-head".into(),
+        symbol_names: symbols.iter_names().map(str::to_owned).collect(),
+        chain: vec![shared],
+    }])));
+    let config = SearchConfig {
+        time_limit: Duration::from_millis(50),
+        max_term_weight: None,
+        use_avatar: false,
+        shared_pool_poll_interval: 1,
+        ..SearchConfig::default()
+    };
+
+    let _ = search(&mut state, &config);
+
+    assert_eq!(state.stats.shared_imported, 1);
+    assert_eq!(state.stats.shared_enqueued, 0);
+    assert_eq!(state.stats.shared_subsumed, 1);
+}
+
+#[test]
+fn shared_import_batch_reuses_introduced_definitions_across_entries() {
+    let mut publisher_symbols = SymbolTable::new();
+    let definition_symbol = publisher_symbols.intern("shared_definition");
+    let left = publisher_symbols.intern("shared_left");
+    let right = publisher_symbols.intern("shared_right");
+    let symbol_names = publisher_symbols
+        .iter_names()
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    let make_definition = |id| {
+        Clause::new(
+            ClauseId(id),
+            vec![Literal::pos(Atom::Eq(
+                Term::constant(left),
+                Term::constant(right),
+            ))],
+            ClauseSource::Introduced {
+                symbol: definition_symbol,
+                parents: smallvec::SmallVec::new(),
+            },
+        )
+    };
+
+    let mut receiver_symbols = SymbolTable::new();
+    let predicate = receiver_symbols.intern("unrelated");
+    let constant = receiver_symbols.intern("constant");
+    let mut id_gen = ClauseIdGen::new();
+    let initial = input_clause(
+        &mut id_gen,
+        vec![Literal::pos(Atom::pred(
+            predicate,
+            vec![Term::constant(constant)],
+        ))],
+        "initial",
+        "axiom",
+    );
+    let mut state = SearchState::new(
+        vec![initial],
+        id_gen,
+        Arc::new(SymbolConfig::default()),
+        Arc::new(receiver_symbols),
+        false,
+    );
+    state.shared_pool = Some(Arc::new(std::sync::RwLock::new(vec![
+        SharedClauseChain {
+            epoch: 0,
+            key: "definition-chain-a".into(),
+            symbol_names: symbol_names.clone(),
+            chain: vec![make_definition(100)],
+        },
+        SharedClauseChain {
+            epoch: 0,
+            key: "definition-chain-b".into(),
+            symbol_names,
+            chain: vec![make_definition(101)],
+        },
+    ])));
+
+    let config = SearchConfig {
+        time_limit: Duration::from_millis(50),
+        max_term_weight: None,
+        use_avatar: false,
+        shared_pool_poll_interval: 1,
+        ..SearchConfig::default()
+    };
+    let _ = search(&mut state, &config);
+
+    assert!(state.stats.shared_imported >= 2);
+    assert!(state.shared_pool_seen.contains("definition-chain-a"));
+    assert!(state.shared_pool_seen.contains("definition-chain-b"));
+    assert_eq!(state.stats.shared_rejected, 0);
+    assert_eq!(
+        state
+            .clause_store
+            .values()
+            .filter(|clause| matches!(clause.source, ClauseSource::Introduced { .. }))
+            .count(),
+        1,
+        "the second chain should reuse the first imported definition"
+    );
 }
 
 #[test]
@@ -506,7 +679,7 @@ fn compatible_imported_definition_reuses_receiver_symbol() {
         .iter()
         .map(|name| receiver_symbols.intern(name))
         .collect::<Vec<_>>();
-    let existing_names = receiver_symbols.iter_names().map(str::to_owned).collect();
+    let mut existing_names = receiver_symbols.iter_names().map(str::to_owned).collect();
     let existing_definition = Clause::new(
         ClauseIdGen::new().next(),
         vec![Literal::pos(Atom::Eq(
@@ -520,10 +693,10 @@ fn compatible_imported_definition_reuses_receiver_symbol() {
     );
     let existing_definitions = vec![(ClauseId(99), receiver_goal, existing_definition)];
 
-    isolate_shared_introduced_symbols(
+    let _ = isolate_shared_introduced_symbols(
         &chain,
         &symbol_names,
-        &existing_names,
+        &mut existing_names,
         &existing_definitions,
         &mut receiver_symbols,
         &mut mapping,
@@ -572,7 +745,7 @@ fn conflicting_imported_definition_gets_isolated_symbol() {
         .iter()
         .map(|name| receiver_symbols.intern(name))
         .collect::<Vec<_>>();
-    let existing_names = receiver_symbols.iter_names().map(str::to_owned).collect();
+    let mut existing_names = receiver_symbols.iter_names().map(str::to_owned).collect();
     let existing_definition = Clause::new(
         ClauseIdGen::new().next(),
         vec![Literal::pos(Atom::Eq(
@@ -586,10 +759,10 @@ fn conflicting_imported_definition_gets_isolated_symbol() {
     );
     let existing_definitions = vec![(ClauseId(99), receiver_goal, existing_definition)];
 
-    isolate_shared_introduced_symbols(
+    let _ = isolate_shared_introduced_symbols(
         &chain,
         &symbol_names,
-        &existing_names,
+        &mut existing_names,
         &existing_definitions,
         &mut receiver_symbols,
         &mut mapping,
@@ -655,7 +828,7 @@ fn conflicting_imported_definition_chain_isolated_transitively() {
         .iter()
         .map(|name| receiver_symbols.intern(name))
         .collect::<Vec<_>>();
-    let existing_names = receiver_symbols.iter_names().map(str::to_owned).collect();
+    let mut existing_names = receiver_symbols.iter_names().map(str::to_owned).collect();
     let existing_definitions = vec![(
         ClauseId(99),
         receiver_goal0,
@@ -671,10 +844,10 @@ fn conflicting_imported_definition_chain_isolated_transitively() {
             },
         ),
     )];
-    isolate_shared_introduced_symbols(
+    let _ = isolate_shared_introduced_symbols(
         &chain,
         &symbol_names,
-        &existing_names,
+        &mut existing_names,
         &existing_definitions,
         &mut receiver_symbols,
         &mut mapping,

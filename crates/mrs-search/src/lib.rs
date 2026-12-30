@@ -184,6 +184,16 @@ pub struct SearchStats {
     pub shared_published: u64,
     /// Shared unit-equality chains imported by this strategy.
     pub shared_imported: u64,
+    /// Imported shared equality heads added to the passive queue.
+    pub shared_enqueued: u64,
+    /// Imported shared equality heads already subsumed by a processed clause.
+    pub shared_subsumed: u64,
+    /// Malformed shared chains rejected during import.
+    pub shared_rejected: u64,
+    /// Publication attempts rejected because the shared pool reached its cap.
+    pub shared_pool_full: u64,
+    /// Publication attempts rejected because the proof chain was already shared.
+    pub shared_duplicate: u64,
     /// Inference parent pairs omitted by experimental guidance.
     pub parent_guidance_pruned: u64,
     /// Parent pairs sampled for offline training.
@@ -286,6 +296,31 @@ impl ScheduleReport {
             .iter()
             .map(|s| s.stats.shared_imported)
             .sum();
+        let total_shared_enqueued: u64 = self
+            .strategies
+            .iter()
+            .map(|s| s.stats.shared_enqueued)
+            .sum();
+        let total_shared_subsumed: u64 = self
+            .strategies
+            .iter()
+            .map(|s| s.stats.shared_subsumed)
+            .sum();
+        let total_shared_rejected: u64 = self
+            .strategies
+            .iter()
+            .map(|s| s.stats.shared_rejected)
+            .sum();
+        let total_shared_pool_full: u64 = self
+            .strategies
+            .iter()
+            .map(|s| s.stats.shared_pool_full)
+            .sum();
+        let total_shared_duplicate: u64 = self
+            .strategies
+            .iter()
+            .map(|s| s.stats.shared_duplicate)
+            .sum();
         let parent_guidance_pruned: u64 = self
             .strategies
             .iter()
@@ -325,7 +360,9 @@ impl ScheduleReport {
         let mut detail = format!(
             "strategies={} workers={} strategy_ids={} result={} elapsed_ms={} timeout={} saturated={} \
              processed={} generated={} passive={} weight_discarded={} lrs_discarded={} \
-             fwd_subsumed={} shared_published={} shared_imported={} parent_guidance_pruned={} parent_guidance_sampled={} \
+             fwd_subsumed={} shared_published={} shared_imported={} \
+             shared_enqueued={} shared_subsumed={} shared_rejected={} shared_pool_full={} shared_duplicate={} \
+             parent_guidance_pruned={} parent_guidance_sampled={} \
              demod_memo_lookups={} demod_memo_hits={} demod_memo_evictions={}",
             self.strategies.len(),
             self.workers,
@@ -354,6 +391,11 @@ impl ScheduleReport {
             total_forward_subsumed,
             total_shared_published,
             total_shared_imported,
+            total_shared_enqueued,
+            total_shared_subsumed,
+            total_shared_rejected,
+            total_shared_pool_full,
+            total_shared_duplicate,
             parent_guidance_pruned,
             parent_guidance_sampled,
             demod_memo_lookups,
@@ -1445,6 +1487,38 @@ mod tests {
         let detail = report.telemetry_detail("GaveUp");
         assert!(detail.contains("parent_guidance_pruned=3"));
         assert!(detail.contains("parent_guidance_sampled=40"));
+    }
+
+    #[test]
+    fn shared_pool_telemetry_reports_import_outcomes() {
+        let report = ScheduleReport {
+            strategies: vec![StrategyReport {
+                strategy_idx: 0,
+                strategy_id: 1,
+                result: SearchResult::GaveUp,
+                stats: SearchStats {
+                    shared_published: 7,
+                    shared_imported: 5,
+                    shared_enqueued: 2,
+                    shared_subsumed: 3,
+                    shared_rejected: 1,
+                    shared_pool_full: 4,
+                    shared_duplicate: 6,
+                    ..SearchStats::default()
+                },
+                elapsed_ms: 1,
+            }],
+            ..ScheduleReport::default()
+        };
+
+        let detail = report.telemetry_detail("GaveUp");
+        assert!(detail.contains("shared_published=7"));
+        assert!(detail.contains("shared_imported=5"));
+        assert!(detail.contains("shared_enqueued=2"));
+        assert!(detail.contains("shared_subsumed=3"));
+        assert!(detail.contains("shared_rejected=1"));
+        assert!(detail.contains("shared_pool_full=4"));
+        assert!(detail.contains("shared_duplicate=6"));
     }
 
     #[test]

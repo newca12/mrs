@@ -240,8 +240,9 @@ pub(super) fn isolate_shared_introduced_symbols(
     existing_definitions: &[(ClauseId, SymbolId, LegacyClause)],
     symbols: &mut mrs_core::SymbolTable,
     mapping: &mut [SymbolId],
-) {
+) -> Vec<String> {
     let mut fresh_counter = 0usize;
+    let mut fresh_names = Vec::new();
     loop {
         let mut renamed = false;
         for clause in chain.iter() {
@@ -273,6 +274,7 @@ pub(super) fn isolate_shared_introduced_symbols(
             };
             if let Some(mapped) = mapping.get_mut(index) {
                 *mapped = symbols.intern(&fresh_name);
+                fresh_names.push(fresh_name);
                 renamed = true;
             }
         }
@@ -280,6 +282,7 @@ pub(super) fn isolate_shared_introduced_symbols(
             break;
         }
     }
+    fresh_names
 }
 
 pub(super) fn definition_matches_existing(
@@ -370,39 +373,62 @@ pub(super) fn ready_shared_chains(
     ready
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum SharedPublishOutcome {
+    Ignored,
+    PoolFull,
+    Duplicate,
+    Published,
+}
+
 pub(super) fn publish_shared_chain(
     state: &SearchState,
     given: &IdClause,
     iteration: u64,
     interval: u64,
-) -> bool {
+) -> SharedPublishOutcome {
     if interval == 0 || !is_unit_positive_equality_id(given) || !given.avatar.is_empty() {
-        return false;
+        return SharedPublishOutcome::Ignored;
     }
     let Some(pool_lock) = &state.shared_pool else {
-        return false;
+        return SharedPublishOutcome::Ignored;
     };
-    let Ok(mut pool) = pool_lock.write() else {
-        return false;
-    };
-    if pool.len() >= SHARED_POOL_CAP {
-        return false;
+
+    // Avoid constructing a full proof chain when the bounded pool is already
+    // saturated. The cap is checked again after acquiring the write lock below
+    // because sibling workers may publish while this worker builds its chain.
+    match pool_lock.read() {
+        Ok(pool) if pool.len() >= SHARED_POOL_CAP => return SharedPublishOutcome::PoolFull,
+        Ok(_) => {}
+        Err(_) => return SharedPublishOutcome::Ignored,
     }
+
+    // Chain extraction, formatting, and symbol-name copying are worker-local
+    // work. Keep them outside the shared write lock so other publishers and
+    // importers are not blocked by proof reconstruction.
     let chain = build_shared_chain(state, given.id);
     if chain.is_empty() {
-        return false;
+        return SharedPublishOutcome::Ignored;
     }
     let key = shared_chain_key(&chain, &state.symbols);
+    let symbol_names = state.symbols.iter_names().map(str::to_owned).collect();
+
+    let Ok(mut pool) = pool_lock.write() else {
+        return SharedPublishOutcome::Ignored;
+    };
+    if pool.len() >= SHARED_POOL_CAP {
+        return SharedPublishOutcome::PoolFull;
+    }
     if pool.iter().any(|entry| entry.key == key) {
-        return false;
+        return SharedPublishOutcome::Duplicate;
     }
     pool.push(SharedClauseChain {
         epoch: iteration / interval,
         key,
-        symbol_names: state.symbols.iter_names().map(str::to_owned).collect(),
+        symbol_names,
         chain,
     });
-    true
+    SharedPublishOutcome::Published
 }
 
 pub(super) fn publish_shared_chain_counted(
@@ -411,7 +437,10 @@ pub(super) fn publish_shared_chain_counted(
     iteration: u64,
     interval: u64,
 ) {
-    if publish_shared_chain(state, given, iteration, interval) {
-        state.stats.shared_published += 1;
+    match publish_shared_chain(state, given, iteration, interval) {
+        SharedPublishOutcome::Published => state.stats.shared_published += 1,
+        SharedPublishOutcome::PoolFull => state.stats.shared_pool_full += 1,
+        SharedPublishOutcome::Duplicate => state.stats.shared_duplicate += 1,
+        SharedPublishOutcome::Ignored => {}
     }
 }

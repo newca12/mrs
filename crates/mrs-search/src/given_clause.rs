@@ -655,18 +655,29 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
                     iteration / config.shared_pool_poll_interval,
                 );
             }
+
+            // These tables are a per-poll snapshot, updated as each chain is
+            // imported. Previously the full clause store (including legacy
+            // conversions of introduced definitions) was rescanned for every
+            // entry in this batch.
+            let mut existing_names = HashSet::default();
+            let mut known_definitions = Vec::new();
+            let mut import_cache_initialized = false;
             for entry in to_add {
-                let existing_names = state.symbols.iter_names().map(str::to_owned).collect();
-                let existing_definitions = state
-                    .clause_store
-                    .values()
-                    .filter_map(|clause| match clause.source {
-                        ClauseSource::Introduced { symbol, .. } => {
-                            Some((clause.id, symbol, state.term_bank.clause_to_legacy(clause)))
-                        }
-                        _ => None,
-                    })
-                    .collect::<Vec<_>>();
+                if !import_cache_initialized {
+                    existing_names = state.symbols.iter_names().map(str::to_owned).collect();
+                    known_definitions = state
+                        .clause_store
+                        .values()
+                        .filter_map(|clause| match clause.source {
+                            ClauseSource::Introduced { symbol, .. } => {
+                                Some((clause.id, symbol, state.term_bank.clause_to_legacy(clause)))
+                            }
+                            _ => None,
+                        })
+                        .collect();
+                    import_cache_initialized = true;
+                }
                 let mut symbol_map = {
                     let symbols = std::sync::Arc::make_mut(&mut state.symbols);
                     entry
@@ -676,14 +687,18 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
                         .collect::<Vec<_>>()
                 };
                 let mut chain = entry.chain;
-                isolate_shared_introduced_symbols(
+                let fresh_names = isolate_shared_introduced_symbols(
                     &chain,
                     &entry.symbol_names,
                     &existing_names,
-                    &existing_definitions,
+                    &known_definitions,
                     std::sync::Arc::make_mut(&mut state.symbols),
                     &mut symbol_map,
                 );
+                // Include names interned for this entry only after collision
+                // checks against the pre-entry snapshot have completed.
+                existing_names.extend(entry.symbol_names.iter().cloned());
+                existing_names.extend(fresh_names);
                 if !chain
                     .iter_mut()
                     .all(|clause| remap_shared_clause_symbols(clause, &symbol_map))
@@ -691,6 +706,12 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
                     // Do not retry malformed entries or partially insert them
                     // into the receiving worker's proof store.
                     state.shared_pool_seen.insert(entry.key);
+                    state.stats.shared_rejected += 1;
+                    continue;
+                }
+                if chain.is_empty() {
+                    state.shared_pool_seen.insert(entry.key);
+                    state.stats.shared_rejected += 1;
                     continue;
                 }
 
@@ -700,7 +721,7 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
                 // that introduce the same goal_d* definition; retaining both
                 // nodes would make a semantically identical proof fail the
                 // verifier's fresh-symbol invariant.
-                let mut known_definitions = existing_definitions;
+                let first_batch_definition = known_definitions.len();
                 let mut definition_reuse: HashMap<ClauseId, ClauseId> = HashMap::default();
                 for clause in &chain {
                     let ClauseSource::Introduced { symbol, .. } = clause.source else {
@@ -743,6 +764,28 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
                     let id_clause = state.term_bank.clause_from_legacy(&c);
                     state.register_clause(&id_clause);
                 }
+
+                // Persist newly imported definitions in the batch cache using
+                // receiver-local IDs and symbols. This preserves reuse across
+                // entries in the same poll without rescanning clause_store.
+                for (id, symbol, clause) in
+                    known_definitions.iter_mut().skip(first_batch_definition)
+                {
+                    let Some(&local_id) = remap.get(id) else {
+                        continue;
+                    };
+                    *id = local_id;
+                    if let Some(local_clause) = state.clause_store.get(&local_id) {
+                        if let ClauseSource::Introduced {
+                            symbol: local_symbol,
+                            ..
+                        } = local_clause.source
+                        {
+                            *symbol = local_symbol;
+                        }
+                        *clause = state.term_bank.clause_to_legacy(local_clause);
+                    }
+                }
                 let head = head_old_id
                     .and_then(|old_id| remap.get(&old_id).copied())
                     .and_then(|id| state.clause_store.get(&id).cloned());
@@ -772,14 +815,19 @@ fn search_internal(state: &mut SearchState, config: &SearchConfig) -> SearchResu
                     if crate::lpo_budget_expired() {
                         return SearchResult::Timeout;
                     }
-                    if !already_present {
+                    if already_present {
+                        state.stats.shared_subsumed += 1;
+                    } else {
                         #[cfg(feature = "ml-guidance")]
                         let score = state.get_ml_score(&id_clause);
                         #[cfg(not(feature = "ml-guidance"))]
                         let score = None;
                         let w = state.compute_weight(&id_clause);
                         state.push_unprocessed(&id_clause, w, score);
+                        state.stats.shared_enqueued += 1;
                     }
+                } else {
+                    state.stats.shared_rejected += 1;
                 }
             }
         }
