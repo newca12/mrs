@@ -6,6 +6,7 @@
 use smallvec::SmallVec;
 
 use crate::HashMap;
+use crate::allocator::{ArenaVec, new_arena_vec};
 use crate::clause::ClauseId;
 use crate::formula::Formula;
 use crate::subst::Substitution;
@@ -131,7 +132,7 @@ pub enum ProofWitness {
     /// Fallback or legacy inference with rule name and parents.
     Legacy {
         rule: &'static str,
-        parents: SmallVec<[ProofNodeId; 2]>,
+        parents: SmallVec<ProofNodeId, 2>,
     },
 }
 
@@ -328,15 +329,24 @@ pub struct ProofNode {
     pub id: ProofNodeId,
     pub clause_id: ClauseId,
     pub witness: ProofWitness,
-    pub parents: SmallVec<[ProofNodeId; 2]>,
+    pub parents: SmallVec<ProofNodeId, 2>,
 }
 
 /// An append-only proof arena that preserves the entire derivation history
 /// independently of given-clause loop index pruning or deletion.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ProofArena {
-    nodes: Vec<ProofNode>,
+    nodes: ArenaVec<ProofNode>,
     clause_to_position: HashMap<ClauseId, usize>,
+}
+
+impl Default for ProofArena {
+    fn default() -> Self {
+        Self {
+            nodes: new_arena_vec(),
+            clause_to_position: HashMap::default(),
+        }
+    }
 }
 
 impl ProofArena {
@@ -348,7 +358,7 @@ impl ProofArena {
         &mut self,
         clause_id: ClauseId,
         witness: ProofWitness,
-        parents: SmallVec<[ProofNodeId; 2]>,
+        parents: SmallVec<ProofNodeId, 2>,
     ) -> ProofNodeId {
         let id = ProofNodeId(clause_id.0);
         if self.clause_to_position.contains_key(&clause_id) {
@@ -420,9 +430,9 @@ mod tests {
             ClauseId(7),
             ProofWitness::Legacy {
                 rule: "copy",
-                parents: smallvec::smallvec![ProofNodeId(900)],
+                parents: smallvec::SmallVec::from([ProofNodeId(900)]),
             },
-            smallvec::smallvec![ProofNodeId(900)],
+            smallvec::SmallVec::from([ProofNodeId(900)]),
         );
         let parent = arena.alloc(
             ClauseId(900),
@@ -484,7 +494,7 @@ mod tests {
                 renaming_offset: 0,
                 unifier: None,
             },
-            smallvec::smallvec![id0, id1],
+            smallvec::SmallVec::from([id0, id1]),
         );
 
         assert_eq!(arena.len(), 3);

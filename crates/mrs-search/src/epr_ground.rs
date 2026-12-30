@@ -99,7 +99,7 @@ use crate::{HashMap, HashSet, SearchResult};
 /// to the same variable instead of two independent propositions.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 enum GAtom {
-    Pred(SymbolId, SmallVec<[SymbolId; 4]>),
+    Pred(SymbolId, SmallVec<SymbolId, 4>),
     Eq(SymbolId, SymbolId),
 }
 

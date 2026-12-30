@@ -26,35 +26,35 @@ mrs-cadical = { path = "crates/mrs-cadical", version = "0.3.0" }
 mrs-cadical-sys = { path = "crates/mrs-cadical-sys", version = "0.3.0" }
 mrs-arithmetic = { path = "crates/mrs-arithmetic", version = "0.3.0" }
 mrs = { path = ".", version = "0.3.0" }
-burn = { version = "0.22.1", default-features = false }
-winnow = { version = "1.0.5", features = ["simd"] }
-rustc-hash = "2.1.4"
-sha2 = "0.11.3"
-smallvec = "1.16.6"
-wincode = { version = "0.6.3", features = ["derive"] }
-serde = { version = "1.0.230", features = ["derive"] }
-serde_json = "1.0.157"
-cc = { version = "1.13.0", features = ["parallel"] }
-clap = { version = "4.6.10", features = ["derive"] }
-csv = "1.4.0"
-crossbeam-channel = "0.5.17"
-libc = "0.2.191"
-tikv-jemallocator = "0.7"
-num_cpus = "1.17.0"
-num-bigint = "0.5.1"
-num-integer = "0.1.47"
-num-rational = { version = "0.4.2", default-features = false, features = ["std"] }
-num-traits = "0.2.19"
-pretty_assertions = "1.4.1"
-rand = "0.10.5"
-rayon = "1.12.0"
-regex = "1.13.2"
-rusqlite = { version = "0.44.0", features = ["bundled"] }
-shlex = "2.0.1"
-sysinfo = "0.40.5"
-tempfile = "3.27.0"
-wait-timeout = "0.2.1"
-walkdir = "3.1.0"
+burn = { version = "0.22", default-features = false }
+winnow = { version = "1.0", features = ["simd"] }
+rustc-hash = "2.1"
+sha2 = "0.11"
+smallvec = "2.0"
+wincode = { version = "0.6", features = ["derive"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+cc = { version = "1.16", features = ["parallel"] }
+clap = { version = "4.6", features = ["derive"] }
+csv = "1.4"
+crossbeam-channel = "0.5"
+libc = "0.2"
+tikv-jemallocator = { version = "0.8", features = ["alloc_trait"] }
+num_cpus = "1.17"
+num-bigint = "0.5"
+num-integer = "0.1"
+num-rational = { version = "0.4", default-features = false, features = ["std"] }
+num-traits = "0.2"
+pretty_assertions = "1.4"
+rand = "0.10"
+rayon = "1.12"
+regex = "1.13"
+rusqlite = { version = "0.44", features = ["bundled"] }
+shlex = "2.0"
+sysinfo = "0.40"
+tempfile = "3.27"
+wait-timeout = "0.2"
+walkdir = "3.1"
 
 [profile.dev]
 debug = 0
@@ -95,7 +95,7 @@ categories = ["science", "command-line-utilities"]
 exclude = ["evil-proofs/", "benchmarks/", "docs/", "problems/", "models/", "ProoVer_Kimi.md"]
 
 [dependencies]
-mrs-core = { workspace = true }
+mrs-core = { workspace = true, features = ["jemalloc-allocator-api"] }
 rustc-hash = { workspace = true }
 mrs-szs = { workspace = true }
 mrs-tptp = { workspace = true }

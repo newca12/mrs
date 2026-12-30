@@ -16,6 +16,8 @@
 pub(crate) use rustc_hash::FxHashMap as HashMap;
 pub(crate) use rustc_hash::FxHashSet as HashSet;
 
+mod allocator;
+
 pub mod clause;
 pub mod display;
 pub mod formula;

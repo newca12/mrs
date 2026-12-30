@@ -1175,7 +1175,6 @@ impl fmt::Display for ProblemProfile {
 mod tests {
     use super::*;
     use crate::clause::{ClauseId, Literal};
-    use smallvec::smallvec;
 
     #[test]
     fn test_empty_problem() {
@@ -1201,13 +1200,13 @@ mod tests {
         // c1: f(X, Y) = f(Y, X) [Commutativity]
         let c1 = Clause::new(
             ClauseId(1),
-            smallvec![Literal {
+            smallvec::SmallVec::from([Literal {
                 positive: true,
                 atom: Atom::Eq(
                     Term::App(f, vec![Term::Var(x), Term::Var(y)]),
                     Term::App(f, vec![Term::Var(y), Term::Var(x)]),
                 ),
-            }],
+            }]),
             ClauseSource::Input {
                 name: "comm".into(),
                 role: "axiom".into(),
@@ -1217,7 +1216,7 @@ mod tests {
         // c2: f(f(X, Y), Z) = f(X, f(Y, Z)) [Associativity]
         let c2 = Clause::new(
             ClauseId(2),
-            smallvec![Literal {
+            smallvec::SmallVec::from([Literal {
                 positive: true,
                 atom: Atom::Eq(
                     Term::App(
@@ -1229,7 +1228,7 @@ mod tests {
                         vec![Term::Var(x), Term::App(f, vec![Term::Var(y), Term::Var(z)])],
                     ),
                 ),
-            }],
+            }]),
             ClauseSource::Input {
                 name: "assoc".into(),
                 role: "axiom".into(),
@@ -1239,13 +1238,13 @@ mod tests {
         // c3: f(X, e) = X [Identity]
         let c3 = Clause::new(
             ClauseId(3),
-            smallvec![Literal {
+            smallvec::SmallVec::from([Literal {
                 positive: true,
                 atom: Atom::Eq(
                     Term::App(f, vec![Term::Var(x), Term::App(e, vec![])]),
                     Term::Var(x),
                 ),
-            }],
+            }]),
             ClauseSource::Input {
                 name: "ident".into(),
                 role: "axiom".into(),
@@ -1255,13 +1254,13 @@ mod tests {
         // c4: f(X, inv(X)) = e [Inverse]
         let c4 = Clause::new(
             ClauseId(4),
-            smallvec![Literal {
+            smallvec::SmallVec::from([Literal {
                 positive: true,
                 atom: Atom::Eq(
                     Term::App(f, vec![Term::Var(x), Term::App(inv, vec![Term::Var(x)])]),
                     Term::App(e, vec![]),
                 ),
-            }],
+            }]),
             ClauseSource::Input {
                 name: "inverse".into(),
                 role: "axiom".into(),
@@ -1271,10 +1270,10 @@ mod tests {
         // c5: f(X, X) = X [Idempotence]
         let c5 = Clause::new(
             ClauseId(5),
-            smallvec![Literal {
+            smallvec::SmallVec::from([Literal {
                 positive: true,
-                atom: Atom::Eq(Term::App(f, vec![Term::Var(x), Term::Var(x)]), Term::Var(x),),
-            }],
+                atom: Atom::Eq(Term::App(f, vec![Term::Var(x), Term::Var(x)]), Term::Var(x)),
+            }]),
             ClauseSource::Input {
                 name: "idemp".into(),
                 role: "axiom".into(),
@@ -1311,7 +1310,7 @@ mod tests {
         // c1: p(X) | ~q(X)
         let c1 = Clause::new(
             ClauseId(1),
-            smallvec![
+            smallvec::SmallVec::from([
                 Literal {
                     positive: true,
                     atom: Atom::Pred(p, vec![Term::Var(x)]),
@@ -1320,7 +1319,7 @@ mod tests {
                     positive: false,
                     atom: Atom::Pred(q, vec![Term::Var(x)]),
                 },
-            ],
+            ]),
             ClauseSource::Input {
                 name: "c1".into(),
                 role: "axiom".into(),
@@ -1330,10 +1329,10 @@ mod tests {
         // c2: q(a)
         let c2 = Clause::new(
             ClauseId(2),
-            smallvec![Literal {
+            smallvec::SmallVec::from([Literal {
                 positive: true,
                 atom: Atom::Pred(q, vec![Term::App(a, vec![])]),
-            }],
+            }]),
             ClauseSource::Input {
                 name: "c2".into(),
                 role: "axiom".into(),
@@ -1362,13 +1361,13 @@ mod tests {
 
         let clause = Clause::new(
             ClauseId(1),
-            smallvec![Literal {
+            smallvec::SmallVec::from([Literal {
                 positive: true,
                 atom: Atom::Eq(
                     Term::App(f, vec![Term::Var(x)]),
                     Term::App(f, vec![Term::Var(x)]),
                 ),
-            }],
+            }]),
             ClauseSource::Input {
                 name: "eq".into(),
                 role: "axiom".into(),
@@ -1381,10 +1380,10 @@ mod tests {
 
         let predicate = Clause::new(
             ClauseId(2),
-            smallvec![Literal {
+            smallvec::SmallVec::from([Literal {
                 positive: true,
                 atom: Atom::Pred(p, vec![Term::Var(x)]),
-            }],
+            }]),
             ClauseSource::Input {
                 name: "p".into(),
                 role: "axiom".into(),
@@ -1400,10 +1399,10 @@ mod tests {
         let p = symbols.intern("p");
         let clause = Clause::new(
             ClauseId(1),
-            smallvec![Literal {
+            smallvec::SmallVec::from([Literal {
                 positive: true,
                 atom: Atom::Pred(p, vec![]),
-            }],
+            }]),
             ClauseSource::Input {
                 name: "type".into(),
                 role: "type".into(),
@@ -1428,10 +1427,10 @@ mod tests {
             .map(|id| {
                 Clause::new(
                     ClauseId(id),
-                    smallvec![Literal {
+                    smallvec::SmallVec::from([Literal {
                         positive: true,
                         atom: Atom::Pred(p, vec![Term::Var(x)]),
-                    }],
+                    }]),
                     ClauseSource::Input {
                         name: format!("c{id}"),
                         role: "axiom".into(),
@@ -1466,7 +1465,7 @@ mod tests {
         // c1: path(X, Y) <- edge(X, Y)  [Horn definite]
         let c1 = Clause::new(
             ClauseId(1),
-            smallvec![
+            smallvec::SmallVec::from([
                 Literal {
                     positive: true,
                     atom: Atom::Pred(path, vec![Term::Var(x), Term::Var(y)]),
@@ -1475,7 +1474,7 @@ mod tests {
                     positive: false,
                     atom: Atom::Pred(edge, vec![Term::Var(x), Term::Var(y)]),
                 },
-            ],
+            ]),
             ClauseSource::Input {
                 name: "base".into(),
                 role: "axiom".into(),
@@ -1485,7 +1484,7 @@ mod tests {
         // c2: path(X, Z) <- path(X, Y), edge(Y, Z) [Horn definite]
         let c2 = Clause::new(
             ClauseId(2),
-            smallvec![
+            smallvec::SmallVec::from([
                 Literal {
                     positive: true,
                     atom: Atom::Pred(path, vec![Term::Var(x), Term::Var(z)]),
@@ -1498,7 +1497,7 @@ mod tests {
                     positive: false,
                     atom: Atom::Pred(edge, vec![Term::Var(y), Term::Var(z)]),
                 },
-            ],
+            ]),
             ClauseSource::Input {
                 name: "trans".into(),
                 role: "axiom".into(),
@@ -1508,13 +1507,13 @@ mod tests {
         // c3: ~path(start, goal) [Horn goal clause, conjecture]
         let c3 = Clause::new(
             ClauseId(3),
-            smallvec![Literal {
+            smallvec::SmallVec::from([Literal {
                 positive: false,
                 atom: Atom::Pred(
                     path,
                     vec![Term::App(start, vec![]), Term::App(goal, vec![])],
                 ),
-            }],
+            }]),
             ClauseSource::Input {
                 name: "query".into(),
                 role: "negated_conjecture".into(),

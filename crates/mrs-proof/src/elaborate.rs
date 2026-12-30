@@ -1312,7 +1312,7 @@ mod tests {
         );
         legacy.witness = Some(ProofWitness::Legacy {
             rule: "instantiation",
-            parents: smallvec::smallvec![ProofNodeId(11)],
+            parents: smallvec::SmallVec::from([ProofNodeId(11)]),
         });
         assert!(topological_sort(&[left.clone(), right.clone(), legacy]).is_err());
     }

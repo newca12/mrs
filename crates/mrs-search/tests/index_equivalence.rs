@@ -32,7 +32,6 @@ use mrs_core::term_bank::{IdAtom, IdClause, IdLiteral, TermBank, TermId};
 use mrs_index::fvi::FeatureVector;
 use mrs_index::literal_index::LiteralIndex;
 use mrs_index::stree::STreeId;
-use smallvec::smallvec;
 
 // ---------------------------------------------------------------------------
 // Fixture builder
@@ -64,7 +63,7 @@ impl Fixture {
     }
 
     fn con(&mut self, sym: SymbolId) -> TermId {
-        self.bank.intern_app(sym, smallvec![])
+        self.bank.intern_app(sym, smallvec::SmallVec::from([]))
     }
 
     fn app(&mut self, sym: SymbolId, args: Vec<TermId>) -> TermId {
@@ -952,7 +951,7 @@ fn empty_store_queries_are_empty() {
     let p = fx.sym("p");
     let a = fx.sym("a");
     let ca = fx.con(a);
-    let atom = IdAtom::Pred(p, smallvec![ca]);
+    let atom = IdAtom::Pred(p, smallvec::SmallVec::from([ca]));
     assert!(
         index
             .get_unifiable_resolution_partners(&atom, true, &fx.bank)

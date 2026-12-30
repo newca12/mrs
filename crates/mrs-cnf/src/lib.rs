@@ -205,7 +205,7 @@ pub fn clausify_with_provenance_until(
                 .filter(|sym| *sym != def_sym && bicond_def_id_by_symbol.contains_key(sym))
                 .collect();
             dependency_symbols.sort_unstable();
-            let mut parents: smallvec::SmallVec<[ClauseId; 2]> = vec![leaf_id].into();
+            let mut parents: smallvec::SmallVec<ClauseId, 2> = vec![leaf_id].into();
             parents.extend(
                 dependency_symbols
                     .into_iter()
@@ -222,7 +222,7 @@ pub fn clausify_with_provenance_until(
         }
 
         let renamed_id = id_gen.next();
-        let mut parents: smallvec::SmallVec<[ClauseId; 2]> = vec![leaf_id].into();
+        let mut parents: smallvec::SmallVec<ClauseId, 2> = vec![leaf_id].into();
         parents.extend(def_ids.iter().copied());
         provenance.push(Clause::new_formula_step(
             renamed_id,
@@ -433,7 +433,8 @@ pub fn clausify_with_provenance_until(
             .rev()
             .fold(biconditional, |body, v| Formula::forall(v, body));
         let source_id = def_source_by_symbol[&def_sym];
-        let mut def_parents: smallvec::SmallVec<[ClauseId; 2]> = smallvec::smallvec![source_id];
+        let mut def_parents: smallvec::SmallVec<ClauseId, 2> =
+            smallvec::SmallVec::from([source_id]);
         if let Some(deps) = def_deps.get(&def_sym) {
             for dep_sym in deps {
                 if let Some(&dep_id) = def_id_by_symbol.get(dep_sym) {

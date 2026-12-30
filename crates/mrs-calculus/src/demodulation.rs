@@ -556,7 +556,7 @@ fn rewrite_literal_id_until(
 
 /// Position of `term` inside its literal: an argument index for a predicate
 /// atom, `0`/`1` for the left/right side of an equality atom.
-type TermPath = smallvec::SmallVec<[usize; 8]>;
+type TermPath = smallvec::SmallVec<usize, 8>;
 
 /// `path` is the position of `term` inside its literal: the chain of argument
 /// indices from the literal's atom (or `0`/`1` for the left/right side of an
@@ -624,8 +624,7 @@ fn rewrite_term_id_until(
         // Collect the rewritten children instead of rebuilding the argument list
         // eagerly: on the overwhelmingly common no-op path this used to
         // allocate and fill a vector per term node, per literal, per clause.
-        let mut rewritten_args: smallvec::SmallVec<[(usize, TermId); 4]> =
-            smallvec::SmallVec::new();
+        let mut rewritten_args: smallvec::SmallVec<(usize, TermId), 4> = smallvec::SmallVec::new();
         for (arg_idx, arg) in args.iter().copied().enumerate() {
             if deadline.is_some_and(|limit| std::time::Instant::now() >= limit) {
                 break;
@@ -652,7 +651,7 @@ fn rewrite_term_id_until(
             }
         }
         if changed {
-            let mut new_args: smallvec::SmallVec<[TermId; 4]> = args.iter().copied().collect();
+            let mut new_args: smallvec::SmallVec<TermId, 4> = args.iter().copied().collect();
             for (arg_idx, new_arg) in rewritten_args {
                 new_args[arg_idx] = new_arg;
             }
@@ -983,10 +982,10 @@ mod tests {
         let a = syms.intern("a");
         let b = syms.intern("b");
         let mut bank = TermBank::new();
-        let ca = bank.intern_app(a, smallvec::SmallVec::<[TermId; 4]>::new());
-        let cb = bank.intern_app(b, smallvec::SmallVec::<[TermId; 4]>::new());
-        let fa = bank.intern_app(f, smallvec::smallvec![ca]);
-        let gfa = bank.intern_app(g, smallvec::smallvec![fa]);
+        let ca = bank.intern_app(a, smallvec::SmallVec::<TermId, 4>::new());
+        let cb = bank.intern_app(b, smallvec::SmallVec::<TermId, 4>::new());
+        let fa = bank.intern_app(f, smallvec::SmallVec::from([ca]));
+        let gfa = bank.intern_app(g, smallvec::SmallVec::from([fa]));
 
         let (derived, steps) = demodulate_id_with_rule(
             &mut bank,
@@ -994,7 +993,7 @@ mod tests {
             cb,
             vec![IdLiteral {
                 positive: true,
-                atom: IdAtom::Pred(p, smallvec::smallvec![fa, gfa]),
+                atom: IdAtom::Pred(p, smallvec::SmallVec::from([fa, gfa])),
             }],
         );
         // Both occurrences of f(a) are rewritten: the first argument, and the
@@ -1031,11 +1030,11 @@ mod tests {
         let a = syms.intern("a");
         let b = syms.intern("b");
         let mut bank = TermBank::new();
-        let ca = bank.intern_app(a, smallvec::SmallVec::<[TermId; 4]>::new());
-        let cb = bank.intern_app(b, smallvec::SmallVec::<[TermId; 4]>::new());
-        let fa = bank.intern_app(f, smallvec::smallvec![ca]);
-        let ffa = bank.intern_app(f, smallvec::smallvec![fa]);
-        let ffb = bank.intern_app(f, smallvec::smallvec![cb]);
+        let ca = bank.intern_app(a, smallvec::SmallVec::<TermId, 4>::new());
+        let cb = bank.intern_app(b, smallvec::SmallVec::<TermId, 4>::new());
+        let fa = bank.intern_app(f, smallvec::SmallVec::from([ca]));
+        let ffa = bank.intern_app(f, smallvec::SmallVec::from([fa]));
+        let ffb = bank.intern_app(f, smallvec::SmallVec::from([cb]));
 
         let (derived, steps) = demodulate_id_with_rule(
             &mut bank,
@@ -1043,7 +1042,7 @@ mod tests {
             cb,
             vec![IdLiteral {
                 positive: true,
-                atom: IdAtom::Pred(q, smallvec::smallvec![ffa]),
+                atom: IdAtom::Pred(q, smallvec::SmallVec::from([ffa])),
             }],
         );
         assert!(!steps.is_empty());
@@ -1114,11 +1113,11 @@ mod tests {
         let a = syms.intern("a");
         let b = syms.intern("b");
         let mut bank = TermBank::new();
-        let ca = bank.intern_app(a, smallvec::SmallVec::<[TermId; 4]>::new());
-        let cb = bank.intern_app(b, smallvec::SmallVec::<[TermId; 4]>::new());
-        let fa = bank.intern_app(f, smallvec::smallvec![ca]);
-        let fb = bank.intern_app(f, smallvec::smallvec![cb]);
-        let ga = bank.intern_app(g, smallvec::smallvec![ca]);
+        let ca = bank.intern_app(a, smallvec::SmallVec::<TermId, 4>::new());
+        let cb = bank.intern_app(b, smallvec::SmallVec::<TermId, 4>::new());
+        let fa = bank.intern_app(f, smallvec::SmallVec::from([ca]));
+        let fb = bank.intern_app(f, smallvec::SmallVec::from([cb]));
+        let ga = bank.intern_app(g, smallvec::SmallVec::from([ca]));
 
         let (_derived, steps) = demodulate_id_with_rule(
             &mut bank,
@@ -1150,9 +1149,9 @@ mod tests {
         let a = syms.intern("a");
         let b = syms.intern("b");
         let mut bank = TermBank::new();
-        let ca = bank.intern_app(a, smallvec::SmallVec::<[TermId; 4]>::new());
-        let cb = bank.intern_app(b, smallvec::SmallVec::<[TermId; 4]>::new());
-        let fa = bank.intern_app(f, smallvec::smallvec![ca]);
+        let ca = bank.intern_app(a, smallvec::SmallVec::<TermId, 4>::new());
+        let cb = bank.intern_app(b, smallvec::SmallVec::<TermId, 4>::new());
+        let fa = bank.intern_app(f, smallvec::SmallVec::from([ca]));
 
         let mut id_gen = ClauseIdGen::new();
         let unit = IdClause::new(
@@ -1171,7 +1170,7 @@ mod tests {
             id_gen.next(),
             vec![IdLiteral {
                 positive: true,
-                atom: IdAtom::Pred(p, smallvec::smallvec![fa]),
+                atom: IdAtom::Pred(p, smallvec::SmallVec::from([fa])),
             }],
             ClauseSource::Input {
                 name: "target".into(),
@@ -1463,7 +1462,7 @@ mod tests {
         let mut id_gen = ClauseIdGen::new();
         let a = term(&mut bank, &Term::constant(a_sym));
         let b = term(&mut bank, &Term::constant(b_sym));
-        let fa = bank.intern_app(f, smallvec::smallvec![a]);
+        let fa = bank.intern_app(f, smallvec::SmallVec::from([a]));
         let target = id_pred_clause(&mut id_gen, p, fa, "target");
         let mut index = mrs_index::stree::STreeId::new();
         let mut store = HashMap::default();

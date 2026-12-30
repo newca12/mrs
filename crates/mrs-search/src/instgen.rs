@@ -393,7 +393,7 @@ pub fn adaptive_instgen_budget(clauses: &[Clause]) -> (InstGenBudget, u64) {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct GroundAtom {
     pub pred: SymbolId,
-    pub args: SmallVec<[SymbolId; 4]>,
+    pub args: SmallVec<SymbolId, 4>,
 }
 
 /// Bijective mapping between first-order ground atoms and DIMACS variables.

@@ -11,6 +11,7 @@ rust-version.workspace = true
 default = []
 proover = []
 ml = ["dep:burn", "dep:wincode", "burn/flex", "burn/std"]
+jemalloc-allocator-api = ["dep:tikv-jemallocator"]
 
 [dependencies]
 smallvec = { workspace = true }
@@ -20,3 +21,6 @@ burn = { workspace = true, optional = true }
 wincode = { workspace = true, optional = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+
+[target.'cfg(not(target_env = "msvc"))'.dependencies]
+tikv-jemallocator = { workspace = true, optional = true }

@@ -90,7 +90,7 @@ fn map_app_args_preserves_order_and_identity_across_arena_growth() {
     let mut symbols = crate::SymbolTable::new();
     let f = symbols.intern("f");
     let mut bank = TermBank::new();
-    let args: SmallVec<[TermId; 4]> = (0..512).map(|v| bank.intern_var(v)).collect();
+    let args: SmallVec<TermId, 4> = (0..512).map(|v| bank.intern_var(v)).collect();
     let original = bank.intern_app(f, args.clone());
     let mut visited = Vec::new();
     let mapped = bank.map_app_args(original, |arg, bank| {
@@ -120,7 +120,7 @@ fn map_app_args_preserves_order_and_identity_across_arena_growth() {
         bank.map_app_args(replacement, |_, _| panic!("variable has no children")),
         replacement
     );
-    let constant = bank.intern_app(f, smallvec![]);
+    let constant = bank.intern_app(f, smallvec::SmallVec::from([]));
     assert_eq!(
         bank.map_app_args(constant, |_, _| panic!("constant has no children")),
         constant

@@ -561,7 +561,6 @@ mod tests {
     use mrs_core::SymbolTable;
     use mrs_core::clause::{ClauseId, ClauseSource};
     use mrs_core::term_bank::{IdAtom, IdLiteral, TermBank};
-    use smallvec::smallvec;
 
     #[test]
     fn test_literal_index_subsumption_resolution_candidates() {
@@ -572,15 +571,15 @@ mod tests {
         let p_sym = syms.intern("p");
         let q_sym = syms.intern("q");
         let a_sym = syms.intern("a");
-        let a = bank.intern_app(a_sym, smallvec![]);
+        let a = bank.intern_app(a_sym, smallvec::SmallVec::from([]));
 
         let p_a = IdLiteral {
             positive: true,
-            atom: IdAtom::Pred(p_sym, smallvec![a]),
+            atom: IdAtom::Pred(p_sym, smallvec::SmallVec::from([a])),
         };
         let not_q_a = IdLiteral {
             positive: false,
-            atom: IdAtom::Pred(q_sym, smallvec![a]),
+            atom: IdAtom::Pred(q_sym, smallvec::SmallVec::from([a])),
         };
 
         let c1 = IdClause::new(
@@ -595,7 +594,7 @@ mod tests {
 
         let q_a = IdLiteral {
             positive: true,
-            atom: IdAtom::Pred(q_sym, smallvec![a]),
+            atom: IdAtom::Pred(q_sym, smallvec::SmallVec::from([a])),
         };
         let c2 = IdClause::new(
             ClauseId(2),
@@ -622,9 +621,9 @@ mod tests {
         let a_sym = syms.intern("a");
         let b_sym = syms.intern("b");
 
-        let a = bank.intern_app(a_sym, smallvec![]);
-        let b = bank.intern_app(b_sym, smallvec![]);
-        let f_a = bank.intern_app(f_sym, smallvec![a]);
+        let a = bank.intern_app(a_sym, smallvec::SmallVec::from([]));
+        let b = bank.intern_app(b_sym, smallvec::SmallVec::from([]));
+        let f_a = bank.intern_app(f_sym, smallvec::SmallVec::from([a]));
 
         // C1: f(a) = b
         let c1 = IdClause::new(
@@ -645,7 +644,7 @@ mod tests {
             ClauseId(2),
             vec![IdLiteral {
                 positive: true,
-                atom: IdAtom::Pred(p_sym, smallvec![f_a]),
+                atom: IdAtom::Pred(p_sym, smallvec::SmallVec::from([f_a])),
             }],
             ClauseSource::Inference {
                 rule: "input",
@@ -677,15 +676,15 @@ mod tests {
         let a_sym = syms.intern("a");
         let b_sym = syms.intern("b");
 
-        let a = bank.intern_app(a_sym, smallvec![]);
-        let b = bank.intern_app(b_sym, smallvec![]);
+        let a = bank.intern_app(a_sym, smallvec::SmallVec::from([]));
+        let b = bank.intern_app(b_sym, smallvec::SmallVec::from([]));
 
         // C1: p(a)  (1 literal, 1 pos, 0 neg)
         let c1 = IdClause::new(
             ClauseId(1),
             vec![IdLiteral {
                 positive: true,
-                atom: IdAtom::Pred(p_sym, smallvec![a]),
+                atom: IdAtom::Pred(p_sym, smallvec::SmallVec::from([a])),
             }],
             ClauseSource::Inference {
                 rule: "input",
@@ -699,11 +698,11 @@ mod tests {
             vec![
                 IdLiteral {
                     positive: true,
-                    atom: IdAtom::Pred(p_sym, smallvec![a]),
+                    atom: IdAtom::Pred(p_sym, smallvec::SmallVec::from([a])),
                 },
                 IdLiteral {
                     positive: true,
-                    atom: IdAtom::Pred(q_sym, smallvec![b]),
+                    atom: IdAtom::Pred(q_sym, smallvec::SmallVec::from([b])),
                 },
             ],
             ClauseSource::Inference {
@@ -740,17 +739,17 @@ mod tests {
         let mut syms = SymbolTable::new();
         let p = syms.intern("p");
         let a_sym = syms.intern("a");
-        let a = bank.intern_app(a_sym, smallvec![]);
+        let a = bank.intern_app(a_sym, smallvec::SmallVec::from([]));
         let clause = IdClause::new(
             ClauseId(1),
             vec![
                 IdLiteral {
                     positive: true,
-                    atom: IdAtom::Pred(p, smallvec![a]),
+                    atom: IdAtom::Pred(p, smallvec::SmallVec::from([a])),
                 },
                 IdLiteral {
                     positive: false,
-                    atom: IdAtom::Pred(p, smallvec![a]),
+                    atom: IdAtom::Pred(p, smallvec::SmallVec::from([a])),
                 },
             ],
             ClauseSource::Inference {
@@ -765,11 +764,11 @@ mod tests {
             vec![
                 IdLiteral {
                     positive: true,
-                    atom: IdAtom::Pred(p, smallvec![a]),
+                    atom: IdAtom::Pred(p, smallvec::SmallVec::from([a])),
                 },
                 IdLiteral {
                     positive: false,
-                    atom: IdAtom::Pred(p, smallvec![a]),
+                    atom: IdAtom::Pred(p, smallvec::SmallVec::from([a])),
                 },
             ],
             ClauseSource::Inference {
@@ -801,13 +800,13 @@ mod tests {
         let mut syms = SymbolTable::new();
         let p = syms.intern("p");
         let q = syms.intern("q");
-        let a = bank.intern_app(syms.intern("a"), smallvec![]);
+        let a = bank.intern_app(syms.intern("a"), smallvec::SmallVec::from([]));
         let make = |symbol| {
             IdClause::new(
                 ClauseId(1),
                 vec![IdLiteral {
                     positive: true,
-                    atom: IdAtom::Pred(symbol, smallvec![a]),
+                    atom: IdAtom::Pred(symbol, smallvec::SmallVec::from([a])),
                 }],
                 ClauseSource::Inference {
                     rule: "input",

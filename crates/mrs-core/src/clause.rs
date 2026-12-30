@@ -89,7 +89,7 @@ pub enum ClauseSource {
         /// Name of the inference rule (e.g., "resolution", "factoring").
         rule: &'static str,
         /// IDs of the parent clauses.
-        parents: SmallVec<[ClauseId; 2]>,
+        parents: SmallVec<ClauseId, 2>,
     },
     /// A definitionally-introduced formula: the full biconditional defining
     /// a fresh predicate/function symbol (e.g. from Tseitin/definitional
@@ -111,7 +111,7 @@ pub enum ClauseSource {
         /// The fresh symbol this step defines.
         symbol: SymbolId,
         /// The parent clauses this definition was introduced from or depends on.
-        parents: SmallVec<[ClauseId; 2]>,
+        parents: SmallVec<ClauseId, 2>,
     },
 }
 
@@ -255,7 +255,7 @@ pub struct Clause {
     /// Unique identifier for this clause.
     pub id: ClauseId,
     /// The literals in this clause (their disjunction).
-    pub literals: SmallVec<[Literal; 4]>,
+    pub literals: SmallVec<Literal, 4>,
     /// How this clause was derived.
     pub source: ClauseSource,
     /// AVATAR assertions (boolean variables from the SAT solver).
@@ -291,7 +291,7 @@ impl Clause {
     /// Creates a new clause with the given ID, literals, and source, with empty AVATAR assertions.
     pub fn new<L>(id: ClauseId, literals: L, source: ClauseSource) -> Self
     where
-        L: Into<SmallVec<[Literal; 4]>>,
+        L: Into<SmallVec<Literal, 4>>,
     {
         Clause {
             id,
@@ -335,7 +335,7 @@ impl Clause {
         mut avatar: Vec<u32>,
     ) -> Self
     where
-        L: Into<SmallVec<[Literal; 4]>>,
+        L: Into<SmallVec<Literal, 4>>,
     {
         avatar.sort_unstable();
         avatar.dedup();

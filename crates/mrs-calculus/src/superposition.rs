@@ -814,7 +814,7 @@ fn rebuild_ac_term(args: Vec<TermId>, symbol: SymbolId, bank: &mut TermBank) -> 
     }
     let mut rebuilt = args[args.len() - 1];
     for &arg in args[..args.len() - 1].iter().rev() {
-        rebuilt = bank.intern_app(symbol, smallvec::smallvec![arg, rebuilt]);
+        rebuilt = bank.intern_app(symbol, smallvec::SmallVec::from([arg, rebuilt]));
     }
     rebuilt
 }
@@ -1289,13 +1289,13 @@ mod tests {
         let b = symbols.intern("b");
         let d = symbols.intern("d");
         let mut bank = TermBank::new();
-        let a = bank.intern_app(a, smallvec::smallvec![]);
-        let b = bank.intern_app(b, smallvec::smallvec![]);
-        let d = bank.intern_app(d, smallvec::smallvec![]);
+        let a = bank.intern_app(a, smallvec::SmallVec::from([]));
+        let b = bank.intern_app(b, smallvec::SmallVec::from([]));
+        let d = bank.intern_app(d, smallvec::SmallVec::from([]));
 
         assert_eq!(rebuild_ac_term(vec![a], f, &mut bank), a);
 
-        let from = bank.intern_app(f, smallvec::smallvec![a, b]);
+        let from = bank.intern_app(f, smallvec::SmallVec::from([a, b]));
         let mut commutative = HashSet::default();
         commutative.insert(f);
         let mut associative = HashSet::default();
@@ -1324,11 +1324,11 @@ mod tests {
         let c = symbols.intern("assoc_single_c");
         let mut bank = TermBank::new();
         let x = bank.intern_var(0);
-        let a = bank.intern_app(a, smallvec::smallvec![]);
-        let b = bank.intern_app(b, smallvec::smallvec![]);
-        let c = bank.intern_app(c, smallvec::smallvec![]);
-        let from = bank.intern_app(f, smallvec::smallvec![x, a]);
-        let target = bank.intern_app(f, smallvec::smallvec![c, a]);
+        let a = bank.intern_app(a, smallvec::SmallVec::from([]));
+        let b = bank.intern_app(b, smallvec::SmallVec::from([]));
+        let c = bank.intern_app(c, smallvec::SmallVec::from([]));
+        let from = bank.intern_app(f, smallvec::SmallVec::from([x, a]));
+        let target = bank.intern_app(f, smallvec::SmallVec::from([c, a]));
         let mut associative = HashSet::default();
         associative.insert(f);
         let mut budget = AcSubsetBudget::new(32);

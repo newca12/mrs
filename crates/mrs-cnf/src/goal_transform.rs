@@ -88,8 +88,7 @@ pub fn transform_goal_clauses(
         }
 
         // Clause is a goal clause: transform its literals.
-        let mut new_literals: SmallVec<[Literal; 4]> =
-            SmallVec::with_capacity(clause.literals.len());
+        let mut new_literals: SmallVec<Literal, 4> = SmallVec::with_capacity(clause.literals.len());
         let mut clause_used_defs: Vec<ClauseId> = Vec::new();
         let mut clause_modified = false;
 
@@ -121,7 +120,7 @@ pub fn transform_goal_clauses(
             extra_provenance.push(clause.clone());
 
             // Build parent list: [orig_goal, def_1, def_2, ...]
-            let mut parents: SmallVec<[ClauseId; 2]> = SmallVec::new();
+            let mut parents: SmallVec<ClauseId, 2> = SmallVec::new();
             parents.push(clause.id);
             clause_used_defs.sort_unstable();
             clause_used_defs.dedup();

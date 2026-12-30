@@ -122,7 +122,6 @@ mod tests {
     use super::*;
     use mrs_core::SymbolTable;
     use mrs_core::clause::ClauseId;
-    use smallvec::smallvec;
 
     #[test]
     fn test_der_id_variable_elimination() {
@@ -132,12 +131,12 @@ mod tests {
 
         let x = term_bank.intern_var(0);
         let a_sym = syms.intern("a");
-        let a = term_bank.intern_app(a_sym, smallvec![]);
+        let a = term_bank.intern_app(a_sym, smallvec::SmallVec::from([]));
         let f_sym = syms.intern("f");
-        let f_a = term_bank.intern_app(f_sym, smallvec![a]);
+        let f_a = term_bank.intern_app(f_sym, smallvec::SmallVec::from([a]));
 
         let p_sym = syms.intern("p");
-        let p_x = IdAtom::Pred(p_sym, smallvec![x]);
+        let p_x = IdAtom::Pred(p_sym, smallvec::SmallVec::from([x]));
         let eq_lit = IdLiteral {
             positive: false,
             atom: IdAtom::Eq(x, f_a),
@@ -179,10 +178,10 @@ mod tests {
 
         let x = term_bank.intern_var(0);
         let f_sym = syms.intern("f");
-        let f_x = term_bank.intern_app(f_sym, smallvec![x]);
+        let f_x = term_bank.intern_app(f_sym, smallvec::SmallVec::from([x]));
 
         let p_sym = syms.intern("p");
-        let p_x = IdAtom::Pred(p_sym, smallvec![x]);
+        let p_x = IdAtom::Pred(p_sym, smallvec::SmallVec::from([x]));
         let eq_lit = IdLiteral {
             positive: false,
             atom: IdAtom::Eq(f_x, f_x),
@@ -208,7 +207,7 @@ mod tests {
         assert_eq!(simplified.literals.len(), 1);
         assert_eq!(
             simplified.literals[0].atom,
-            IdAtom::Pred(p_sym, smallvec![x])
+            IdAtom::Pred(p_sym, smallvec::SmallVec::from([x]))
         );
     }
 }

@@ -1,5 +1,6 @@
+use crate::allocator::{ArenaVec, new_arena_vec};
 use crate::{HashMap, HashSet};
-use smallvec::{SmallVec, smallvec};
+use smallvec::SmallVec;
 
 use crate::Formula;
 use crate::clause::{Clause, ClauseCertificate, ClauseId, ClauseSource, Literal};
@@ -18,13 +19,13 @@ pub struct TermId(pub u32);
 #[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub enum TermNode {
     Var(VarId),
-    App(SymbolId, SmallVec<[TermId; 4]>),
+    App(SymbolId, SmallVec<TermId, 4>),
 }
 
 /// An atomic formula operating on `TermId`s.
 #[derive(Clone, Eq, PartialEq, Hash, Debug)]
 pub enum IdAtom {
-    Pred(SymbolId, SmallVec<[TermId; 4]>),
+    Pred(SymbolId, SmallVec<TermId, 4>),
     Eq(TermId, TermId),
 }
 
@@ -61,7 +62,7 @@ impl IdLiteral {
 #[derive(Clone, Debug)]
 pub struct IdClause {
     pub id: ClauseId,
-    pub literals: SmallVec<[IdLiteral; 4]>,
+    pub literals: SmallVec<IdLiteral, 4>,
     pub source: ClauseSource,
     pub avatar: Vec<u32>,
     pub distance: u32,
@@ -219,7 +220,7 @@ impl From<IdFormulaStep> for IdClause {
 impl IdClause {
     pub fn new<L>(id: ClauseId, literals: L, source: ClauseSource) -> Self
     where
-        L: Into<SmallVec<[IdLiteral; 4]>>,
+        L: Into<SmallVec<IdLiteral, 4>>,
     {
         Self {
             id,
@@ -236,7 +237,7 @@ impl IdClause {
 
     pub fn new_avatar<L>(id: ClauseId, literals: L, source: ClauseSource, avatar: Vec<u32>) -> Self
     where
-        L: Into<SmallVec<[IdLiteral; 4]>>,
+        L: Into<SmallVec<IdLiteral, 4>>,
     {
         let mut avatar = avatar;
         avatar.sort_unstable();
@@ -338,9 +339,9 @@ impl IdClause {
 ///
 /// Ensures that structurally identical terms are only stored once in memory,
 /// and allows representing complex terms as lightweight `TermId` handles.
-#[derive(Clone, Default, Debug)]
+#[derive(Clone, Debug)]
 pub struct TermBank {
-    nodes: Vec<TermNode>,
+    nodes: ArenaVec<TermNode>,
     dedup: HashMap<TermNode, TermId>,
     /// Memo of [`TermBank::max_var`] per node, indexed by `TermId`.
     ///
@@ -350,7 +351,7 @@ pub struct TermBank {
     /// The subsumption matcher asks for the largest variable of a clause on both
     /// sides of every test, and a callgrind profile of a single-strategy UEQ run
     /// put that walk at about 8 % of search instructions.
-    max_var_memo: Vec<MaxVarMemo>,
+    max_var_memo: ArenaVec<MaxVarMemo>,
     /// Standardized-apart active clauses reused by subsumption matching.
     /// Entries are bounded by the matching-side policy in `mrs-calculus`.
     pub pattern_renames: HashMap<(ClauseId, VarId), PatternRename>,
@@ -359,7 +360,7 @@ pub struct TermBank {
 /// A renamed pattern and the source literals used to create it. The source
 /// snapshot prevents stale reuse if an in-place simplification preserves the
 /// clause ID.
-pub type PatternRename = (SmallVec<[IdLiteral; 4]>, std::sync::Arc<IdClause>);
+pub type PatternRename = (SmallVec<IdLiteral, 4>, std::sync::Arc<IdClause>);
 
 /// Memoised answer of [`TermBank::max_var`]: the largest `VarId` in a term, or
 /// `NoVar` for a ground one, or `Unknown` before it has been asked for.
@@ -375,6 +376,17 @@ impl MaxVarMemo {
         match self {
             MaxVarMemo::Unknown | MaxVarMemo::NoVar => None,
             MaxVarMemo::Var(v) => Some(v),
+        }
+    }
+}
+
+impl Default for TermBank {
+    fn default() -> Self {
+        Self {
+            nodes: new_arena_vec(),
+            dedup: HashMap::default(),
+            max_var_memo: new_arena_vec(),
+            pattern_renames: HashMap::default(),
         }
     }
 }
@@ -415,7 +427,7 @@ impl TermBank {
     }
 
     /// Interns a function application into the term bank.
-    pub fn intern_app(&mut self, sym: SymbolId, args: impl Into<SmallVec<[TermId; 4]>>) -> TermId {
+    pub fn intern_app(&mut self, sym: SymbolId, args: impl Into<SmallVec<TermId, 4>>) -> TermId {
         let node = TermNode::App(sym, args.into());
         if let Some(&id) = self.dedup.get(&node) {
             return id;
@@ -515,7 +527,7 @@ impl TermBank {
                 // memo entries are already filled in. The argument ids are
                 // copied out because the recursive call takes `&mut self`, which
                 // cannot coexist with a borrow of `self.nodes`.
-                let args: SmallVec<[TermId; 4]> = args.clone();
+                let args: SmallVec<TermId, 4> = args.clone();
                 for arg in args {
                     if let Some(v) = self.max_var(arg) {
                         best = Some(best.map_or(v, |b: VarId| b.max(v)));
@@ -576,7 +588,7 @@ impl TermBank {
                 IdAtom::Eq(new_l, new_r)
             }
             IdAtom::Pred(sym, args) => {
-                let new_args: SmallVec<[TermId; 4]> = args
+                let new_args: SmallVec<TermId, 4> = args
                     .iter()
                     .map(|&arg| self.substitute_var(arg, target_var, replacement))
                     .collect();
@@ -643,7 +655,7 @@ impl TermBank {
             TermNode::App(sym, args) => (*sym, args.clone()),
         };
 
-        let norm_args: SmallVec<[TermId; 4]> = args
+        let norm_args: SmallVec<TermId, 4> = args
             .iter()
             .map(|&arg| self.ac_normalize(arg, ac_syms))
             .collect();
@@ -672,13 +684,13 @@ impl TermBank {
             leaves.sort_unstable_by_key(|t| t.0);
 
             if leaves.is_empty() {
-                self.intern_app(sym, smallvec![])
+                self.intern_app(sym, smallvec::SmallVec::from([]))
             } else if leaves.len() == 1 {
                 leaves[0]
             } else {
                 let mut rebuilt = *leaves.last().unwrap();
                 for &leaf in leaves.iter().rev().skip(1) {
-                    rebuilt = self.intern_app(sym, smallvec![leaf, rebuilt]);
+                    rebuilt = self.intern_app(sym, smallvec::SmallVec::from([leaf, rebuilt]));
                 }
                 rebuilt
             }
@@ -831,7 +843,7 @@ impl TermBank {
                 .literals
                 .iter()
                 .map(|l| self.literal_to_legacy(l))
-                .collect::<SmallVec<[Literal; 4]>>(),
+                .collect::<SmallVec<Literal, 4>>(),
             clause.source.clone(),
         );
         c.avatar = clause.avatar.clone();
@@ -887,7 +899,7 @@ impl TermBank {
 /// A fast substitution mapping variables to `TermId`s.
 #[derive(Clone, Default, Debug)]
 pub struct IdSubstitution {
-    bindings: SmallVec<[Option<TermId>; 8]>,
+    bindings: SmallVec<Option<TermId>, 8>,
 }
 
 impl IdSubstitution {
@@ -1104,12 +1116,12 @@ mod tests {
         );
 
         // Explicit unary terms remain distinct from their operands.
-        let unary_f_a = bank.intern_app(f, smallvec![a_term]);
+        let unary_f_a = bank.intern_app(f, smallvec::SmallVec::from([a_term]));
         assert_eq!(bank.ac_normalize(unary_f_a, &ac_syms), unary_f_a);
 
         // A unary same-name child is opaque when flattening a surrounding
         // binary AC application; the outer node remains binary.
-        let binary_f_unary_f_a = bank.intern_app(f, smallvec![unary_f_a, b_term]);
+        let binary_f_unary_f_a = bank.intern_app(f, smallvec::SmallVec::from([unary_f_a, b_term]));
         let normalized_binary = bank.ac_normalize(binary_f_unary_f_a, &ac_syms);
         assert!(
             matches!(bank.get(normalized_binary), TermNode::App(sym, args) if *sym == f && args.len() == 2)

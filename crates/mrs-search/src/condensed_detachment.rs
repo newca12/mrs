@@ -2062,7 +2062,7 @@ mod tests {
             let source = match parent {
                 Some(parent) => ClauseSource::Inference {
                     rule: "resolution",
-                    parents: smallvec::smallvec![parent],
+                    parents: smallvec::SmallVec::from([parent]),
                 },
                 None => ClauseSource::Input {
                     name: "root".into(),
@@ -2945,7 +2945,7 @@ mod tests {
                 vec![Literal::pos(Atom::pred(theorem, vec![formula.clone()]))],
                 ClauseSource::Inference {
                     rule: "resolution",
-                    parents: smallvec::smallvec![base.id],
+                    parents: smallvec::SmallVec::from([base.id]),
                 },
             );
             ids.push(clause.id);
