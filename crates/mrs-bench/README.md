@@ -48,7 +48,7 @@ Notes:
 | Path | Purpose |
 |------|---------|
 | `casc.sh` | Run a full benchmark: invoke each system on each problem, collect SZS status and wall time, archive raw stdout/stderr and hashes, and write `results/<edition>/*/run.csv` |
-| `certification_campaign.sh` | Run an MRS benchmark, strictly audit its proofs, summarize certification outcomes, and archive the complete output directory as `<output>.tar.bz2` |
+| `certification_campaign.sh` | Run an MRS benchmark, strictly audit its proofs, summarize certification outcomes, and archive the complete output directory as `<output>.tar.bz2` (or `.tar.gz` with `--archive-format`) |
 | `perf_probe.sh` | Measure search throughput on this host with a fixed amount of work, then append the result to the bank in `docs/results/perf/` |
 | `enrich_codex_casc31.pl` | Stage and validate historical CASC-31 candidate-ranking SQL for an external Codex SQLite database; only `--apply` writes to the database |
 | `throughput_probe.sh` / `throughput_probe_list.txt` | Compare two `mrs` builds on clauses retired out of a fixed per-problem budget; the corpus is a fixed stride over the checked-in editions, and each row records the binary sha |
@@ -316,7 +316,8 @@ The cooperative result is the portfolio-selection objective. Compare the
 shared and no-sharing runs to quantify cooperation separately from strategy
 diversity. `failure_detail` records `strategy_ids`, `shared_published`, and
 `shared_imported` telemetry for each problem. Each campaign also produces a
-strict certification report and `<output>.tar.bz2` archive.
+strict certification report and `<output>.tar.bz2` archive by default. Pass
+`--archive-format tar.gz` to create a gzip-compressed tarball instead.
 
 Named schedules use `--schedule`:
 

@@ -47,6 +47,29 @@ pub struct CertificationCampaignArgs {
     pub args: Vec<String>,
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ArchiveFormat {
+    #[default]
+    TarBz2,
+    TarGz,
+}
+
+impl ArchiveFormat {
+    fn suffix(self) -> &'static str {
+        match self {
+            Self::TarBz2 => ".tar.bz2",
+            Self::TarGz => ".tar.gz",
+        }
+    }
+
+    fn tar_create_flag(self) -> &'static str {
+        match self {
+            Self::TarBz2 => "-cjf",
+            Self::TarGz => "-czf",
+        }
+    }
+}
+
 /// Environment inputs the shell script read directly.
 #[derive(Debug, Default, Clone)]
 pub struct CampaignEnv {
@@ -86,6 +109,7 @@ pub struct CampaignPlan {
     pub output: Option<PathBuf>,
     pub audit_only: Option<PathBuf>,
     pub subset: Option<PathBuf>,
+    pub archive_format: ArchiveFormat,
     /// Arguments forwarded to `casc.sh`, in order.
     pub casc_args: Vec<String>,
     /// Divisions in effect after edition defaults (used to validate an
@@ -143,6 +167,7 @@ pub fn parse_campaign_args(
     let mut output: Option<PathBuf> = None;
     let mut audit_only: Option<PathBuf> = None;
     let mut subset: Option<PathBuf> = None;
+    let mut archive_format = ArchiveFormat::default();
     let mut portfolio_arg: Option<String> = None;
     let mut divisions_arg: Option<String> = None;
     let mut systems_explicit = false;
@@ -168,6 +193,19 @@ pub fn parse_campaign_args(
             "--audit-only" => {
                 let value = value_after(args, i, "--audit-only")?;
                 audit_only = Some(PathBuf::from(value));
+                i += 2;
+            }
+            "--archive-format" => {
+                let value = value_after(args, i, "--archive-format")?;
+                archive_format = match value.as_str() {
+                    "tar.bz2" => ArchiveFormat::TarBz2,
+                    "tar.gz" => ArchiveFormat::TarGz,
+                    _ => {
+                        return Err(usage(
+                            "campaign: --archive-format must be tar.bz2 or tar.gz".to_string(),
+                        ));
+                    }
+                };
                 i += 2;
             }
             "--portfolio" => {
@@ -409,6 +447,7 @@ pub fn parse_campaign_args(
         output,
         audit_only,
         subset,
+        archive_format,
         casc_args,
         effective_divisions,
         workers,
@@ -589,14 +628,14 @@ fn run_checked(command: &mut Command, description: &str) -> ToolResult<()> {
 /// Archive `run_dir` as its sibling `<run_dir>.tar.bz2`, staged through a
 /// temporary sibling file and renamed atomically so an interrupted
 /// compression cannot leave a plausible partial archive.
-fn archive_run(run_dir: &Path) -> Result<PathBuf, CampaignUsageError> {
+fn archive_run(run_dir: &Path, format: ArchiveFormat) -> Result<PathBuf, CampaignUsageError> {
     let parent = run_dir
         .parent()
         .ok_or_else(|| usage("campaign: run directory has no parent".to_string()))?;
     let name = run_dir
         .file_name()
         .ok_or_else(|| usage("campaign: run directory has no name".to_string()))?;
-    let archive = PathBuf::from(format!("{}.tar.bz2", run_dir.display()));
+    let archive = PathBuf::from(format!("{}{}", run_dir.display(), format.suffix()));
     let archive_name = archive
         .file_name()
         .ok_or_else(|| usage("campaign: archive path has no file name".to_string()))?
@@ -631,7 +670,7 @@ fn archive_run(run_dir: &Path) -> Result<PathBuf, CampaignUsageError> {
         ))
     })?;
     let status = Command::new("tar")
-        .arg("-cjf")
+        .arg(format.tar_create_flag())
         .arg(&tmp)
         .arg("-C")
         .arg(parent)
@@ -675,7 +714,7 @@ pub fn run_certification_campaign(args: CertificationCampaignArgs) -> ToolResult
         )));
     }
 
-    // Build the competition binary and audit tool before the campaign.
+    // Build the competition binary and both strict-audit executables before the campaign.
     // Building only when a binary is *missing* is not enough: stale
     // executables silently measure yesterday's prover or checker.
     if plan.audit_only.is_none() {
@@ -685,6 +724,24 @@ pub fn run_certification_campaign(args: CertificationCampaignArgs) -> ToolResult
                 .args(["build", "--release", "--bin", "mrs"]),
             "cargo build --release --bin mrs",
         )?;
+    }
+    let proover_bin = root.join("target/release/mrs-proover");
+    run_checked(
+        Command::new("cargo").current_dir(&root).args([
+            "build",
+            "--release",
+            "-p",
+            "mrs-proover",
+            "--bin",
+            "mrs-proover",
+        ]),
+        "cargo build --release -p mrs-proover --bin mrs-proover",
+    )?;
+    if !proover_bin.is_file() {
+        return Err(Box::<dyn Error>::from(usage(format!(
+            "campaign: {} not built",
+            proover_bin.display()
+        ))));
     }
     let audit_bin = root.join("target/release/audit_casc_proofs");
     run_checked(
@@ -871,7 +928,7 @@ pub fn run_certification_campaign(args: CertificationCampaignArgs) -> ToolResult
         run_dir.join("run_meta.txt"),
     ))?;
 
-    let archive = archive_run(&run_dir).map_err(Box::<dyn Error>::from)?;
+    let archive = archive_run(&run_dir, plan.archive_format).map_err(Box::<dyn Error>::from)?;
     println!("archive: {}", archive.display());
     Ok(())
 }
@@ -898,6 +955,49 @@ mod tests {
     }
 
     #[test]
+    fn tar_gz_archive_format_is_selected_without_forwarding_to_casc() {
+        let plan = parse_campaign_args(
+            &argv(&[
+                "--output",
+                "out",
+                "--subset",
+                "subset.list",
+                "--archive-format",
+                "tar.gz",
+            ]),
+            &CampaignEnv::default(),
+        )
+        .expect("tar.gz campaign plan");
+        assert_eq!(plan.archive_format, ArchiveFormat::TarGz);
+        assert!(
+            plan.casc_args
+                .windows(2)
+                .any(|pair| pair == ["--subset", "subset.list"])
+        );
+        assert!(!plan.casc_args.iter().any(|arg| arg == "--archive-format"));
+    }
+
+    #[test]
+    fn tar_gz_archive_is_a_readable_tarball() {
+        let parent = temp_dir("tar-gz");
+        let run_dir = parent.join("run");
+        fs::create_dir_all(&run_dir).expect("run directory");
+        fs::write(run_dir.join("artifact.txt"), "campaign artifact").expect("artifact");
+
+        let archive = archive_run(&run_dir, ArchiveFormat::TarGz).expect("archive");
+        assert_eq!(archive, parent.join("run.tar.gz"));
+        let listing = Command::new("tar")
+            .arg("-tzf")
+            .arg(&archive)
+            .output()
+            .expect("list gzip tarball");
+        assert!(listing.status.success());
+        assert!(String::from_utf8_lossy(&listing.stdout).contains("run/artifact.txt"));
+
+        fs::remove_dir_all(parent).expect("remove archive fixture");
+    }
+
+    #[test]
     fn output_is_required_without_audit_only() {
         let error = parse_campaign_args(&argv(&["--edition", "casc-30"]), &CampaignEnv::default())
             .expect_err("missing output must fail");
@@ -912,8 +1012,19 @@ mod tests {
         )
         .expect("audit-only plan");
         assert_eq!(plan.audit_only, Some(PathBuf::from("some/run")));
+        assert_eq!(plan.archive_format, ArchiveFormat::TarBz2);
         assert!(plan.casc_args.contains(&"--jobs".to_string()));
         assert!(!plan.casc_args.iter().any(|arg| arg == "--audit-only"));
+    }
+
+    #[test]
+    fn archive_format_rejects_unknown_values() {
+        let error = parse_campaign_args(
+            &argv(&["--output", "out", "--archive-format", "zip"]),
+            &CampaignEnv::default(),
+        )
+        .expect_err("unsupported archive format must fail");
+        assert!(error.0.contains("must be tar.bz2 or tar.gz"), "{error}");
     }
 
     #[test]

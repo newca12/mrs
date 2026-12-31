@@ -47,13 +47,19 @@
 # is inherited (default 0); 0 disables cross-strategy equality sharing.
 #
 # Every successful run archives its complete output directory as a sibling
-# `<output>.tar.bz2`. `--audit-only` archives the audited run directory too.
+# `<output>.tar.bz2` by default. Pass `--archive-format tar.gz` to produce a
+# gzip archive instead. `--audit-only` archives the audited run directory too.
 #
 # Examples:
 #   # Default: competition entry point, CASC limits, 8 workers, one job.
 #   crates/mrs-bench/certification_campaign.sh \
 #       --edition casc-j13 --divisions fne,feq,ueq \
 #       --output results/cert-j13
+#   TPTP=/data/TPTP-v10.0.0 CASC_PROBLEMS_ROOT=/data/TPTP-v10.0.0 MRS_PREPHASE=0 \
+#   crates/mrs-bench/certification_campaign.sh \
+#       --edition tptp-v10-candidates --systems mrs --divisions feq \
+#       --subset /data/subsets/all_casc_feq.list --archive-format tar.gz \
+#       --output results/cert-tptp-v10-feq
 #
 #   # Explicit local portfolio experiment (not the competition entry point).
 #   MRS_WORKERS=8 MRS_SHARED_POOL_INTERVAL=0 \

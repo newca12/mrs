@@ -1110,7 +1110,73 @@ fn find_problem(root: &Path, division: &str, problem: &str) -> Option<PathBuf> {
                 .join(&filename),
         );
     }
-    candidates.into_iter().find(|path| path.is_file())
+    candidates
+        .into_iter()
+        .find(|path| path.is_file())
+        .or_else(|| find_tptp_domain_problem(root, &filename))
+}
+
+/// A full TPTP distribution stores problems under native domain directories,
+/// while the run CSV retains the CASC division. Search the problem-ID prefix
+/// first, then only the immediate domain directories for non-prefix IDs. This
+/// mirrors casc.sh's subset resolver without recursively walking the corpus.
+fn find_tptp_domain_problem(root: &Path, filename: &str) -> Option<PathBuf> {
+    if !root.join("Axioms").is_dir()
+        || !root.join("Problems").is_dir()
+        || !(root.join("Scripts").is_dir()
+            || root.join("TPTP2X").is_dir()
+            || root.join("Generators").is_dir())
+    {
+        return None;
+    }
+
+    let problem = filename.strip_suffix(".p").unwrap_or(filename);
+    let upper = problem.to_ascii_uppercase();
+    let lower = problem.to_ascii_lowercase();
+    let prefix: String = upper.chars().take(3).collect();
+    let variants = [
+        filename.to_string(),
+        format!("{upper}.p"),
+        format!("{lower}.p"),
+    ];
+    let domain_root = root.join("Problems");
+
+    if domain_root.join(&prefix).is_dir() {
+        for variant in &variants {
+            let candidate = domain_root.join(&prefix).join(variant);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+
+    let mut domains = fs::read_dir(&domain_root)
+        .ok()?
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            entry
+                .file_type()
+                .ok()
+                .filter(|kind| kind.is_dir())
+                .map(|_| entry.path())
+        })
+        .collect::<Vec<_>>();
+    domains.sort();
+    for domain in domains {
+        if domain
+            .file_name()
+            .is_some_and(|name| name == prefix.as_str())
+        {
+            continue;
+        }
+        for variant in &variants {
+            let candidate = domain.join(variant);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    None
 }
 
 fn normalize_proof(text: &str, problem_filename: &str) -> String {
@@ -1725,6 +1791,30 @@ mod tests {
         fs::write(&problem, "tff(test, type, p: $o).\n").unwrap();
 
         assert_eq!(find_problem(root.path(), "tfn", "ITP302_10"), Some(problem));
+    }
+
+    #[test]
+    fn finds_native_tptp_domain_problem_using_casc_division_label() {
+        let root = tempfile::tempdir().unwrap();
+        let problem = root.path().join("Problems/GRP/GRP001-1.p");
+        fs::create_dir_all(problem.parent().unwrap()).unwrap();
+        fs::create_dir_all(root.path().join("Axioms")).unwrap();
+        fs::create_dir_all(root.path().join("Scripts")).unwrap();
+        fs::write(&problem, "fof(test, axiom, p(a)).\n").unwrap();
+
+        assert_eq!(find_problem(root.path(), "feq", "GRP001-1"), Some(problem));
+    }
+
+    #[test]
+    fn finds_native_tptp_non_prefix_id_across_domains() {
+        let root = tempfile::tempdir().unwrap();
+        let problem = root.path().join("Problems/ALT/ODD003-1.p");
+        fs::create_dir_all(problem.parent().unwrap()).unwrap();
+        fs::create_dir_all(root.path().join("Axioms")).unwrap();
+        fs::create_dir_all(root.path().join("Scripts")).unwrap();
+        fs::write(&problem, "fof(test, axiom, p(a)).\n").unwrap();
+
+        assert_eq!(find_problem(root.path(), "ueq", "ODD003-1"), Some(problem));
     }
 
     #[test]
