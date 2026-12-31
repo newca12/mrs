@@ -30,15 +30,20 @@ if [[ -z "${TPTP:-}" ]]; then
     export TPTP="${SCRIPT_DIR}/../../problems/casc-30"
 fi
 
-DIVISION=$(basename "$(dirname "${PROBLEM}")")
-if [[ "${DIVISION,,}" == *problemfiles ]]; then
-    DIVISION=$(basename "$(dirname "$(dirname "${PROBLEM}")")")
+if [[ -n "${CASC_DIVISION:-}" ]]; then
+    DIVISION="${CASC_DIVISION}"
+else
+    DIVISION=$(basename "$(dirname "${PROBLEM}")")
+    if [[ "${DIVISION,,}" == *problemfiles ]]; then
+        DIVISION=$(basename "$(dirname "$(dirname "${PROBLEM}")")")
+    fi
 fi
 DIV_LOWER="${DIVISION,,}"
 
-# Route to the division portfolio directly from the problem path; the ML
-# schedule classifier is frozen (degenerate majority-class model + label
-# mismatch, see docs/research/ml.md) and intentionally NOT used here.
+# Route to the division portfolio from casc.sh's job metadata when available,
+# otherwise infer it from the problem path. The ML schedule classifier is frozen
+# (degenerate majority-class model + label mismatch, see docs/research/ml.md) and
+# intentionally NOT used here.
 case "${DIV_LOWER}" in
     fne|feq|ueq|epr|eps|epu|icu) SCHEDULE="casc_${DIV_LOWER}" ;;
     *)                           SCHEDULE="casc" ;;

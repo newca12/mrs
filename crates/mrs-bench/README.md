@@ -135,8 +135,29 @@ crates/mrs-bench/validate_corpus_layout.sh \
   --edition casc-30 crates/mrs-bench/problems/casc-30
 ```
 
-CASC-J12 is the sole axiom exception: it has no edition-local `Axioms/` and
-requires `TPTP` to point at the full matching TPTP release.
+A recognized full TPTP distribution can also be used as `CASC_PROBLEMS_ROOT`
+for `--subset` runs. Its native `Problems/<domain>/<problem>.p` layout is
+resolved by problem ID, while the subset's `DIVISION/problem` label remains the
+CASC division used for timeout and MRS schedule selection. Use qualified entries
+when selecting more than one division; an unqualified list is ambiguous in this
+layout. This mode does not infer an exhaustive CASC division roster from TPTP's
+native domains, so supply `--subset`.
+
+`--subset` runs one job per distinct `(division, problem_id)` in the list. It
+does not expand historical appearances or preserve edition-specific problem
+and axiom variants or per-appearance timeouts. The provisional
+`all_casc_*.list` inventories are therefore useful for candidate-ID exploration,
+not a validated all-edition campaign; use their appearance and timeout metadata
+for an edition-aware run plan.
+
+Among the archive editions supported by `setup.sh`, CASC-J12 is the axiom
+exception: it has no edition-local `Axioms/` and requires `TPTP` to point at the
+full matching TPTP-v9.0.0 release. Historical all-CASC subset lists can cover
+older source editions too. Their roster/manifest does not pin one TPTP release
+for every problem, so when a selected problem depends on external `Axioms/`, set
+`TPTP` to the full release matching the problem files being resolved; a single
+TPTP-v10 root should not be assumed to reproduce every older edition's axiom
+version.
 
 ## Re-running CASC-29
 

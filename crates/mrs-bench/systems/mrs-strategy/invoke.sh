@@ -64,11 +64,16 @@ if [[ -z "${TPTP:-}" ]]; then
     export TPTP="${SCRIPT_DIR}/../../problems/casc-30"
 fi
 
-# Run the exact base strategy from the division schedule.  This is different
+# Run the exact base strategy from the CASC division schedule supplied by the
+# harness (or inferred from the path for direct invocations). This is different
 # from MRS_SINGLE_STRATEGY, which selects from the generic default schedule.
-DIVISION=$(basename "$(dirname "${PROBLEM}")")
-if [[ "${DIVISION,,}" == *problemfiles ]]; then
-    DIVISION=$(basename "$(dirname "$(dirname "${PROBLEM}")")")
+if [[ -n "${CASC_DIVISION:-}" ]]; then
+    DIVISION="${CASC_DIVISION}"
+else
+    DIVISION=$(basename "$(dirname "${PROBLEM}")")
+    if [[ "${DIVISION,,}" == *problemfiles ]]; then
+        DIVISION=$(basename "$(dirname "$(dirname "${PROBLEM}")")")
+    fi
 fi
 DIV_LOWER="${DIVISION,,}"
 case "${DIV_LOWER}" in

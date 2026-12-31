@@ -195,28 +195,24 @@ phase_r2() {
     gen_answers tptp-full
     local out="${OUT_ROOT}/r2-budget-scaling"
     mkdir -p "${out}"
-    # NOTE: casc.sh has no subset mode; subsets run through a staged
-    # edition directory (symlinks keep disk use at zero). TPTP stays
-    # pointed at the full checkout so %include resolves; answers come
-    # from the generated full-division file.
+    # Keep the original full TPTP corpus as the problem root. The subset list
+    # limits jobs without copying or staging problem files, while TPTP remains
+    # the full checkout so %include/Axioms resolution is unchanged.
     local old_tptp="${TPTP:-}"
     export TPTP="${TPTP_ROOT}"
     export CASC_ANSWERS_FILE="${SCRIPT_DIR}/systems/reference/answers_tptp-full.tsv"
     for div_lower in eps epu; do
-        local div_upper="${div_lower^^}"
         local src="${OUT_ROOT}/r1-full-sweep/s1/run.csv"
         [[ -f "${src}" ]] || fail "R2 needs R1 output at ${src} (run r1 first)"
-        local staged="${OUT_ROOT}/r2-stage-${div_lower}"
-        mkdir -p "${staged}/${div_upper}"
-        subset_problems "${src}" "${div_lower}" "${R2_SAMPLE}" "42" | while read -r base; do
-            [[ -n "${base}" ]] && ln -sf "${TPTP_ROOT}/Problems/${div_upper}/${base}.p" "${staged}/${div_upper}/${base}.p"
-        done
+        local subset_file="${out}/subset-${div_lower}.txt"
+        subset_problems "${src}" "${div_lower}" "${R2_SAMPLE}" "42" > "${subset_file}"
         for t in ${R2_TIMES}; do
             for strat in 1 7; do
-                MRS_CERTIFY_STRATEGY="${strat}" CASC_PROBLEMS_ROOT="${staged}" \
+                MRS_CERTIFY_STRATEGY="${strat}" CASC_PROBLEMS_ROOT="${TPTP_ROOT}" \
                     "${SCRIPT_DIR}/casc.sh" \
                     --edition "r2-${div_lower}" --systems mrs-certify \
                     --divisions "${div_lower}" --time "${t}" \
+                    --subset "${subset_file}" --allow-empty-subset \
                     --jobs "${JOBS}" --output "${out}/${div_lower}-t${t}-s${strat}"
             done
         done
@@ -258,22 +254,20 @@ phase_r4() {
     local out="${OUT_ROOT}/r4-tier3"
     export CASC_PROBLEMS_ROOT="${TPTP_ROOT}"
     # Exhaustive (not sampled): every EPU problem that fail-closed in R1.
-    # Staged edition keeps casc.sh unmodified.
     local old_tptp="${TPTP:-}"
     export TPTP="${TPTP_ROOT}"
     gen_answers tptp-full
     export CASC_ANSWERS_FILE="${SCRIPT_DIR}/systems/reference/answers_tptp-full.tsv"
-    local staged="${OUT_ROOT}/r4-stage-epu"
-    mkdir -p "${staged}/EPU"
+    mkdir -p "${out}"
+    local subset_file="${out}/subset-epu.txt"
     awk -F, 'NR>1 && $2=="epu" && ($6=="GaveUp" || $6=="Timeout") {print $3}' \
-        "${OUT_ROOT}/r1-full-sweep/s1/run.csv" | while read -r base; do
-        [[ -n "${base}" ]] && ln -sf "${TPTP_ROOT}/Problems/EPU/${base}.p" "${staged}/EPU/${base}.p"
-    done
+        "${OUT_ROOT}/r1-full-sweep/s1/run.csv" > "${subset_file}"
     for strat in 1 7; do
-        MRS_CERTIFY_STRATEGY="${strat}" CASC_PROBLEMS_ROOT="${staged}" \
+        MRS_CERTIFY_STRATEGY="${strat}" \
             "${SCRIPT_DIR}/casc.sh" \
             --edition "r4-epu" --systems mrs-certify \
             --divisions epu --time "${R2_DEEP}" \
+            --subset "${subset_file}" --allow-empty-subset \
             --jobs "${JOBS}" --output "${out}/s${strat}"
     done
     unset CASC_PROBLEMS_ROOT CASC_ANSWERS_FILE
@@ -309,23 +303,24 @@ phase_r6() {
     export TPTP="${TPTP_ROOT}"
     gen_answers tptp-full
     export CASC_ANSWERS_FILE="${SCRIPT_DIR}/systems/reference/answers_tptp-full.tsv"
-    local staged="${OUT_ROOT}/r6-stage"
-    mkdir -p "${staged}/EPS" "${staged}/EPU"
+    mkdir -p "${out}"
+    local subset_file="${out}/subset.txt"
+    : > "${subset_file}"
     for div in EPS EPU; do
         div_lower="${div,,}"
         awk -F, -v div="${div_lower}" 'NR>1 && $2==div {print $3}' \
             "${OUT_ROOT}/r1-full-sweep/s1/run.csv" \
             | shuf -n "${R6_SAMPLE}" 2>/dev/null \
-            | while read -r base; do
-                [[ -n "${base}" ]] && ln -sf "${TPTP_ROOT}/Problems/${div}/${base}.p" "${staged}/${div}/${base}.p"
-            done
+            | awk -v div="${div_lower}" 'NF {print div "/" $0}' \
+            >> "${subset_file}"
     done
     local rep
     for rep in $(seq 1 "${R6_REPEATS}"); do
-        MRS_CERTIFY_STRATEGY=1 CASC_PROBLEMS_ROOT="${staged}" \
+        MRS_CERTIFY_STRATEGY=1 \
             "${SCRIPT_DIR}/casc.sh" \
             --edition "r6-sample" --systems mrs-certify \
             --divisions eps,epu --time 10 \
+            --subset "${subset_file}" --allow-empty-subset \
             --jobs "${JOBS}" --output "${out}/rep${rep}"
     done
     unset CASC_PROBLEMS_ROOT CASC_ANSWERS_FILE

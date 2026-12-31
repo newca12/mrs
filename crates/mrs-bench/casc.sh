@@ -42,6 +42,9 @@
 #                                and skipped. The default run remains exhaustive.
 #   --subset-list-out <file>     Write the subset of names that actually
 #                                resolved, for feeding back into --subset.
+#   --allow-empty-subset         Treat a zero-entry subset as an intentional
+#                                zero-job run; unmatched nonempty subset names
+#                                still fail.
 #   --manifest-out <file>        Write all benchmark-list entries that resolved
 #                                to an existing problem path, before subset
 #                                filtering. Useful for generating subsets from a
@@ -51,6 +54,10 @@
 #   CASC_PROBLEMS_ROOT  Override the problem corpus root (default:
 #                       crates/mrs-bench/problems/<edition>). Division
 #                       discovery accepts both EPS/ and Problems/EPS/ layouts.
+#                       For --subset runs, a recognized full TPTP root may also
+#                       use its native Problems/<domain>/<id>.p layout. That
+#                       mode requires qualified DIVISION/problem entries when
+#                       more than one CASC division is selected.
 #                       TPTP defaults to this root for %include resolution;
 #                       for CASC-J12, set TPTP separately to the full
 #                       TPTP-v9.0.0 root while keeping this pointed at the
@@ -112,6 +119,7 @@ USE_CASC_TIMES=0    # 0 = use TIME_LIMIT for all; 1 = use edition official times
 RUN_SANITY_CHECK=0  # 1 = run pre-flight dual_run_sanity_check on canaries
 SUBSET_FILE=""      # optional path to a newline-separated problem subset
 SUBSET_LIST_OUT=""  # optional path to write the resolved subset back out
+ALLOW_EMPTY_SUBSET=0 # internal campaigns may preserve an intentional empty selection
 MANIFEST_OUT=""     # optional full set of paths resolved from division lists
 
 # Official CASC-30 wall-clock time limits per division (seconds).
@@ -193,6 +201,7 @@ while [[ $# -gt 0 ]]; do
         --output)     OUTPUT="$2";     shift 2 ;;
         --subset)    SUBSET_FILE="$2"; shift 2 ;;
         --subset-list-out) SUBSET_LIST_OUT="$2"; shift 2 ;;
+        --allow-empty-subset) ALLOW_EMPTY_SUBSET=1; shift ;;
         --manifest-out) MANIFEST_OUT="$2"; shift 2 ;;
         --time-*)
             # --time-DIV N  e.g. --time-feq 240
@@ -438,6 +447,28 @@ if [[ -z "${TPTP:-}" ]]; then
     fi
 fi
 
+# A full TPTP distribution organizes files by native domain (Problems/GRP,
+# Problems/HWV, ...), not by CASC division. Enable direct domain lookup only for
+# a recognizable full-library root, and only subset runs can use this layout:
+# an exhaustive CASC division roster cannot be inferred from native domains.
+TPTP_DOMAIN_ROOT=""
+TPTP_DOMAIN_DIRS=()
+if [[ -d "${PROBLEMS_ROOT}/Problems" && -d "${PROBLEMS_ROOT}/Axioms" ]] \
+   && { [[ -d "${PROBLEMS_ROOT}/Scripts" ]] \
+        || [[ -d "${PROBLEMS_ROOT}/TPTP2X" ]] \
+        || [[ -d "${PROBLEMS_ROOT}/Generators" ]]; }; then
+    TPTP_DOMAIN_ROOT="${PROBLEMS_ROOT}/Problems"
+    shopt -s nullglob
+    _tptp_domain_paths=("${TPTP_DOMAIN_ROOT}"/*/)
+    shopt -u nullglob
+    if ((${#_tptp_domain_paths[@]} > 0)); then
+        mapfile -t TPTP_DOMAIN_DIRS < <(printf '%s\n' "${_tptp_domain_paths[@]%/}" | LC_ALL=C sort)
+    else
+        TPTP_DOMAIN_ROOT=""
+    fi
+    unset _tptp_domain_paths
+fi
+
 # Fail fast when the corpus uses Axioms/ includes but no include root has
 # an Axioms/ directory.  A Problems-only copy (e.g. a filtered subset that
 # copied only *.p files) otherwise records every include-dependent problem
@@ -511,8 +542,24 @@ done
 IFS=',' read -ra DIVISION_LIST <<< "${DIVISIONS}"
 
 # Resolve a listed problem in either a flat division directory or historical
-# <DIV>/<DIV>ProblemFiles layouts. Keep a recursive fallback for archives that
+# <DIV>/<DIV>ProblemFiles layouts. Keep the recursive fallback for archives that
 # add another directory wrapper.
+resolve_problem_path_direct() {
+    local division_root="$1" div_upper="$2" div_lower="$3" problem="$4"
+    local candidate
+    RESOLVED_PROBLEM_PATH=""
+    for candidate in \
+        "${division_root}/${problem}.p" \
+        "${division_root}/${div_upper}ProblemFiles/${problem}.p" \
+        "${division_root}/${div_lower}ProblemFiles/${problem}.p"; do
+        if [[ -f "${candidate}" ]]; then
+            RESOLVED_PROBLEM_PATH="${candidate}"
+            return 0
+        fi
+    done
+    return 1
+}
+
 resolve_problem_path() {
     local division_root="$1" div_upper="$2" div_lower="$3" problem="$4"
     local candidate
@@ -527,7 +574,72 @@ resolve_problem_path() {
     done
     find -L "${division_root}" -type f -name "${problem}.p" -print -quit 2>/dev/null || true
 }
-export -f resolve_problem_path
+export -f resolve_problem_path_direct resolve_problem_path
+
+# Resolve a subset ID against a full TPTP Problems/<domain>/<id>.p tree. TPTP
+# IDs conventionally start with their three-character domain, so exact subset
+# matches take one stat in the prefix directory. A bounded fallback over only
+# the native-domain directories handles non-prefix IDs without walking files.
+resolve_tptp_domain_problem() {
+    local problem="$1" upper="${1^^}" lower="${1,,}"
+    local prefix="${upper:0:3}" variant domain_dir candidate
+    local -a variants=("${problem}" "${upper}" "${lower}")
+    TPTP_RESOLVED_PROBLEM_PATH=""
+
+    if [[ -d "${TPTP_DOMAIN_ROOT}/${prefix}" ]]; then
+        for variant in "${variants[@]}"; do
+            candidate="${TPTP_DOMAIN_ROOT}/${prefix}/${variant}.p"
+            if [[ -f "${candidate}" ]]; then
+                TPTP_RESOLVED_PROBLEM_PATH="${candidate}"
+                return 0
+            fi
+        done
+    fi
+
+    for domain_dir in "${TPTP_DOMAIN_DIRS[@]}"; do
+        [[ "${domain_dir##*/}" == "${prefix}" ]] && continue
+        for variant in "${variants[@]}"; do
+            candidate="${domain_dir}/${variant}.p"
+            if [[ -f "${candidate}" ]]; then
+                TPTP_RESOLVED_PROBLEM_PATH="${candidate}"
+                return 0
+            fi
+        done
+    done
+    return 1
+}
+
+build_tptp_subset_problem_list() {
+    local div="$1" list_path="$2" div_upper="${1^^}"
+    local wanted wanted_div path base indexed_key
+    local -A direct_seen=()
+    local -a found_names=()
+
+    for ((subset_index = 0; subset_index < ${#SUBSET_WANT[@]}; subset_index++)); do
+        wanted_div="${SUBSET_WANT_BY_DIV[subset_index]}"
+        if [[ -n "${wanted_div}" && "${wanted_div^^}" != "${div_upper}" ]]; then
+            continue
+        fi
+        wanted="${SUBSET_WANT[subset_index]}"
+        if resolve_tptp_domain_problem "${wanted}"; then
+            path="${TPTP_RESOLVED_PROBLEM_PATH}"
+            base="${path##*/}"
+            base="${base%.p}"
+            indexed_key="${div_upper}/${base}"
+            SUBSET_CACHED_PATHS["${indexed_key}"]="${path}"
+            if [[ -z "${direct_seen[${base}]+x}" ]]; then
+                direct_seen["${base}"]=1
+                found_names+=("${base}")
+            fi
+        fi
+    done
+
+    if ((${#found_names[@]} == 0)); then
+        : > "${list_path}"
+    else
+        printf '%s\n' "${found_names[@]}" | LC_ALL=C sort > "${list_path}"
+    fi
+}
 
 # Reference answers file. Used inline by the worker to grade each
 # system run. Missing file → every verdict is `unknown`.
@@ -572,18 +684,24 @@ fi
     echo "j12_slh_cpu_limit_approximated_as_wall=${J12_SLH_CPU_APPROXIMATED}"
     echo "mrs_schedule=${MRS_SCHEDULE:-auto}"
     echo "subset_file=${SUBSET_FILE}"
+    echo "allow_empty_subset=${ALLOW_EMPTY_SUBSET}"
 } > "${OUTPUT}/run_meta.txt"
 
 JOBS_FILE="${OUTPUT}/.jobs"
 > "${JOBS_FILE}"
 
 # ---------- optional subset filter ----------
-# Names wanted, upper-cased for a case-insensitive match, plus a map from
-# upper-case name to the division it was requested for ("" when unqualified).
+# Keep the first spelling/source line for each normalized request. Separate
+# maps make both name membership and qualified-division checks constant-time.
 SUBSET_WANT=()
 SUBSET_WANT_BY_DIV=()
 SUBSET_REQUEST_RESOLVED=()
 SUBSET_REQUEST_PATHS=()
+declare -A SUBSET_UNQUALIFIED_INDEX=()
+declare -A SUBSET_QUALIFIED_INDEX=()
+declare -A SUBSET_QUALIFIED_DIVISIONS=()
+declare -A SUBSET_CACHED_PATHS=()
+SUBSET_HAS_UNQUALIFIED=0
 if [[ -n "${SUBSET_FILE}" ]]; then
     if [[ ! -f "${SUBSET_FILE}" ]]; then
         echo "ERROR: --subset file not found: ${SUBSET_FILE}" >&2
@@ -602,50 +720,128 @@ if [[ -n "${SUBSET_FILE}" ]]; then
             entry="${entry##*/}"
         fi
         entry="${entry%.p}"
-        key="$(echo "${entry}" | tr '[:lower:]' '[:upper:]')"
+        key="${entry^^}"
         [[ -z "${key}" ]] && continue
-        duplicate=0
-        for ((i = 0; i < ${#SUBSET_WANT[@]}; i++)); do
-            existing_key="$(echo "${SUBSET_WANT[$i]}" | tr '[:lower:]' '[:upper:]')"
-            existing_div="$(echo "${SUBSET_WANT_BY_DIV[$i]}" | tr '[:lower:]' '[:upper:]')"
-            wanted_div_key="$(echo "${wanted_div}" | tr '[:lower:]' '[:upper:]')"
-            if [[ "${existing_key}" == "${key}" && "${existing_div}" == "${wanted_div_key}" ]]; then
-                duplicate=1
-                break
-            fi
-        done
-        if (( duplicate )); then
-            continue
+        wanted_div_key="${wanted_div^^}"
+        if [[ -z "${wanted_div_key}" ]]; then
+            [[ -n "${SUBSET_UNQUALIFIED_INDEX[${key}]+x}" ]] && continue
+        else
+            qualified_key="${wanted_div_key}/${key}"
+            [[ -n "${SUBSET_QUALIFIED_INDEX[${qualified_key}]+x}" ]] && continue
         fi
+        subset_index="${#SUBSET_WANT[@]}"
         SUBSET_WANT+=("${entry}")
         SUBSET_WANT_BY_DIV+=("${wanted_div}")
         SUBSET_REQUEST_RESOLVED+=(0)
         SUBSET_REQUEST_PATHS+=("${SUBSET_FILE}:${subset_line_number}")
+        if [[ -z "${wanted_div_key}" ]]; then
+            SUBSET_UNQUALIFIED_INDEX["${key}"]="${subset_index}"
+            SUBSET_HAS_UNQUALIFIED=1
+        else
+            SUBSET_QUALIFIED_INDEX["${qualified_key}"]="${subset_index}"
+            SUBSET_QUALIFIED_DIVISIONS["${wanted_div_key}"]=1
+        fi
     done < "${SUBSET_FILE}"
     echo "[casc] subset: ${#SUBSET_WANT[@]} problem name(s) from ${SUBSET_FILE}" >&2
 fi
 
+if [[ -n "${TPTP_DOMAIN_ROOT}" && "${SUBSET_HAS_UNQUALIFIED}" -eq 1 \
+      && ${#DIVISION_LIST[@]} -gt 1 ]]; then
+    echo "ERROR: unqualified --subset names are ambiguous for a native TPTP domain root" >&2
+    echo "       Use DIVISION/problem entries in ${SUBSET_FILE}, or pass one value to --divisions." >&2
+    exit 2
+fi
+
 # Did the caller ask for this problem, in this division?
 subset_wants() {
-    local div="$1" problem="$2" index=0
+    local div="$1" problem="$2"
     SUBSET_MATCH_INDICES=()
     [[ -z "${SUBSET_FILE}" ]] && return 0
-    local key
-    key="$(echo "${problem%.p}" | tr '[:lower:]' '[:upper:]')"
-    for name in "${SUBSET_WANT[@]}"; do
-        if [[ "$(echo "${name}" | tr '[:lower:]' '[:upper:]')" == "${key}" ]]; then
-            local wanted="${SUBSET_WANT_BY_DIV[$index]}"
-            # A qualified entry pins the division; an unqualified one matches
-            # whichever division offers the problem.
-            if [[ -z "${wanted}" ]] \
-               || [[ "$(echo "${wanted}" | tr '[:lower:]' '[:upper:]')" == "$(echo "${div}" | tr '[:lower:]' '[:upper:]')" ]]; then
-                SUBSET_MATCH_INDICES+=("${index}")
-            fi
-        fi
-        index=$((index + 1))
-    done
+    local key="${problem%.p}" div_key="${div^^}" qualified_key
+    key="${key^^}"
+    if [[ -n "${SUBSET_UNQUALIFIED_INDEX[${key}]+x}" ]]; then
+        SUBSET_MATCH_INDICES+=("${SUBSET_UNQUALIFIED_INDEX[${key}]}")
+    fi
+    qualified_key="${div_key}/${key}"
+    if [[ -n "${SUBSET_QUALIFIED_INDEX[${qualified_key}]+x}" ]]; then
+        SUBSET_MATCH_INDICES+=("${SUBSET_QUALIFIED_INDEX[${qualified_key}]}")
+    fi
     ((${#SUBSET_MATCH_INDICES[@]} > 0))
 }
+
+subset_division_requested() {
+    local div_key="${1^^}"
+    (( SUBSET_HAS_UNQUALIFIED == 1 )) \
+        || [[ -n "${SUBSET_QUALIFIED_DIVISIONS[${div_key}]+x}" ]]
+}
+
+# When a list is missing but the caller supplied a subset, resolve just those
+# requested names. The common TPTP and normalized edition layouts are checked
+# directly without walking the corpus. If any direct lookup misses, make one
+# lazy index of this division only; it handles case-only filename differences
+# and archive-specific nested wrappers while preserving missing-name detection.
+build_subset_problem_list() {
+    local div="$1" division_root="$2" list_path="$3"
+    local div_upper="${div^^}" div_lower="${div,,}"
+    local wanted wanted_div key path base indexed_key index_file="${list_path}.index"
+    local need_index=0
+    local -A requested_keys=()
+    local -A direct_seen=()
+    local -a found_names=()
+
+    for ((subset_index = 0; subset_index < ${#SUBSET_WANT[@]}; subset_index++)); do
+        wanted_div="${SUBSET_WANT_BY_DIV[subset_index]}"
+        if [[ -n "${wanted_div}" && "${wanted_div^^}" != "${div_upper}" ]]; then
+            continue
+        fi
+        wanted="${SUBSET_WANT[subset_index]}"
+        key="${wanted^^}"
+        requested_keys["${key}"]=1
+        if resolve_problem_path_direct "${division_root}" "${div_upper}" "${div_lower}" "${wanted}"; then
+            path="${RESOLVED_PROBLEM_PATH}"
+            base="${path##*/}"
+            base="${base%.p}"
+            indexed_key="${div_upper}/${base}"
+            if [[ -z "${SUBSET_CACHED_PATHS[${indexed_key}]+x}" ]]; then
+                SUBSET_CACHED_PATHS["${indexed_key}"]="${path}"
+            fi
+            if [[ -z "${direct_seen[${base}]+x}" ]]; then
+                direct_seen["${base}"]=1
+                found_names+=("${base}")
+            fi
+        else
+            need_index=1
+        fi
+    done
+
+    if (( need_index )); then
+        found_names=()
+        if ! find -L "${division_root}" -type f -name '*.p' -print0 > "${index_file}"; then
+            rm -f -- "${index_file}"
+            return 1
+        fi
+        while IFS= read -r -d '' path; do
+            base="${path##*/}"
+            base="${base%.p}"
+            key="${base^^}"
+            indexed_key="${div_upper}/${base}"
+            if [[ -z "${SUBSET_CACHED_PATHS[${indexed_key}]+x}" ]]; then
+                SUBSET_CACHED_PATHS["${indexed_key}"]="${path}"
+            fi
+            if [[ -n "${requested_keys[${key}]+x}" ]]; then
+                found_names+=("${base}")
+            fi
+        done < "${index_file}"
+        rm -f -- "${index_file}"
+    fi
+
+    if ((${#found_names[@]} == 0)); then
+        : > "${list_path}"
+    else
+        printf '%s\n' "${found_names[@]}" | LC_ALL=C sort > "${list_path}"
+    fi
+}
+
 SUBSET_RESOLVED=()
 MANIFEST_RESOLVED=()
 SUBSET_MATCH_INDICES=()
@@ -655,11 +851,17 @@ for div in "${DIVISION_LIST[@]}"; do
     div_lower="${div,,}"
     div_upper="${div^^}"
 
+    if [[ -n "${SUBSET_FILE}" && -z "${MANIFEST_OUT}" ]] \
+       && ! subset_division_requested "${div}"; then
+        continue
+    fi
+
     # setup.sh normally writes lowercase lists, but remote benchmark archives
     # are often copied without the generated lists directory. Accept either
-    # list casing and fall back to enumerating the corresponding problem
-    # directory so a missing auxiliary list cannot silently yield zero jobs.
+    # list casing. Exhaustive runs enumerate a missing list; subset runs resolve
+    # only requested names first so a small sample does not walk the whole tree.
     list=""
+    requested_list=0
     for candidate in \
         "${LISTS_DIR}/${div_lower}.list" \
         "${LISTS_DIR}/${div_upper}.list" \
@@ -683,12 +885,32 @@ for div in "${DIVISION_LIST[@]}"; do
         fi
     done
 
-    if [[ -z "${list}" && -n "${division_root}" ]]; then
-        list="${OUTPUT}/.generated-${div_lower}.list"
-        find -L "${division_root}" -type f -name "*.p" -exec basename {} .p \; \
-            | LC_ALL=C sort > "${list}"
+    if [[ -z "${division_root}" && -n "${TPTP_DOMAIN_ROOT}" && -n "${SUBSET_FILE}" ]]; then
+        # A TPTP distribution has native domain directories instead of CASC
+        # division roots. Its subset already carries the CASC division label;
+        # resolve only those requested IDs across the immediate domain dirs.
+        division_root="${TPTP_DOMAIN_ROOT}"
+        list="${OUTPUT}/.requested-${div_lower}.list"
+        requested_list=1
+        build_tptp_subset_problem_list "${div}" "${list}"
         if [[ -s "${list}" ]]; then
-            echo "[casc] generated missing list for '${div}' from ${division_root}" >&2
+            echo "[casc] resolved TPTP-domain subset names for '${div}' under ${TPTP_DOMAIN_ROOT}" >&2
+        fi
+    elif [[ -z "${list}" && -n "${division_root}" ]]; then
+        if [[ -n "${SUBSET_FILE}" ]]; then
+            list="${OUTPUT}/.requested-${div_lower}.list"
+            requested_list=1
+            build_subset_problem_list "${div}" "${division_root}" "${list}"
+            if [[ -s "${list}" ]]; then
+                echo "[casc] resolved subset names for '${div}' under ${division_root}" >&2
+            fi
+        else
+            list="${OUTPUT}/.generated-${div_lower}.list"
+            find -L "${division_root}" -type f -name "*.p" -exec basename {} .p \; \
+                | LC_ALL=C sort > "${list}"
+            if [[ -s "${list}" ]]; then
+                echo "[casc] generated missing list for '${div}' from ${division_root}" >&2
+            fi
         fi
     fi
 
@@ -699,11 +921,15 @@ for div in "${DIVISION_LIST[@]}"; do
         division_root="${PROBLEMS_ROOT}/${div_upper}"
     fi
 
-    if [[ -n "${MANIFEST_OUT}" && ( -z "${list}" || ! -s "${list}" ) && -n "${division_root}" ]]; then
+    if [[ -n "${MANIFEST_OUT}" && "${requested_list}" -eq 0 \
+          && ( -z "${list}" || ! -s "${list}" ) && -n "${division_root}" ]]; then
         while IFS= read -r problem_path; do
             problem="$(basename "${problem_path}" .p)"
             MANIFEST_RESOLVED+=("${div}/${problem}")
         done < <(find -L "${division_root}" -type f -name "*.p" -print | LC_ALL=C sort)
+        continue
+    fi
+    if [[ -n "${SUBSET_FILE}" ]] && ! subset_division_requested "${div}"; then
         continue
     fi
     if [[ -z "${list}" || ! -s "${list}" ]]; then
@@ -717,7 +943,20 @@ for div in "${DIVISION_LIST[@]}"; do
         if ! subset_wants "${div}" "${problem}"; then
             continue
         fi
-        prob_path="$(resolve_problem_path "${division_root}" "${div_upper}" "${div_lower}" "${problem}")"
+        if [[ -n "${SUBSET_FILE}" ]]; then
+            indexed_key="${div_upper}/${problem}"
+            prob_path="${SUBSET_CACHED_PATHS[${indexed_key}]:-}"
+            if [[ -z "${prob_path}" ]]; then
+                if resolve_problem_path_direct "${division_root}" "${div_upper}" "${div_lower}" "${problem}"; then
+                    prob_path="${RESOLVED_PROBLEM_PATH}"
+                fi
+            fi
+            if [[ -z "${prob_path}" ]]; then
+                prob_path="$(resolve_problem_path "${division_root}" "${div_upper}" "${div_lower}" "${problem}")"
+            fi
+        else
+            prob_path="$(resolve_problem_path "${division_root}" "${div_upper}" "${div_lower}" "${problem}")"
+        fi
         if [[ -z "${prob_path}" ]]; then
             echo "WARNING: ${div}/${problem}: listed but no matching .p file exists under ${division_root}" >&2
             continue
@@ -761,14 +1000,19 @@ if [[ -n "${SUBSET_FILE}" ]]; then
     # Every requested name missing means the run is not the one that was asked
     # for. Proceeding would write a run.csv with no rows, which reads as a
     # successful measurement of nothing.
-    if (( total_problems == 0 )); then
+    if (( total_problems == 0 )) \
+       && { [[ "${ALLOW_EMPTY_SUBSET}" -ne 1 ]] || ((${#SUBSET_WANT[@]} > 0)); }; then
         echo "ERROR: no problem in --subset ${SUBSET_FILE} matched a problem in" >&2
         echo "       --edition ${EDITION} --divisions ${DIVISIONS}." >&2
         echo "       Check the problem names, or widen --divisions/--edition." >&2
         exit 1
     fi
     resolved_file="${OUTPUT}/subset_resolved.txt"
-    printf '%s\n' "${SUBSET_RESOLVED[@]+"${SUBSET_RESOLVED[@]}"}" | sort -u > "${resolved_file}"
+    if ((${#SUBSET_RESOLVED[@]} == 0)); then
+        : > "${resolved_file}"
+    else
+        printf '%s\n' "${SUBSET_RESOLVED[@]}" | sort -u > "${resolved_file}"
+    fi
     resolved_count="$(wc -l < "${resolved_file}")"
     echo "[casc] subset: ${resolved_count} of ${#SUBSET_WANT[@]} name(s) resolved, ${total_problems} job(s)" >&2
     if [[ -n "${SUBSET_LIST_OUT}" ]]; then
@@ -896,13 +1140,13 @@ run_one() {
     # allows the system 10s to flush output, or casc-sim's configured extension.
     if [[ -n "${time_bin}" ]]; then
         set +e
-        "${time_bin}" -o "${tmp_mem}" -f "%M" timeout "${outer_timeout}" "${invoke}" "${prob_path}" "${tlimit}" \
+        CASC_DIVISION="${div}" "${time_bin}" -o "${tmp_mem}" -f "%M" timeout "${outer_timeout}" "${invoke}" "${prob_path}" "${tlimit}" \
             > "${tmp}" 2>"${tmp_err}"
         exit_code=$?
         set -e
     else
         set +e
-        timeout "${outer_timeout}" "${invoke}" "${prob_path}" "${tlimit}" \
+        CASC_DIVISION="${div}" timeout "${outer_timeout}" "${invoke}" "${prob_path}" "${tlimit}" \
             > "${tmp}" 2>"${tmp_err}"
         exit_code=$?
         set -e

@@ -7,8 +7,8 @@
 # is either a certified verdict (Theorem/Unsatisfiable/Satisfiable) or a
 # fail-closed GaveUp/Timeout -- never an uncertified saturation claim.
 # The base strategy is taken from MRS_CERTIFY_STRATEGY (default 1, KBO);
-# strategy 7 selects the LPO variant. Schedule follows the problem
-# division, exactly like mrs-s01.
+# strategy 7 selects the LPO variant. Schedule follows the CASC division
+# supplied by casc.sh, falling back to path inference for direct invocations.
 #
 # Coverage attribution (tier + ordering) is read from the prover's
 # `% SZS detail ... cert_tier=N cert_ordering=...` stderr line -- no
@@ -63,9 +63,13 @@ fi
 
 # Division schedule determines which base strategy the ID resolves to
 # (single_strategy looks the base ID up in the division's canonical order).
-DIVISION=$(basename "$(dirname "${PROBLEM}")")
-if [[ "${DIVISION,,}" == *problemfiles ]]; then
-    DIVISION=$(basename "$(dirname "$(dirname "${PROBLEM}")")")
+if [[ -n "${CASC_DIVISION:-}" ]]; then
+    DIVISION="${CASC_DIVISION}"
+else
+    DIVISION=$(basename "$(dirname "${PROBLEM}")")
+    if [[ "${DIVISION,,}" == *problemfiles ]]; then
+        DIVISION=$(basename "$(dirname "$(dirname "${PROBLEM}")")")
+    fi
 fi
 DIV_LOWER="${DIVISION,,}"
 case "${DIV_LOWER}" in

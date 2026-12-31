@@ -48,11 +48,15 @@ if [[ -z "${TPTP:-}" ]]; then
     export TPTP="${SCRIPT_DIR}/../../problems/casc-30"
 fi
 
-# Determine the CASC division from either a flat division path or historical
-# <DIV>/<DIV>ProblemFiles archives.
-DIVISION=$(basename "$(dirname "${PROBLEM}")")
-if [[ "${DIVISION,,}" == *problemfiles ]]; then
-    DIVISION=$(basename "$(dirname "$(dirname "${PROBLEM}")")")
+# Determine the CASC division from casc.sh's job metadata when available,
+# otherwise infer it from a flat path or historical <DIV>ProblemFiles archive.
+if [[ -n "${CASC_DIVISION:-}" ]]; then
+    DIVISION="${CASC_DIVISION}"
+else
+    DIVISION=$(basename "$(dirname "${PROBLEM}")")
+    if [[ "${DIVISION,,}" == *problemfiles ]]; then
+        DIVISION=$(basename "$(dirname "$(dirname "${PROBLEM}")")")
+    fi
 fi
 DIV_LOWER="${DIVISION,,}"
 
