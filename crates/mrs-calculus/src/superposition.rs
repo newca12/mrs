@@ -11,6 +11,7 @@
 //! produce a new clause with `u` replaced by `r`, under `σ`.
 
 use crate::HashSet;
+use smallvec::SmallVec;
 
 use mrs_core::Atom;
 use mrs_core::SymbolId;
@@ -279,16 +280,16 @@ fn superpose_with_id(
         };
 
         for (arg_idx, base_term, positions) in term_positions {
-            for pos in positions {
+            for position_index in 0..positions.len() {
                 if let Some(limit) = deadline
                     && std::time::Instant::now() >= limit
                 {
                     return;
                 }
-                let subterm = match bank.subterm_at(base_term, &pos) {
-                    Some(t) => t,
-                    None => continue,
-                };
+                // The position list stores each subterm ID directly, so the
+                // common failed-match path neither allocates a path nor walks
+                // the term again to recover that ID.
+                let subterm = positions[position_index].term;
 
                 // Two shapes, tried in this order.
                 //
@@ -409,6 +410,10 @@ fn superpose_with_id(
                     continue;
                 }
 
+                // Materialize an owned path only for an inference that passed
+                // both matching and ordering. The parent links are local to
+                // this root and remain valid while interning adds new terms.
+                let pos = term_position_path(&positions, position_index);
                 let replaced_term = bank.replace_at(base_term, &pos, replacement);
                 let replaced_lit = rebuild_literal_id(target_lit, arg_idx, replaced_term);
                 let replaced_lit = sigma.apply_literal(&replaced_lit, bank);
@@ -819,7 +824,67 @@ fn rebuild_ac_term(args: Vec<TermId>, symbol: SymbolId, bank: &mut TermBank) -> 
     rebuilt
 }
 
-type LiteralTermPositions = Vec<(usize, TermId, Vec<Vec<usize>>)>;
+/// A non-variable position in a term, linked to its parent position instead
+/// of owning a separately allocated `Vec<usize>` path. `parent` contains the
+/// parent position index and this node's child index; a root has no parent.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct TermPosition {
+    term: TermId,
+    parent: Option<(usize, usize)>,
+}
+
+/// Four common positions stay inline; larger terms retain the SmallVec heap
+/// fallback because TPTP term depth and arity have no fixed upper bound.
+type TermPositions = SmallVec<TermPosition, 4>;
+type LiteralTermPositions = SmallVec<(usize, TermId, TermPositions), 2>;
+
+fn collect_term_positions_id_until(
+    term: TermId,
+    parent: Option<(usize, usize)>,
+    bank: &TermBank,
+    positions: &mut TermPositions,
+    deadline: Option<std::time::Instant>,
+) -> Option<()> {
+    if deadline.is_some_and(|limit| std::time::Instant::now() >= limit) {
+        return None;
+    }
+    let TermNode::App(_, args) = bank.get(term) else {
+        return Some(());
+    };
+
+    let position_index = positions.len();
+    positions.push(TermPosition { term, parent });
+    for (child_index, &child) in args.iter().enumerate() {
+        collect_term_positions_id_until(
+            child,
+            Some((position_index, child_index)),
+            bank,
+            positions,
+            deadline,
+        )?;
+    }
+    Some(())
+}
+
+fn term_positions_id_until(
+    term: TermId,
+    bank: &TermBank,
+    deadline: Option<std::time::Instant>,
+) -> Option<TermPositions> {
+    let mut positions = TermPositions::new();
+    collect_term_positions_id_until(term, None, bank, &mut positions, deadline)?;
+    Some(positions)
+}
+
+fn term_position_path(positions: &[TermPosition], mut position_index: usize) -> Vec<usize> {
+    let mut path = Vec::new();
+    while let Some((parent_index, child_index)) = positions[position_index].parent {
+        path.push(child_index);
+        position_index = parent_index;
+    }
+    path.reverse();
+    path
+}
 
 fn literal_term_positions_id(
     lit: &IdLiteral,
@@ -828,19 +893,20 @@ fn literal_term_positions_id(
 ) -> Option<LiteralTermPositions> {
     match &lit.atom {
         IdAtom::Pred(_, args) => {
-            let mut positions = Vec::with_capacity(args.len());
+            let mut positions = LiteralTermPositions::new();
             for (i, &arg) in args.iter().enumerate() {
                 if deadline.is_some_and(|limit| std::time::Instant::now() >= limit) {
                     return None;
                 }
-                positions.push((i, arg, bank.non_variable_positions_until(arg, deadline)?));
+                positions.push((i, arg, term_positions_id_until(arg, bank, deadline)?));
             }
             Some(positions)
         }
         IdAtom::Eq(l, r) => {
-            let left = bank.non_variable_positions_until(*l, deadline)?;
-            let right = bank.non_variable_positions_until(*r, deadline)?;
-            Some(vec![(0, *l, left), (1, *r, right)])
+            let mut positions = LiteralTermPositions::new();
+            positions.push((0, *l, term_positions_id_until(*l, bank, deadline)?));
+            positions.push((1, *r, term_positions_id_until(*r, bank, deadline)?));
+            Some(positions)
         }
     }
 }
@@ -1039,6 +1105,30 @@ mod tests {
                 role: "axiom".into(),
             },
         )
+    }
+
+    #[test]
+    fn compact_id_positions_reconstruct_paths_for_shared_subterms() {
+        let mut symbols = SymbolTable::new();
+        let f = symbols.intern("f");
+        let g = symbols.intern("g");
+        let a = symbols.intern("a");
+
+        let mut bank = TermBank::new();
+        let leaf = bank.intern_app(a, smallvec::SmallVec::<TermId, 4>::new());
+        let variable = bank.intern_var(0);
+        let nested = bank.intern_app(g, smallvec::SmallVec::from([leaf, variable]));
+        let root = bank.intern_app(f, smallvec::SmallVec::from([nested, leaf]));
+
+        let positions = term_positions_id_until(root, &bank, None).unwrap();
+        let paths = (0..positions.len())
+            .map(|index| term_position_path(&positions, index))
+            .collect::<Vec<_>>();
+
+        assert_eq!(paths, bank.non_variable_positions(root));
+        for (position, path) in positions.iter().zip(&paths) {
+            assert_eq!(Some(position.term), bank.subterm_at(root, path));
+        }
     }
 
     #[test]
