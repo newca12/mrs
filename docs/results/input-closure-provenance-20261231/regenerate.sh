@@ -41,7 +41,8 @@ fi
 
 nix develop .#default -c cargo run -p mrs-proover --example input_closure_diagnostic -- \
   --formal-bin "$formal_bin" \
-  --out "$here/input_closure_diagnostic.tsv"
+  --out "$here/input_closure_diagnostic.tsv" \
+  --trace-out "$here/input_closure_trace.tsv"
 
 awk -F '\t' -v OFS='\t' '
   FNR == 1 { for (i = 1; i <= NF; i++) col[$i] = i; next }

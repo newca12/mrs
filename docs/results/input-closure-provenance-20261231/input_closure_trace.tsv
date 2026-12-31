@@ -1,0 +1,69 @@
+case_id	record_type	problem_formula_index	formula_name	role	dialect	source_path	original_formula_name	selected_for_lowering	inclusion_triggers	clausified_clause_count	wire_supported_clause_count	wire_filtered_clause_count	provisional_input_positions	final_input_positions	skip_reason	background_ac_prefilter_candidate	background_ac_clause_selected	background_ac_input_in_root_ancestry	proof_node_name	cited_source_path	cited_formula_name	strict_match_formula_index	bridge_selected_formula_index	alternative_encodable_match_used	alignment_detail
+top_name_positive	problem_formula	0	ax	axiom	cnf	-	-	true	unconditional_cnf,direct_name_citation	1	1	0	0	0	-	false	false	false	-	-	-	-	-	-	-
+top_name_positive	problem_formula	1	goal	negated_conjecture	cnf	-	-	true	unconditional_cnf,goal_role,direct_name_citation	1	1	0	1	1	-	false	false	false	-	-	-	-	-	-	-
+top_name_positive	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	0	0	-	-	-	-	ax	input	ax	0	0	false	-
+top_name_positive	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	1	1	-	-	-	-	goal	input	goal	1	1	false	-
+top_name_mismatch	problem_formula	0	ax	axiom	cnf	-	-	true	unconditional_cnf,direct_name_citation	1	1	0	0	-	-	false	false	false	-	-	-	-	-	-	-
+top_name_mismatch	problem_formula	1	goal	negated_conjecture	cnf	-	-	true	unconditional_cnf,goal_role,direct_name_citation	1	1	0	1	-	-	false	false	false	-	-	-	-	-	-	-
+top_name_mismatch	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	ax	input	ax	-	-	false	Rejected: leaf `ax` does not match problem formula `ax`
+provenance_original_name_positive	problem_formula	0	actual	axiom	fof	included.ax	cited_ax	true	original_name_provenance_citation	1	1	0	0	0	-	false	false	false	-	-	-	-	-	-	-
+provenance_original_name_positive	problem_formula	1	goal	negated_conjecture	cnf	-	-	true	unconditional_cnf,goal_role,direct_name_citation	1	1	0	1	1	-	false	false	false	-	-	-	-	-	-	-
+provenance_original_name_positive	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	0	0	-	-	-	-	leaf	input	cited_ax	0	0	false	-
+provenance_original_name_positive	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	1	1	-	-	-	-	goal	input	goal	1	1	false	-
+provenance_shadowed_by_top_name	problem_formula	0	cited_ax	axiom	cnf	-	-	true	unconditional_cnf,direct_name_citation	1	1	0	0	-	-	false	false	false	-	-	-	-	-	-	-
+provenance_shadowed_by_top_name	problem_formula	1	actual	axiom	fof	included.ax	cited_ax	false	-	-	-	-	-	-	NotSelected	false	false	false	-	-	-	-	-	-	-
+provenance_shadowed_by_top_name	problem_formula	2	goal	negated_conjecture	cnf	-	-	true	unconditional_cnf,goal_role,direct_name_citation	1	1	0	1	-	-	false	false	false	-	-	-	-	-	-	-
+provenance_shadowed_by_top_name	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	leaf	input	cited_ax	-	-	false	Rejected: leaf `leaf` does not match problem formula `cited_ax`
+anonymous_formula_match	problem_formula	0	actual	axiom	fof	-	-	true	anonymous_role_citation	1	1	0	0	0	-	false	false	false	-	-	-	-	-	-	-
+anonymous_formula_match	problem_formula	1	goal	negated_conjecture	cnf	-	-	true	unconditional_cnf,goal_role,anonymous_role_citation,direct_name_citation	1	1	0	1	1	-	false	false	false	-	-	-	-	-	-	-
+anonymous_formula_match	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	0	0	-	-	-	-	leaf	input	unknown	0	0	false	-
+anonymous_formula_match	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	1	1	-	-	-	-	goal	input	goal	1	1	false	-
+anonymous_formula_mismatch	problem_formula	0	actual	axiom	fof	-	-	true	anonymous_role_citation	1	1	0	0	-	-	false	false	false	-	-	-	-	-	-	-
+anonymous_formula_mismatch	problem_formula	1	goal	negated_conjecture	cnf	-	-	true	unconditional_cnf,goal_role,anonymous_role_citation,direct_name_citation	1	1	0	1	-	-	false	false	false	-	-	-	-	-	-	-
+anonymous_formula_mismatch	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	leaf	input	unknown	-	-	false	Rejected: leaf `leaf` with anonymous provenance matches no problem premise
+role_compatible_negated_conjecture	problem_formula	0	actual	negated_conjecture	cnf	-	-	true	unconditional_cnf,goal_role,direct_name_citation	1	1	0	0	0	-	false	false	false	-	-	-	-	-	-	-
+role_compatible_negated_conjecture	problem_formula	1	negative	negated_conjecture	cnf	-	-	true	unconditional_cnf,goal_role,direct_name_citation	1	1	0	1	1	-	false	false	false	-	-	-	-	-	-	-
+role_compatible_negated_conjecture	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	0	0	-	-	-	-	leaf	input	actual	0	0	false	-
+role_compatible_negated_conjecture	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	1	1	-	-	-	-	negative	input	negative	1	1	false	-
+named_role_incompatible	problem_formula	0	ax	conjecture	cnf	-	-	true	unconditional_cnf,goal_role	1	1	0	0	-	-	false	false	false	-	-	-	-	-	-	-
+named_role_incompatible	problem_formula	1	goal	negated_conjecture	cnf	-	-	true	unconditional_cnf,goal_role,direct_name_citation	1	1	0	1	-	-	false	false	false	-	-	-	-	-	-	-
+named_role_incompatible	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	ax	input	ax	-	-	false	Rejected: leaf `ax` role `axiom` is incompatible with problem role `ax`
+duplicate_name_encodable_match	problem_formula	0	ax	axiom	fof	-	-	true	direct_name_citation	1	0	1	-	-	AllClausesFiltered { clausified_clause_count: 1, max_predicate_arity: 3, max_function_arity: 0 }	false	false	false	-	-	-	-	-	-	-
+duplicate_name_encodable_match	problem_formula	1	ax	axiom	cnf	-	-	true	unconditional_cnf,direct_name_citation	1	1	0	0	0	-	false	false	false	-	-	-	-	-	-	-
+duplicate_name_encodable_match	problem_formula	2	goal	negated_conjecture	cnf	-	-	true	unconditional_cnf,goal_role,direct_name_citation	1	1	0	1	1	-	false	false	false	-	-	-	-	-	-	-
+duplicate_name_encodable_match	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	0	0	-	-	-	-	leaf	input	ax	1	1	false	-
+duplicate_name_encodable_match	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	1	1	-	-	-	-	goal	input	goal	2	2	false	-
+duplicate_name_alternative_alignment	problem_formula	0	ax	axiom	fof	-	-	true	direct_name_citation	0	0	0	-	-	ZeroClausifiedClauses	false	false	false	-	-	-	-	-	-	-
+duplicate_name_alternative_alignment	problem_formula	1	ax	axiom	cnf	-	-	true	unconditional_cnf,direct_name_citation	1	1	0	0	0	-	false	false	false	-	-	-	-	-	-	-
+duplicate_name_alternative_alignment	problem_formula	2	neg	axiom	cnf	-	-	true	unconditional_cnf,direct_name_citation	1	1	0	1	1	-	false	false	false	-	-	-	-	-	-	-
+duplicate_name_alternative_alignment	problem_formula	3	pos	axiom	cnf	-	-	true	unconditional_cnf,direct_name_citation	1	1	0	2	2	-	false	false	false	-	-	-	-	-	-	-
+duplicate_name_alternative_alignment	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	0	0	-	-	-	-	leaf	input	ax	0	1	true	-
+duplicate_name_alternative_alignment	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	1	1	-	-	-	-	neg	input	neg	2	2	false	-
+duplicate_name_alternative_alignment	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	2	2	-	-	-	-	pos	input	pos	3	3	false	-
+uncited_cnf_vs_fof	problem_formula	0	used	axiom	cnf	-	-	true	unconditional_cnf,direct_name_citation	1	1	0	0	0	-	false	false	false	-	-	-	-	-	-	-
+uncited_cnf_vs_fof	problem_formula	1	unused_cnf	axiom	cnf	-	-	true	unconditional_cnf	1	1	0	1	-	-	false	false	false	-	-	-	-	-	-	-
+uncited_cnf_vs_fof	problem_formula	2	unused_fof	axiom	fof	-	-	false	-	-	-	-	-	-	NotSelected	false	false	false	-	-	-	-	-	-	-
+uncited_cnf_vs_fof	problem_formula	3	goal	negated_conjecture	cnf	-	-	true	unconditional_cnf,goal_role,direct_name_citation	1	1	0	2	1	-	false	false	false	-	-	-	-	-	-	-
+uncited_cnf_vs_fof	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	0	0	-	-	-	-	used	input	used	0	0	false	-
+uncited_cnf_vs_fof	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	2	1	-	-	-	-	goal	input	goal	3	3	false	-
+cited_fof_two_clauses	problem_formula	0	src	axiom	fof	-	-	true	direct_name_citation	2	2	0	0,1	0,1	-	false	false	false	-	-	-	-	-	-	-
+cited_fof_two_clauses	problem_formula	1	neg	negated_conjecture	cnf	-	-	true	unconditional_cnf,goal_role,direct_name_citation	1	1	0	2	2	-	false	false	false	-	-	-	-	-	-	-
+cited_fof_two_clauses	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	0,1	0,1	-	-	-	-	src	input	src	0	0	false	-
+cited_fof_two_clauses	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	2	2	-	-	-	-	neg	input	neg	1	1	false	-
+cited_fof_arity_filtered	problem_formula	0	ax	axiom	fof	-	-	true	direct_name_citation	1	0	1	-	-	AllClausesFiltered { clausified_clause_count: 1, max_predicate_arity: 3, max_function_arity: 0 }	false	false	false	-	-	-	-	-	-	-
+cited_fof_arity_filtered	problem_formula	1	goal	negated_conjecture	cnf	-	-	true	unconditional_cnf,goal_role,direct_name_citation	1	0	1	-	-	ArityFiltered { max_predicate_arity: 3, max_function_arity: 0 }	false	false	false	-	-	-	-	-	-	-
+cited_fof_arity_filtered	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	ax	input	ax	0	0	false	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax`: max_pred_arity=3, max_func_arity=0)
+uncited_fof_ac_selected_by_superposition_prefilter	problem_formula	0	plus_commutative	axiom	fof	-	-	true	uncited_background_ac_rule_and_shape	1	1	0	0	0	-	true	true	true	-	-	-	-	-	-	-
+uncited_fof_ac_selected_by_superposition_prefilter	problem_formula	1	one	axiom	fof	-	-	true	direct_name_citation	1	1	0	1	1	-	false	false	false	-	-	-	-	-	-	-
+uncited_fof_ac_selected_by_superposition_prefilter	problem_formula	2	target	axiom	fof	-	-	true	direct_name_citation	1	1	0	2	2	-	false	false	false	-	-	-	-	-	-	-
+uncited_fof_ac_selected_by_superposition_prefilter	problem_formula	3	np	axiom	fof	-	-	true	direct_name_citation	1	1	0	3	3	-	false	false	false	-	-	-	-	-	-	-
+uncited_fof_ac_selected_by_superposition_prefilter	problem_formula	4	nq	axiom	fof	-	-	true	direct_name_citation	1	1	0	4	4	-	false	false	false	-	-	-	-	-	-	-
+uncited_fof_ac_selected_by_superposition_prefilter	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	1	1	-	-	-	-	one	input	one	1	1	false	-
+uncited_fof_ac_selected_by_superposition_prefilter	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	2	2	-	-	-	-	target	input	target	2	2	false	-
+uncited_fof_ac_selected_by_superposition_prefilter	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	3	3	-	-	-	-	np	input	np	3	3	false	-
+uncited_fof_ac_selected_by_superposition_prefilter	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	4	4	-	-	-	-	nq	input	nq	4	4	false	-
+uncited_fof_ac_without_prefilter_rule	problem_formula	0	plus_commutative	axiom	fof	-	-	false	-	-	-	-	-	-	NotSelected	false	false	false	-	-	-	-	-	-	-
+uncited_fof_ac_without_prefilter_rule	problem_formula	1	ax	axiom	cnf	-	-	true	unconditional_cnf,direct_name_citation	1	1	0	0	0	-	false	false	false	-	-	-	-	-	-	-
+uncited_fof_ac_without_prefilter_rule	problem_formula	2	goal	negated_conjecture	cnf	-	-	true	unconditional_cnf,goal_role,direct_name_citation	1	1	0	1	1	-	false	false	false	-	-	-	-	-	-	-
+uncited_fof_ac_without_prefilter_rule	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	0	0	-	-	-	-	ax	input	ax	1	1	false	-
+uncited_fof_ac_without_prefilter_rule	leaf_alignment	-	-	-	-	-	-	-	-	-	-	-	1	1	-	-	-	-	goal	input	goal	2	2	false	-

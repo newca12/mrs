@@ -38,17 +38,18 @@ failure may reflect zero generated clauses or a representational filter; the
 class overlaps other first-failure classes and cannot be attributed to lazy
 selection alone.
 
-The 14 synthetic diagnostic rows exercise direct-name matching and mismatch,
+The 15 synthetic diagnostic rows exercise direct-name matching and mismatch,
 original-name fallback and shadowing, anonymous matching and mismatch,
 role-compatible and role-incompatible leaves, a duplicate-name candidate set,
-uncited CNF-vs-FOF selection, a cited two-clause FOF premise, a strict-valid
-arity-3 premise blocked by Wire v1, and uncited FOF commutativity with and
-without the superposition-rule prefilter. With the freshly built pinned
-Wire-v1 runtime, the rows report 10 strict certifications and 4 strict
-rejections; 9 host requests succeed and 5 fail before a formal request can be
-certified. The nine host-positive generated DAGs are `certified_dag_ir`; the
-other five are formal-shadow `Unknown` due to adapter preflight failure. There
-are no `rejected_ir` results in this fixture set. These are formal results
+an exercised alternative encodable alignment, uncited CNF-vs-FOF selection, a
+cited two-clause FOF premise, a strict-valid arity-3 premise blocked by Wire v1,
+and uncited FOF commutativity with and without the superposition-rule prefilter.
+With the freshly built pinned Wire-v1 runtime, the rows report 11 strict
+certifications and 4 strict rejections; 10 host requests succeed and 5 fail
+before a formal request can be certified. The ten host-positive generated DAGs
+are `certified_dag_ir`; the other five are formal-shadow `Unknown` due to
+adapter preflight failure. There are no `rejected_ir` results in this fixture
+set. These are formal results
 about generated decoded DAGs only, **not proofs that the host translated the
 original TPTP text correctly**.
 
@@ -78,18 +79,34 @@ No proof or problem archive is copied into the repository.
 | Evidence | Path | Establishes | Does not establish |
 |---|---|---|---|
 | Recorded audit | `docs/results/verus-release-20261228-sr-pivot-weakening/audit-sr-pivot-weakening.tsv` | Historical strict/formal classifications and bridge first-failure details for 892 rows | Fresh certification on this study branch or end-to-end TPTP fidelity |
-| Regenerated static proxy | `input_closure_census.tsv`, `input_closure_summary.tsv` | Formula/citation/role candidate counts, mirrored selection triggers, safe-shape FOF clause-count estimates, and recorded-detail overlap for the bounded sample | Exact internal `input_indices`, strict leaf match positions, exact bridge skip maps, or formal certification |
-| Synthetic | `input_closure_diagnostic.tsv` | Current strict result, host request outcome/profile, modeled selection-trigger count, and optional formal-shadow verdict for the embedded examples | Archived-corpus completeness or a theorem about TPTP source translation |
+| Regenerated static proxy | `input_closure_census.tsv`, `input_closure_summary.tsv` | Formula/citation/role candidate counts, mirrored selection triggers, safe-shape FOF clause-count estimates, and recorded-detail overlap for the bounded sample | Exact per-run bridge trace for the archive, formal source fidelity, or formal certification |
+| Synthetic | `input_closure_diagnostic.tsv`, `input_closure_diagnostic_summary.tsv`, `input_closure_trace.tsv` | Current strict result, host request outcome/profile, trace-derived selected formula count, per-formula/leaf trace, and optional formal-shadow verdict for the embedded examples | Archived-corpus completeness or a theorem about TPTP source translation |
 | Formal build evidence | `formal-runtime-evidence.json`, `formal-runtime-build.log`, `source-identities.sha256` | Pinned runtime build identity and exact sidecar/binary hashes | Independent build attestation or source-to-wire correctness |
 | Proposed | This report's F2/F4 sections | Bounded checked contracts and dependency-ordered slices | Implemented or verified production behavior |
 
 The static census deliberately does **not** call the private bridge lowering
-maps. The public API returns request/profile information but no per-premise
-selection, skip-reason, or strict-match-position map. It therefore labels
-role/name candidate counts as candidates, not strict bindings. Its simple FOF
-clause estimates use `mrs-proover::lower` plus `mrs-cnf`, which is a separate
-lightweight lowerer and not the exact verified-bridge lowering. A zero-clause
-estimate is not a closure diagnosis; complex shapes are marked unestimated.
+maps. The pre-existing `diagnostic_dag_request_profile` API returns only a
+request/profile and AVATAR observations, not per-premise selection or skip
+maps; the census therefore labels role/name candidate counts as candidates,
+not strict bindings. The new additive
+`diagnostic_dag_request_profile_with_input_trace` API exposes those details for
+explicit diagnostic callers only. The synthetic trace rows exercise that API;
+the 389-row static census remains a mirror, not a bulk traced run. The trace
+contains formula positions, source annotations, trigger reasons, clausified /
+wire-supported / filtered counts, provisional and post-prune input positions,
+successful or failed strict-to-bridge leaf alignment, alternative-candidate
+use, and background-AC candidate/selection/root-use flags. Its source path and
+original-name fields come from AST annotations plus the resolved formula
+ordinal, not a content-digest-bound include-edge identity. A regression checks
+that the opt-in trace API returns the same request bytes and node count as the
+ordinary `dag_request`; other regressions check selected-but-pruned CNF versus
+unselected FOF, selected zero clauses versus arity-filtered clauses, strict
+formula index 0 versus bridge alternative index 1, and an uncited AC input
+reaching root ancestry. Production request functions pass `None` and do not
+populate trace records. The census's simple FOF clause estimates use
+`mrs-proover::lower` plus `mrs-cnf`, a separate lightweight lowerer rather than
+the exact verified-bridge lowering. A zero-clause estimate is not a closure
+diagnosis; complex shapes are marked unestimated.
 
 ## Current contract trace
 
@@ -296,19 +313,21 @@ reading of the positive/negative controls:
 | premise role matches problem negated-conjecture role | certified | 3 / 46 | certified DAG | allowed assumption-role mapping |
 | same name/formula but incompatible role | rejected | error | unknown | role is still authoritative |
 | duplicate top-level name, one match | certified | 3 / 46 | certified DAG | duplicate names are existential candidates |
+| strict FOF match has zero clauses; same-name CNF alternative is encodable | certified | 5 / 85 | certified DAG | trace records strict index 0, bridge index 1, alternative flag true |
 | uncited CNF versus uncited non-AC FOF | certified | 3 / 46 | certified DAG | trigger model counts unused CNF, omits unused FOF; final DAG prunes unused input |
 | cited FOF `p(a) & q(a)` | certified | 7 / 131 | certified DAG | two source clauses are used in a single refutation |
 | cited FOF arity-3 premise | certified | error: all clauses arity-filtered | unknown | strict proof is valid; Wire-v1 bridge cannot encode premise |
 | uncited commutativity plus `superposition` | certified | 10 / 307 | certified DAG | one AC candidate is admitted by the rule prefilter and needed by the host replay |
 | uncited commutativity without superposition-like rule | certified | 3 / 46 | certified DAG | AC candidate is not admitted; proof does not depend on it |
 
-The modeled-trigger field is an explicit mirror of documented current
-selection conditions, not a private bridge map. In particular, three modeled
-triggers in the CNF/FOF contrast mean unconditional CNF + the cited CNF + goal;
-the final three-node DAG cannot show that the unused CNF was scanned because
-input pruning removes it. Likewise, the AC fixture's output records a host
-request and a formally checked generated DAG, not a formal source-to-clause
-proof for the original FOF commutativity axiom.
+`input_closure_trace.tsv` is generated by the new opt-in bridge trace API. In the
+CNF/FOF contrast it records the unused CNF as selected with a provisional input
+position that is absent after final pruning, while the uncited non-AC FOF is
+`NotSelected`. The duplicate-name alternative fixture records strict formula
+index 0 and bridge-selected index 1. The AC fixture records the background
+candidate, clause selection, and input in root ancestry. These are host
+observations: the formally checked result is still only the generated DAG, not
+a source-to-clause proof for the original FOF commutativity axiom.
 
 ### Bounded archive census
 
@@ -345,13 +364,17 @@ duplicate-name ambiguity. The audit table retains every recorded 892-row
 result; the parsed sample does not claim per-proof strict binding or bridge
 selection internals.
 
-The leaf columns measure role-compatible name/provenance candidates only, not
-formula equivalence; the public strict API returns no leaf-index map. FOF
+The census leaf columns measure role-compatible name/provenance candidates
+only, not formula equivalence; a strict verdict alone returns no leaf-index
+map. The new bridge trace records strict/bridge indices only for explicit
+diagnostic requests. FOF
 zero/one/many counts cover only selected formulas that reduce to a safe
 conjunction-of-literals/clauses shape. Complex FOF rows are marked
 `fof_complex_unestimated`; no general expansion is run. AC candidate counts
-are shape/heuristic selection proxies. The generated bridge's exact background
-AC use map is private and not exposed by `DagRequestProfile`.
+are shape/heuristic selection proxies. The new trace also records whether a
+candidate's input reaches the background-AC ancestry for one diagnostic run;
+this is not a formal source-to-clause proof, and the original
+`DagRequestProfile` remains unchanged.
 
 The recorded cohort is 892 proof files across CASC-30/J12/J13, totaling
 614,111,501 proof-text bytes from the audit and approximately 841 MB on disk.
@@ -714,7 +737,7 @@ or resource limits. No push was performed.
 | `cargo fmt --all --check` | passed | `nix develop .#default -c ...` |
 | `cargo test --workspace` | passed | `nix develop .#default -c ...`; explicitly ignored runtime-only tests remain ignored |
 | Pinned Verus runtime build | 729 verified items, zero errors | `nix develop .#verus -c bash formal/superposition-checker/build-runtime.sh ...`; 4 Verus threads |
-| Synthetic diagnostics | 14 rows passed embedded expectations | 10 strict-certified / 4 rejected; 9 host requests succeeded and their generated DAG shadows certified; 5 adapter preflight errors remain shadow `Unknown` |
+| Synthetic diagnostics | 15 rows passed embedded expectations | 11 strict-certified / 4 rejected; 10 host requests succeeded and their generated DAG shadows certified; 5 adapter preflight errors remain shadow `Unknown` |
 | Bounded census regeneration | passed | 389 parsed rows under caps; remaining rows explicitly counted as skipped |
 
 The synthetic formal-shadow results certify generated decoded DAGs only. The

@@ -966,10 +966,10 @@ fn summary_tsv(
     }
     push(
         "static_census",
-        "strict_leaf_index_observable",
+        "archive_census_exact_leaf_indices_collected",
         0,
-        "public_api_fields",
-        "not_exposed",
+        "leaf_positions",
+        "not_collected_by_static_pass",
     );
     lines.join("\n") + "\n"
 }

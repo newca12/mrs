@@ -11,11 +11,12 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use mrs_proof_kernel::verus::{
-    ShadowVerdict, VerusConfig, check_tptp_dag, diagnostic_dag_request_profile,
+    DagRequestInputDiagnostics, InputInclusionTrigger, InputSelectionSkipReason, ShadowVerdict,
+    VerusConfig, check_tptp_dag, diagnostic_dag_request_profile_with_input_trace,
 };
 use mrs_proof_kernel::{KernelVerdict, VerificationLimits};
 use mrs_proover::strict::verify_text;
-use mrs_tptp::{FormulaRole, TPTPProblem, parse_tptp};
+use mrs_tptp::parse_tptp;
 use sha2::{Digest, Sha256};
 
 struct Fixture {
@@ -29,6 +30,7 @@ struct Fixture {
 
 struct Config {
     output: PathBuf,
+    trace_output: Option<PathBuf>,
     formal_bin: Option<PathBuf>,
 }
 
@@ -41,6 +43,7 @@ fn main() {
 
 fn parse_args() -> Result<Config, String> {
     let mut output = None;
+    let mut trace_output = None;
     let mut formal_bin = None;
     let args: Vec<_> = env::args().skip(1).collect();
     let mut index = 0;
@@ -51,6 +54,7 @@ fn parse_args() -> Result<Config, String> {
             .ok_or_else(|| format!("missing value for {key}"))?;
         match key {
             "--out" => output = Some(PathBuf::from(value)),
+            "--trace-out" => trace_output = Some(PathBuf::from(value)),
             "--formal-bin" => formal_bin = Some(PathBuf::from(value)),
             _ => return Err(format!("unknown argument {key}")),
         }
@@ -59,7 +63,11 @@ fn parse_args() -> Result<Config, String> {
     let output = output.unwrap_or_else(|| {
         PathBuf::from("docs/results/input-closure-provenance-20261231/input_closure_diagnostic.tsv")
     });
-    Ok(Config { output, formal_bin })
+    Ok(Config {
+        output,
+        trace_output,
+        formal_bin,
+    })
 }
 
 fn fixtures() -> Vec<Fixture> {
@@ -150,7 +158,7 @@ fn fixtures() -> Vec<Fixture> {
             purpose: "direct name and formula identity do not override role incompatibility",
         },
         Fixture {
-            id: "duplicate_name_encodable_alternative",
+            id: "duplicate_name_encodable_match",
             family: "duplicate_name_and_provenance_conflict",
             polarity: "positive",
             problem: "fof(ax,axiom,vtcheck(a,b,c)). \
@@ -159,7 +167,21 @@ fn fixtures() -> Vec<Fixture> {
             proof: "cnf(leaf,axiom,p(a),file('input',ax)). \
                     cnf(goal,negated_conjecture,~p(a),file('input',goal)). \
                     cnf(bot,plain,$false,inference(resolution,[status(thm)],[leaf,goal])).",
-            purpose: "same-name candidates are existential; bridge can use encodable match",
+            purpose: "same-name candidates are existential; one exact match is encodable",
+        },
+        Fixture {
+            id: "duplicate_name_alternative_alignment",
+            family: "duplicate_name_and_provenance_conflict",
+            polarity: "positive",
+            problem: "fof(ax,axiom,(p(a)|~p(a))). \
+                     cnf(ax,axiom,(p(a)|~p(a))). \
+                     cnf(neg,axiom,~p(a)). cnf(pos,axiom,p(a)).",
+            proof: "fof(leaf,axiom,(p(a)|~p(a)),file('input',ax)). \
+                    cnf(neg,axiom,~p(a),file('input',neg)). \
+                    cnf(pos,axiom,p(a),file('input',pos)). \
+                    cnf(step,plain,~p(a),inference(resolution,[status(thm)],[leaf,neg])). \
+                    cnf(bot,plain,$false,inference(resolution,[status(thm)],[step,pos])).",
+            purpose: "strict binds the first FOF duplicate; bridge records the encodable CNF alternative",
         },
         Fixture {
             id: "uncited_cnf_vs_fof",
@@ -235,97 +257,6 @@ fn fixtures() -> Vec<Fixture> {
     ]
 }
 
-fn role_compatible(proof_role: FormulaRole, problem_role: FormulaRole) -> bool {
-    if proof_role == FormulaRole::Plain || proof_role.is_premise() {
-        problem_role.is_premise() || problem_role == FormulaRole::NegatedConjecture
-    } else {
-        proof_role == problem_role
-    }
-}
-
-fn modeled_inclusion_count(problem: &TPTPProblem<'_>, proof: &TPTPProblem<'_>) -> usize {
-    let names: std::collections::HashSet<_> = problem
-        .formulas
-        .iter()
-        .map(|formula| formula.name())
-        .collect();
-    let mut direct = std::collections::HashMap::<&str, Vec<FormulaRole>>::new();
-    let mut provenance = std::collections::HashMap::<&str, Vec<FormulaRole>>::new();
-    let mut anonymous = Vec::new();
-    let mut needs_background_ac = false;
-    for node in &proof.formulas {
-        let rule = node
-            .annotations()
-            .and_then(|annotations| annotations.inference_rule());
-        needs_background_ac |= rule.is_some_and(|rule| {
-            matches!(
-                rule,
-                "superposition"
-                    | "paramodulation"
-                    | "paramodulate"
-                    | "paramod"
-                    | "ac_superposition"
-            )
-        });
-        if let Some((_, name)) = node
-            .annotations()
-            .and_then(|annotations| annotations.file_source())
-        {
-            if name == "unknown" {
-                anonymous.push(node.role());
-            } else if names.contains(name) {
-                direct.entry(name).or_default().push(node.role());
-            } else {
-                provenance.entry(name).or_default().push(node.role());
-            }
-        }
-    }
-    problem
-        .formulas
-        .iter()
-        .filter(|formula| {
-            let role = formula.role();
-            let role_hit = |roles: &[FormulaRole]| {
-                roles
-                    .iter()
-                    .any(|proof_role| role_compatible(*proof_role, role))
-            };
-            let ordinary = formula.is_cnf()
-                || role == FormulaRole::Conjecture
-                || role == FormulaRole::NegatedConjecture
-                || role_hit(&anonymous)
-                || direct
-                    .get(formula.name())
-                    .is_some_and(|roles| role_hit(roles))
-                || formula
-                    .annotations()
-                    .and_then(|annotations| annotations.file_source())
-                    .and_then(|(_, original)| provenance.get(original))
-                    .is_some_and(|roles| role_hit(roles));
-            ordinary || (needs_background_ac && role.is_premise() && is_ac_candidate(formula))
-        })
-        .count()
-}
-
-fn is_ac_candidate(formula: &mrs_tptp::AnnotatedFormula<'_>) -> bool {
-    if !formula.is_fof() {
-        return false;
-    }
-    // The production prefilter is an AST shape test. This compact public-API
-    // classifier mirrors its accepted commutative/associative shapes, but is
-    // diagnostic bookkeeping, not a byte-for-byte implementation of lowering.
-    let mut symbols = mrs_core::SymbolTable::new();
-    let mut context = mrs_proover::lower::LowerCtx::new(&mut symbols);
-    let Some(mut core) = mrs_proover::lower::lower_annotated_formula(&mut context, formula) else {
-        return false;
-    };
-    while let mrs_core::Formula::Forall(_, body) = &core {
-        core = (**body).clone();
-    }
-    matches!(core, mrs_core::Formula::Atom(mrs_core::Atom::Eq(left, right))
-        if mrs_proof_kernel::classify_ac_axiom(&left, &right).is_some())
-}
-
 fn escape_tsv(value: &str) -> String {
     value
         .chars()
@@ -360,8 +291,245 @@ fn shadow_label(verdict: &ShadowVerdict) -> (&'static str, String) {
     }
 }
 
+fn trigger_names(triggers: &[InputInclusionTrigger]) -> String {
+    let names = triggers
+        .iter()
+        .map(|trigger| match trigger {
+            InputInclusionTrigger::UnconditionalCnf => "unconditional_cnf",
+            InputInclusionTrigger::GoalRole => "goal_role",
+            InputInclusionTrigger::AnonymousRoleCitation => "anonymous_role_citation",
+            InputInclusionTrigger::DirectNameCitation => "direct_name_citation",
+            InputInclusionTrigger::OriginalNameProvenanceCitation => {
+                "original_name_provenance_citation"
+            }
+            InputInclusionTrigger::UncitedBackgroundAcRuleAndShape => {
+                "uncited_background_ac_rule_and_shape"
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    if names.is_empty() {
+        "-".to_owned()
+    } else {
+        names
+    }
+}
+
+fn optional_index(index: Option<usize>) -> String {
+    index.map_or_else(|| "-".to_owned(), |index| index.to_string())
+}
+
+fn positions(indices: &[usize]) -> String {
+    let positions = indices
+        .iter()
+        .map(usize::to_string)
+        .collect::<Vec<_>>()
+        .join(",");
+    if positions.is_empty() {
+        "-".to_owned()
+    } else {
+        positions
+    }
+}
+
+const INPUT_TRACE_HEADER: &str = "case_id\trecord_type\tproblem_formula_index\tformula_name\trole\tdialect\tsource_path\toriginal_formula_name\tselected_for_lowering\tinclusion_triggers\tclausified_clause_count\twire_supported_clause_count\twire_filtered_clause_count\tprovisional_input_positions\tfinal_input_positions\tskip_reason\tbackground_ac_prefilter_candidate\tbackground_ac_clause_selected\tbackground_ac_input_in_root_ancestry\tproof_node_name\tcited_source_path\tcited_formula_name\tstrict_match_formula_index\tbridge_selected_formula_index\talternative_encodable_match_used\talignment_detail";
+
+fn input_trace_rows(case_id: &str, diagnostics: &DagRequestInputDiagnostics) -> Vec<String> {
+    let mut rows = Vec::new();
+    for decision in &diagnostics.problem_inputs {
+        rows.push(
+            [
+                case_id.to_owned(),
+                "problem_formula".to_owned(),
+                decision.problem_formula_index.to_string(),
+                decision.formula_name.clone(),
+                decision.role.clone(),
+                decision.dialect.clone(),
+                decision
+                    .source_path
+                    .clone()
+                    .unwrap_or_else(|| "-".to_owned()),
+                decision
+                    .original_formula_name
+                    .clone()
+                    .unwrap_or_else(|| "-".to_owned()),
+                decision.selected_for_lowering.to_string(),
+                trigger_names(&decision.triggers),
+                decision
+                    .clausified_clause_count
+                    .map_or_else(|| "-".to_owned(), |count| count.to_string()),
+                decision
+                    .wire_supported_clause_count
+                    .map_or_else(|| "-".to_owned(), |count| count.to_string()),
+                decision
+                    .wire_filtered_clause_count
+                    .map_or_else(|| "-".to_owned(), |count| count.to_string()),
+                positions(&decision.provisional_input_positions),
+                positions(&decision.final_input_positions),
+                decision
+                    .skip_reason
+                    .as_ref()
+                    .map_or_else(|| "-".to_owned(), |reason| format!("{reason:?}")),
+                decision.background_ac_prefilter_candidate.to_string(),
+                decision.background_ac_clause_selected.to_string(),
+                decision.background_ac_input_in_root_ancestry.to_string(),
+                "-".to_owned(),
+                "-".to_owned(),
+                "-".to_owned(),
+                "-".to_owned(),
+                "-".to_owned(),
+                "-".to_owned(),
+                "-".to_owned(),
+            ]
+            .iter()
+            .map(|value| escape_tsv(value))
+            .collect::<Vec<_>>()
+            .join("\t"),
+        );
+    }
+    for alignment in &diagnostics.leaf_alignments {
+        rows.push(
+            [
+                case_id.to_owned(),
+                "leaf_alignment".to_owned(),
+                "-".to_owned(),
+                "-".to_owned(),
+                "-".to_owned(),
+                "-".to_owned(),
+                "-".to_owned(),
+                "-".to_owned(),
+                "-".to_owned(),
+                "-".to_owned(),
+                "-".to_owned(),
+                "-".to_owned(),
+                "-".to_owned(),
+                positions(&alignment.provisional_input_positions),
+                positions(&alignment.final_input_positions),
+                "-".to_owned(),
+                "-".to_owned(),
+                "-".to_owned(),
+                "-".to_owned(),
+                alignment.proof_node_name.clone(),
+                alignment.cited_source_path.clone(),
+                alignment.cited_formula_name.clone(),
+                optional_index(alignment.strict_matched_problem_formula_index),
+                optional_index(alignment.bridge_selected_problem_formula_index),
+                alignment.alternative_encodable_match_used.to_string(),
+                alignment.detail.clone().unwrap_or_else(|| "-".to_owned()),
+            ]
+            .iter()
+            .map(|value| escape_tsv(value))
+            .collect::<Vec<_>>()
+            .join("\t"),
+        );
+    }
+    rows
+}
+
+fn trace_expectation_failures(
+    fixture_id: &str,
+    diagnostics: &DagRequestInputDiagnostics,
+) -> Vec<String> {
+    let mut failures = Vec::new();
+    let formula = |name: &str| {
+        diagnostics
+            .problem_inputs
+            .iter()
+            .find(|decision| decision.formula_name == name)
+    };
+    match fixture_id {
+        "uncited_cnf_vs_fof" => {
+            let cnf_ok = formula("unused_cnf").is_some_and(|decision| {
+                decision.selected_for_lowering
+                    && !decision.provisional_input_positions.is_empty()
+                    && decision.final_input_positions.is_empty()
+            });
+            let fof_skipped = formula("unused_fof").is_some_and(|decision| {
+                !decision.selected_for_lowering
+                    && decision.skip_reason == Some(InputSelectionSkipReason::NotSelected)
+            });
+            if !cnf_ok || !fof_skipped {
+                failures.push(format!(
+                    "{fixture_id}: trace must distinguish selected/pruned CNF from unselected FOF"
+                ));
+            }
+        }
+        "cited_fof_two_clauses" => {
+            if !formula("src").is_some_and(|decision| {
+                decision.clausified_clause_count == Some(2)
+                    && decision.wire_supported_clause_count == Some(2)
+                    && decision.final_input_positions.len() == 2
+            }) {
+                failures.push(format!(
+                    "{fixture_id}: trace must retain both FOF clause positions"
+                ));
+            }
+        }
+        "cited_fof_arity_filtered" => {
+            if !formula("ax").is_some_and(|decision| {
+                decision.clausified_clause_count == Some(1)
+                    && decision.wire_supported_clause_count == Some(0)
+                    && matches!(
+                        decision.skip_reason,
+                        Some(InputSelectionSkipReason::AllClausesFiltered {
+                            max_predicate_arity: 3,
+                            ..
+                        })
+                    )
+            }) {
+                failures.push(format!(
+                    "{fixture_id}: trace must record the arity-filtered clause"
+                ));
+            }
+        }
+        "uncited_fof_ac_selected_by_superposition_prefilter" => {
+            if !formula("plus_commutative").is_some_and(|decision| {
+                decision.background_ac_prefilter_candidate
+                    && decision.background_ac_clause_selected
+                    && decision.background_ac_input_in_root_ancestry
+            }) {
+                failures.push(format!(
+                    "{fixture_id}: trace must record the used background-AC input"
+                ));
+            }
+        }
+        "uncited_fof_ac_without_prefilter_rule" => {
+            if !formula("plus_commutative").is_some_and(|decision| {
+                !decision.background_ac_prefilter_candidate
+                    && !decision.selected_for_lowering
+                    && decision.skip_reason == Some(InputSelectionSkipReason::NotSelected)
+            }) {
+                failures.push(format!(
+                    "{fixture_id}: trace must show background AC was not selected"
+                ));
+            }
+        }
+        "duplicate_name_alternative_alignment" => {
+            if !diagnostics.leaf_alignments.iter().any(|alignment| {
+                alignment.proof_node_name == "leaf"
+                    && alignment.strict_matched_problem_formula_index == Some(0)
+                    && alignment.bridge_selected_problem_formula_index == Some(1)
+                    && alignment.alternative_encodable_match_used
+            }) {
+                failures.push(format!(
+                    "{fixture_id}: trace must expose alternative leaf alignment"
+                ));
+            }
+        }
+        _ => {}
+    }
+    failures
+}
+
 fn run() -> Result<(), String> {
     let config = parse_args()?;
+    let trace_output = config.trace_output.clone().unwrap_or_else(|| {
+        config
+            .output
+            .parent()
+            .unwrap_or_else(|| std::path::Path::new("."))
+            .join("input_closure_trace.tsv")
+    });
     let formal_config = config
         .formal_bin
         .as_ref()
@@ -393,7 +561,7 @@ fn run() -> Result<(), String> {
             "host_detail",
             "host_nodes",
             "host_tokens",
-            "modeled_inclusion_triggers",
+            "selected_problem_formula_count",
             "formal_shadow",
             "shadow_detail",
             "problem_sha256",
@@ -402,6 +570,7 @@ fn run() -> Result<(), String> {
         ]
         .join("\t"),
     ];
+    let mut trace_lines = vec![INPUT_TRACE_HEADER.to_owned()];
     let limits = VerificationLimits::default();
     let mut expectation_failures = Vec::new();
 
@@ -412,8 +581,14 @@ fn run() -> Result<(), String> {
             .map_err(|error| format!("{} proof parse: {error}", fixture.id))?;
         let strict = verify_text(fixture.problem, fixture.proof, Some("input"), limits);
         let (strict_state, strict_detail) = strict_label(&strict);
-        let diagnostics = diagnostic_dag_request_profile(&problem, &proof, Some("input"), limits);
-        let (host_state, host_nodes, host_tokens, host_detail) = match diagnostics.result {
+        let diagnostics = diagnostic_dag_request_profile_with_input_trace(
+            &problem,
+            &proof,
+            Some("input"),
+            limits,
+        );
+        expectation_failures.extend(trace_expectation_failures(fixture.id, &diagnostics));
+        let (host_state, host_nodes, host_tokens, host_detail) = match &diagnostics.result {
             Ok(profile) => (
                 "request_ok".to_owned(),
                 profile.node_count.to_string(),
@@ -424,7 +599,7 @@ fn run() -> Result<(), String> {
                 "request_error".to_owned(),
                 String::new(),
                 String::new(),
-                error,
+                error.clone(),
             ),
         };
         let expects_host_success = matches!(
@@ -456,7 +631,11 @@ fn run() -> Result<(), String> {
                 }
             ));
         }
-        let inclusion_count = modeled_inclusion_count(&problem, &proof);
+        let selected_problem_formula_count = diagnostics
+            .problem_inputs
+            .iter()
+            .filter(|decision| decision.selected_for_lowering)
+            .count();
         let (shadow_state, shadow_detail) = match &formal_config {
             Some(formal_config) => {
                 let report = check_tptp_dag(&problem, &proof, Some("input"), limits, formal_config);
@@ -485,7 +664,7 @@ fn run() -> Result<(), String> {
                 host_detail,
                 host_nodes,
                 host_tokens,
-                inclusion_count.to_string(),
+                selected_problem_formula_count.to_string(),
                 shadow_state,
                 shadow_detail,
                 hash(fixture.problem),
@@ -497,6 +676,7 @@ fn run() -> Result<(), String> {
             .collect::<Vec<_>>()
             .join("\t"),
         );
+        trace_lines.extend(input_trace_rows(fixture.id, &diagnostics));
     }
 
     if let Some(parent) = config.output.parent() {
@@ -505,10 +685,18 @@ fn run() -> Result<(), String> {
     }
     fs::write(&config.output, format!("{}\n", lines.join("\n")))
         .map_err(|error| format!("cannot write {}: {error}", config.output.display()))?;
+    if let Some(parent) = trace_output.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|error| format!("cannot create {}: {error}", parent.display()))?;
+    }
+    fs::write(&trace_output, format!("{}\n", trace_lines.join("\n")))
+        .map_err(|error| format!("cannot write {}: {error}", trace_output.display()))?;
     eprintln!(
-        "input_closure_diagnostic: wrote {} fixture rows to {}",
+        "input_closure_diagnostic: wrote {} fixture rows to {} and {} trace rows to {}",
         lines.len() - 1,
-        config.output.display()
+        config.output.display(),
+        trace_lines.len() - 1,
+        trace_output.display()
     );
     if !expectation_failures.is_empty() {
         return Err(format!(
