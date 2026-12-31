@@ -402,26 +402,6 @@ metadata record:
    clausification, representation filtering, and unselected FOF are separate
    outcomes. A budget/unsupported representation is not proof rejection.
 
-Dependency-ordered slices:
-
-* **F2-A:** Use the existing standalone bounded CNF lexer/parser,
-  single-CNF-axiom wrapper, indexed-input theorem, and exact strict-matched
-  premise-binding work as foundations. Compose an explicit source identity
-  with those existing exact byte-to-clause checks; preserve their forged-name,
-  role, duplicate, and wrong-clause regressions without dispatching them into
-  production.
-* **F2-B:** Add a checked source-formula ID/ordinal and a closure manifest for
-  direct CNF inputs. Prove that selected input-vector positions point to those
-  exact formulas, including include selections and duplicate names.
-* **F2-C:** Refine include-edge selection and formula import to an immutable
-  byte package. Make path resolution and source acquisition explicit inputs
-  or explicit trusted assumptions; bound aggregate bytes/files in the
-  contract rather than relying on a host-only loader count.
-* **F2-D:** Compose exact input identities with decoded kind-21 indexed-input
-  membership. Retain every generated wire node's original formula/clause
-  identity in the request manifest. First run as an opt-in checker/diagnostic;
-  no default dispatch change in this study.
-
 ### F4 — FOF transformation provenance and conservative extension
 
 F4 must not assert that a host clausifier's output is “the FOF meaning.” Its
@@ -444,21 +424,233 @@ contract should separate transformations:
   indexed-input positions must bind to the exact clause ordinals and retain
   ancestry through all FOF transformation nodes.
 
-Dependency-ordered slices:
+### Dependency-ordered implementation slices
 
-* **F4-A:** Verify one quantifier-free, binary-signature FOF formula to a
-  clause set with no Skolemization or generated definitions; prove exact
-  clause provenance and a wrong-clause mutation.
-* **F4-B:** Add NNF/quantifier handling and Skolemization with explicit fresh
-  symbols/dependencies and a satisfiability-preservation statement over the
-  target signature.
-* **F4-C:** Add definitional CNF and model extension for each fresh predicate;
-  test collisions with source symbols and names in other selected includes.
-* **F4-D:** Add ordered multi-clause FOF provenance groups and connect their
-  exact clauses to indexed-input replay, including unused siblings, zero
-  clauses, unsupported arity, and a root using multiple clauses from one
-  premise. Only after these pass should an opt-in host adapter supply the
-  checked evidence.
+Each slice below is a proposal, not evidence that the theorem/invariant
+already exists. Initial byte acquisition and OS/filesystem authenticity remain
+explicit trusted assumptions unless a slice takes caller-owned bytes directly.
+The pilot caps are local proof-size bounds, not proposed replacements for
+production resource limits.
+
+#### F2-A — Caller-owned closure package and identity manifest
+
+* **Exact fragment:** A caller supplies one main byte string plus an ordered
+  vector of include members. Each member contains its source bytes, parent-edge
+  ordinal, requested path string, and selected formula names. For the pilot,
+  accept only UTF-8 restricted CNF/include syntax, at most 4 MiB total source
+  bytes, 16 include edges, include depth 8, 100,000 source statements, 64
+  literals per clause, formula/term depth 64, and binary/nullary symbols;
+  namespaces and filesystem reads are absent from the verified function. A
+  `SourceFormulaRef` is
+  `(source_member_ordinal, formula_ordinal, role, name, byte_span)`; a digest
+  is retained as audit metadata but identity is the supplied bytes/ordinal,
+  not hash collision resistance.
+* **Expected theorem/invariant:** Parsing emits only in-bounds, non-overlapping
+  source spans; every emitted formula ref points into exactly one supplied
+  member. The member/edge vector is immutable for the checker invocation.
+  Selection metadata cannot add a source member or invent a formula span.
+* **Trusted assumptions:** The caller's byte vector is the object being
+  checked. Filesystem reads, path canonicalization, initial digest computation,
+  and authenticity of a producer's claimed source remain outside this slice.
+* **Positive tests:** Main-only CNF input, one selected include, nested include
+  edges within caps, repeated source names at distinct ordinals, and a stable
+  manifest round trip.
+* **Negative tests:** Mutate a source byte after manifest construction, forge
+  an offset/span, omit or add an include edge, select a missing name, create a
+  cycle, exceed edge/depth/byte caps, or supply an unsupported namespace.
+* **Outside scope:** Production Winnow/TPTP parsing, FOF semantics, actual OS
+  include resolution, unbounded archive sizes, and the proof DAG.
+
+#### F2-B — Checked include selection and formula import
+
+* **Exact fragment:** The same bounded package, with include directives that
+  select exact CNF formula names; whole-file selection is also allowed. Import
+  order is the specified edge traversal order followed by source formula
+  order. The selected closure contains no FOF transformation.
+* **Expected theorem/invariant:** Every imported formula corresponds to exactly
+  one selected formula ref from the target member; no unselected formula is
+  imported. Repeated include edges remain distinct edge identities even if
+  they name the same source member. A missing/extra edge or selection mismatch
+  fails closed rather than changing the closure silently.
+* **Trusted assumptions:** Source-member bytes are caller supplied as in
+  F2-A. If a host resolves paths to bytes before constructing the package,
+  that resolver and path authenticity remain trusted.
+* **Positive tests:** Nested selected includes, two selections from one file,
+  whole-file include, duplicate names from different members, and deterministic
+  merge ordering.
+* **Negative tests:** Wrong selection name, selection applied to the wrong
+  edge, omitted/extra nested edge, path identity collision, cycle, and changed
+  source bytes with an unchanged external manifest.
+* **Outside scope:** Runtime filesystem snapshots, symlink/race handling,
+  unsupported TPTP dialects, and full library traversal.
+
+#### F2-C — Exact citation coverage for restricted CNF leaves
+
+* **Exact fragment:** Proof leaves and source members use the bounded CNF
+  clause grammar, with proof roles `plain` or premise roles and source roles
+  for which `FormulaRole::is_premise()` is true or exactly
+  `negated_conjecture`. Support `file(source,name)` for direct top-level names,
+  original-name fallback only when no top-level name exists, and `unknown` as
+  a role-compatible exact-clause search. Formula comparison is a bounded CNF
+  literal-multiset match with a variable bijection, charged to a 200,000-step
+  comparison budget; no FOF equivalence or general AC search.
+* **Expected theorem/invariant:** For every accepted leaf, emit a
+  `LeafBinding` witness to a stable `SourceFormulaRef`. The checker verifies
+  source policy, role compatibility, and exact bounded clause equivalence.
+  Duplicate names are not collapsed: any accepted candidate carries its own
+  formula ordinal. A failed comparison, absent source, role mismatch, and
+  undecided budget are distinct outcomes.
+* **Trusted assumptions:** The F2-A/B source-span and selected-formula claims;
+  any host path label used as the expected source remains a caller premise.
+* **Positive tests:** Direct-name match, original-name fallback with no
+  top-level collision, anonymous exact match, duplicate-name group with one
+  matching member, accepted premise-to-negated-conjecture role mapping, and
+  literal/variable reordering within the bounded CNF relation.
+* **Negative tests:** Wrong formula under a direct name, top-level name
+  shadowing a matching original-name annotation, no anonymous match, role
+  mismatch, changed file source, and budget exhaustion reported as undecided.
+* **Outside scope:** FOF leaf matching, quantified equivalence, existential
+  logical equivalence, conjecture clausification, and arbitrary input names
+  without a source identity.
+
+#### F2-D — Compose source identity with decoded indexed inputs
+
+* **Exact fragment:** Direct source CNF clauses of arity at most two and width
+  at most 64; each checked IR input is one source clause with one stable
+  formula/clause ordinal. Reuse the existing kind-21 zero-parent indexed-input
+  check.
+* **Expected theorem/invariant:** The composition states that every used
+  `IndexedInput(i)` has zero parents, its decoded clause equals the exact
+  source clause at the `LeafBinding` position, and every proof leaf binding
+  used by the false-root ancestry is represented by that same position. An
+  irrelevant source formula may be omitted if every used input is justified.
+* **Trusted assumptions:** Wire acquisition/process I/O and any host symbol
+  interning not yet refined by the source parser; the existing decoded-IR
+  theorem itself remains the authority for inference replay.
+* **Positive tests:** One-clause refutation, duplicate source names with
+  explicit ordinals, and a refutation using a proper subset of the selected
+  closure.
+* **Negative tests:** Swap the input index, mutate the clause but keep the
+  index, add an unbound input, give an input a parent, use a missing source
+  ordinal, and retain a disconnected genuine proof node.
+* **Outside scope:** FOF-generated clauses, non-binary terms, definitions,
+  arithmetic, and default checker dispatch.
+
+#### F4-A — Quantifier-free FOF provenance without new symbols
+
+* **Exact fragment:** One source formula built from uninterpreted binary or
+  nullary atoms with `~`, `&`, and `|`; no quantifiers, interpreted/numeric or
+  distinct-object terms, or generated definition symbols. Pilot caps are 256
+  formula nodes, 1,024 distribution steps, clause width 64, and 256 output
+  clauses; a cap hit is inconclusive, not a result.
+* **Expected theorem/invariant:** The ordered clause set is equivalent in the
+  same signature to the exact source formula. Every output clause carries the
+  source formula ref and clause ordinal; zero clauses are accepted only with
+  a proved tautology/true case, not as “no input.”
+* **Trusted assumptions:** F2 source bytes/AST identity. No TPTP-to-formal
+  equivalence is inferred from calling the production `mrs_cnf` function.
+* **Positive tests:** A disjunction to one clause, `p & q` to two unit
+  clauses, parenthesization variants, and a tautology whose clause set is
+  empty for the expected semantic reason.
+* **Negative tests:** Delete one conjunct's clause, flip a literal, forge a
+  symbol, return zero clauses for a non-tautology, exceed the output cap, or
+  mismatch the source ordinal.
+* **Outside scope:** Quantifiers, Skolemization, Tseitin definitions,
+  interpreted arithmetic, and the production parser.
+
+#### F4-B — Skolemization as an expanded-signature satisfiability step
+
+* **Exact fragment:** Prenex `forall* exists*` FOF over the F4-A matrix, with
+  at most 16 universal and 16 existential binders, matrix size 256 nodes, and
+  term depth 64. Each existential receives one fresh Skolem function whose
+  arguments are exactly the preceding universal variables; constants are the
+  zero-argument case.
+* **Expected theorem/invariant:** The source and Skolemized matrix are
+  equisatisfiable in the stated signatures, not logically equivalent in the
+  original signature. Freshness, variable scope, argument order, and the
+  model-extension/projection direction needed for refutation are explicit.
+* **Trusted assumptions:** Classical first-order semantics over a nonempty
+  carrier and any witness-selection/choice principle required by the formal
+  model-extension proof; source formula identity comes from F2.
+* **Positive tests:** `forall X exists Y. p(X,Y)` maps to `p(X,f(X))`, a
+  constant Skolem for a closed existential, and multiple existential
+  witnesses with their proper universal dependencies.
+* **Negative tests:** Omit a dependency argument, add an out-of-scope variable,
+  capture a bound variable, reuse a source symbol, change the Skolem clause,
+  or use a symbol fresh only in one include but colliding elsewhere.
+* **Outside scope:** Arbitrary quantifier alternation/miniscoping, higher-order
+  formulas, and implementation-specific Skolem naming as a proof of freshness.
+
+#### F4-C — Definitional CNF as a model extension
+
+* **Exact fragment:** One bounded quantifier-free FOF source with a single
+  explicitly introduced Tseitin predicate `d` (arity at most two) for one
+  selected subformula `ψ`; the emitted clauses encode `d <=> ψ` plus the
+  asserted polarity. Source size is at most 256 formula nodes, definition
+  clauses at most 256, and clause width at most 64.
+* **Expected theorem/invariant:** For every model of the original signature,
+  there is an expanded interpretation of fresh `d` satisfying the definition
+  clauses, and any satisfying expanded model projects to a model of the
+  asserted source. Definitions are conservative/model-extending, not silently
+  accepted as arbitrary new axioms.
+* **Trusted assumptions:** F2 source identity and the prior F4-A formula
+  semantics; the definition symbol supply must be related to the entire
+  selected closure.
+* **Positive tests:** Nested conjunction/disjunction with one fresh
+  definition, model extension/projection checks, and exact output-clause
+  provenance.
+* **Negative tests:** Colliding fresh symbol, missing definition direction,
+  wrong polarity, omitted definition clause, or a definition detached from
+  the source formula.
+* **Outside scope:** Unbounded definitional expansion, arbitrary Skolem
+  interplay (until F4-B is composed), and production clausifier correspondence.
+
+#### F4-D — Multi-clause lineage and root ancestry
+
+* **Exact fragment:** A single FOF source mapped to an ordered group of at
+  most 256 F4-A/B/C-verified clauses; each clause has a source formula ID and
+  ordinal. A refutation may use multiple clauses from the group.
+* **Expected theorem/invariant:** Each indexed input maps to the exact clause
+  ordinal and a checked transformation DAG; unused siblings can be pruned
+  only when another member of that same leaf group is in root ancestry. A
+  whole disconnected source leaf is retained/rejected, not silently erased.
+* **Trusted assumptions:** Source identity and the F4-A/B/C transformation
+  theorems; wire request serialization remains trusted until separately
+  refined.
+* **Positive tests:** `p & q` with a root using both clauses, a case with one
+  unused sibling, a duplicate source name with distinct ordinals, and
+  end-to-end indexed-input ancestry.
+* **Negative tests:** Swap clause ordinals, remove a used clause, prune an
+  entire disconnected leaf, forge a transformation parent, or leave a genuine
+  unrelated node disconnected.
+* **Outside scope:** Arbitrary proof-certificate discovery, unsupported
+  encodings, and default certification-policy changes.
+
+#### F2/F4-E — Explicit background-AC accounting
+
+* **Exact fragment:** Unit binary commutativity/associativity source clauses
+  with exact source refs; first direct CNF AC axioms, then FOF AC formulas only
+  after F4 clause provenance. No new AC inference rule is introduced.
+* **Expected theorem/invariant:** Every generated AC support node names an
+  exact indexed input and formula/clause origin; if used, it is in the false
+  root's ancestry. No context axiom is implicit. Unused synthetic candidates
+  may be pruned only under the existing root-closure rule. The superposition
+  rule-name prefilter may remain a completeness heuristic, but it must not
+  create an untracked premise.
+* **Trusted assumptions:** Proof rule labels, candidate ordering, AC
+  classification before it is verified, background-variant discovery, and
+  host pruning remain trusted. The existing decoded-IR checker validates the
+  emitted ordinary inferences, not the prefilter's completeness.
+* **Positive tests:** Uncited commutativity needed by a superposition fixture,
+  the same axiom explicitly cited, associativity, and an unused AC candidate
+  pruned without removing a used source.
+* **Negative tests:** Missing AC source, wrong operator symbol, malformed
+  commutativity/associativity shape, candidate admitted without a qualifying
+  proof-rule trigger, wrong source ordinal, and a disconnected genuine
+  original node.
+* **Outside scope:** Completeness of the rule-name heuristic, arbitrary
+  AC-aware superposition, new AC calculus rules, and FOF-origin soundness
+  before F4 has established the source-to-clause relation.
 
 These contracts are proposed; no standalone F2/F4 module or production path
 was added here.
