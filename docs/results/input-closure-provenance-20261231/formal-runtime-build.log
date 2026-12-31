@@ -1,0 +1,64 @@
+mrs Verus shell — rustup home: /home/fr22192/.cache/mrs-verus/rustup
+  install release: formal/superposition-checker/install-verus.sh
+  build native:    formal/superposition-checker/install-verus.sh --from-source
+  verify:          formal/superposition-checker/verify.sh
+mrs dev shell — rustc 1.100.1 (20ddd0171 2026-11-25)
+  default build:  cargo build --release
+  proover build:  cargo build --release --features proover --bin mrs
+  bench tools:    cargo build --release -p mrs-bench --bin mrs_tools
+  tests:          cargo test --workspace
+   Compiling serde_derive v1.0.230
+   Compiling mrs-cadical-sys v0.3.0 (/home/fr22192/EDLA/git/worktrees/study/input-closure-provenance-2026-12-31/crates/mrs-cadical-sys)
+   Compiling mrs-arithmetic v0.3.0 (/home/fr22192/EDLA/git/worktrees/study/input-closure-provenance-2026-12-31/crates/mrs-arithmetic)
+   Compiling tikv-jemalloc-sys v0.7.1+5.3.1-0-g81034ce1f1373e37dc865038e1bc8eeecf559ce8
+   Compiling clap_lex v1.1.2
+   Compiling heck v0.5.0
+   Compiling strsim v0.11.1
+   Compiling once_cell v1.21.4
+   Compiling regex-syntax v0.8.12
+   Compiling walkdir v3.1.0
+   Compiling fastrand v2.5.0
+   Compiling clap_derive v4.6.9
+   Compiling tempfile v3.27.0
+   Compiling clap_builder v4.6.10
+   Compiling rayon-core v1.13.0
+   Compiling libsqlite3-sys v0.41.0
+   Compiling hashlink v0.12.3
+   Compiling chacha20 v0.10.2
+   Compiling csv-core v0.1.13
+   Compiling mrs-szs v0.3.0 (/home/fr22192/EDLA/git/worktrees/study/input-closure-provenance-2026-12-31/crates/mrs-szs)
+   Compiling fallible-iterator v0.3.0
+   Compiling ryu v1.0.23
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling either v1.19.0
+   Compiling same-file v1.0.6
+   Compiling rayon v1.12.0
+   Compiling regex-automata v0.4.19
+   Compiling clap v4.6.10
+   Compiling rusqlite v0.44.0
+   Compiling csv v1.4.0
+   Compiling rand v0.10.5
+   Compiling wait-timeout v0.2.1
+   Compiling serde v1.0.230
+   Compiling mrs-core v0.3.0 (/home/fr22192/EDLA/git/worktrees/study/input-closure-provenance-2026-12-31/crates/mrs-core)
+   Compiling mrs-unify v0.3.0 (/home/fr22192/EDLA/git/worktrees/study/input-closure-provenance-2026-12-31/crates/mrs-unify)
+   Compiling mrs-index v0.3.0 (/home/fr22192/EDLA/git/worktrees/study/input-closure-provenance-2026-12-31/crates/mrs-index)
+   Compiling mrs-cnf v0.3.0 (/home/fr22192/EDLA/git/worktrees/study/input-closure-provenance-2026-12-31/crates/mrs-cnf)
+   Compiling mrs-calculus v0.3.0 (/home/fr22192/EDLA/git/worktrees/study/input-closure-provenance-2026-12-31/crates/mrs-calculus)
+   Compiling mrs-proof v0.3.0 (/home/fr22192/EDLA/git/worktrees/study/input-closure-provenance-2026-12-31/crates/mrs-proof)
+   Compiling mrs-prephase v0.3.0 (/home/fr22192/EDLA/git/worktrees/study/input-closure-provenance-2026-12-31/crates/mrs-prephase)
+   Compiling regex v1.13.2
+   Compiling mrs-cadical v0.3.0 (/home/fr22192/EDLA/git/worktrees/study/input-closure-provenance-2026-12-31/crates/mrs-cadical)
+   Compiling mrs-search v0.3.0 (/home/fr22192/EDLA/git/worktrees/study/input-closure-provenance-2026-12-31/crates/mrs-search)
+   Compiling mrs-proof-kernel v0.3.0 (/home/fr22192/EDLA/git/worktrees/study/input-closure-provenance-2026-12-31/crates/mrs-proof-kernel)
+   Compiling mrs-proover v0.3.0 (/home/fr22192/EDLA/git/worktrees/study/input-closure-provenance-2026-12-31/crates/mrs-proover)
+   Compiling tikv-jemallocator v0.7.0
+   Compiling mrs v0.3.0 (/home/fr22192/EDLA/git/worktrees/study/input-closure-provenance-2026-12-31)
+   Compiling mrs-bench v0.3.0 (/home/fr22192/EDLA/git/worktrees/study/input-closure-provenance-2026-12-31/crates/mrs-bench)
+    Finished `dev` profile [unoptimized] target(s) in 3m 35s
+available_physical_cores=4 verus_threads=4
+verus_version=0.2026.12.06.d8ac11a
+effective_rust_toolchain=1.100.1-x86_64-unknown-linux-gnu
+verus_binary_sha256=e3ae645e2621ca57ad29425dbd440fde8ea6e9616b051daf8d08951849530cb8
+verification results:: 729 verified, 0 errors
+b24df0275bda9f3aa3f522ef7d8784d0e21aa338f17ff4d049e2d8e7f8c125a3  /tmp/opencode/mrs-verus-checker

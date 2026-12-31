@@ -5459,6 +5459,36 @@ fn effective_prune_unreferenced(enabled_by_limit: bool, environment: Option<&str
     enabled_by_limit && environment != Some("0")
 }
 
+fn record_leaf_input_alignment(
+    trace: &mut Option<&mut DagRequestInputTraceBuilder>,
+    node: &Node<'_>,
+    strict_match: Option<usize>,
+    bridge_match: Option<usize>,
+    alternative_match_used: bool,
+    input_positions: Vec<usize>,
+    detail: Option<String>,
+) {
+    let Some(trace) = trace.as_deref_mut() else {
+        return;
+    };
+    let (source_path, cited_name) = node
+        .formula
+        .annotations()
+        .and_then(|annotations| annotations.file_source())
+        .unwrap_or(("", ""));
+    trace.leaf_alignments.push(LeafInputAlignmentDecision {
+        proof_node_name: node.name.to_owned(),
+        cited_source_path: source_path.to_owned(),
+        cited_formula_name: cited_name.to_owned(),
+        strict_matched_problem_formula_index: strict_match,
+        bridge_selected_problem_formula_index: bridge_match,
+        alternative_encodable_match_used: alternative_match_used,
+        provisional_input_positions: input_positions,
+        final_input_positions: Vec::new(),
+        detail,
+    });
+}
+
 fn find_alternative_encodable_premise(
     node: &Node<'_>,
     problem: &mrs_tptp::TPTPProblem<'_>,
@@ -5950,6 +5980,98 @@ pub struct AvatarSaturationObservation {
 pub struct DagRequestDiagnostics {
     pub result: Result<DagRequestProfile, String>,
     pub avatar_saturations: Vec<AvatarSaturationObservation>,
+}
+
+/// A formula-level reason that the lazy bridge considered a problem formula.
+/// This is observation data only; it does not affect input selection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InputInclusionTrigger {
+    UnconditionalCnf,
+    GoalRole,
+    AnonymousRoleCitation,
+    DirectNameCitation,
+    OriginalNameProvenanceCitation,
+    UncitedBackgroundAcRuleAndShape,
+}
+
+/// Diagnostic classification for a selected problem formula that yielded no
+/// Wire-v1 input. It deliberately distinguishes “not selected” from a selected
+/// formula that clausified to zero clauses or had every clause filtered.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum InputSelectionSkipReason {
+    NotSelected,
+    ArityFiltered {
+        max_predicate_arity: usize,
+        max_function_arity: usize,
+    },
+    ZeroClausifiedClauses,
+    AllClausesFiltered {
+        clausified_clause_count: usize,
+        max_predicate_arity: usize,
+        max_function_arity: usize,
+    },
+    UnencodableCnf(String),
+    LoweringError(String),
+}
+
+/// Host-side observation for one formula in the ordered problem closure.
+/// Indices are positions in the resolved problem formula vector; input
+/// positions before and after the bridge's final input pruning are reported
+/// separately. Source path/name fields are copied from AST annotations; they
+/// are not a digest-bound include-edge identity. These fields are not theorem
+/// premises.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProblemInputSelectionDecision {
+    pub problem_formula_index: usize,
+    pub formula_name: String,
+    pub role: String,
+    pub dialect: String,
+    pub source_path: Option<String>,
+    pub original_formula_name: Option<String>,
+    pub triggers: Vec<InputInclusionTrigger>,
+    pub selected_for_lowering: bool,
+    pub clausified_clause_count: Option<usize>,
+    pub wire_supported_clause_count: Option<usize>,
+    pub wire_filtered_clause_count: Option<usize>,
+    pub provisional_input_positions: Vec<usize>,
+    pub final_input_positions: Vec<usize>,
+    pub skip_reason: Option<InputSelectionSkipReason>,
+    pub background_ac_prefilter_candidate: bool,
+    pub background_ac_clause_selected: bool,
+    pub background_ac_input_in_root_ancestry: bool,
+}
+
+/// Host-side result of strict formula binding and subsequent bridge alignment
+/// for one cited proof leaf. `alternative_encodable_match_used` is true only
+/// when the bridge retained a different position than the strict primary.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LeafInputAlignmentDecision {
+    pub proof_node_name: String,
+    pub cited_source_path: String,
+    pub cited_formula_name: String,
+    pub strict_matched_problem_formula_index: Option<usize>,
+    pub bridge_selected_problem_formula_index: Option<usize>,
+    pub alternative_encodable_match_used: bool,
+    pub provisional_input_positions: Vec<usize>,
+    pub final_input_positions: Vec<usize>,
+    /// Strict or bridge preflight error, if alignment did not complete.
+    pub detail: Option<String>,
+}
+
+/// Explicit opt-in view of lazy problem-input selection and leaf alignment.
+/// Request synthesis is the same as the existing diagnostic profile API; the
+/// additional trace is discarded by all production request paths.
+pub struct DagRequestInputDiagnostics {
+    pub result: Result<DagRequestProfile, String>,
+    pub avatar_saturations: Vec<AvatarSaturationObservation>,
+    pub problem_inputs: Vec<ProblemInputSelectionDecision>,
+    pub leaf_alignments: Vec<LeafInputAlignmentDecision>,
+}
+
+#[derive(Default)]
+struct DagRequestInputTraceBuilder {
+    problem_inputs: Vec<ProblemInputSelectionDecision>,
+    leaf_alignments: Vec<LeafInputAlignmentDecision>,
 }
 
 struct AvatarSaturationRun {
@@ -6617,10 +6739,51 @@ pub fn diagnostic_dag_request_profile(
         limits,
         WireVersion::V1,
         Some(&mut avatar_saturations),
+        None,
     );
     DagRequestDiagnostics {
         result,
         avatar_saturations,
+    }
+}
+
+/// Diagnostic V1 bridge request with an opt-in per-formula input-selection
+/// trace and per-leaf strict/bridge alignment record. This uses the same
+/// lowering and request encoder as [`dag_request`]; production calls do not
+/// allocate or consult this trace.
+pub fn diagnostic_dag_request_profile_with_input_trace(
+    problem: &mrs_tptp::TPTPProblem<'_>,
+    proof: &mrs_tptp::TPTPProblem<'_>,
+    source: Option<&str>,
+    limits: VerificationLimits,
+) -> DagRequestInputDiagnostics {
+    let (problem, proof) = match (resolved_problem_snapshot(problem), owned_snapshot(proof)) {
+        (Ok(problem), Ok(proof)) => (problem, proof),
+        (Err(error), _) | (_, Err(error)) => {
+            return DagRequestInputDiagnostics {
+                result: Err(error),
+                avatar_saturations: Vec::new(),
+                problem_inputs: Vec::new(),
+                leaf_alignments: Vec::new(),
+            };
+        }
+    };
+    let mut avatar_saturations = Vec::new();
+    let mut input_trace = DagRequestInputTraceBuilder::default();
+    let result = dag_request_profiled_with_avatar_diagnostics(
+        problem.problem(),
+        proof.problem(),
+        source,
+        limits,
+        WireVersion::V1,
+        Some(&mut avatar_saturations),
+        Some(&mut input_trace),
+    );
+    DagRequestInputDiagnostics {
+        result,
+        avatar_saturations,
+        problem_inputs: input_trace.problem_inputs,
+        leaf_alignments: input_trace.leaf_alignments,
     }
 }
 
@@ -6665,7 +6828,15 @@ fn dag_request_profiled(
     limits: VerificationLimits,
     wire_version: WireVersion,
 ) -> Result<DagRequestProfile, String> {
-    dag_request_profiled_with_avatar_diagnostics(problem, proof, source, limits, wire_version, None)
+    dag_request_profiled_with_avatar_diagnostics(
+        problem,
+        proof,
+        source,
+        limits,
+        wire_version,
+        None,
+        None,
+    )
 }
 
 fn dag_request_profiled_with_avatar_diagnostics(
@@ -6675,6 +6846,7 @@ fn dag_request_profiled_with_avatar_diagnostics(
     limits: VerificationLimits,
     wire_version: WireVersion,
     mut avatar_saturations: Option<&mut Vec<AvatarSaturationObservation>>,
+    mut input_trace: Option<&mut DagRequestInputTraceBuilder>,
 ) -> Result<DagRequestProfile, String> {
     let t_prep_start = Instant::now();
     if !problem.includes.is_empty() || !proof.includes.is_empty() {
@@ -6844,7 +7016,65 @@ fn dag_request_profiled_with_avatar_diagnostics(
             && f.role().is_premise()
             && is_fof_background_ac_candidate(f);
         let is_cited = ordinarily_included || uncited_background_ac;
+        let trace_index = input_trace.as_deref_mut().map(|trace| {
+            let mut triggers = Vec::new();
+            if f.is_cnf() {
+                triggers.push(InputInclusionTrigger::UnconditionalCnf);
+            }
+            if f.role() == FormulaRole::Conjecture || f.role() == FormulaRole::NegatedConjecture {
+                triggers.push(InputInclusionTrigger::GoalRole);
+            }
+            if role_matches(&anonymous_citation_roles) {
+                triggers.push(InputInclusionTrigger::AnonymousRoleCitation);
+            }
+            if cited_by_name {
+                triggers.push(InputInclusionTrigger::DirectNameCitation);
+            }
+            if cited_by_provenance {
+                triggers.push(InputInclusionTrigger::OriginalNameProvenanceCitation);
+            }
+            if uncited_background_ac {
+                triggers.push(InputInclusionTrigger::UncitedBackgroundAcRuleAndShape);
+            }
+            let (source_path, original_formula_name) = f
+                .annotations()
+                .and_then(|annotations| annotations.file_source())
+                .map(|(path, original)| (Some(path.to_owned()), Some(original.to_owned())))
+                .unwrap_or((None, None));
+            let dialect = if f.is_cnf() {
+                "cnf"
+            } else if f.is_fof() {
+                "fof"
+            } else {
+                "other"
+            };
+            let decision_index = trace.problem_inputs.len();
+            trace.problem_inputs.push(ProblemInputSelectionDecision {
+                problem_formula_index: decision_index,
+                formula_name: f.name().to_owned(),
+                role: f.role().as_str().to_owned(),
+                dialect: dialect.to_owned(),
+                source_path,
+                original_formula_name,
+                triggers,
+                selected_for_lowering: is_cited,
+                clausified_clause_count: None,
+                wire_supported_clause_count: None,
+                wire_filtered_clause_count: None,
+                provisional_input_positions: Vec::new(),
+                final_input_positions: Vec::new(),
+                skip_reason: None,
+                background_ac_prefilter_candidate: uncited_background_ac,
+                background_ac_clause_selected: false,
+                background_ac_input_in_root_ancestry: false,
+            });
+            decision_index
+        });
         if !is_cited {
+            if let (Some(trace), Some(index)) = (input_trace.as_deref_mut(), trace_index) {
+                trace.problem_inputs[index].skip_reason =
+                    Some(InputSelectionSkipReason::NotSelected);
+            }
             input_indices.push(vec![]);
             premise_skip_reasons.push(Some(PremiseSkipReason::ZeroClauses));
             continue;
@@ -6859,9 +7089,17 @@ fn dag_request_profiled_with_avatar_diagnostics(
                     for l in &clause {
                         register_signatures(&Formula::Atom(l.atom.clone()), &mut signatures)?;
                     }
+                    let input_position = inputs.len();
                     input_indices.push(vec![inputs.len()]);
                     inputs.push(clause);
                     premise_skip_reasons.push(None);
+                    if let (Some(trace), Some(index)) = (input_trace.as_deref_mut(), trace_index) {
+                        let decision = &mut trace.problem_inputs[index];
+                        decision.clausified_clause_count = Some(1);
+                        decision.wire_supported_clause_count = Some(1);
+                        decision.wire_filtered_clause_count = Some(0);
+                        decision.provisional_input_positions.push(input_position);
+                    }
                 }
                 Err(err) => {
                     let (max_p, max_f) = lower_annotated(&mut symbols.clone(), f, limits)
@@ -6873,15 +7111,39 @@ fn dag_request_profiled_with_avatar_diagnostics(
                             max_func_arity: max_f,
                         }
                     } else {
-                        PremiseSkipReason::UnencodableCnf(err)
+                        PremiseSkipReason::UnencodableCnf(err.clone())
                     };
                     input_indices.push(vec![]);
                     premise_skip_reasons.push(Some(reason));
+                    if let (Some(trace), Some(index)) = (input_trace.as_deref_mut(), trace_index) {
+                        let decision = &mut trace.problem_inputs[index];
+                        decision.clausified_clause_count = Some(1);
+                        decision.wire_supported_clause_count = Some(0);
+                        decision.wire_filtered_clause_count = Some(1);
+                        decision.skip_reason = Some(if max_p > 2 || max_f > 2 {
+                            InputSelectionSkipReason::ArityFiltered {
+                                max_predicate_arity: max_p,
+                                max_function_arity: max_f,
+                            }
+                        } else {
+                            InputSelectionSkipReason::UnencodableCnf(err)
+                        });
+                    }
                 }
             }
             continue;
         }
-        let lowered = lower_annotated(&mut symbols, f, limits).map_err(|v| v.to_string())?;
+        let lowered = match lower_annotated(&mut symbols, f, limits) {
+            Ok(lowered) => lowered,
+            Err(verdict) => {
+                let error = verdict.to_string();
+                if let (Some(trace), Some(index)) = (input_trace.as_deref_mut(), trace_index) {
+                    trace.problem_inputs[index].skip_reason =
+                        Some(InputSelectionSkipReason::LoweringError(error.clone()));
+                }
+                return Err(error);
+            }
+        };
         let formula = if f.role() == FormulaRole::Conjecture {
             Formula::neg(lowered)
         } else {
@@ -6889,6 +7151,7 @@ fn dag_request_profiled_with_avatar_diagnostics(
         };
         let mut id_gen = mrs_core::clause::ClauseIdGen::new();
         let clauses = mrs_cnf::clausify(&formula, &mut symbols, &mut id_gen, f.name(), "axiom");
+        let clausified_clause_count = clauses.len();
         // Zero clausified clauses (or all skipped as unencodable) map
         // to an empty index set; leaf binding fails closed if used.
         let mut indices = Vec::new();
@@ -6937,6 +7200,38 @@ fn dag_request_profiled_with_avatar_diagnostics(
         } else {
             None
         };
+        if let (Some(trace), Some(index)) = (input_trace.as_deref_mut(), trace_index) {
+            let decision = &mut trace.problem_inputs[index];
+            decision.clausified_clause_count = Some(clausified_clause_count);
+            decision.wire_supported_clause_count = Some(indices.len());
+            decision.wire_filtered_clause_count =
+                Some(clausified_clause_count.saturating_sub(indices.len()));
+            decision.provisional_input_positions = indices.clone();
+            decision.skip_reason = match (clausified_clause_count, skip_reason.as_ref()) {
+                (0, Some(PremiseSkipReason::ZeroClauses)) => {
+                    Some(InputSelectionSkipReason::ZeroClausifiedClauses)
+                }
+                (
+                    _,
+                    Some(PremiseSkipReason::ArityCeiling {
+                        max_pred_arity,
+                        max_func_arity,
+                    }),
+                ) => Some(InputSelectionSkipReason::AllClausesFiltered {
+                    clausified_clause_count,
+                    max_predicate_arity: *max_pred_arity,
+                    max_function_arity: *max_func_arity,
+                }),
+                (count, Some(PremiseSkipReason::ZeroClauses)) if count > 0 => {
+                    Some(InputSelectionSkipReason::AllClausesFiltered {
+                        clausified_clause_count: count,
+                        max_predicate_arity: max_pred_ar,
+                        max_function_arity: max_func_ar,
+                    })
+                }
+                _ => None,
+            };
+        }
         input_indices.push(indices);
         premise_skip_reasons.push(skip_reason);
     }
@@ -6945,6 +7240,16 @@ fn dag_request_profiled_with_avatar_diagnostics(
         .enumerate()
         .filter_map(|(index, clause)| is_ac_axiom_clause(clause).then_some(index))
         .collect();
+    if let Some(trace) = input_trace.as_deref_mut() {
+        for decision in &mut trace.problem_inputs {
+            if decision.background_ac_prefilter_candidate {
+                decision.background_ac_clause_selected = decision
+                    .provisional_input_positions
+                    .iter()
+                    .any(|position| background_ac_inputs.contains(position));
+            }
+        }
+    }
     // Mirror the strict kernel's definition-introduction bookkeeping:
     // `known_symbols` starts from the problem formulas and grows with
     // every processed proof node, so `verify_definition` sees exactly
@@ -7158,13 +7463,28 @@ fn dag_request_profiled_with_avatar_diagnostics(
                 )
                 .is_err())
         {
-            let premise = verify_leaf(node, problem, source, &mut symbols, limits)
-                .map_err(|v| v.to_string())?;
+            let premise = match verify_leaf(node, problem, source, &mut symbols, limits) {
+                Ok(premise) => premise,
+                Err(verdict) => {
+                    let detail = verdict.to_string();
+                    record_leaf_input_alignment(
+                        &mut input_trace,
+                        node,
+                        None,
+                        None,
+                        false,
+                        Vec::new(),
+                        Some(detail.clone()),
+                    );
+                    return Err(detail);
+                }
+            };
+            let mut alternative_match_used = false;
             let matched_premise = if input_indices
                 .get(premise)
                 .is_none_or(|indices| indices.is_empty())
             {
-                find_alternative_encodable_premise(
+                match find_alternative_encodable_premise(
                     node,
                     problem,
                     &input_indices,
@@ -7172,17 +7492,45 @@ fn dag_request_profiled_with_avatar_diagnostics(
                     source,
                     &mut symbols,
                     limits,
-                )
-                .map_err(|verdict| verdict.to_string())?
-                .unwrap_or(premise)
+                ) {
+                    Ok(Some(alternative)) => {
+                        alternative_match_used = alternative != premise;
+                        alternative
+                    }
+                    Ok(None) => premise,
+                    Err(verdict) => {
+                        let detail = verdict.to_string();
+                        record_leaf_input_alignment(
+                            &mut input_trace,
+                            node,
+                            Some(premise),
+                            None,
+                            false,
+                            Vec::new(),
+                            Some(format!("alternative search: {detail}")),
+                        );
+                        return Err(detail);
+                    }
+                }
             } else {
                 premise
             };
-            let input_indices = input_indices
-                .get(matched_premise)
-                .ok_or("missing clausified premise")?;
+            let Some(formula_input_positions) = input_indices.get(matched_premise) else {
+                let detail = "missing clausified premise".to_owned();
+                record_leaf_input_alignment(
+                    &mut input_trace,
+                    node,
+                    Some(premise),
+                    Some(matched_premise),
+                    alternative_match_used,
+                    Vec::new(),
+                    Some(detail.clone()),
+                );
+                return Err(detail);
+            };
+            let formula_input_positions = formula_input_positions.clone();
             let mut wire_indices = Vec::new();
-            for &input_idx in input_indices {
+            for &input_idx in &formula_input_positions {
                 if nodes.len() >= MAX_NODES {
                     return Err("expanded DAG node ceiling".into());
                 }
@@ -7209,7 +7557,7 @@ fn dag_request_profiled_with_avatar_diagnostics(
                     let reason = premise_skip_reasons
                         .get(matched_premise)
                         .and_then(|r| r.as_ref());
-                    return Err(match reason {
+                    let detail = match reason {
                         Some(PremiseSkipReason::ArityCeiling {
                             max_pred_arity,
                             max_func_arity,
@@ -7229,9 +7577,28 @@ fn dag_request_profiled_with_avatar_diagnostics(
                             )
                         }
                         None => "clausified premise has no clauses".into(),
-                    });
+                    };
+                    record_leaf_input_alignment(
+                        &mut input_trace,
+                        node,
+                        Some(premise),
+                        Some(matched_premise),
+                        alternative_match_used,
+                        formula_input_positions,
+                        Some(detail.clone()),
+                    );
+                    return Err(detail);
                 }
             };
+            record_leaf_input_alignment(
+                &mut input_trace,
+                node,
+                Some(premise),
+                Some(matched_premise),
+                alternative_match_used,
+                formula_input_positions,
+                None,
+            );
             clause_sets.insert(node.name.to_string(), wire_indices);
             indices.insert(node.name, first);
             collect_all_symbols(node_formula, &mut known_symbols);
@@ -7627,13 +7994,28 @@ fn dag_request_profiled_with_avatar_diagnostics(
             {
                 (Kind::Tautology, raw, parents)
             } else {
-                let premise = verify_leaf(node, problem, source, &mut symbols, limits)
-                    .map_err(|v| v.to_string())?;
+                let premise = match verify_leaf(node, problem, source, &mut symbols, limits) {
+                    Ok(premise) => premise,
+                    Err(verdict) => {
+                        let detail = verdict.to_string();
+                        record_leaf_input_alignment(
+                            &mut input_trace,
+                            node,
+                            None,
+                            None,
+                            false,
+                            Vec::new(),
+                            Some(detail.clone()),
+                        );
+                        return Err(detail);
+                    }
+                };
+                let mut alternative_match_used = false;
                 let matched_premise = if input_indices
                     .get(premise)
                     .is_none_or(|indices| indices.is_empty())
                 {
-                    find_alternative_encodable_premise(
+                    match find_alternative_encodable_premise(
                         node,
                         problem,
                         &input_indices,
@@ -7641,9 +8023,26 @@ fn dag_request_profiled_with_avatar_diagnostics(
                         source,
                         &mut symbols,
                         limits,
-                    )
-                    .map_err(|verdict| verdict.to_string())?
-                    .unwrap_or(premise)
+                    ) {
+                        Ok(Some(alternative)) => {
+                            alternative_match_used = alternative != premise;
+                            alternative
+                        }
+                        Ok(None) => premise,
+                        Err(verdict) => {
+                            let detail = verdict.to_string();
+                            record_leaf_input_alignment(
+                                &mut input_trace,
+                                node,
+                                Some(premise),
+                                None,
+                                false,
+                                Vec::new(),
+                                Some(format!("alternative search: {detail}")),
+                            );
+                            return Err(detail);
+                        }
+                    }
                 } else {
                     premise
                 };
@@ -7662,7 +8061,7 @@ fn dag_request_profiled_with_avatar_diagnostics(
                         let reason = premise_skip_reasons
                             .get(matched_premise)
                             .and_then(|r| r.as_ref());
-                        return Err(match reason {
+                        let detail = match reason {
                             Some(PremiseSkipReason::ArityCeiling {
                                 max_pred_arity,
                                 max_func_arity,
@@ -7672,9 +8071,28 @@ fn dag_request_profiled_with_avatar_diagnostics(
                                 )
                             }
                             _ => "missing lowered premise".into(),
-                        });
+                        };
+                        record_leaf_input_alignment(
+                            &mut input_trace,
+                            node,
+                            Some(premise),
+                            Some(matched_premise),
+                            alternative_match_used,
+                            Vec::new(),
+                            Some(detail.clone()),
+                        );
+                        return Err(detail);
                     }
                 };
+                record_leaf_input_alignment(
+                    &mut input_trace,
+                    node,
+                    Some(premise),
+                    Some(matched_premise),
+                    alternative_match_used,
+                    vec![input_idx],
+                    None,
+                );
                 let input = inputs.get(input_idx).ok_or("missing lowered premise")?;
                 (Kind::IndexedInput(input_idx), input.clone(), parents)
             }
@@ -9394,6 +9812,20 @@ fn dag_request_profiled_with_avatar_diagnostics(
     let background_ac_used = background_ac_nodes
         .iter()
         .any(|index| ancestors.contains(index));
+    if let Some(trace) = input_trace.as_deref_mut() {
+        for decision in &mut trace.problem_inputs {
+            if decision.background_ac_clause_selected {
+                decision.background_ac_input_in_root_ancestry =
+                    decision.provisional_input_positions.iter().any(|input_index| {
+                        nodes.iter().enumerate().any(|(node_index, node)| {
+                            background_ac_nodes.contains(&node_index)
+                                && ancestors.contains(&node_index)
+                                && matches!(&node.kind, Kind::IndexedInput(found) if found == input_index)
+                        })
+                    });
+            }
+        }
+    }
     let mut prunable = HashSet::new();
     // The programmatic limit is authoritative, in particular so an explicit
     // `--no-prune` cannot be reversed by a process-global environment value.
@@ -9543,6 +9975,7 @@ fn dag_request_profiled_with_avatar_diagnostics(
             _ => None,
         })
         .collect();
+    let mut final_input_remap: Option<HashMap<usize, usize>> = None;
     if referenced_inputs.len() < inputs.len() {
         let mut remap: HashMap<usize, usize> = HashMap::new();
         let mut kept_inputs: Vec<Vec<Literal>> = Vec::new();
@@ -9558,6 +9991,25 @@ fn dag_request_profiled_with_avatar_diagnostics(
             }
         }
         inputs = kept_inputs;
+        final_input_remap = Some(remap);
+    }
+    if let Some(trace) = input_trace {
+        let map_positions = |positions: &[usize]| {
+            positions
+                .iter()
+                .filter_map(|position| {
+                    final_input_remap
+                        .as_ref()
+                        .map_or(Some(*position), |remap| remap.get(position).copied())
+                })
+                .collect::<Vec<_>>()
+        };
+        for decision in &mut trace.problem_inputs {
+            decision.final_input_positions = map_positions(&decision.provisional_input_positions);
+        }
+        for alignment in &mut trace.leaf_alignments {
+            alignment.final_input_positions = map_positions(&alignment.provisional_input_positions);
+        }
     }
     let search_ms = t_search_start.elapsed().as_millis() as u64;
     let t_encode_start = Instant::now();
@@ -10204,9 +10656,26 @@ mod dag_boundary_tests {
             verify_strict_with_source(&problem, &proof, Some("input"), limits),
             KernelVerdict::Certified
         );
-        let (_, node_count) = dag_request(&problem, &proof, Some("input"), limits)
+        let trace = diagnostic_dag_request_profile_with_input_trace(
+            &problem,
+            &proof,
+            Some("input"),
+            limits,
+        );
+        let trace_profile = trace.result.as_ref().expect("traced AC request");
+        let (ordinary_bytes, node_count) = dag_request(&problem, &proof, Some("input"), limits)
             .expect("uncited FOF commutativity must remain an IndexedInput ancestor candidate");
+        assert_eq!(trace_profile.bytes, ordinary_bytes);
+        assert_eq!(trace_profile.node_count, node_count);
         assert!(node_count >= proof.formulas.len());
+        let commutativity = trace
+            .problem_inputs
+            .iter()
+            .find(|decision| decision.formula_name == "plus_commutative")
+            .expect("uncited commutativity trace");
+        assert!(commutativity.background_ac_prefilter_candidate);
+        assert!(commutativity.background_ac_clause_selected);
+        assert!(commutativity.background_ac_input_in_root_ancestry);
     }
 
     #[test]
@@ -10990,6 +11459,178 @@ mod avatar_saturation_diagnostic_tests {
             observation.outcome,
             AvatarSaturationOutcome::Refuted { chain_steps } if chain_steps > 0
         ));
+    }
+
+    #[test]
+    fn input_trace_separates_uncited_cnf_from_uncited_fof_and_preserves_wire_request() {
+        let problem = mrs_tptp::parse_tptp(
+            "cnf(used,axiom,p(a)). cnf(unused_cnf,axiom,r(a)). \
+             fof(unused_fof,axiom,(s(a)&t(a))). \
+             cnf(goal,negated_conjecture,~p(a)).",
+        )
+        .unwrap();
+        let proof = mrs_tptp::parse_tptp(
+            "cnf(used,axiom,p(a),file('input',used)). \
+             cnf(goal,negated_conjecture,~p(a),file('input',goal)). \
+             cnf(bot,plain,$false,inference(resolution,[status(thm)],[used,goal])).",
+        )
+        .unwrap();
+        let limits = VerificationLimits::default();
+        let trace = diagnostic_dag_request_profile_with_input_trace(
+            &problem,
+            &proof,
+            Some("input"),
+            limits,
+        );
+        let trace_profile = trace.result.as_ref().expect("trace request profile");
+        let (ordinary_bytes, ordinary_nodes) =
+            dag_request(&problem, &proof, Some("input"), limits).expect("ordinary request");
+        assert_eq!(trace_profile.bytes, ordinary_bytes);
+        assert_eq!(trace_profile.node_count, ordinary_nodes);
+
+        assert_eq!(trace.problem_inputs.len(), 4);
+        let used = &trace.problem_inputs[0];
+        assert!(used.selected_for_lowering);
+        assert!(
+            used.triggers
+                .contains(&InputInclusionTrigger::UnconditionalCnf)
+        );
+        assert!(
+            used.triggers
+                .contains(&InputInclusionTrigger::DirectNameCitation)
+        );
+        assert_eq!(used.provisional_input_positions, vec![0]);
+        assert_eq!(used.final_input_positions, vec![0]);
+
+        let unused_cnf = &trace.problem_inputs[1];
+        assert!(unused_cnf.selected_for_lowering);
+        assert_eq!(unused_cnf.clausified_clause_count, Some(1));
+        assert_eq!(unused_cnf.wire_supported_clause_count, Some(1));
+        assert_eq!(unused_cnf.provisional_input_positions, vec![1]);
+        assert!(unused_cnf.final_input_positions.is_empty());
+
+        let unused_fof = &trace.problem_inputs[2];
+        assert!(!unused_fof.selected_for_lowering);
+        assert_eq!(
+            unused_fof.skip_reason,
+            Some(InputSelectionSkipReason::NotSelected)
+        );
+        assert_eq!(unused_fof.clausified_clause_count, None);
+
+        let goal = &trace.problem_inputs[3];
+        assert!(goal.selected_for_lowering);
+        assert_eq!(goal.provisional_input_positions, vec![2]);
+        assert_eq!(goal.final_input_positions, vec![1]);
+
+        assert_eq!(trace.leaf_alignments.len(), 2);
+        let used_leaf = &trace.leaf_alignments[0];
+        assert_eq!(used_leaf.proof_node_name, "used");
+        assert_eq!(used_leaf.strict_matched_problem_formula_index, Some(0));
+        assert_eq!(used_leaf.bridge_selected_problem_formula_index, Some(0));
+        assert!(!used_leaf.alternative_encodable_match_used);
+        assert_eq!(used_leaf.final_input_positions, vec![0]);
+    }
+
+    #[test]
+    fn input_trace_distinguishes_selected_zero_clause_from_arity_filter() {
+        let tautology_problem = mrs_tptp::parse_tptp(
+            "fof(taut,axiom,(p(a)|~p(a))). cnf(ax,axiom,q(a)). \
+             cnf(goal,negated_conjecture,~q(a)).",
+        )
+        .unwrap();
+        let tautology_proof = mrs_tptp::parse_tptp(
+            "fof(taut,axiom,(p(a)|~p(a)),file('input',taut)). \
+             cnf(ax,axiom,q(a),file('input',ax)). \
+             cnf(goal,negated_conjecture,~q(a),file('input',goal)). \
+             cnf(bot,plain,$false,inference(resolution,[status(thm)],[ax,goal])).",
+        )
+        .unwrap();
+        let tautology = diagnostic_dag_request_profile_with_input_trace(
+            &tautology_problem,
+            &tautology_proof,
+            Some("input"),
+            VerificationLimits::default(),
+        );
+        assert!(tautology.result.is_err());
+        assert_eq!(tautology.problem_inputs.len(), 3);
+        assert!(tautology.problem_inputs[0].selected_for_lowering);
+        assert_eq!(tautology.problem_inputs[0].clausified_clause_count, Some(0));
+        assert_eq!(
+            tautology.problem_inputs[0].skip_reason,
+            Some(InputSelectionSkipReason::ZeroClausifiedClauses)
+        );
+
+        let arity_problem = mrs_tptp::parse_tptp(
+            "fof(big,axiom,vtcheck(a,b,c)). \
+             cnf(goal,negated_conjecture,~vtcheck(a,b,c)).",
+        )
+        .unwrap();
+        let arity_proof = mrs_tptp::parse_tptp(
+            "fof(big,axiom,vtcheck(a,b,c),file('input',big)). \
+             cnf(goal,negated_conjecture,~vtcheck(a,b,c),file('input',goal)). \
+             fof(nn,plain,vtcheck(a,b,c),inference(fof_nnf_transformation,[status(thm)],[big])). \
+             fof(sk,plain,vtcheck(a,b,c),inference(skolemisation,[status(esa)],[nn])). \
+             cnf(cp,plain,vtcheck(a,b,c),inference(cnf_transformation,[status(thm)],[sk])). \
+             cnf(bot,plain,$false,inference(resolution,[status(thm)],[cp,goal])).",
+        )
+        .unwrap();
+        let arity = diagnostic_dag_request_profile_with_input_trace(
+            &arity_problem,
+            &arity_proof,
+            Some("input"),
+            VerificationLimits::default(),
+        );
+        assert!(arity.result.is_err());
+        assert_eq!(arity.problem_inputs.len(), 2);
+        assert_eq!(arity.problem_inputs[0].clausified_clause_count, Some(1));
+        assert_eq!(arity.problem_inputs[0].wire_supported_clause_count, Some(0));
+        assert!(matches!(
+            arity.problem_inputs[0].skip_reason,
+            Some(InputSelectionSkipReason::AllClausesFiltered {
+                clausified_clause_count: 1,
+                max_predicate_arity: 3,
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn input_trace_reports_strict_match_and_alternative_encodable_alignment() {
+        let problem = mrs_tptp::parse_tptp(
+            "fof(ax,axiom,(p(a)|~p(a))). \
+             cnf(ax,axiom,(p(a)|~p(a))). \
+             cnf(neg,axiom,~p(a)). cnf(pos,axiom,p(a)).",
+        )
+        .unwrap();
+        let proof = mrs_tptp::parse_tptp(
+            "fof(leaf,axiom,(p(a)|~p(a)),file('input',ax)). \
+             cnf(neg,axiom,~p(a),file('input',neg)). \
+             cnf(pos,axiom,p(a),file('input',pos)). \
+             cnf(step,plain,~p(a),inference(resolution,[status(thm)],[leaf,neg])). \
+             cnf(bot,plain,$false,inference(resolution,[status(thm)],[step,pos])).",
+        )
+        .unwrap();
+        let trace = diagnostic_dag_request_profile_with_input_trace(
+            &problem,
+            &proof,
+            Some("input"),
+            VerificationLimits::default(),
+        );
+        assert!(trace.result.is_ok(), "{:?}", trace.result.as_ref().err());
+        assert_eq!(
+            trace.problem_inputs[0].skip_reason,
+            Some(InputSelectionSkipReason::ZeroClausifiedClauses)
+        );
+        let leaf = trace
+            .leaf_alignments
+            .iter()
+            .find(|alignment| alignment.proof_node_name == "leaf")
+            .expect("leaf alignment trace");
+        assert_eq!(leaf.strict_matched_problem_formula_index, Some(0));
+        assert_eq!(leaf.bridge_selected_problem_formula_index, Some(1));
+        assert!(leaf.alternative_encodable_match_used);
+        assert_eq!(leaf.provisional_input_positions, vec![0]);
+        assert_eq!(leaf.final_input_positions, vec![0]);
     }
 
     #[test]
