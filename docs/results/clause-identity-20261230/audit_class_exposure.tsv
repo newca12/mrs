@@ -1,0 +1,4 @@
+audit_class	proofs	formula_nodes	inference_nodes	duplicate_literal_proofs	complementary_literal_proofs	variable_share_proofs	parent_pair_share_proofs	duplicate_parent_proofs	avatar_proofs	ac_witness_missing_proofs	demodulation_proofs	instantiation_proofs	condensation_proofs	subsumption_resolution_proofs
+strict_verified_certified_dag_ir	426	61932	57140	9	0	400	380	205	11	157	353	0	8	322
+strict_verified_formal_unknown	461	2262841	2199641	98	74	395	349	53	168	40	290	2	78	400
+strict_unknown_formal_unknown	5	220698	220365	5	4	5	5	2	5	2	4	0	3	5

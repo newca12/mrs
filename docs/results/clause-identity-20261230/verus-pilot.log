@@ -1,0 +1,36 @@
+study_date_utc=2026-12-31T09:54:29Z
+git_head=28b5700fc5eb1a1487f7918a6d3a0d9e44ab16a4
+git_branch=study/clause-identity-hygiene-2026-12-30
+verus_binary=/home/fr22192/.local/opt/mrs-verus/0.2026.12.06.d8ac11a/verus
+verus_binary_sha256=e3ae645e2621ca57ad29425dbd440fde8ea6e9616b051daf8d08951849530cb8
+note=bounded pinned-Verus pilot and formal source-audit transcript; the full verify.sh runtime/mutation phases were not rerun by this study
+
+$ target/debug/mrs_tools audit-verus-source --source-dir formal/superposition-checker
+exit_status=0
+
+$ target/debug/mrs_tools validate-json formal/superposition-checker/supported-rules.json
+exit_status=0
+
+$ nix develop .#verus -c /home/fr22192/.local/opt/mrs-verus/0.2026.12.06.d8ac11a/verus --version
+warning: Git tree '/home/fr22192/EDLA/git/worktrees/study/clause-identity-hygiene-2026-12-30' is dirty
+mrs Verus shell — rustup home: /home/fr22192/.cache/mrs-verus/rustup
+  install release: formal/superposition-checker/install-verus.sh
+  build native:    formal/superposition-checker/install-verus.sh --from-source
+  verify:          formal/superposition-checker/verify.sh
+Verus
+  Version: 0.2026.12.06.d8ac11a
+  Profile: release
+  Platform: linux_x86_64
+  Toolchain: 1.100.1-x86_64-unknown-linux-gnu (overridden by environment variable RUSTUP_TOOLCHAIN)
+
+exit_status=0
+
+$ nix develop .#verus -c /home/fr22192/.local/opt/mrs-verus/0.2026.12.06.d8ac11a/verus --no-cheating --triggers-mode silent --num-threads 4 formal/superposition-checker/identity_hygiene_pilot.rs
+warning: Git tree '/home/fr22192/EDLA/git/worktrees/study/clause-identity-hygiene-2026-12-30' is dirty
+mrs Verus shell — rustup home: /home/fr22192/.cache/mrs-verus/rustup
+  install release: formal/superposition-checker/install-verus.sh
+  build native:    formal/superposition-checker/install-verus.sh --from-source
+  verify:          formal/superposition-checker/verify.sh
+verification results:: 17 verified, 0 errors
+exit_status=0
+verus_pilot_elapsed_ms=10935
