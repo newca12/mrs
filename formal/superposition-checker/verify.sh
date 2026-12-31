@@ -131,6 +131,8 @@ run_check "$VERUS_BIN" --no-cheating --triggers-mode silent --num-threads "$VERU
 run_check "$VERUS_BIN" --no-cheating --triggers-mode silent --num-threads "$VERUS_THREADS" \
   "$(dirname "$0")/nary_core_pilot.rs"
 run_check "$VERUS_BIN" --no-cheating --triggers-mode silent --num-threads "$VERUS_THREADS" \
+  "$(dirname "$0")/identity_hygiene_pilot.rs"
+run_check "$VERUS_BIN" --no-cheating --triggers-mode silent --num-threads "$VERUS_THREADS" \
   --rlimit "$CORE_SMT_RLIMIT" \
   "$(dirname "$0")/first_order_core.rs"
 run_check "$VERUS_BIN" --no-cheating --triggers-mode silent --num-threads "$VERUS_THREADS" \

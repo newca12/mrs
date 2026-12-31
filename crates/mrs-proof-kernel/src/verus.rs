@@ -3029,6 +3029,9 @@ fn find_demod_chain(
 }
 
 #[cfg(test)]
+mod identity_hygiene_tests;
+
+#[cfg(test)]
 mod demod_chain_tests {
     use super::*;
 
