@@ -1,0 +1,11 @@
+field	value
+kernel_perf_event_paranoid	2
+perf_version	perf version 7.4.0
+valgrind_version	valgrind-3.27.1
+heaptrack_version	heaptrack 1.6.80
+sampling_status	perf record blocked; LAT perf.data remained 0 bytes
+callgrind_binary	target/profiling/mrs-proover
+callgrind_command	valgrind --tool=callgrind --callgrind-out-file=<persistent-scratch>/lat.callgrind --quiet target/profiling/mrs-proover --strict --time 120 --problem <LAT_PROBLEM> <LAT_PROOF>
+perf_stat_command	perf stat -e cycles:u,instructions:u,branches:u,branch-misses:u,cache-references:u,cache-misses:u target/profiling/mrs-proover --strict --time 300 --problem <SWV_PROBLEM> <SWV_PROOF>
+heaptrack_command	heaptrack --record-only -o <persistent-scratch>/csr.heaptrack target/release/examples/strict_cost_diagnostic --case casc-j13-feq-CSR025+5 --proof <PROOF> --problem <PROBLEM> --problems-root <TPTP_ROOT> --load-only
+profile_scope	Callgrind/perf/heaptrack are diagnostic only; instrumentation overhead is never mixed into strict timing tables.

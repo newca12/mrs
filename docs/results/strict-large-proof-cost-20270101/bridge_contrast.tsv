@@ -1,0 +1,13 @@
+case_id	repetition	load_ms	strict_ms	bridge_prep_ms	bridge_search_ms	encode_ms	verus_ms	bridge_total_ms	total_ms	wire_tokens	wire_bytes	dag_nodes	strict_verdict	shadow_verdict	shadow_detail	process_elapsed_s	process_user_s	process_system_s	process_max_rss_kb	exit
+bio005-contrast	1	415	492	640	7	0	79	1200	2238	1625	3774	40	VerifiedGood	certified_dag_ir		2.50	2.08	0.38	1016932	0
+bio005-contrast	2	404	517	729	8	0	77	1296	2351	1625	3774	40	VerifiedGood	certified_dag_ir		2.62	2.15	0.43	1016920	0
+csr025-contrast	1	1129	1440	428	3	0	95	2370	5182	133	278	5	VerifiedGood	certified_dag_ir		5.55	4.57	0.94	1678116	0
+csr025-contrast	2	1041	1430	431	3	0	99	2274	4985	133	278	5	VerifiedGood	certified_dag_ir		5.33	4.58	0.70	1678044	0
+lat096-contrast	1	7	1261	0	0	0	0	1144	2413	0	0	0	VerifiedGood	unknown	wire token ceiling	2.42	2.24	0.17	295232	0
+lat096-contrast	2	7	1241	0	0	0	0	1107	2356	0	0	0	VerifiedGood	unknown	wire token ceiling	2.36	2.20	0.15	295268	0
+swv380-contrast	1	2233	40397	0	0	0	0	5682	48372	0	0	0	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax51`: max_pred_arity=2, max_func_arity=3)	48.47	48.12	0.29	927688	0
+swv380-contrast	2	2704	43817	0	0	0	0	3873	50451	0	0	0	VerifiedGood	unknown	clausified premise has no clauses (all dropped by wire-v1 arity filter on `ax51`: max_pred_arity=2, max_func_arity=3)	50.54	50.18	0.35	927816	0
+rel027-contrast	1	22	7	0	29	8	79	134	165	128117	263218	1191	VerifiedGood	certified_dag_ir		0.16	0.12	0.00	27168	0
+rel027-contrast	2	12	7	0	28	8	74	128	149	128117	263218	1191	VerifiedGood	certified_dag_ir		0.15	0.11	0.01	27168	0
+alg049-contrast	1	121	391	0	0	0	0	334	854	0	0	0	VerifiedGood	unknown	node `c14672`: no supported superposition/paramodulation certificate	0.86	0.82	0.04	79368	0
+alg049-contrast	2	129	402	0	0	0	0	342	881	0	0	0	VerifiedGood	unknown	node `c14672`: no supported superposition/paramodulation certificate	0.89	0.86	0.02	79368	0

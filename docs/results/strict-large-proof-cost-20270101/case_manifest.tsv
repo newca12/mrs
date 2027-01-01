@@ -1,0 +1,13 @@
+case_id	edition	division	problem	regime	recorded_strict	recorded_formal
+casc-30-feq-SWV486+1	casc-30	feq	SWV486+1	largest-proof-bytes; large-linear-ish	VerifiedGood	unknown
+casc-j12-feq-SWV380+1	casc-j12	feq	SWV380+1	large-slow-replay; superposition-heavy	VerifiedGood	unknown
+casc-30-fne-MED007+1	casc-30	fne	MED007+1	large-avatar-resolution	VerifiedGood	unknown
+casc-j12-feq-ALG049+1	casc-j12	feq	ALG049+1	high-source-complexity; 5976-node archived proof	VerifiedGood	unknown
+casc-30-feq-ALG049+1	casc-30	feq	ALG049+1	proof-shape control; 894-node sibling	VerifiedGood	certified_dag_ir
+casc-j13-feq-CSR025+5	casc-j13	feq	CSR025+5	setup-dominated; 540250-formula included problem	VerifiedGood	certified_dag_ir
+casc-30-feq-BIO005+1	casc-30	feq	BIO005+1	tiny-proof-large-FOF-include	VerifiedGood	certified_dag_ir
+casc-30-ueq-LAT096-1	casc-30	ueq	LAT096-1	AC-superposition-heavy; small-proof	VerifiedGood	unknown
+casc-30-epu-HWV078-1	casc-30	epu	HWV078-1	AVATAR-heavy; 52857-node proof	VerifiedGood	unknown
+casc-30-icu-EEE001+1	casc-30	icu	EEE001+1	wide-clause; 319 literals; modest-node	VerifiedGood	unknown
+casc-30-fne-LCL660+1.020	casc-30	fne	LCL660+1.020	resource-limited on matching budget	Unknown	unknown
+casc-j12-feq-GEO271+1	casc-j12	feq	GEO271+1	resource-limited; 36455-node proof	Unknown	unknown

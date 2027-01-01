@@ -1,0 +1,13 @@
+case_id	fresh_processes	mean_fresh_elapsed_s	fresh_baseline_s	shared_process_elapsed_s	observed_saved_s	observed_saved_pct
+casc-30-feq-SWV486+1	2	7.757	15.514	9.490	6.024	38.83
+casc-j12-feq-SWV380+1	2	40.427	80.854	75.600	5.254	6.50
+casc-30-fne-MED007+1	2	6.417	12.834	8.570	4.264	33.22
+casc-j12-feq-ALG049+1	2	0.743	1.486	1.290	0.196	13.19
+casc-30-feq-ALG049+1	2	0.123	0.246	0.220	0.026	10.57
+casc-j13-feq-CSR025+5	2	2.680	5.360	4.540	0.820	15.30
+casc-30-feq-BIO005+1	2	1.263	2.526	1.630	0.896	35.47
+casc-30-ueq-LAT096-1	2	1.430	2.860	2.860	0.000	0.00
+casc-30-epu-HWV078-1	2	5.703	11.406	7.160	4.246	37.23
+casc-30-icu-EEE001+1	2	0.207	0.414	0.530	-0.116	-28.02
+casc-30-fne-LCL660+1.020	2	0.913	1.826	1.110	0.716	39.21
+casc-j12-feq-GEO271+1	2	4.533	9.066	5.930	3.136	34.59

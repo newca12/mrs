@@ -1,0 +1,15 @@
+field	value
+git_head	6ebf6185f360981b850e24ec746e17536636b0f5
+git_branch	study/strict-large-proof-cost-2027-01-01
+rustc	rustc 1.100.1 (20ddd0171 2026-11-25)
+cargo	cargo 1.100.1 (3acc79c0c 2026-11-05)
+probe_sha256	ce563b4cab582d32957e92b56124a739499e140621f0e90c0c8e92ed4efe7ab7
+proover_sha256	b360dbd089cd7c7d94637f564f4a091176d0c1add5cc3fcf041aeff8f3dc08ca
+time_tool	/run/current-system/sw/bin/time
+filesystem_cache	warm_after_unmeasured_load_only_prefetch
+fresh_process_repetitions	3
+shared_process_repetitions	2
+kernel	Linux 6.18.58.1-microsoft-standard-WSL2 x86_64 GNU/Linux
+cpu_model	Intel(R) Core(TM) i7-10610U CPU @ 1.80GHz
+memtotal:	26676888
+memavailable:	16079124

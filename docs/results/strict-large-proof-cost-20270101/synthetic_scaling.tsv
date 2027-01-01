@@ -1,0 +1,10 @@
+case_id	series	size	mean_load_ms	mean_fresh_replay_ms	mean_shared_replay_ms	fresh_total_ms	max_rss_mb
+synthetic-large-problem-1000	large-problem	1000	0.502	0.310	0.252	0.812	6.5
+synthetic-large-problem-10000	large-problem	10000	3.884	2.985	2.583	6.869	11.5
+synthetic-large-problem-50000	large-problem	50000	22.305	16.169	14.728	38.474	35.3
+synthetic-large-problem-100000	large-problem	100000	48.654	37.131	36.362	85.785	64.9
+synthetic-linear-100	linear-proof	100	0.397	0.133	0.095	0.530	6.0
+synthetic-linear-1000	linear-proof	1000	3.307	0.830	1.280	4.137	7.9
+synthetic-linear-10000	linear-proof	10000	35.579	12.503	14.214	48.082	25.2
+synthetic-linear-30000	linear-proof	30000	110.083	47.440	42.679	157.523	66.7
+synthetic-linear-100000	linear-proof	100000	349.794	146.847	152.760	496.641	196.1

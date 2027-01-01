@@ -1,0 +1,3 @@
+case_id	runs	mean_stage_ms	mean_worker_elapsed_s	max_worker_rss_kb	last_verdict
+casc-30-feq-SWV486+1	3	20.000	6.853	782140	certified
+casc-j13-feq-CSR025+5	3	37.333	2.523	1109692	certified

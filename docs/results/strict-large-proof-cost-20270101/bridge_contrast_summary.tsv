@@ -1,0 +1,7 @@
+case_id	runs	mean_load_ms	mean_strict_ms	mean_bridge_prep_ms	mean_bridge_search_ms	mean_encode_ms	mean_verus_ms	mean_bridge_total_ms	mean_total_ms	mean_process_elapsed_s	max_rss_kb	last_strict_verdict	last_shadow_verdict
+alg049-contrast	2	125.000	396.500	0.000	0.000	0.000	0.000	338.000	867.500	0.875	79368	VerifiedGood	unknown
+bio005-contrast	2	409.500	504.500	684.500	7.500	0.000	78.000	1248.000	2294.500	2.560	1016932	VerifiedGood	certified_dag_ir
+csr025-contrast	2	1085.000	1435.000	429.500	3.000	0.000	97.000	2322.000	5083.500	5.440	1678116	VerifiedGood	certified_dag_ir
+lat096-contrast	2	7.000	1251.000	0.000	0.000	0.000	0.000	1125.500	2384.500	2.390	295268	VerifiedGood	unknown
+rel027-contrast	2	17.000	7.000	0.000	28.500	8.000	76.500	131.000	157.000	0.155	27168	VerifiedGood	certified_dag_ir
+swv380-contrast	2	2468.500	42107.000	0.000	0.000	0.000	0.000	4777.500	49411.500	49.505	927816	VerifiedGood	unknown

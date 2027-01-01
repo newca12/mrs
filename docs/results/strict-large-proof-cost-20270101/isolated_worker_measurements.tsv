@@ -1,0 +1,7 @@
+case_id	repetition	stage_main_problem_bytes	stage_proof_bytes	stage_include_bytes	stage_ms	worker_elapsed_s	worker_user_s	worker_system_s	worker_max_rss_kb	worker_exit	verdict
+casc-30-feq-SWV486+1	1	1811	29518335	0	29	6.75	6.45	0.29	782140	0	certified
+casc-30-feq-SWV486+1	2	1811	29518335	0	17	6.65	6.29	0.34	781844	0	certified
+casc-30-feq-SWV486+1	3	1811	29518335	0	14	7.16	6.76	0.39	781988	0	certified
+casc-j13-feq-CSR025+5	1	152	1734	74192283	47	2.74	2.14	0.59	1103560	0	certified
+casc-j13-feq-CSR025+5	2	152	1734	74192283	32	2.43	2.00	0.42	1106620	0	certified
+casc-j13-feq-CSR025+5	3	152	1734	74192283	33	2.40	2.07	0.32	1109692	0	certified

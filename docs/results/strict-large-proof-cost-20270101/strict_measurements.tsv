@@ -1,0 +1,109 @@
+case_id	process_kind	process_run	repetition	load_us	verify_us	problem_main_source_bytes	problem_include_source_bytes	proof_source_bytes	problem_formulas	proof_formulas	proof_clause_literals	total_step_formula_nodes	total_step_clause_literals	max_step_formula_nodes	rule_summary	verdict	detail	elapsed_s	user_s	system_s	max_rss_kb	exit
+casc-30-feq-SWV486+1	load_only	1	0	5651049	0	1811	0	29518335	13	120550	0	0	0	0	-	not_run	-	5.75	5.60	0.15	429524	0
+casc-30-feq-SWV486+1	fresh_verify	1	1	5611562	2064850	1811	0	29518335	13	120550	0	0	0	0	-	certified		7.80	7.45	0.33	853996	0
+casc-30-feq-SWV486+1	fresh_verify	2	1	5518930	2084688	1811	0	29518335	13	120550	0	0	0	0	-	certified		7.72	7.32	0.39	853996	0
+casc-30-feq-SWV486+1	fresh_verify	3	1	5525814	2093573	1811	0	29518335	13	120550	0	0	0	0	-	certified		7.75	7.39	0.35	853876	0
+casc-30-feq-SWV486+1	shared_replay	1	1	5560136	2036594	1811	0	29518335	13	120550	0	0	0	0	-	certified		9.49	9.17	0.31	854060	0
+casc-30-feq-SWV486+1	shared_replay	1	2	5560136	1777625	1811	0	29518335	13	120550	0	0	0	0	-	certified		9.49	9.17	0.31	854060	0
+casc-j12-feq-SWV380+1	load_only	1	0	2596905	0	326	9182	20540115	43	61115	0	0	0	0	-	not_run	-	2.67	2.56	0.10	284368	0
+casc-j12-feq-SWV380+1	fresh_verify	1	1	2668729	37785595	326	9182	20540115	43	61115	0	0	0	0	-	certified		40.54	40.33	0.20	646444	0
+casc-j12-feq-SWV380+1	fresh_verify	2	1	2470636	39664928	326	9182	20540115	43	61115	0	0	0	0	-	certified		42.23	41.97	0.24	646524	0
+casc-j12-feq-SWV380+1	fresh_verify	3	1	2467349	35949798	326	9182	20540115	43	61115	0	0	0	0	-	certified		38.51	38.30	0.19	646524	0
+casc-j12-feq-SWV380+1	shared_replay	1	1	2287641	37956379	326	9182	20540115	43	61115	0	0	0	0	-	certified		75.60	75.33	0.25	646464	0
+casc-j12-feq-SWV380+1	shared_replay	1	2	2287641	35266268	326	9182	20540115	43	61115	0	0	0	0	-	certified		75.60	75.33	0.25	646464	0
+casc-30-fne-MED007+1	load_only	1	0	4507340	0	427	10211	26451468	41	104859	0	0	0	0	-	not_run	-	4.59	4.46	0.13	393840	0
+casc-30-fne-MED007+1	fresh_verify	1	1	4569952	1607697	427	10211	26451468	41	104859	0	0	0	0	-	certified		6.28	5.90	0.37	751356	0
+casc-30-fne-MED007+1	fresh_verify	2	1	4748162	1597004	427	10211	26451468	41	104859	0	0	0	0	-	certified		6.45	6.10	0.33	751228	0
+casc-30-fne-MED007+1	fresh_verify	3	1	4796599	1616367	427	10211	26451468	41	104859	0	0	0	0	-	certified		6.52	6.20	0.30	751228	0
+casc-30-fne-MED007+1	shared_replay	1	1	4804212	2074778	427	10211	26451468	41	104859	0	0	0	0	-	certified		8.57	8.23	0.33	751300	0
+casc-30-fne-MED007+1	shared_replay	1	2	4804212	1562466	427	10211	26451468	41	104859	0	0	0	0	-	certified		8.57	8.23	0.33	751300	0
+casc-j12-feq-ALG049+1	load_only	1	0	163177	0	73177	0	1111490	36	5976	0	0	0	0	-	not_run	-	0.17	0.16	0.01	28116	0
+casc-j12-feq-ALG049+1	fresh_verify	1	1	169341	535802	73177	0	1111490	36	5976	0	0	0	0	-	certified		0.71	0.69	0.01	43844	0
+casc-j12-feq-ALG049+1	fresh_verify	2	1	154601	554977	73177	0	1111490	36	5976	0	0	0	0	-	certified		0.72	0.69	0.02	43928	0
+casc-j12-feq-ALG049+1	fresh_verify	3	1	189106	604442	73177	0	1111490	36	5976	0	0	0	0	-	certified		0.80	0.79	0.00	43924	0
+casc-j12-feq-ALG049+1	shared_replay	1	1	167505	562205	73177	0	1111490	36	5976	0	0	0	0	-	certified		1.29	1.27	0.01	43928	0
+casc-j12-feq-ALG049+1	shared_replay	1	2	167505	553296	73177	0	1111490	36	5976	0	0	0	0	-	certified		1.29	1.27	0.01	43928	0
+casc-30-feq-ALG049+1	load_only	1	0	24707	0	73177	0	335049	36	894	0	0	0	0	-	not_run	-	0.03	0.02	0.00	15316	0
+casc-30-feq-ALG049+1	fresh_verify	1	1	26400	99787	73177	0	335049	36	894	0	0	0	0	-	certified		0.13	0.12	0.00	21712	0
+casc-30-feq-ALG049+1	fresh_verify	2	1	23643	97877	73177	0	335049	36	894	0	0	0	0	-	certified		0.12	0.11	0.00	21712	0
+casc-30-feq-ALG049+1	fresh_verify	3	1	24897	96664	73177	0	335049	36	894	0	0	0	0	-	certified		0.12	0.12	0.00	21712	0
+casc-30-feq-ALG049+1	shared_replay	1	1	24712	99708	73177	0	335049	36	894	0	0	0	0	-	certified		0.22	0.21	0.00	21712	0
+casc-30-feq-ALG049+1	shared_replay	1	2	24712	93049	73177	0	335049	36	894	0	0	0	0	-	certified		0.22	0.21	0.00	21712	0
+casc-j13-feq-CSR025+5	load_only	1	0	1234647	0	152	74192283	1734	540250	10	0	0	0	0	-	not_run	-	1.44	1.12	0.31	1003092	0
+casc-j13-feq-CSR025+5	fresh_verify	1	1	1216098	1371903	152	74192283	1734	540250	10	0	0	0	0	-	certified		2.79	2.34	0.44	1117400	0
+casc-j13-feq-CSR025+5	fresh_verify	2	1	1055586	1349687	152	74192283	1734	540250	10	0	0	0	0	-	certified		2.61	2.14	0.47	1117572	0
+casc-j13-feq-CSR025+5	fresh_verify	3	1	1031761	1398297	152	74192283	1734	540250	10	0	0	0	0	-	certified		2.64	2.20	0.43	1117572	0
+casc-j13-feq-CSR025+5	shared_replay	1	1	1095930	1438017	152	74192283	1734	540250	10	0	0	0	0	-	certified		4.54	4.15	0.38	1136404	0
+casc-j13-feq-CSR025+5	shared_replay	1	2	1095930	1785773	152	74192283	1734	540250	10	0	0	0	0	-	certified		4.54	4.15	0.38	1136404	0
+casc-30-feq-BIO005+1	load_only	1	0	516543	0	79	27450613	454913	9161	49	0	0	0	0	-	not_run	-	0.77	0.61	0.16	459348	0
+casc-30-feq-BIO005+1	fresh_verify	1	1	765993	629062	79	27450613	454913	9161	49	0	0	0	0	-	certified		1.55	1.27	0.27	496640	0
+casc-30-feq-BIO005+1	fresh_verify	2	1	417053	527125	79	27450613	454913	9161	49	0	0	0	0	-	certified		1.10	0.95	0.14	496664	0
+casc-30-feq-BIO005+1	fresh_verify	3	1	449928	534257	79	27450613	454913	9161	49	0	0	0	0	-	certified		1.14	0.99	0.14	496792	0
+casc-30-feq-BIO005+1	shared_replay	1	1	424812	531044	79	27450613	454913	9161	49	0	0	0	0	-	certified		1.63	1.50	0.13	498292	0
+casc-30-feq-BIO005+1	shared_replay	1	2	424812	537221	79	27450613	454913	9161	49	0	0	0	0	-	certified		1.63	1.50	0.13	498292	0
+casc-30-ueq-LAT096-1	load_only	1	0	7615	0	416	0	89269	2	142	0	0	0	0	-	not_run	-	0.00	0.00	0.00	6964	0
+casc-30-ueq-LAT096-1	fresh_verify	1	1	7655	1360051	416	0	89269	2	142	0	0	0	0	-	certified		1.37	1.36	0.00	20108	0
+casc-30-ueq-LAT096-1	fresh_verify	2	1	7441	1406836	416	0	89269	2	142	0	0	0	0	-	certified		1.41	1.40	0.01	20108	0
+casc-30-ueq-LAT096-1	fresh_verify	3	1	7494	1503089	416	0	89269	2	142	0	0	0	0	-	certified		1.51	1.50	0.00	20108	0
+casc-30-ueq-LAT096-1	shared_replay	1	1	7745	1351479	416	0	89269	2	142	0	0	0	0	-	certified		2.86	2.86	0.00	20304	0
+casc-30-ueq-LAT096-1	shared_replay	1	2	7745	1499887	416	0	89269	2	142	0	0	0	0	-	certified		2.86	2.86	0.00	20304	0
+casc-30-epu-HWV078-1	load_only	1	0	4079299	0	63182	0	13363842	449	52857	0	0	0	0	-	not_run	-	4.13	4.04	0.08	214696	0
+casc-30-epu-HWV078-1	fresh_verify	1	1	3785341	1994351	63182	0	13363842	449	52857	0	0	0	0	-	certified		5.83	5.67	0.16	355340	0
+casc-30-epu-HWV078-1	fresh_verify	2	1	3811559	1626937	63182	0	13363842	449	52857	0	0	0	0	-	certified		5.49	5.32	0.16	354944	0
+casc-30-epu-HWV078-1	fresh_verify	3	1	4031360	1700653	63182	0	13363842	449	52857	0	0	0	0	-	certified		5.79	5.67	0.11	355272	0
+casc-30-epu-HWV078-1	shared_replay	1	1	3831998	1590500	63182	0	13363842	449	52857	0	0	0	0	-	certified		7.16	7.04	0.12	355596	0
+casc-30-epu-HWV078-1	shared_replay	1	2	3831998	1680797	63182	0	13363842	449	52857	0	0	0	0	-	certified		7.16	7.04	0.12	355596	0
+casc-30-icu-EEE001+1	load_only	1	0	30858	0	19396	0	733737	5	506	0	0	0	0	-	not_run	-	0.03	0.02	0.01	17312	0
+casc-30-icu-EEE001+1	fresh_verify	1	1	36848	164538	19396	0	733737	5	506	0	0	0	0	-	certified		0.20	0.19	0.01	28248	0
+casc-30-icu-EEE001+1	fresh_verify	2	1	34293	181382	19396	0	733737	5	506	0	0	0	0	-	certified		0.22	0.20	0.01	28248	0
+casc-30-icu-EEE001+1	fresh_verify	3	1	31751	172832	19396	0	733737	5	506	0	0	0	0	-	certified		0.20	0.20	0.00	28248	0
+casc-30-icu-EEE001+1	shared_replay	1	1	44114	215720	19396	0	733737	5	506	0	0	0	0	-	certified		0.53	0.52	0.00	29016	0
+casc-30-icu-EEE001+1	shared_replay	1	2	44114	270806	19396	0	733737	5	506	0	0	0	0	-	certified		0.53	0.52	0.00	29016	0
+casc-30-fne-LCL660+1.020	load_only	1	0	693336	0	65180	0	3788747	2	16678	0	0	0	0	-	not_run	-	0.71	0.69	0.01	64572	0
+casc-30-fne-LCL660+1.020	fresh_verify	1	1	618516	292789	65180	0	3788747	2	16678	0	0	0	0	-	inconclusive	node c701: quantified CNF normalization exceeded strict matching-step limit	0.93	0.87	0.05	105128	0
+casc-30-fne-LCL660+1.020	fresh_verify	2	1	635343	279210	65180	0	3788747	2	16678	0	0	0	0	-	inconclusive	node c701: quantified CNF normalization exceeded strict matching-step limit	0.93	0.89	0.04	105048	0
+casc-30-fne-LCL660+1.020	fresh_verify	3	1	595082	275610	65180	0	3788747	2	16678	0	0	0	0	-	inconclusive	node c701: quantified CNF normalization exceeded strict matching-step limit	0.88	0.86	0.02	105128	0
+casc-30-fne-LCL660+1.020	shared_replay	1	1	588791	264547	65180	0	3788747	2	16678	0	0	0	0	-	inconclusive	node c701: quantified CNF normalization exceeded strict matching-step limit	1.11	1.08	0.03	105184	0
+casc-30-fne-LCL660+1.020	shared_replay	1	2	588791	245592	65180	0	3788747	2	16678	0	0	0	0	-	inconclusive	node c701: quantified CNF normalization exceeded strict matching-step limit	1.11	1.08	0.03	105184	0
+casc-j12-feq-GEO271+1	load_only	1	0	2981452	0	50347	0	14543560	105	36455	0	0	0	0	-	not_run	-	3.02	2.96	0.05	195732	0
+casc-j12-feq-GEO271+1	fresh_verify	1	1	2954893	1341924	50347	0	14543560	105	36455	0	0	0	0	-	inconclusive	node c88757: subsumption_resolution exceeded strict matching-step limit	4.35	4.22	0.11	368100	0
+casc-j12-feq-GEO271+1	fresh_verify	2	1	2971087	1393868	50347	0	14543560	105	36455	0	0	0	0	-	inconclusive	node c88757: subsumption_resolution exceeded strict matching-step limit	4.41	4.33	0.08	368116	0
+casc-j12-feq-GEO271+1	fresh_verify	3	1	3025954	1755008	50347	0	14543560	105	36455	0	0	0	0	-	inconclusive	node c88757: subsumption_resolution exceeded strict matching-step limit	4.84	4.69	0.15	368016	0
+casc-j12-feq-GEO271+1	shared_replay	1	1	3054656	1417883	50347	0	14543560	105	36455	0	0	0	0	-	inconclusive	node c88757: subsumption_resolution exceeded strict matching-step limit	5.93	5.75	0.17	368844	0
+casc-j12-feq-GEO271+1	shared_replay	1	2	3054656	1404408	50347	0	14543560	105	36455	0	0	0	0	-	inconclusive	node c88757: subsumption_resolution exceeded strict matching-step limit	5.93	5.75	0.17	368844	0
+synthetic-linear-100	load_only	1	0	474	0	43	0	6091	2	103	0	0	0	0	-	not_run	-	0.00	0.00	0.00	5300	0
+synthetic-linear-100	fresh_verify	1	1	397	133	43	0	6091	2	103	0	0	0	0	-	certified		0.00	0.00	0.00	6188	0
+synthetic-linear-100	shared_replay	1	1	452	130	43	0	6091	2	103	0	0	0	0	-	certified		0.00	0.00	0.00	6188	0
+synthetic-linear-100	shared_replay	1	2	452	60	43	0	6091	2	103	0	0	0	0	-	certified		0.00	0.00	0.00	6188	0
+synthetic-linear-1000	load_only	1	0	3612	0	43	0	60993	2	1003	0	0	0	0	-	not_run	-	0.00	0.00	0.00	6412	0
+synthetic-linear-1000	fresh_verify	1	1	3307	830	43	0	60993	2	1003	0	0	0	0	-	certified		0.00	0.00	0.00	8108	0
+synthetic-linear-1000	shared_replay	1	1	3943	1381	43	0	60993	2	1003	0	0	0	0	-	certified		0.00	0.00	0.00	8108	0
+synthetic-linear-1000	shared_replay	1	2	3943	1180	43	0	60993	2	1003	0	0	0	0	-	certified		0.00	0.00	0.00	8108	0
+synthetic-linear-10000	load_only	1	0	38920	0	43	0	627995	2	10003	0	0	0	0	-	not_run	-	0.04	0.03	0.01	19980	0
+synthetic-linear-10000	fresh_verify	1	1	35579	12503	43	0	627995	2	10003	0	0	0	0	-	certified		0.05	0.05	0.00	25832	0
+synthetic-linear-10000	shared_replay	1	1	36962	15935	43	0	627995	2	10003	0	0	0	0	-	certified		0.07	0.06	0.00	26004	0
+synthetic-linear-10000	shared_replay	1	2	36962	12494	43	0	627995	2	10003	0	0	0	0	-	certified		0.07	0.06	0.00	26004	0
+synthetic-linear-30000	load_only	1	0	111764	0	43	0	1927995	2	30003	0	0	0	0	-	not_run	-	0.12	0.09	0.02	50316	0
+synthetic-linear-30000	fresh_verify	1	1	110083	47440	43	0	1927995	2	30003	0	0	0	0	-	certified		0.17	0.14	0.02	68264	0
+synthetic-linear-30000	shared_replay	1	1	108034	44844	43	0	1927995	2	30003	0	0	0	0	-	certified		0.20	0.18	0.02	69176	0
+synthetic-linear-30000	shared_replay	1	2	108034	40515	43	0	1927995	2	30003	0	0	0	0	-	certified		0.20	0.18	0.02	69176	0
+synthetic-linear-100000	load_only	1	0	357142	0	43	0	6477997	2	100003	0	0	0	0	-	not_run	-	0.39	0.35	0.03	156556	0
+synthetic-linear-100000	fresh_verify	1	1	349794	146847	43	0	6477997	2	100003	0	0	0	0	-	certified		0.53	0.46	0.06	200820	0
+synthetic-linear-100000	shared_replay	1	1	361462	163545	43	0	6477997	2	100003	0	0	0	0	-	certified		0.70	0.60	0.09	200820	0
+synthetic-linear-100000	shared_replay	1	2	361462	141975	43	0	6477997	2	100003	0	0	0	0	-	certified		0.70	0.60	0.09	200820	0
+synthetic-large-problem-1000	load_only	1	0	537	0	26879	0	226	1000	3	0	0	0	0	-	not_run	-	0.00	0.00	0.00	5516	0
+synthetic-large-problem-1000	fresh_verify	1	1	502	310	26879	0	226	1000	3	0	0	0	0	-	certified		0.00	0.00	0.00	6700	0
+synthetic-large-problem-1000	shared_replay	1	1	425	283	26879	0	226	1000	3	0	0	0	0	-	certified		0.00	0.00	0.00	6700	0
+synthetic-large-problem-1000	shared_replay	1	2	425	221	26879	0	226	1000	3	0	0	0	0	-	certified		0.00	0.00	0.00	6700	0
+synthetic-large-problem-10000	load_only	1	0	3884	0	278877	0	226	10000	3	0	0	0	0	-	not_run	-	0.00	0.00	0.00	10892	0
+synthetic-large-problem-10000	fresh_verify	1	1	3884	2985	278877	0	226	10000	3	0	0	0	0	-	certified		0.00	0.00	0.00	11788	0
+synthetic-large-problem-10000	shared_replay	1	1	3803	2656	278877	0	226	10000	3	0	0	0	0	-	certified		0.01	0.01	0.00	11788	0
+synthetic-large-problem-10000	shared_replay	1	2	3803	2509	278877	0	226	10000	3	0	0	0	0	-	certified		0.01	0.01	0.00	11788	0
+synthetic-large-problem-50000	load_only	1	0	19843	0	1438875	0	226	50000	3	0	0	0	0	-	not_run	-	0.02	0.01	0.00	35084	0
+synthetic-large-problem-50000	fresh_verify	1	1	22305	16169	1438875	0	226	50000	3	0	0	0	0	-	certified		0.04	0.03	0.01	36108	0
+synthetic-large-problem-50000	shared_replay	1	1	19440	15171	1438875	0	226	50000	3	0	0	0	0	-	certified		0.05	0.03	0.01	35980	0
+synthetic-large-problem-50000	shared_replay	1	2	19440	14285	1438875	0	226	50000	3	0	0	0	0	-	certified		0.05	0.03	0.01	35980	0
+synthetic-large-problem-100000	load_only	1	0	41044	0	2888875	0	226	100000	3	0	0	0	0	-	not_run	-	0.05	0.03	0.02	65548	0
+synthetic-large-problem-100000	fresh_verify	1	1	48654	37131	2888875	0	226	100000	3	0	0	0	0	-	certified		0.10	0.07	0.02	66444	0
+synthetic-large-problem-100000	shared_replay	1	1	46993	34528	2888875	0	226	100000	3	0	0	0	0	-	certified		0.13	0.11	0.01	66316	0
+synthetic-large-problem-100000	shared_replay	1	2	46993	38197	2888875	0	226	100000	3	0	0	0	0	-	certified		0.13	0.11	0.01	66316	0
