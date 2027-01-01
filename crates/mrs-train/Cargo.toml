@@ -2,6 +2,7 @@
 name = "mrs-train"
 version.workspace = true
 edition.workspace = true
+description = "Offline training tools for MRS clause and parent selection models"
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true

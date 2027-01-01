@@ -1,6 +1,6 @@
 # mrs — Mechanical Reasoning System
 
-Current workspace version: **0.3.0**. For stable deployments, use the current
+Current workspace version: **0.4.0**. For stable deployments, use the current
 release source and follow the validation rules in
 [`docs/policies/release.md`](docs/policies/release.md).
 

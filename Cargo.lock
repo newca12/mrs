@@ -4107,7 +4107,7 @@ dependencies = [
 
 [[package]]
 name = "mrs"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "burn",
  "mrs-arithmetic",
@@ -4134,7 +4134,7 @@ dependencies = [
 
 [[package]]
 name = "mrs-arithmetic"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "mrs-tptp",
  "num-bigint 0.5.1",
@@ -4145,7 +4145,7 @@ dependencies = [
 
 [[package]]
 name = "mrs-bench"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "clap",
  "csv",
@@ -4174,7 +4174,7 @@ dependencies = [
 
 [[package]]
 name = "mrs-book-labs"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "mrs-calculus",
  "mrs-cnf",
@@ -4186,21 +4186,21 @@ dependencies = [
 
 [[package]]
 name = "mrs-cadical"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "mrs-cadical-sys",
 ]
 
 [[package]]
 name = "mrs-cadical-sys"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "cc",
 ]
 
 [[package]]
 name = "mrs-calculus"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "mrs-core",
  "mrs-index",
@@ -4211,7 +4211,7 @@ dependencies = [
 
 [[package]]
 name = "mrs-cnf"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "mrs-core",
  "smallvec 2.0.0",
@@ -4219,7 +4219,7 @@ dependencies = [
 
 [[package]]
 name = "mrs-codex"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "clap",
  "crossbeam-channel",
@@ -4243,7 +4243,7 @@ dependencies = [
 
 [[package]]
 name = "mrs-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "burn",
  "rustc-hash 2.1.5",
@@ -4257,7 +4257,7 @@ dependencies = [
 
 [[package]]
 name = "mrs-index"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "mrs-core",
  "rustc-hash 2.1.5",
@@ -4266,7 +4266,7 @@ dependencies = [
 
 [[package]]
 name = "mrs-prephase"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "mrs-calculus",
  "mrs-core",
@@ -4278,7 +4278,7 @@ dependencies = [
 
 [[package]]
 name = "mrs-proof"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "mrs-core",
  "mrs-unify",
@@ -4288,7 +4288,7 @@ dependencies = [
 
 [[package]]
 name = "mrs-proof-kernel"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "libc",
  "mrs-arithmetic",
@@ -4304,7 +4304,7 @@ dependencies = [
 
 [[package]]
 name = "mrs-proover"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "libc",
  "mrs-cadical",
@@ -4322,7 +4322,7 @@ dependencies = [
 
 [[package]]
 name = "mrs-search"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "burn",
  "libc",
@@ -4347,11 +4347,11 @@ dependencies = [
 
 [[package]]
 name = "mrs-szs"
-version = "0.3.0"
+version = "0.4.0"
 
 [[package]]
 name = "mrs-tptp"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "pretty_assertions",
  "rayon",
@@ -4360,7 +4360,7 @@ dependencies = [
 
 [[package]]
 name = "mrs-train"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "burn",
  "mrs-core",
@@ -4372,7 +4372,7 @@ dependencies = [
 
 [[package]]
 name = "mrs-unify"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "mrs-core",
 ]

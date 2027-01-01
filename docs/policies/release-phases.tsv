@@ -1,10 +1,10 @@
 # Phase 9 release manifest: phase<TAB>scope<TAB>anchor_commit<TAB>required_artifact<TAB>status
-phase-1	fail-closed containment	b17f149	docs/reference/trust-and-verification.md	implemented
-phase-2	formal trust model	3c9c933	docs/reference/trust-and-verification.md	implemented
-phase-3	independent proof kernel	1594be6	crates/mrs-proof-kernel	implemented
-phase-4	AVATAR/CWA certificates and SAT replay	a7d8e41	crates/mrs-proof-kernel	implemented-bounded
-phase-5	strict MRS integration	6088dd6	src/main.rs	implemented
-phase-6	ProoVer checker policy	0b849cb	crates/mrs-proover	implemented
-phase-7	adversarial validation	8d99b64	crates/mrs-proof-kernel/tests	implemented
-phase-8	reproducible benchmarking	e153d80	crates/mrs-bench/proover-corpus/Proover2026	implemented
-phase-9	focused release and merge gate	dcadccc	docs/policies/release.md	implemented
+phase-1	fail-closed containment	7025e2d156f14d8eb6f48df0df3d5666d16a1157	docs/reference/trust-and-verification.md	implemented
+phase-2	formal trust model	a2d07a662f32c2bc2ebce81334fa4855faeb1ce8	docs/reference/trust-and-verification.md	implemented
+phase-3	independent proof kernel	fa449df7f317382d6f15c4ef0f6f0876797678d3	crates/mrs-proof-kernel	implemented
+phase-4	AVATAR/CWA certificates and SAT replay	9b6afeced3a299fa6717520cb6896b6f78402480	crates/mrs-proof-kernel	implemented-bounded
+phase-5	strict MRS integration	a77fd868cc86652daa865043163c14906810a769	src/main.rs	implemented
+phase-6	ProoVer checker policy	6b0e7eb7c850cb9745c88da88ff2d1ace773b33d	crates/mrs-proover	implemented
+phase-7	adversarial validation	a069fe282ab1913245084e2a73b9d9e494e3ae9a	crates/mrs-proof-kernel/tests	implemented
+phase-8	reproducible benchmarking	fcfbd6d6637c2d80694b8dd525cd78dc543dbf41	crates/mrs-bench/proover-corpus/Proover2026	implemented
+phase-9	focused release and merge gate	34f6c9684d832a6ffb20187698503153f01ce38c	docs/policies/release.md	implemented

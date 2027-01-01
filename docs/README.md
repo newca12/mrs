@@ -80,14 +80,15 @@ report and link it from the relevant current guide instead.
 
 ## Current status in one paragraph
 
-`mrs` 0.3.0 is a Rust first-order theorem prover using clausification,
+`mrs` 0.4.0 is a Rust first-order theorem prover using clausification,
 superposition and resolution search, AVATAR/CaDiCaL integration, EPR-oriented
 prepasses, indexed redundancy elimination, and configurable strategy
 portfolios. The default `casc` schedule contains 15 active base strategies plus
 a zero-time diagnostic slot. Division schedules select and scale those base
 strategies by worker count. Cross-strategy unit-equality sharing is opt-in.
-Strict self-checking is opt-in and checks refutation proofs with an ordinary
-Rust kernel; incomplete search and unsupported positive claims fail closed.
+Strict self-checking is on by default and checks refutation proofs with an
+ordinary Rust kernel; incomplete search and unsupported positive claims fail
+closed.
 The Verus checker verifies its declared decoded-IR subset through a trusted
 input bridge, not the whole prover. `mrs-proover` provides a standalone
 strict-kernel mode and a broader competition-mode verifier with optional ATP
