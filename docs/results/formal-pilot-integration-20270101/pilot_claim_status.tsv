@@ -1,0 +1,4 @@
+pilot	manifest_id	module	manifest_status	manifest_production_certification	wire_dispatch_fact	formally_checked_count_latest_recorded_gate	ledger_claim_entry
+nary	nary-term-position-replacement	nary_core_pilot.rs	verified_abstract_pilot_soundness	false	explicit-false	12	absent; pilot file is checked_sources evidence for the pinned gate only
+ac	native-ac-transposition-network-and-subset-replacement	ac_core_pilot.rs	verified_abstract_pilot_soundness	false	no property; no runtime rule or dispatch in source	9	absent; pilot file is checked_sources evidence for the pinned gate only
+cone	cone-gated-dag-validation-and-slicing	cone_slicing_pilot.rs	verified_abstract_pilot_soundness	false	no property; host construction is explicitly unverified and V1 full closure remains	3	absent; pilot file is checked_sources evidence for the pinned gate only
