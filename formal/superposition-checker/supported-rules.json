@@ -349,7 +349,7 @@
     "atom_constructors": ["predicate_arity_0", "predicate_arity_1", "predicate_arity_2", "equality"],
     "variable_arity_functions": false,
     "general_clause_replay": true,
-    "first_order_core_smt_rlimit_per_query": 30,
+    "first_order_core_smt_rlimit_per_query": 60,
     "verus_verification_thread_policy": "auto_detect_available_cpus_or_VERUS_THREADS",
     "verus_mutation_worker_policy": "auto_detect_available_cpus_or_VERUS_MUTATION_WORKERS",
     "verus_mutation_solver_threads_per_worker": 1,

@@ -2,7 +2,7 @@
 
 <!-- Generated from formal-claims.json by `mrs-tools audit-formal-claims --write-summary`. Do not edit by hand. -->
 
-Ledger updated: `2026-12-28`.
+Ledger updated: `2027-01-01`.
 
 This is a current evidence index, not a proof artifact or self-authenticating attestation. The checker verifies the pinned files, declarations, manifest assertions, gate-log markers, and corpus digests. Only `proved + integrated` and `proved standalone` statuses carry formal proof evidence; runtime checks and finite corpora do not establish universal soundness.
 
@@ -11,7 +11,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 | Status | Claims |
 |---|---:|
 | proved + integrated | 6 |
-| proved standalone | 7 |
+| proved standalone | 10 |
 | runtime checked | 2 |
 | implemented/pending verification | 1 |
 | open | 3 |
@@ -33,6 +33,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
   - `/semantic_carrier/generic_local_replay_and_dag_soundness = true`
   - `/semantic_carrier/generic_certifier = "certify_dag<D>"`
   - `/limits/proof_dag_certification = true`
+  - `/limits/first_order_core_smt_rlimit_per_query = 60`
   - `rule[proof-dag-refutation].status = "verified_ir_dag_certification"`
   - `rule[proof-dag-refutation].production_certification = false`
 - **Limitation:** The theorem covers supported decoded clauses and supported DAG rules, not parser/lowering fidelity, FOF conservative transformations, AVATAR, model evaluation, or dynamic search completeness.
@@ -123,6 +124,52 @@ This is a current evidence index, not a proof artifact or self-authenticating at
   - `rule[ground-unit-positive-equality-unary-predicate-whole-argument].production_certification = false`
   - `rule[fixed-variable-two-literal-schema].production_certification = false`
 - **Limitation:** The modules remain Verus-checked only to preserve regression coverage; target_rigidity.rs is a separate binding-domain policy pilot, not a general soundness theorem.
+
+### cone-gated-dag-validation — Abstract backward-cone soundness for locally validated proof DAGs
+
+- **Status:** proved standalone
+- **Scope:** For a supplied DAG, a backward-closed cone containing the empty root, and nodes locally validated in that cone, no interpretation can satisfy the cone input leaves while validating the root. The theorem does not construct the cone or prove correspondence with production proof inputs.
+- **Trust boundary:** Cone construction, host slicing and dependency remapping, production root selection, TPTP parsing/lowering, and the production checker remain outside this theorem. The production V1 path still enforces root-ancestor closure on the complete received buffer.
+- **Dispatch:** standalone_not_dispatched — The theorem is verified by the pinned Verus gate only; no production checker dispatches an abstract cone procedure.
+- **Sources:** `formal/superposition-checker/cone_slicing_pilot.rs::theorem_validated_cone_has_no_model`
+- **Gate evidence:** `pinned-verus-release-2026-12-28-sr-pivot-weakening` (formal)
+- **Corpus evidence:** not_applicable — no corpus; This is an abstract semantic theorem with no production dispatch or corpus-derived claim.
+- **Support-manifest assertions:**
+  - `standalone[cone-gated-dag-validation-and-slicing].status = "verified_abstract_pilot_soundness"`
+  - `standalone[cone-gated-dag-validation-and-slicing].host_cone_construction_verified = false`
+  - `standalone[cone-gated-dag-validation-and-slicing].production_certification = false`
+- **Limitation:** Does not prove that a host computes the checked cone, preserves node and input identities while remapping, or corresponds to an original TPTP proof.
+
+### nary-term-position-replacement — N-ary term-position replacement preserves evaluation
+
+- **Status:** proved standalone
+- **Scope:** For an arbitrary carrier and interpretation, replacing a subterm at a valid address in the abstract linked-list N-ary term representation preserves evaluation after recursive substitution. The module does not prove a wire decoder, host encoding, unification, superposition, or migration of the production term representation.
+- **Trust boundary:** The theorem starts from the abstract syntax and semantics in the pilot. The production term bank, decoder, encoder, host conversion, and protocol remain outside its scope.
+- **Dispatch:** standalone_not_dispatched — The module is verified by the pinned Verus gate only and is not a Wire-v2 decoder or production rule.
+- **Sources:** `formal/superposition-checker/nary_core_pilot.rs::position_replacement_preserves_evaluation`
+- **Gate evidence:** `pinned-verus-release-2026-12-28-sr-pivot-weakening` (formal)
+- **Corpus evidence:** not_applicable — no corpus; This is an abstract semantic theorem with no wire dispatch or corpus-derived claim.
+- **Support-manifest assertions:**
+  - `standalone[nary-term-position-replacement].status = "verified_abstract_pilot_soundness"`
+  - `standalone[nary-term-position-replacement].wire_dispatch = false`
+  - `standalone[nary-term-position-replacement].host_encoder_verified = false`
+  - `standalone[nary-term-position-replacement].production_certification = false`
+- **Limitation:** Does not establish arbitrary-arity production coverage, a verified decoder, or a concrete allocation or runtime bound.
+
+### native-ac-transposition-network-and-subset-replacement — Abstract AC transposition and witnessed subset replacement
+
+- **Status:** proved standalone
+- **Scope:** Under explicitly assumed associativity and commutativity, finite adjacent-transposition networks preserve evaluation, prefix subset replacement preserves the folded value, and a supplied transposition witness covers a non-prefix subset by composition. The unrestricted subset claim assumes the prefix decomposition.
+- **Trust boundary:** The theorem does not identify concrete associative/commutative symbols, law clauses, producer witness discovery, TPTP annotations, a decoded AC rule, or host replay. Those remain outside the formal claim.
+- **Dispatch:** standalone_not_dispatched — The module is verified by the pinned Verus gate only; the production checker has no native AC dispatch for this theorem.
+- **Sources:** `formal/superposition-checker/ac_core_pilot.rs::theorem_ac_transposition_network_preserves_evaluation`, `formal/superposition-checker/ac_core_pilot.rs::theorem_ac_subset_replacement_preserves_evaluation`, `formal/superposition-checker/ac_core_pilot.rs::theorem_ac_witnessed_subset_replacement_preserves_evaluation`
+- **Gate evidence:** `pinned-verus-release-2026-12-28-sr-pivot-weakening` (formal)
+- **Corpus evidence:** not_applicable — no corpus; This is an abstract semantic theorem with no host witness replay or corpus-derived claim.
+- **Support-manifest assertions:**
+  - `standalone[native-ac-transposition-network-and-subset-replacement].status = "verified_abstract_pilot_soundness"`
+  - `standalone[native-ac-transposition-network-and-subset-replacement].host_witness_discovery_verified = false`
+  - `standalone[native-ac-transposition-network-and-subset-replacement].production_certification = false`
+- **Limitation:** Does not verify producer witness generation, selected AC law identities, a wire representation, or a production AC rule.
 
 ### supported-dag-runtime-regressions — Exact 14-case strict/formal DAG bridge regression corpus
 
