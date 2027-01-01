@@ -6,7 +6,8 @@ The current cross-project [guarantee inventory](../../docs/reference/formal-guar
 and [formal implementation roadmap](../../docs/research/formal-assurance-roadmap.md)
 separate formal theorems, ordinary runtime checks, standalone lemmas, trusted
 input/build boundaries and unsupported claims. MRS itself is not end-to-end
-formally verified, and default theorem output does not require `--self-check`.
+formally verified. Default theorem output is runtime self-checked; `--no-self-check`
+is the explicit raw-emission opt-out.
 
 The audit baseline (`bd04ae44`) modeled semantic domains as `Set<u64>` and
 denotations as `u64`: its no-model theorem quantified over finite,

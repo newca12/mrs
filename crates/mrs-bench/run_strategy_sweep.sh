@@ -3,7 +3,8 @@
 #
 # Run all mrs strategies (s01–s15) as independent "systems" on a set of
 # CASC problems and produce a diagnostic solo-coverage run.csv. EPS entries
-# invoke the bounded ordered certifier; other divisions use ordinary search.
+# invoke the bounded ordered certifier, but EPS is excluded from portfolio
+# set-cover promotion by AGENTS.md §11. Other divisions use ordinary search.
 # This is useful for strategy profiling, but it does not model the cooperative
 # shared-pool portfolio used by competition runs.
 #
@@ -18,8 +19,8 @@
 #   Step 3 — Compare with the generic casc portfolio:
 #     casc.sh --systems mrs --divisions fne --casc-times ...
 #
-#   Step 4 — If greedy portfolio > generic casc, update casc_fne in named.rs.
-#            See AGENTS.md §"CASC Hardware & --casc Decision Rule" for details.
+#   Step 4 — Test any candidate cooperatively; never promote a solo greedy union.
+#            See AGENTS.md §11 for the paired strict-audit decision rule.
 #
 # Usage:
 #   run_strategy_sweep.sh [OPTIONS]
