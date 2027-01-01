@@ -66,17 +66,21 @@ for table in \
     verifier_measurements.tsv \
     pilot_obligation_ledger.tsv \
     resource_bound_matrix.tsv \
-    integration_slices.tsv; do
+    integration_slices.tsv \
+    campaign_result_matrix.tsv \
+    campaign_prior_study_reuse.tsv \
+    campaign_pilot_coverage.tsv; do
     awk -F '\t' -v file="$table" '
         NR == 1 { width = NF; if (width < 2) exit 1; next }
         NF != width { printf "%s:%d expected %d fields, got %d\n", file, NR, width, NF > "/dev/stderr"; exit 1 }
     ' "$out/$table" || fail "malformed TSV: $table"
 done
 
+"$out/verify_campaign_evidence.sh"
 cargo run -p mrs-bench --bin mrs_tools -- audit-formal-claims
 git diff --check
 
-printf 'regenerate: source identities, invocation bounds, manifest status, TSV shape and claim ledger are current\n'
+printf 'regenerate: source identities, invocation bounds, campaign evidence, manifest status, TSV shape and claim ledger are current\n'
 printf 'focused Verus reproduction commands (omit --rlimit to reproduce verify.sh):\n'
 printf '  nix develop .#verus -c VERUS --no-cheating --triggers-mode silent --num-threads 4 FORMAL_MODULE\n'
 printf 'low-rlimit probes: add --rlimit 0.1, 0.01 or 0.001; they are measurements, not proof requirements\n'

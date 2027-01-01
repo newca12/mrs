@@ -1,0 +1,28 @@
+pilot_or_dimension	metric	value	unit	campaign_scope	evidence_source	decision_use_and_limit
+all	production_run_rows	2781	rows	all three Dec-11 production campaigns	external campaign run/audit metadata	production execution volume; dirty at producer commit and not a current clean-HEAD replay
+all	emitted_proof_files	892	files	all campaigns	external proof trees	archived proofs available to later static and formal audits
+all	proof_bytes	614111501	bytes	all 892 proofs	proof tree inventory / clause-identity census	names the corpus volume; byte count is not a checker-memory theorem
+cone	proof_formula_nodes	2545471	nodes	all 892 source proofs	clause-identity static census	shows the production DAG scale a host cone projection must handle
+cone	parent_references	4877447	references	all 892 source proofs	clause-identity static census	parent closure is the hot graph operation; 100% root closure remains separate
+cone	missing_forward_self_parent_references	0	violations	all 892 source proofs	clause-identity static census	runtime evidence for clean source DAG topology; not a verified host-map proof
+cone	maximum_proof_formula_nodes	120550	nodes	all 892 source proofs	clause-identity static census	forces explicit O(N+E) planning; not the wire node bound
+cone	latest_formal_certified_requests	426	requests	latest recorded Dec-28 re-audit of Dec-11 proofs	verus-release-20261228-sr-pivot-weakening audit	proves only generated decoded V1 DAG acceptance in that recorded run
+cone	latest_formal_checked_nodes	91969	nodes	426 certified requests	audit-sr-pivot-weakening.tsv aggregate	single finite request-volume observation; pre-slice node count is unavailable
+cone	latest_max_checked_nodes_one_request	1395	nodes	ALG049+1 in casc-30 feq	audit-sr-pivot-weakening.tsv	illustrates checked cone sizes; no worst-case bound
+nary	cnf_literal_occurrences	10164247	literal_occurrences	all 892 source proofs	clause-identity static census	large literal/argument traversal surface; not a formal representation cost
+nary	maximum_cnf_term_depth	21	depth	all 892 source proofs	clause-identity static census	below V1 depth-64 ceiling in this corpus; does not justify removing the ceiling
+nary	maximum_cnf_literal_width	319	literals	EEE001+1 and all-archive max	clause-identity static census	current V1 width64 cannot transport the widest source proof clauses unchanged
+nary	proofs_with_cnf_width_over_64	5	proofs	all 892 source proofs	proof-identity census aggregate	direct production coverage pressure for a n-ary/wide representation slice
+nary	latest_primary_larger_arity_or_interpreted_details	127	proof rows	latest 892-row recorded audit	input-closure summary	formal bridge coverage boundary; not a proof that every row is only an arity issue
+nary	latest_primary_predicate_arity_details	34	proof rows	latest 892-row recorded audit	input-closure summary	separate direct predicate-arity boundary signal
+nary	selected_nonbinary_shapes_in_bounded_sample	251555	shape_counts	389-row input-closure sample	input-closure static census	sample-only static proxy; not all archive and not bridge lowering
+ac	ac_superposition_nodes	54645	nodes	all 892 source proofs	clause-identity census	primary production theory-rule exposure
+ac	ac_resolution_nodes	3	nodes	all 892 source proofs	clause-identity census	low-resolution incidence but supported label remains relevant
+ac	ac_normalization_nodes	9041	nodes	all 892 source proofs	rule_exposure.tsv	motivates witnessed ordinary-rule elaboration
+ac	proofs_with_ac_labels	200	proofs	all 892 source proofs	proof-identity census aggregate	material campaign incidence rather than a synthetic corner case
+ac	ac_witness_annotations	0	annotations	Dec-11 archive	clause-identity census	producer witness emission landed after this campaign; existing corpus cannot measure witness replay
+ac	demodulation_steps	63106	steps	all 892 source proofs	clause-identity census	ordinary rewrite expansion is already a production concern and a likely AC elaboration substrate
+ac	ac_cohort_proof_bytes	40238315	bytes	200 AC-label proofs	proof-identity census aggregate	witness addition must be measured against 32-MiB producer cap per proof, not this aggregate
+ac	ac_cohort_max_proof_bytes	18380241	bytes	casc-30 feq LCL894+1	proof-identity census	largest AC proof leaves 15174191 bytes below the 32-MiB output cap before any witness overhead
+producer	maximum_proof_bytes	29518335	bytes	casc-30 feq SWV486+1	clause-identity summary	leaves 4036097 bytes of headline cap margin; transient memory is still unproved
+producer	proofs_over_1_mib	83	proofs	all 892 source proofs	clause-identity summary	production proof-size evidence requires explicit output and witness accounting

@@ -40,6 +40,40 @@ The compact evidence is in `docs/results/formal-pilot-integration-20270101/`. Th
 
 A Verus result in this report means only that the named Verus module passed its declared obligations under the named TCB. It does not mean that a host Rust executable refines the module, that a producer emits the relevant witness, that the wire protocol represents it, or that original TPTP meaning reaches that theorem.
 
+## Production campaign evidence and prior-study reuse
+
+This follow-up uses the three production campaign trees requested by the maintainer:
+
+- `/mnt/data/EDLA/campaign-casc-30-20261211`;
+- `/mnt/data/EDLA/campaign-casc-j12-20261211`;
+- `/mnt/data/EDLA/campaign-casc-j13-20261211`.
+
+Their committed `run_meta.json` files record producer source commit `0dc4c46721e39fa73e872a63b4d1c55f9287872c` with a dirty tree, Rust `1.100.1`, `MRS_HARDWARE=casc`, eight workers and no shared-pool exchange. The producer binaries differ by edition and are hash-recorded in `campaign_result_matrix.tsv`. This is production-campaign evidence, not a clean-HEAD or current-branch benchmark.
+
+The original campaigns evaluated 2,781 rows and emitted 892 proof files totaling 614,111,501 bytes. Their original strict audit classified the emitted proofs as 880 `VerifiedGood`, eight `VerifiedBad` and four `Unknown`. That production audit must be kept distinct from the later Dec-28 current-verifier re-audit: its 892-row joined result is 887 strict `VerifiedGood`, five strict `Unknown`, 426 `certified_dag_ir` and 466 formal `Unknown`. The eight original CASC-J13 FEQ `VerifiedBad` rows became later strict `VerifiedGood`, while one original CASC-30 FNE `VerifiedGood` row later became strict `Unknown`; the committed table identifies the aggregate transition rather than silently treating campaign and re-audit verdicts as the same observation.
+
+The external campaigns were also used before this study, and that reuse was checked directly against the committed previous-study artifacts:
+
+| Previous study | Campaign use confirmed |
+|---|---|
+| Bridge TCB, 2026-12-25 | Read 389 V27 formally certified proof rows through a static AST/annotation census; 13,134,771 proof bytes, 57,289 proof formulas and 84,401 checked wire nodes are retained. |
+| Proof elaboration / AVATAR, 2026-12-28 | Hashed and addressed all 892 campaign proofs, parsed the 184 AVATAR-bearing rows, and ran six host-only saturation diagnostics. |
+| Clause identity / hygiene, 2026-12-30 | Parsed all 892 proof files and hashed both all proofs and 892 edition-staged problem inputs. |
+| Input-closure provenance, 2026-12-31 | Inventoried all 892 proof files and parsed a 389-row, 16,775,981-byte round-robin subset under explicit proof-byte caps. |
+
+`campaign_prior_study_reuse.tsv` records these cohorts and their claim boundaries. The previous studies did not all do the same thing: the 389-row bridge/input-closure cohorts differ from the full 892-row static identity/AVATAR inventories, and none is a fresh rerun of the 2,781 campaign solve rows.
+
+### Pilot relevance of the campaign corpus
+
+The campaign archives provide production shape and cost evidence, not a proof of any pilot integration:
+
+- **N-ary / representation:** the full census covers 2,368,560 CNF clauses and 10,164,247 literal occurrences; observed maximum term depth is 21, but maximum clause width is 319. Five proofs exceed the current 64-literal wire width. The later re-audit has 127 primary `larger arity or interpreted` details and 34 primary predicate-arity details, while the 389-row bounded input sample counts 251,555 selected non-binary static shapes. These figures justify a conversion/refinement slice and explicit wide/arity bounds, but they do not prove a production n-ary decoder.
+- **AC:** the full proof corpus contains 54,645 `ac_superposition`, 3 `ac_resolution` and 9,041 `ac_normalization` nodes across 200 AC-label-bearing proofs. It contains zero `ac_witness` annotations: emission of that witness landed after this Dec-11 archive. The corpus also contains 63,106 recorded demodulation steps, making ordinary-rule elaboration a realistic integration route. The AC cohort totals 40,238,315 proof bytes and has a single-proof maximum of 18,380,241 bytes. This is evidence of producer/rule exposure, not of transposition-witness replay.
+- **Cone:** the 892 proofs contain 2,545,471 formula nodes and 4,877,447 parent references, with zero missing, forward or self-parent references in the static census. The largest proof has 120,550 formula nodes. The later formal re-audit certifies 426 generated decoded DAG requests containing 91,969 aggregate checked nodes; the largest certified request has 1,395 nodes. These are post-host-synthesis request sizes. No corresponding pre-slice wire count or host-map proof is recorded.
+- **Producer/resource:** the largest archived proof is 29,518,335 bytes, leaving 4,036,097 bytes below the nominal 32-MiB proof cap; 83 proofs exceed 1 MiB. That margin cannot be used to infer witness overhead, heap consumption or verification time, and the production proof was generated under a dirty source commit.
+
+`campaign_pilot_coverage.tsv` retains the exact aggregates and sources. The current study therefore uses the production campaigns to prioritize and bound proposed slices, while continuing to distinguish original production results, later re-audit evidence and standalone formal theorems.
+
 ## Current claim and gate status
 
 ### Support manifest
@@ -616,9 +650,11 @@ The local Verus launcher hash differs from the latest recorded full-gate binary 
 
 ### Unmeasured or blocked production dimensions
 
+The 2,781-row production campaigns were not rerun in this follow-up. Their run CSVs, strict audit CSVs, proof trees and later committed re-audit were read and aggregated, and the external corpus use in previous studies was checked. Those records are production evidence for shape, volume and historical outcome, not a new solve or certification campaign.
+
 No synthetic production-runtime worst-case checker benchmark was run because no production-integrated executable for n-ary or AC exists and the cone pilot is spec-only. Such a benchmark is blocked by the absent integration artifact, not by the pinned Verus environment.
 
-The retained gate logs do not provide per-pilot timings or heap figures. The current study therefore reports those values as absent and supplies only bounded local focused measurements. No production heap, stack, instruction or wall-time bound is inferred from them.
+The retained gate logs do not provide per-pilot timings or heap figures. The current study therefore reports those values as absent and supplies only bounded local focused measurements. The campaign records likewise do not contain a pre-slice wire-node count, executable allocation count or per-internal-rule formal replay trace for these pilots. No production heap, stack, instruction or wall-time bound is inferred from them.
 
 ## Remaining trusted computing base and unsupported boundary
 
@@ -654,7 +690,7 @@ Run:
 nix develop -c bash docs/results/formal-pilot-integration-20270101/regenerate.sh
 ```
 
-Focused Verus commands are in the result directory README. The formal claim-ledger drift check is part of that command. Because no formal input or generated ledger summary changed, this study does not add a new full formal gate record or modify the claim ledger.
+Focused Verus commands are in the result directory README. `verify_campaign_evidence.sh` is invoked by the same reproduction script: it recomputes the three external campaign inventories, validates run/audit hashes, joins original campaign strict statuses to the later re-audit, rechecks the pilot-relevant static metrics, and confirms the four prior-study cohort sizes. The formal claim-ledger drift check is also part of that command. Because no formal input or generated ledger summary changed, this study does not add a new full formal gate record or modify the claim ledger.
 
 The final study tree passed `nix develop -c cargo check`, `cargo clippy --all -- -D warnings`, `cargo fmt --all --check`, and `cargo test --workspace`. The reproduction script and formal claim-ledger audit also passed before the commit.
 
