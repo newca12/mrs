@@ -132,7 +132,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** Cone construction, host slicing and dependency remapping, production root selection, TPTP parsing/lowering, and the production checker remain outside this theorem. The production V1 path still enforces root-ancestor closure on the complete received buffer.
 - **Dispatch:** standalone_not_dispatched — The theorem is verified by the pinned Verus gate only; no production checker dispatches an abstract cone procedure.
 - **Sources:** `formal/superposition-checker/cone_slicing_pilot.rs::theorem_validated_cone_has_no_model`
-- **Gate evidence:** `pinned-verus-release-2026-12-28-sr-pivot-weakening` (formal)
+- **Gate evidence:** `pinned-verus-release-2027-01-01-claim-ledger-baseline` (formal)
 - **Corpus evidence:** not_applicable — no corpus; This is an abstract semantic theorem with no production dispatch or corpus-derived claim.
 - **Support-manifest assertions:**
   - `standalone[cone-gated-dag-validation-and-slicing].status = "verified_abstract_pilot_soundness"`
@@ -147,7 +147,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** The theorem starts from the abstract syntax and semantics in the pilot. The production term bank, decoder, encoder, host conversion, and protocol remain outside its scope.
 - **Dispatch:** standalone_not_dispatched — The module is verified by the pinned Verus gate only and is not a Wire-v2 decoder or production rule.
 - **Sources:** `formal/superposition-checker/nary_core_pilot.rs::position_replacement_preserves_evaluation`
-- **Gate evidence:** `pinned-verus-release-2026-12-28-sr-pivot-weakening` (formal)
+- **Gate evidence:** `pinned-verus-release-2027-01-01-claim-ledger-baseline` (formal)
 - **Corpus evidence:** not_applicable — no corpus; This is an abstract semantic theorem with no wire dispatch or corpus-derived claim.
 - **Support-manifest assertions:**
   - `standalone[nary-term-position-replacement].status = "verified_abstract_pilot_soundness"`
@@ -163,7 +163,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** The theorem does not identify concrete associative/commutative symbols, law clauses, producer witness discovery, TPTP annotations, a decoded AC rule, or host replay. Those remain outside the formal claim.
 - **Dispatch:** standalone_not_dispatched — The module is verified by the pinned Verus gate only; the production checker has no native AC dispatch for this theorem.
 - **Sources:** `formal/superposition-checker/ac_core_pilot.rs::theorem_ac_transposition_network_preserves_evaluation`, `formal/superposition-checker/ac_core_pilot.rs::theorem_ac_subset_replacement_preserves_evaluation`, `formal/superposition-checker/ac_core_pilot.rs::theorem_ac_witnessed_subset_replacement_preserves_evaluation`
-- **Gate evidence:** `pinned-verus-release-2026-12-28-sr-pivot-weakening` (formal)
+- **Gate evidence:** `pinned-verus-release-2027-01-01-claim-ledger-baseline` (formal)
 - **Corpus evidence:** not_applicable — no corpus; This is an abstract semantic theorem with no host witness replay or corpus-derived claim.
 - **Support-manifest assertions:**
   - `standalone[native-ac-transposition-network-and-subset-replacement].status = "verified_abstract_pilot_soundness"`
@@ -794,6 +794,16 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Checked source paths:** 35
 - **Gate configuration:** Detected physical cores: 8; Verus and mutation workers: 8; RHEL 8 direct-Cargo fallback with Rust 1.100.1; GLIBC-compatible loader/linker wrapper for the pinned Verus executable; First-order core SMT rlimit: 60; slow closure-composition runtime mutation rlimit: 240; compile ceiling: 900 seconds; Single complete dirty-parent gate; exact implementation/tests committed as 2120832ff5b449418bcb035965d5b01dcae60859; all 40 bridge tests, 387 kernel unit tests and the loaded-job bridge test passed
 - **Qualification:** Adapter-only dirty-parent gate at 15215569185e048f06fd23074519f19f5f38f6cd for ancestry-preserving pivot weakening under subsumption_resolution labels. The exact implementation and tests were committed as 2120832ff5b449418bcb035965d5b01dcae60859. When an active clause subsumes the target only after the removed target pivot is complemented, the host adapter freshens that complement, emits an existing checked Weakening edge from the cited active parent, and replays the ordinary checked SR node with the cited target. Pivot selection, freshening and witness discovery remain trusted host logic; the checker independently replays both decoded-IR nodes. Both cited parents remain in final ancestry in sliced and no-prune modes. An unrelated disconnected proof node still fails the verified root-closure contract, and no Verus rule or wire extension is introduced. The formal gate verifies 5 / 12 / 729 / 5 / 5 / 3 / 9 checks, reproduces the Wire-v1 runtime/DAG regressions, rejects 76 verifier-negative plus 57 compiled-runtime mutations, and passes all 40 bridge tests plus the loaded-job/CLI bridges. The exact 892-row audit moves 425 certified / 0 rejected / 467 Unknown to 426 / 0 / 466: only CASC-J12 FEQ PUZ078+1 changes from Unknown to certified with 356 checked nodes, strict status remains 887 VerifiedGood and 5 Unknown, and there are no same-status detail changes, outer exits or audit timeouts. PUZ078+1 also certifies under no-prune with both c93300 and c469 retained. Wire-v2 remains fail-closed and contributes no certification. Independent-runner reproduction was not run.
+
+### pinned-verus-release-2027-01-01-claim-ledger-baseline
+
+- **Result:** passed (pinned_verus_gate)
+- **Source commit:** `d068759a330b06870ba837113ebdc9bdbb297541` (the exact checked files are separately identity-bound)
+- **Log:** [`docs/results/verus-release-20270101-claim-ledger-baseline/verus-verification.log`](../../docs/results/verus-release-20270101-claim-ledger-baseline/verus-verification.log) — SHA-256 `dcf1e1242cf981d374b7a72c3c48878801836ca955def281fec3524ed892aa3e`
+- **Source identity file:** [`docs/results/verus-release-20270101-claim-ledger-baseline/source-identities.sha256`](../../docs/results/verus-release-20270101-claim-ledger-baseline/source-identities.sha256) — SHA-256 `dc0da4912fef0b09641d791c75dc5c035999d6113e1e9bf55423d697c1c0e2e7`
+- **Checked source paths:** 39
+- **Gate configuration:** Detected physical cores: 2; Verus threads: 2; mutation workers: 2; available memory report 14464 MiB (recommended mutation workers: 2); NixOS WSL Nix dev shell (`nix develop .#verus`) with pinned Rust 1.100.1 and Verus 0.2026.12.06.d8ac11a; First-order core SMT rlimit: 60; slow closure-composition runtime mutation rlimit: 240; compile ceiling: 900 seconds; Clean committed source baseline d068759a330b06870ba837113ebdc9bdbb297541; cargo check, cargo clippy --all -- -D warnings, cargo fmt --all --check and cargo test --workspace passed before commit
+- **Qualification:** Fresh complete pinned gate at committed source baseline d068759a330b06870ba837113ebdc9bdbb297541 for the assurance-metadata repair that added first-class ledger entries for the cone, n-ary and AC pilots, corrected supported-rules.json first_order_core_smt_rlimit_per_query from 30 to 60, and regenerated formal-evidence.md. Current verify.sh verifies nine modules in order with counts 5 / 12 / 17 / 729 / 5 / 5 / 3 / 9 / 3 (target_rigidity, n-ary, identity-hygiene, first-order core, superposition checker, variable superposition, cone, AC, AVATAR roll-up), passes reproducible verified runtime and DAG regressions, and rejects 76 verifier-negative plus 57 compiled-runtime mutations. The three pilot claims remain proved standalone with no production dispatch or protocol, resource, certificate-policy or acceptance change; the two newer pilots are checked by this gate but are not promoted as production claims. Host cone construction/remapping, parser/lowering, AVATAR marker erasure and production certification remain trusted/outside these theorems. The base gate passed before commit; independent-runner reproduction was not run.
 
 ## Exact corpus identities
 
