@@ -1,0 +1,7 @@
+artifact	sha256	evidence_scope	note
+formal/superposition-checker/nary_core_pilot.rs	d891134d138165e7504e9b7bde9d8732131ccad7ac81492d95191beb01c0b6d2	current-and-latest-recorded-pilot-gate	identical to pinned-verus-release-2026-12-28-sr-pivot-weakening source identity
+formal/superposition-checker/ac_core_pilot.rs	57cca606e90b45d88e6534627f6059aa28d057a0ad7d868fbb8aaac3edacc791	current-and-latest-recorded-pilot-gate	identical to pinned-verus-release-2026-12-28-sr-pivot-weakening source identity
+formal/superposition-checker/cone_slicing_pilot.rs	4e3001177c2f438b86f6cb48f48ec13d4247262c0d8863d9ecb18ec69ab74e5f	current-and-latest-recorded-pilot-gate	identical to pinned-verus-release-2026-12-28-sr-pivot-weakening source identity
+formal/superposition-checker/supported-rules.json	2aa1a0d972404e79e6705be49be1c9e981227c1627955832e4263934b2a5455c	current-claim-ledger-support-manifest	matches docs/reference/formal-claims.json recorded support-manifest hash
+formal/superposition-checker/verify.sh	cf49ebd35a7be377b32e80697000f8e55868bf0cb7ef1ea653cffe782ca83bde	current-only	later than the latest recorded full gate because identity_hygiene and avatar pilot invocations were added
+/home/fr22192/.local/opt/mrs-verus/0.2026.12.06.d8ac11a/verus	e3ae645e2621ca57ad29425dbd440fde8ea6e9616b051daf8d08951849530cb8	local-focused-measurement	version 0.2026.12.06.d8ac11a; not the binary hash in the 2026-12-28 recorded full gate
