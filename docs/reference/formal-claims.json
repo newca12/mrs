@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated": "2027-01-01",
+  "updated": "2027-01-02",
   "support_manifest": {
     "path": "formal/superposition-checker/supported-rules.json",
-    "sha256": "781453d686cd2d8d5a15d5ae50f36e0126172d309c749f9f4462834f1d401950"
+    "sha256": "6bca2a380e6930ad06a1372ff885274da7669bf55db115bdf4bf88c20e7f6185"
   },
   "gates": [
     {
@@ -2251,6 +2251,100 @@
           "Clean committed source baseline d068759a330b06870ba837113ebdc9bdbb297541; cargo check, cargo clippy --all -- -D warnings, cargo fmt --all --check and cargo test --workspace passed before commit"
         ],
         "qualification": "Fresh complete pinned gate at committed source baseline d068759a330b06870ba837113ebdc9bdbb297541 for the assurance-metadata repair that added first-class ledger entries for the cone, n-ary and AC pilots, corrected supported-rules.json first_order_core_smt_rlimit_per_query from 30 to 60, and regenerated formal-evidence.md. Current verify.sh verifies nine modules in order with counts 5 / 12 / 17 / 729 / 5 / 5 / 3 / 9 / 3 (target_rigidity, n-ary, identity-hygiene, first-order core, superposition checker, variable superposition, cone, AC, AVATAR roll-up), passes reproducible verified runtime and DAG regressions, and rejects 76 verifier-negative plus 57 compiled-runtime mutations. The three pilot claims remain proved standalone with no production dispatch or protocol, resource, certificate-policy or acceptance change; the two newer pilots are checked by this gate but are not promoted as production claims. Host cone construction/remapping, parser/lowering, AVATAR marker erasure and production certification remain trusted/outside these theorems. The base gate passed before commit; independent-runner reproduction was not run."
+      },
+      {
+        "id": "pinned-verus-release-2027-01-01-actual-ir-cone",
+        "kind": "pinned_verus_gate",
+        "result": "passed",
+        "source_commit": "7c630b479e7f7e7a965ee3096e9ddd3f28d0200e",
+        "log": {
+          "path": "docs/results/verus-release-20270101-actual-ir-cone/verus-verification.log",
+          "sha256": "1d74ccc14f7e68570db6ec93b35b0aa0bf16f69e8306e78a4ba5a7bef3eef75b"
+        },
+        "source_identity_manifest": {
+          "path": "docs/results/verus-release-20270101-actual-ir-cone/source-identities.sha256",
+          "sha256": "4e6124b0cb2fe533b857cb0a123919fdd5a39af1aef24ff23803ffe6837ee279"
+        },
+        "checked_sources": [
+          "Cargo.lock",
+          "Cargo.toml",
+          "crates/mrs-bench/Cargo.toml",
+          "crates/mrs-bench/src/bin/audit_harness.rs",
+          "crates/mrs-bench/src/bin/mrs_tools.rs",
+          "crates/mrs-bench/src/tooling/formal.rs",
+          "crates/mrs-bench/src/tooling/formal_claims.rs",
+          "crates/mrs-bench/src/tooling.rs",
+          "crates/mrs-bench/src/tooling/runtime_mutations.json",
+          "crates/mrs-bench/src/tooling/verifier_mutations.json",
+          "crates/mrs-bench/tools.sh",
+          "crates/mrs-proof-kernel/Cargo.toml",
+          "crates/mrs-proof-kernel/src/ac_replay.rs",
+          "crates/mrs-proof-kernel/src/ac_study.rs",
+          "crates/mrs-proof-kernel/src/avatar_validation.rs",
+          "crates/mrs-proof-kernel/src/leaf_matching.rs",
+          "crates/mrs-proof-kernel/src/lib.rs",
+          "crates/mrs-proof-kernel/src/verus.rs",
+          "crates/mrs-proof-kernel/tests/rejected_ir_study.rs",
+          "crates/mrs-proof-kernel/tests/representation_wall_pilot.rs",
+          "crates/mrs-proof-kernel/tests/verus_bridge.rs",
+          "crates/mrs-proof/Cargo.toml",
+          "crates/mrs-proof/src/extract.rs",
+          "crates/mrs-proof/src/tstp.rs",
+          "crates/mrs-proover/Cargo.toml",
+          "crates/mrs-proover/src/bin/mrs-proover.rs",
+          "crates/mrs-proover/src/strict.rs",
+          "crates/mrs-proover/tests/verus_bridge.rs",
+          "formal/superposition-checker/ac_core_pilot.rs",
+          "formal/superposition-checker/avatar_rollup_pilot.rs",
+          "formal/superposition-checker/build-runtime.sh",
+          "formal/superposition-checker/cone_slicing_pilot.rs",
+          "formal/superposition-checker/first_order_core.rs",
+          "formal/superposition-checker/identity_hygiene_pilot.rs",
+          "formal/superposition-checker/nary_core_pilot.rs",
+          "formal/superposition-checker/superposition_checker.rs",
+          "formal/superposition-checker/supported-rules.json",
+          "formal/superposition-checker/target_rigidity.rs",
+          "formal/superposition-checker/tools.sh",
+          "formal/superposition-checker/variable_superposition.rs",
+          "formal/superposition-checker/verify.sh",
+          "formal/superposition-checker/verus-toolchain.json"
+        ],
+        "required_log_markers": [
+          "verification_source_commit=7c630b479e7f7e7a965ee3096e9ddd3f28d0200e",
+          "verus_version=0.2026.12.06.d8ac11a",
+          "verus_binary_sha256=e3ae645e2621ca57ad29425dbd440fde8ea6e9616b051daf8d08951849530cb8",
+          "rust_toolchain_requested=1.100.1-x86_64-unknown-linux-gnu",
+          "effective_rust_toolchain=1.100.1-x86_64-unknown-linux-gnu",
+          "first_order_core_smt_rlimit=60",
+          "available_physical_cores=2",
+          "verus_num_threads=2",
+          "verus_mutation_workers=2",
+          "verification results:: 5 verified, 0 errors",
+          "verification results:: 12 verified, 0 errors",
+          "verification results:: 17 verified, 0 errors",
+          "verification results:: 737 verified, 0 errors",
+          "verification results:: 3 verified, 0 errors",
+          "verification results:: 9 verified, 0 errors",
+          "verified_runtime_sha256=747f09feff16d3a64c5341a108470c9e3b668bf237943069fae782928547a041",
+          "reproducible verified runtime and DAG regressions passed",
+          "runtime_mutation_smt_rlimit=240 case=first_order_core_resets_work_after_dag_closure",
+          "runtime mutation rejected: first_order_core_resets_work_after_dag_closure",
+          "runtime_mutation_smt_rlimit=240 case=first_order_core_without_subsumption_literal_charge",
+          "runtime mutation rejected: first_order_core_without_subsumption_literal_charge",
+          "mutation rejected: actual-IR cone theorem drops empty-root obligation",
+          "runtime mutation rejected: first_order_core_without_root_closure",
+          "runtime mutation rejected: first_order_core_resets_work_before_dag_node_validation",
+          "runtime mutation rejected: first_order_core_without_dag_closure_coverage_charge",
+          "runtime mutation rejected: first_order_core_without_dag_closure_parent_charge",
+          "mutation gate passed: verifier_negative=77 compiled_runtime=60"
+        ],
+        "resources": [
+          "Detected physical cores: 2; Verus threads: 2; mutation workers: 2; available memory report: 14404 MiB; recommended mutation workers: 2",
+          "NixOS WSL Nix Verus shell (`nix develop .#verus`) with pinned Rust 1.100.1 and Verus 0.2026.12.06.d8ac11a",
+          "First-order core SMT rlimit: 60; closure-composition and subsumption literal-comparison runtime mutation SMT rlimit: 240; compile ceiling: 900 seconds",
+          "Committed source baseline 7c630b479e7f7e7a965ee3096e9ddd3f28d0200e; cargo check, cargo clippy --all -- -D warnings, cargo fmt --all --check and cargo test --workspace passed before its commit"
+        ],
+        "qualification": "Fresh complete pinned gate at source commit 7c630b479e7f7e7a965ee3096e9ddd3f28d0200e for the C1 actual decoded-IR root-cone implementation committed as e22ffba8213316ee95751940dbef1c3abc8798f0 plus the per-case SMT-budget fix for the subsumption literal-comparison runtime mutation. The run tree contained pending formal assurance metadata; the 42-file identity manifest binds the exact checked Rust, formal, support-manifest, mutation-inventory and script inputs present during verification. The nine modules verify in order at 5 / 12 / 17 / 737 / 5 / 5 / 3 / 9 / 3, the reproducible verified runtime and DAG regressions pass, and 77 verifier-negative plus 60 compiled-runtime mutations are rejected in one complete run. The C1 actual-IR theorem validates marked cone nodes, proves backward-closed root-cone soundness, and charges initialization, cursor traversal, parent edges and coverage to the shared work counter, capped by 1,048,576 nodes. Production acceptance still marks every received node and therefore retains the full-buffer closure policy. Host root selection, cone construction/slicing/remapping, parser/lowering, V1/TSTP syntax, binary process and original proof identity remain trusted and unchanged; the abstract cone pilot remains separate, and this gate does not promote C2 or establish end-to-end TPTP certification. The base gate passed before the tooling fix commit; independent-runner reproduction was not run."
       }
     ],
     "corpora": [
@@ -2409,8 +2503,8 @@
       "id": "decoded-ir-dag-soundness",
       "title": "Generic decoded-IR refutation soundness",
       "status": "proved + integrated",
-      "scope": "For arbitrary carrier D, a well-formed Interpretation<D> with nonempty ISet<D> domain, and the declared bounded ProofDag contract, certify_dag returning Certified implies dag_inputs_unsatisfiable<D> for the supplied decoded input clauses.",
-      "trust_boundary": "Verus/vstd/SMT, Rust/LLVM runtime compilation, syntax-ID assumptions, and the trusted TPTP-to-IR bridge remain in the TCB. This is not a theorem about original TPTP bytes.",
+      "scope": "For arbitrary carrier D, a well-formed Interpretation<D> with nonempty ISet<D> domain, and the declared bounded ProofDag contract, certify_dag returning Certified implies dag_inputs_unsatisfiable<D> for the supplied decoded input clauses. Certification computes a backward-closed marked root cone with the empty root bounded by MAX_ROOT_CLOSURE_NODES = 1,048,576, validates every marked node, and retains the full received-buffer closure policy; validated_proof_dag_cone_has_no_model derives cone soundness over the actual decoded IR.",
+      "trust_boundary": "Verus/vstd/SMT, Rust/LLVM runtime compilation, syntax-ID assumptions, trusted host root selection and cone slicing/remapping, and the trusted TPTP-to-IR bridge remain in the TCB. This is not a theorem about original TPTP bytes.",
       "source_symbols": [
         {
           "path": "formal/superposition-checker/first_order_core.rs",
@@ -2423,6 +2517,14 @@
         {
           "path": "formal/superposition-checker/first_order_core.rs",
           "symbol": "dag_inputs_unsatisfiable"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "validated_proof_dag_cone_has_no_model"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "check_root_ancestor_closure_with_work"
         },
         {
           "path": "formal/superposition-checker/first_order_core.rs",
@@ -2499,6 +2601,10 @@
         {
           "gate_id": "pinned-verus-f2-cnf-axiom-document-4core-2026-11-24",
           "role": "runtime"
+        },
+        {
+          "gate_id": "pinned-verus-release-2027-01-01-actual-ir-cone",
+          "role": "formal"
         }
       ],
       "corpus_evidence": {
@@ -2510,6 +2616,145 @@
       },
       "limitations": [
         "The theorem covers supported decoded clauses and supported DAG rules, not parser/lowering fidelity, FOF conservative transformations, AVATAR, model evaluation, or dynamic search completeness."
+      ],
+      "evidence_gaps": []
+    },
+    {
+      "id": "actual-ir-root-cone-closure",
+      "title": "Actual decoded-IR backward cone and bounded root closure",
+      "status": "proved + integrated",
+      "scope": "For the executable ProofDag, check_root_ancestor_closure_with_work returns a marked backward-closed cone containing the empty root, charged to the shared work counter and bounded by MAX_ROOT_CLOSURE_NODES = 1,048,576. validated_proof_dag_cone_has_no_model proves that locally validating every marked node while satisfying the supplied decoded input clauses contradicts the marked empty root. certify_dag validates every marked node and, under the retained full-buffer policy, requires every received node to be marked before returning Certified with dag_inputs_unsatisfiable<D>.",
+      "trust_boundary": "Verus/vstd/SMT, Rust/LLVM runtime compilation, syntax-ID assumptions, host root selection, host cone construction/slicing/remapping, the TPTP-to-IR bridge, binary process and original proof identity remain in the TCB. V1/TSTP syntax and acceptance policy are unchanged; off-cone nodes are not accepted by the production certifier, and the standalone abstract cone pilot is not a host construction proof.",
+      "source_symbols": [
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "RootClosureResult"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "validated_proof_dag_cone_has_no_model"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "check_root_ancestor_closure_with_work"
+        },
+        {
+          "path": "formal/superposition-checker/first_order_core.rs",
+          "symbol": "certify_dag"
+        }
+      ],
+      "dispatch": {
+        "status": "integrated",
+        "symbols": [
+          {
+            "path": "formal/superposition-checker/first_order_core.rs",
+            "symbol": "check_root_ancestor_closure_with_work"
+          },
+          {
+            "path": "formal/superposition-checker/first_order_core.rs",
+            "symbol": "certify_dag_with_work"
+          }
+        ],
+        "explanation": "certify_dag invokes the bounded closure checker, validates every node under the shared work counter, and concludes through the actual-IR marked-cone theorem while still rejecting any unmarked received node."
+      },
+      "manifest_checks": [
+        {
+          "kind": "standalone_field",
+          "id": "actual-ir-root-cone-closure",
+          "field": "status",
+          "equals": "verified_executable_dag_dispatch"
+        },
+        {
+          "kind": "standalone_field",
+          "id": "actual-ir-root-cone-closure",
+          "field": "backward_closed_cone",
+          "equals": true
+        },
+        {
+          "kind": "standalone_field",
+          "id": "actual-ir-root-cone-closure",
+          "field": "empty_root_required",
+          "equals": true
+        },
+        {
+          "kind": "standalone_field",
+          "id": "actual-ir-root-cone-closure",
+          "field": "max_closure_nodes",
+          "equals": 1048576
+        },
+        {
+          "kind": "standalone_field",
+          "id": "actual-ir-root-cone-closure",
+          "field": "full_received_buffer_acceptance_policy",
+          "equals": true
+        },
+        {
+          "kind": "standalone_field",
+          "id": "actual-ir-root-cone-closure",
+          "field": "global_work_metered",
+          "equals": true
+        },
+        {
+          "kind": "standalone_field",
+          "id": "actual-ir-root-cone-closure",
+          "field": "host_cone_construction_verified",
+          "equals": false
+        },
+        {
+          "kind": "standalone_field",
+          "id": "actual-ir-root-cone-closure",
+          "field": "production_certification",
+          "equals": false
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/dag_root_closure_actual_ir_soundness",
+          "equals": true
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/dag_root_closure_max_nodes",
+          "equals": 1048576
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/dag_root_closure_full_received_buffer_acceptance_policy",
+          "equals": true
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/dag_root_closure_work_components",
+          "equals": [
+            "initialization",
+            "cursor_traversal",
+            "parent_edges",
+            "coverage"
+          ]
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/dag_closure_work_charged_to_shared_global_budget",
+          "equals": true
+        },
+        {
+          "kind": "json_pointer",
+          "pointer": "/limits/dag_exact_cumulative_replay_work",
+          "equals": true
+        }
+      ],
+      "gate_refs": [
+        {
+          "gate_id": "pinned-verus-release-2027-01-01-actual-ir-cone",
+          "role": "formal"
+        }
+      ],
+      "corpus_evidence": {
+        "status": "not_applicable",
+        "corpus_ids": [],
+        "rationale": "This actual-IR theorem is proved for arbitrary decoded DAGs and exercised by executable synthetic controls; the finite bridge corpus is not needed to establish the cone contract, and host cone correspondence remains outside it."
+      },
+      "limitations": [
+        "Host root selection, cone construction, slicing/remapping and correspondence to the original TPTP proof are not verified; C2 remains a separate projected slice."
       ],
       "evidence_gaps": []
     },
@@ -2897,7 +3142,7 @@
       "title": "Abstract backward-cone soundness for locally validated proof DAGs",
       "status": "proved standalone",
       "scope": "For a supplied DAG, a backward-closed cone containing the empty root, and nodes locally validated in that cone, no interpretation can satisfy the cone input leaves while validating the root. The theorem does not construct the cone or prove correspondence with production proof inputs.",
-      "trust_boundary": "Cone construction, host slicing and dependency remapping, production root selection, TPTP parsing/lowering, and the production checker remain outside this theorem. The production V1 path still enforces root-ancestor closure on the complete received buffer.",
+      "trust_boundary": "Cone construction, host slicing and dependency remapping, production root selection, TPTP parsing/lowering, and the production checker remain outside this abstract theorem. The separate actual-IR root-cone theorem in first_order_core.rs is integrated and claimed separately; the production V1 path still enforces full received-buffer root-ancestor closure.",
       "source_symbols": [
         {
           "path": "formal/superposition-checker/cone_slicing_pilot.rs",
@@ -2907,7 +3152,7 @@
       "dispatch": {
         "status": "standalone_not_dispatched",
         "symbols": [],
-        "explanation": "The theorem is verified by the pinned Verus gate only; no production checker dispatches an abstract cone procedure."
+        "explanation": "The abstract theorem is verified by the pinned Verus gate only; no production checker dispatches this abstract cone procedure. The actual decoded-IR cone theorem and closure checker are a separate integrated claim (actual-ir-root-cone-closure)."
       },
       "manifest_checks": [
         {
@@ -2931,7 +3176,7 @@
       ],
       "gate_refs": [
         {
-          "gate_id": "pinned-verus-release-2027-01-01-claim-ledger-baseline",
+          "gate_id": "pinned-verus-release-2027-01-01-actual-ir-cone",
           "role": "formal"
         }
       ],
@@ -3641,7 +3886,8 @@
       ],
       "gate_refs": [
         {"gate_id": "pinned-verus-f2-cnf-axiom-document-4core-2026-11-24", "role": "formal"},
-        {"gate_id": "pinned-verus-f2-cnf-axiom-document-4core-2026-11-24", "role": "runtime"}
+        {"gate_id": "pinned-verus-f2-cnf-axiom-document-4core-2026-11-24", "role": "runtime"},
+        {"gate_id": "pinned-verus-release-2027-01-01-actual-ir-cone", "role": "formal"}
       ],
       "corpus_evidence": {
         "status": "scope_only",

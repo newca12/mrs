@@ -139,7 +139,7 @@ formal/superposition-checker/profile-command.sh /tmp/opencode/verus-baseline -- 
 For an isolated negative-control measurement, repeat `--mutation NAME` on
 `mrs-tools verus-mutation-check`; the option selects exact inventory names only.
 It reports a **profile** result and must never be used as a release gate, while
-omitting it continues to require all 76 verifier-negative and 57 runtime
+omitting it continues to require all 77 verifier-negative and 60 runtime
 mutations.
 
 Keep the output directory outside the repository so the dirty-source identity
@@ -213,12 +213,14 @@ subsumption resolution, weakening, demodulation, instantiation, condensation,
 reflexivity, transitivity, wire tokenization, and bounded CNF lexical tokenization.
 It now also checks the standalone annotated-CNF grammar, signature interning and
 exact syntax-to-IR mapping, including name/role spans, polarity and equality.
-The verification gate requires Verus to reject all 69 broken
+The verification gate requires Verus to reject all 77 broken
 refinements, including skipped node validation, forged input membership,
-forward parents, nonempty-root acceptance, forged literal-permutation witnesses,
+forward parents, nonempty-root acceptance, omission of the actual-IR cone
+empty-root obligation, forged literal-permutation witnesses,
 wrong CNF polarity/identity/arity, and false-keyword/token-boundary mutations.
-Fifty-five compiled-runtime mutations
-remove the root-ancestor closure guard, repeated input-comparison node charge,
+Sixty compiled-runtime mutations
+remove the root-ancestor closure guard, closure-to-node counter reset, closure
+coverage or parent-edge work charge, repeated input-comparison node charge,
 duplicate-ID rejection, decimal-token guard, or target-parent freshening avoid
 set, freshening lookup-work charge, clause-collection literal charge, or
 freshening materialization term charge, unifier term-comparison charge, replay
@@ -239,8 +241,9 @@ congruence/replay reset, tautology atom-comparison charge, DAG tautology/replay 
 the DAG literal-permutation shared-meter reset, or the CNF lexer's invalid-
 inequality and unsupported-byte guards;
 the structural-to-closure, closure-to-node, and between-node global-counter resets
-are checked by the composed multi-node regression as well. Each mutation must fail
-its corresponding regression. The mutation runner enforces
+are checked by the composed multi-node regression as well, and the closure
+coverage and parent-edge charge mutants fail the shared-ancestry closure
+regression. Each mutation must fail its corresponding regression. The mutation runner enforces
 the expected counts, so deleting a gate cannot silently shrink the inventory.
 The structural preflight also has a fixed 128-unit superposition fixture (127 is
 rejected); its compiled mutant bypasses the cited-source comparison charge.
@@ -289,8 +292,9 @@ per-workflow pin; updating Verus is an explicit manifest change. The installer
 downloads the pinned release asset and verifies its recorded checksum before
 extraction. The verification log records requested and effective toolchains.
 The first-order core, reproducible runtime builds, and compiled-runtime mutants
-use `--rlimit 60` by default; the slow closure-composition runtime mutant uses
-`--rlimit 240`. Verifier-negative mutants keep Verus's default limit so they
+use `--rlimit 60` by default; the two slow runtime mutants (closure-composition
+and subsumption literal-comparison charge) use `--rlimit 240`. Verifier-negative
+mutants keep Verus's default limit so they
 reject promptly. Mutation jobs use one solver thread each and share the
 `VERUS_MUTATION_WORKERS` Rayon pool. Verus uses its bundled Z3. The earlier
 2026-11-21 rolling-release verification is historical evidence for that pin,
@@ -327,6 +331,22 @@ input clauses under universal closure. `validate_dag_node` checks exact input
 membership, earlier parents and local replay, exposing `validated_dag_node`.
 Before node validation, certification rejects nodes outside the empty root's
 ancestor closure; the bounded closure walk returns `Unknown` on work exhaustion.
+The actual-IR cone theorem `validated_proof_dag_cone_has_no_model` proves that
+locally validated nodes in a backward-closed cone marked with the empty root
+have no model satisfying the cone input leaves. The executable closure returns
+that marked cone in `RootClosureResult`, bounded by
+`MAX_ROOT_CLOSURE_NODES = 1_048_576` (equal to `WIRE_MAX_NODES`), and production
+acceptance retains the full-buffer policy: every received node must be marked,
+so a disconnected node is still rejected. Closure initialization, cursor visits,
+parent-edge processing and coverage are charged to the shared work counter; the
+8-node, 8-parent-edge shared-ancestry fixture has exact closure work
+`3*N + E = 32` and fails one unit short. Dedicated executable tests cover shared
+ancestry, missing/out-of-range/forward parents, forged conclusions, nonempty
+roots, invalid local nodes, disconnected nodes, exact node/input/work limits,
+zero work, and closure counter-reset/charge mutations. This lifts cone
+soundness from the abstract pilot onto the actual decoded IR without changing
+V1/TSTP syntax, acceptance policy, parser/lowering, host root selection, or
+proof identity.
 `certify_dag` carries one caller-owned work counter through structural preflight,
 root-ancestor closure, and every node validation; phases and nodes cannot replenish
 the budget. Supported rule paths carry parent/structure and replay charges into this

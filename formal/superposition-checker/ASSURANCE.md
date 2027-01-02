@@ -90,14 +90,17 @@ Independently, an enabled caller may ask the host bridge to slice the complete
 backward cone of the selected empty root. `mrs-proover` enables that limit by
 default; `--no-prune` preserves the historical full-buffer policy. The off-cone
 set is remapped by host code, while every retained parent dependency remains in
-the emitted buffer and the production Verus checker still enforces its complete
-root-ancestor-closure contract. In the full-buffer policy, a disconnected AVATAR
-or non-AVATAR proof node therefore remains fail-closed. In the sliced policy,
-that node is outside the checked root cone rather than hidden inside the emitted
-DAG. Host cone selection, remapping and correspondence to the original TPTP
-proof remain trusted; the standalone cone pilot establishes only the abstract
-soundness condition. TPTP lowering, marker erasure, branch-environment selection
-and SAT metadata validation also remain trusted.
+the emitted buffer and the production Verus checker now derives its no-model
+conclusion through the actual decoded-IR cone theorem while retaining its
+complete received-buffer root-ancestor-closure acceptance policy. In the
+full-buffer policy, a disconnected AVATAR or non-AVATAR proof node therefore
+remains fail-closed. In the sliced policy, that node is outside the checked root
+cone rather than hidden inside the emitted DAG. Host cone selection, remapping
+and correspondence to the original TPTP proof remain trusted; the standalone
+cone pilot remains abstract, while the C1 actual-IR theorem in
+`first_order_core.rs` operates on the real `ProofDag` and executable closure
+marking without broadening acceptance. TPTP lowering, marker erasure,
+branch-environment selection and SAT metadata validation also remain trusted.
 
 ### Trusted condensation transport boundary (2026-12-21)
 
@@ -422,6 +425,12 @@ for backward-cone DAG validation without requiring 100% root-closure across unre
    pruning therefore remain part of the trusted bridge TCB. The production
    Verus DAG checker still enforces its root-ancestor-closure contract on the
    wire buffer it receives.
+   The later C1 actual-IR cone slice in `first_order_core.rs` lifts this
+   semantic shape onto the real decoded `ProofDag`, validates every marked node,
+   and bounds closure marking under the shared work meter while retaining the
+   full-buffer acceptance policy. It still does not verify host cone
+   construction, slicing/remapping, parser/lowering, or original proof identity;
+   this abstract pilot remains a separate standalone guarantee.
 
 ### Wire-v2 / N-ary Representation Pilot (2026-12-26)
 
@@ -550,12 +559,15 @@ checked. A two-independent-runner same-image comparison is configured, but its
 result is pending; cross-distribution reproducibility and verified TPTP lowering
 remain open.
 
-The current mutation inventory has 76 verifier-negative checks and 57
+The current mutation inventory has 77 verifier-negative checks and 60
 compiled-runtime checks plus one valid assumption probe (accepted without strict mode,
-rejected with `--no-cheating`). Prior claims that the redundant target-freshening
-guard mutation failed were incorrect; the actual forbidden-image check is now
-mutated and rejected by Verus. The detailed historical notes below are superseded
-where they describe no serialized interchange or MRS caller.
+rejected with `--no-cheating`). The added verifier-negative mutation drops the
+actual-IR cone empty-root obligation; compiled-runtime mutations cover the
+closure-to-node counter reset, closure coverage charge and closure parent-edge
+charge. Prior claims that the redundant target-freshening guard mutation failed
+were incorrect; the actual forbidden-image check is now mutated and rejected by
+Verus. The detailed historical notes below are superseded where they describe
+no serialized interchange or MRS caller.
 The additional runtime mutation weakens decimal-digit validation and maps a
 non-ASCII byte to a digit; its malformed-request response regression must fail.
 
@@ -585,10 +597,24 @@ induction. Its `Certified` result proves `dag_inputs_unsatisfiable`: no
 well-formed interpretation satisfies every supplied input clause under universal
 closure. Exact leaf membership is checked, not assumed; the API takes no model
 or semantic-validity arguments. The legacy structural entry point still returns
-`Unknown` for valid graphs. Before node validation, `certify_dag` also checks
-that every supplied node is in the root's ancestor closure. The reverse
-topological traversal shares a bounded work counter across initialization,
-parent processing and coverage validation; exhaustion cannot certify.
+`Unknown` for valid graphs. The reverse topological closure traversal computes
+a marked root cone in `RootClosureResult` bounded by
+`MAX_ROOT_CLOSURE_NODES = 1_048_576`; the actual-IR theorem
+`validated_proof_dag_cone_has_no_model` proves that when every marked node is
+locally validated and every parent of a marked node is marked, no interpretation
+satisfies the cone input leaves and validates the empty root. `certify_dag`
+still requires every received node to be marked, retaining the full-buffer
+closure policy and rejecting a disconnected off-cone node. Closure
+initialization, cursor visits, parent-edge processing and final coverage all
+charge the shared work counter; the 8-node, 8-parent-edge shared-ancestry DAG
+accepts at exact closure work 32 and returns `Unknown` one unit short.
+Executable controls cover shared ancestry, missing/out-of-range/forward
+parents, forged conclusions, nonempty roots, invalid local nodes, disconnected
+nodes, exact node/input/work cutoffs, zero work, and closure counter-reset,
+coverage-charge and parent-charge mutants. Host root selection, parser,
+lowering, binary process and original proof identity remain outside this slice.
+The complete C1 gate is archived in
+[`docs/results/verus-release-20270101-actual-ir-cone/`](../../docs/results/verus-release-20270101-actual-ir-cone/README.md).
 `certify_dag` now threads one mutable counter through structural preflight,
 root-ancestor closure and every node validation; no phase or node replenishes the
 caller’s ceiling. Supported inference branches pass that same counter through
@@ -846,7 +872,8 @@ The first-order core and reproducible runtime builds use the explicit Verus SMT
 lowering loop, while the default limit of 10 reproducibly exhausted resources in
 the structural-preflight loop. Compiled-runtime mutations use `--rlimit 60` by default.
 Sixteen targeted compiled-runtime mutations have per-case `--rlimit 60`
-overrides, and the slow closure-composition mutant has `--rlimit 240`. The mutation inventory and
+overrides, while two slow runtime mutants (closure-composition and subsumption
+literal-comparison charge) use `--rlimit 240`. The mutation inventory and
 [indexed-input audit](../../docs/reports/audits/f2-indexed-input-2026-11-24.md)
 record them separately from the unmodified checker limit.
 The gate records each exception. `verify.sh`
@@ -872,15 +899,17 @@ for both artifacts. This checks independent-host reproducibility for the same
 pinned OS/toolchain, not cross-distribution reproducibility; it remains
 unestablished until that CI comparison passes.
 
-The verification gate enforces 76 verifier-negative mutations across inference
-replay, DAG dispatch (including rejection of a forged permutation witness), wire
-tokenization, bounded CNF lexical tokenization, and the restricted annotated-CNF
-parser. The alpha-transposition case targets the lookup lemma that connects the
-executable swap representation to its inverse proof.
+The verification gate enforces 77 verifier-negative mutations across inference
+replay, DAG dispatch (including rejection of a forged permutation witness and
+omission of the actual-IR cone empty-root obligation), wire tokenization,
+bounded CNF lexical tokenization, and the restricted annotated-CNF parser. The
+alpha-transposition case targets the lookup lemma that connects the executable
+swap representation to its inverse proof.
 Each mutated temporary source must fail Verus verification. This samples key
 executable/model refinement contracts; it is not comprehensive threat-model
-coverage. Fifty-seven
-compiled-runtime mutations cover root-ancestor closure, input and node identity,
+coverage. Sixty
+compiled-runtime mutations cover root-ancestor closure and its coverage,
+parent-edge and closure-to-node reset charges, input and node identity,
 target-parent freshening, freshening and replay work charges, clause/term
 comparison, and shared work across local inference replay and DAG nodes. Each
 must fail its corresponding runtime regression. The gate also compiles and runs

@@ -357,3 +357,10 @@ alpha/permutation DAG/wire nodes; other conclusion transports and exact
 source/parent identity remain open. Verified TPTP
 parsing, FOF/AVATAR/model evaluation and dynamic completeness are not claimed
 complete.
+The 2027-01-02 C1 actual-IR root-cone slice in `first_order_core.rs` proves
+`validated_proof_dag_cone_has_no_model` for the decoded `ProofDag` and computes
+the marked backward-closed cone in `RootClosureResult` under the shared work
+counter, bounded by `MAX_ROOT_CLOSURE_NODES = 1_048_576`. Production acceptance
+still requires every received node to be marked; host cone projection and
+remapping (C2) remain open. Evidence is retained in
+[`docs/results/verus-release-20270101-actual-ir-cone/`](../results/verus-release-20270101-actual-ir-cone/README.md).

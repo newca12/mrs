@@ -1,6 +1,7 @@
 # Actual formal guarantees
 
-Reviewed 2026-11-23, starting from `bd04ae44`. This is the source-derived
+Reviewed 2026-11-23, starting from `bd04ae44`; updated 2027-01-02 for the
+actual-IR root-cone slice. This is the source-derived
 assurance inventory, not a benchmark score. Read it together with the normative
 [Verus assurance note](../../formal/superposition-checker/ASSURANCE.md),
 [support manifest](../../formal/superposition-checker/supported-rules.json), and
@@ -58,9 +59,18 @@ sequences, interpretations, valuations and simultaneous substitutions. Its
 The executable API takes syntax/certificates/bounds, not a supplied model or a
 Boolean asserting semantic validity. Proof induction uses the actual cited
 parents. It checks exact input membership, an empty root, topological parents,
-unique node identities and root-ancestor closure. Disconnected nodes cannot be
-silently dropped to obtain a formal positive result. This is stricter than the
-ordinary Rust kernel, which checks extra nodes but permits harmless unused ones.
+unique node identities and root-ancestor closure. The bounded reverse closure
+walk marks a root cone in `RootClosureResult` (capped by
+`MAX_ROOT_CLOSURE_NODES = 1_048_576`) and charges initialization, cursor visits,
+parent-edge processing and coverage to the shared work counter; production
+acceptance requires every received node to be marked, so disconnected nodes
+cannot be silently dropped to obtain a formal positive result. The actual-IR
+theorem `validated_proof_dag_cone_has_no_model` proves soundness for the marked
+backward-closed cone over real decoded nodes and their executable local
+validation. This is stricter than the ordinary Rust kernel, which checks extra
+nodes but permits harmless unused ones. Host root selection, cone construction
+and slicer remapping remain trusted and are not covered by this theorem; the
+abstract `cone_slicing_pilot.rs` result remains separate.
 
 A local `AcceptedStepIr` result is conditional validity preservation from the
 supplied parent clauses. It does not establish that those parents follow from
@@ -161,11 +171,15 @@ Unknown tags, malformed/trailing fields and exhausted bounds cannot certify.
 
 The caller-owned work counter is carried across structural preflight,
 root-ancestor closure, input comparisons, node validation and nested supported
-rule replay. It cannot be replenished by a later phase/node. Exact/one-short
-cutoff and counter-reset/charge-removal mutations exercise these obligations.
-These are **checker-defined work units**, not CPU instructions, wall-clock time,
-heap allocation totals or a proof of OS resource containment. Decode bounds and
-the replay meter are distinct contracts.
+rule replay. It cannot be replenished by a later phase/node. Closure marking
+stores at most `MAX_ROOT_CLOSURE_NODES = 1_048_576` bools; the shared-ancestry
+fixture has 8 nodes and 8 parent edges, with exact closure work `3*N + E = 32`
+and one-short failure at 31. Exact/one-short cutoff and counter-reset/charge-
+removal mutations exercise these obligations. These are **checker-defined work
+units**, not CPU instructions, wall-clock time, heap allocation totals or a
+proof of OS resource containment. The decoder remains separately bounded until
+a future checked cumulative decode-plus-replay contract; decode bounds and the
+replay meter are distinct contracts.
 
 Source: `wire_*`, `check_wire_tokens`, `*_with_work` and `certify_dag_with_work`
 in `first_order_core.rs`. Acquiring input bytes, encoding requests, process I/O,
@@ -212,7 +226,7 @@ formal grounding/closure completeness is not implemented.
 | Original TPTP bytes → AST | Winnow/parser behavior is tested, not verified. Standalone bounded identifier/lexer helpers and a restricted single-annotated-CNF byte-to-`ExecClause` refinement are formally checked in Verus, but are not dispatched by the TPTP parser or proof bridge (see the [implementation and gate audit](../reports/audits/annotated-cnf-parser-2026-11-22.md)). This does not refine the production Winnow AST, includes, or broader dialects. |
 | Include paths/selections/roles | File-mode and stdin-with-`--include-root` self-check now reuse the main input buffer and selected include-source snapshots captured during preparation, including paths/selections. Snapshot capture and file resolution remain trusted Rust; no verified selected-closure semantics or production byte-to-clause bridge exists. The standalone restricted-CNF slice is separate and does not resolve or authenticate includes. |
 | AST → clauses / fresh symbols | Trusted lowering, type/role handling and clausification; normal strict replay checks supported transformations, but Verus does not cover the full FOF ancestry. |
-| TPTP → formal IR/certificates | Parsing, symbol assignment, certificate discovery and witness discovery remain trusted host code. Exact-ID literal permutations and alpha-renaming plus literal permutation are emitted as explicit kind-19/kind-20 nodes and replay-checked; unsupported equality/other conclusion transports fail closed. Formal acceptance applies to the resulting IR, not automatically to the original TPTP claim. |
+| TPTP → formal IR/certificates | Parsing, symbol assignment, root selection, cone slicing/remapping, certificate discovery and witness discovery remain trusted host code. Exact-ID literal permutations and alpha-renaming plus literal permutation are emitted as explicit kind-19/kind-20 nodes and replay-checked; unsupported equality/other conclusion transports fail closed. Formal acceptance applies to the resulting IR, not automatically to the original TPTP claim. |
 | Executable/evidence identity | Explicit artifact hash, adjacent manifest/evidence checks and private executable byte snapshot on the formal bridge; metadata is trusted build evidence, not cryptographic proof that a verifier/compiler produced the binary. |
 | Runtime containment | Formal bridge has private process group, OS limits and Linux `NO_NEW_PRIVS`; the self-check coordinator kills/reaps its child at its original deadline. Neither is a formal sandbox theorem. Synchronous model/parser/host operations can overrun cooperative budgets. |
 | Toolchain | Pinned Verus and Rust, Verus VC generation, bundled SMT solver, vstd specifications, compiler/LLVM, build commands and host OS remain in the TCB. `--no-cheating` and source audit are safeguards, not verification of that TCB. |
@@ -251,15 +265,21 @@ such a proof.
 
 ## 6. Evidence and maintenance
 
-The pinned formal gate checks all four formal `.rs` modules, strict escape-hatch
-rejection, same-host reproducible runtime builds, runtime/DAG/bridge fixtures,
-69 verifier-negative and 55 compiled-runtime mutation cases. The gate includes
-forged literal-permutation witness rejection and a compiled DAG shared-meter
-reset mutation. The extra semantic scope mutation rejects a silent
-singleton-only carrier restriction at its semantic caller. The fourteen-case
-dual-check corpus includes small generated and four public Prover9 proofs;
-it is **not** a representative competition archive. c502 is a local-step
-regression, not certification of the full SWV406+1 proof.
+The pinned formal gate checks all nine formal `.rs` modules, strict escape-hatch
+rejection, same-host reproducible runtime builds, runtime/wire/DAG fixtures, and
+77 verifier-negative plus 60 compiled-runtime mutation cases. The C1 actual-IR
+root-cone gate verifies module counts `5 / 12 / 17 / 737 / 5 / 5 / 3 / 9 / 3`
+and includes shared-ancestry closure cutoffs, missing/forward/forged/nonempty-
+root controls, exact node/input/work limits, closure charge/reset mutants, and
+forged literal-permutation witness rejection. The extra semantic scope mutation
+rejects a silent singleton-only carrier restriction at its semantic caller.
+The 14-case strict/formal bridge corpus is separate runtime evidence: a gate
+that enables the opt-in bridge tests records explicit bridge pass markers. It
+includes small generated and four public Prover9 proofs; it is **not** a
+representative competition archive. c502 is a local-step regression, not
+certification of the full SWV406+1 proof. The current C1 gate log and source
+identities are retained in
+[`docs/results/verus-release-20270101-actual-ir-cone/`](../results/verus-release-20270101-actual-ir-cone/README.md).
 
 CI configures two independent same-image runner builds, but configuration alone
 does not establish a successful comparison. Tests, rule counts, zero rejection

@@ -2,7 +2,7 @@
 
 <!-- Generated from formal-claims.json by `mrs-tools audit-formal-claims --write-summary`. Do not edit by hand. -->
 
-Ledger updated: `2027-01-01`.
+Ledger updated: `2027-01-02`.
 
 This is a current evidence index, not a proof artifact or self-authenticating attestation. The checker verifies the pinned files, declarations, manifest assertions, gate-log markers, and corpus digests. Only `proved + integrated` and `proved standalone` statuses carry formal proof evidence; runtime checks and finite corpora do not establish universal soundness.
 
@@ -10,7 +10,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 
 | Status | Claims |
 |---|---:|
-| proved + integrated | 6 |
+| proved + integrated | 7 |
 | proved standalone | 10 |
 | runtime checked | 2 |
 | implemented/pending verification | 1 |
@@ -21,11 +21,11 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 ### decoded-ir-dag-soundness — Generic decoded-IR refutation soundness
 
 - **Status:** proved + integrated
-- **Scope:** For arbitrary carrier D, a well-formed Interpretation<D> with nonempty ISet<D> domain, and the declared bounded ProofDag contract, certify_dag returning Certified implies dag_inputs_unsatisfiable<D> for the supplied decoded input clauses.
-- **Trust boundary:** Verus/vstd/SMT, Rust/LLVM runtime compilation, syntax-ID assumptions, and the trusted TPTP-to-IR bridge remain in the TCB. This is not a theorem about original TPTP bytes.
+- **Scope:** For arbitrary carrier D, a well-formed Interpretation<D> with nonempty ISet<D> domain, and the declared bounded ProofDag contract, certify_dag returning Certified implies dag_inputs_unsatisfiable<D> for the supplied decoded input clauses. Certification computes a backward-closed marked root cone with the empty root bounded by MAX_ROOT_CLOSURE_NODES = 1,048,576, validates every marked node, and retains the full received-buffer closure policy; validated_proof_dag_cone_has_no_model derives cone soundness over the actual decoded IR.
+- **Trust boundary:** Verus/vstd/SMT, Rust/LLVM runtime compilation, syntax-ID assumptions, trusted host root selection and cone slicing/remapping, and the trusted TPTP-to-IR bridge remain in the TCB. This is not a theorem about original TPTP bytes.
 - **Dispatch:** integrated — The bounded executable node dispatcher is used by the whole-DAG certifier whose postcondition states the no-model result.
-- **Sources:** `formal/superposition-checker/first_order_core.rs::Interpretation`, `formal/superposition-checker/first_order_core.rs::Valuation`, `formal/superposition-checker/first_order_core.rs::dag_inputs_unsatisfiable`, `formal/superposition-checker/first_order_core.rs::certify_dag`
-- **Gate evidence:** `pinned-verus-f2-cnf-lexer-4core-2026-11-22` (scope_only), `pinned-verus-f2-cnf-axiom-document-4core-2026-11-24` (formal), `pinned-verus-f2-cnf-axiom-document-4core-2026-11-24` (runtime)
+- **Sources:** `formal/superposition-checker/first_order_core.rs::Interpretation`, `formal/superposition-checker/first_order_core.rs::Valuation`, `formal/superposition-checker/first_order_core.rs::dag_inputs_unsatisfiable`, `formal/superposition-checker/first_order_core.rs::validated_proof_dag_cone_has_no_model`, `formal/superposition-checker/first_order_core.rs::check_root_ancestor_closure_with_work`, `formal/superposition-checker/first_order_core.rs::certify_dag`
+- **Gate evidence:** `pinned-verus-f2-cnf-lexer-4core-2026-11-22` (scope_only), `pinned-verus-f2-cnf-axiom-document-4core-2026-11-24` (formal), `pinned-verus-f2-cnf-axiom-document-4core-2026-11-24` (runtime), `pinned-verus-release-2027-01-01-actual-ir-cone` (formal)
 - **Corpus evidence:** scope_only — `supported-dag-regressions-14`; The theorem is universally quantified over its declared semantics and is not inferred from a finite proof corpus; the corpus is only executable bridge regression evidence.
 - **Support-manifest assertions:**
   - `/checker_status = "verified_decoded_ir_not_end_to_end_tptp"`
@@ -37,6 +37,32 @@ This is a current evidence index, not a proof artifact or self-authenticating at
   - `rule[proof-dag-refutation].status = "verified_ir_dag_certification"`
   - `rule[proof-dag-refutation].production_certification = false`
 - **Limitation:** The theorem covers supported decoded clauses and supported DAG rules, not parser/lowering fidelity, FOF conservative transformations, AVATAR, model evaluation, or dynamic search completeness.
+
+### actual-ir-root-cone-closure — Actual decoded-IR backward cone and bounded root closure
+
+- **Status:** proved + integrated
+- **Scope:** For the executable ProofDag, check_root_ancestor_closure_with_work returns a marked backward-closed cone containing the empty root, charged to the shared work counter and bounded by MAX_ROOT_CLOSURE_NODES = 1,048,576. validated_proof_dag_cone_has_no_model proves that locally validating every marked node while satisfying the supplied decoded input clauses contradicts the marked empty root. certify_dag validates every marked node and, under the retained full-buffer policy, requires every received node to be marked before returning Certified with dag_inputs_unsatisfiable<D>.
+- **Trust boundary:** Verus/vstd/SMT, Rust/LLVM runtime compilation, syntax-ID assumptions, host root selection, host cone construction/slicing/remapping, the TPTP-to-IR bridge, binary process and original proof identity remain in the TCB. V1/TSTP syntax and acceptance policy are unchanged; off-cone nodes are not accepted by the production certifier, and the standalone abstract cone pilot is not a host construction proof.
+- **Dispatch:** integrated — certify_dag invokes the bounded closure checker, validates every node under the shared work counter, and concludes through the actual-IR marked-cone theorem while still rejecting any unmarked received node.
+- **Sources:** `formal/superposition-checker/first_order_core.rs::RootClosureResult`, `formal/superposition-checker/first_order_core.rs::validated_proof_dag_cone_has_no_model`, `formal/superposition-checker/first_order_core.rs::check_root_ancestor_closure_with_work`, `formal/superposition-checker/first_order_core.rs::certify_dag`
+- **Gate evidence:** `pinned-verus-release-2027-01-01-actual-ir-cone` (formal)
+- **Corpus evidence:** not_applicable — no corpus; This actual-IR theorem is proved for arbitrary decoded DAGs and exercised by executable synthetic controls; the finite bridge corpus is not needed to establish the cone contract, and host cone correspondence remains outside it.
+- **Support-manifest assertions:**
+  - `standalone[actual-ir-root-cone-closure].status = "verified_executable_dag_dispatch"`
+  - `standalone[actual-ir-root-cone-closure].backward_closed_cone = true`
+  - `standalone[actual-ir-root-cone-closure].empty_root_required = true`
+  - `standalone[actual-ir-root-cone-closure].max_closure_nodes = 1048576`
+  - `standalone[actual-ir-root-cone-closure].full_received_buffer_acceptance_policy = true`
+  - `standalone[actual-ir-root-cone-closure].global_work_metered = true`
+  - `standalone[actual-ir-root-cone-closure].host_cone_construction_verified = false`
+  - `standalone[actual-ir-root-cone-closure].production_certification = false`
+  - `/limits/dag_root_closure_actual_ir_soundness = true`
+  - `/limits/dag_root_closure_max_nodes = 1048576`
+  - `/limits/dag_root_closure_full_received_buffer_acceptance_policy = true`
+  - `/limits/dag_root_closure_work_components = ["initialization","cursor_traversal","parent_edges","coverage"]`
+  - `/limits/dag_closure_work_charged_to_shared_global_budget = true`
+  - `/limits/dag_exact_cumulative_replay_work = true`
+- **Limitation:** Host root selection, cone construction, slicing/remapping and correspondence to the original TPTP proof are not verified; C2 remains a separate projected slice.
 
 ### verified-wire-tokenizer — Bounded wire tokenization and span correspondence
 
@@ -129,10 +155,10 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 
 - **Status:** proved standalone
 - **Scope:** For a supplied DAG, a backward-closed cone containing the empty root, and nodes locally validated in that cone, no interpretation can satisfy the cone input leaves while validating the root. The theorem does not construct the cone or prove correspondence with production proof inputs.
-- **Trust boundary:** Cone construction, host slicing and dependency remapping, production root selection, TPTP parsing/lowering, and the production checker remain outside this theorem. The production V1 path still enforces root-ancestor closure on the complete received buffer.
-- **Dispatch:** standalone_not_dispatched — The theorem is verified by the pinned Verus gate only; no production checker dispatches an abstract cone procedure.
+- **Trust boundary:** Cone construction, host slicing and dependency remapping, production root selection, TPTP parsing/lowering, and the production checker remain outside this abstract theorem. The separate actual-IR root-cone theorem in first_order_core.rs is integrated and claimed separately; the production V1 path still enforces full received-buffer root-ancestor closure.
+- **Dispatch:** standalone_not_dispatched — The abstract theorem is verified by the pinned Verus gate only; no production checker dispatches this abstract cone procedure. The actual decoded-IR cone theorem and closure checker are a separate integrated claim (actual-ir-root-cone-closure).
 - **Sources:** `formal/superposition-checker/cone_slicing_pilot.rs::theorem_validated_cone_has_no_model`
-- **Gate evidence:** `pinned-verus-release-2027-01-01-claim-ledger-baseline` (formal)
+- **Gate evidence:** `pinned-verus-release-2027-01-01-actual-ir-cone` (formal)
 - **Corpus evidence:** not_applicable — no corpus; This is an abstract semantic theorem with no production dispatch or corpus-derived claim.
 - **Support-manifest assertions:**
   - `standalone[cone-gated-dag-validation-and-slicing].status = "verified_abstract_pilot_soundness"`
@@ -299,7 +325,7 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Trust boundary:** The host chooses and encodes the input position. The decoded checker validates that position against the supplied clause vector, not against original TPTP provenance.
 - **Dispatch:** integrated — The bridge encodes the strict match position. Kind 21 checks exact equality at that index under the cumulative meter; no alternative input is searched.
 - **Sources:** `formal/superposition-checker/first_order_core.rs::input_leaf_is_validated`, `formal/superposition-checker/first_order_core.rs::check_indexed_input_with_work`, `formal/superposition-checker/first_order_core.rs::certify_dag`
-- **Gate evidence:** `pinned-verus-f2-cnf-axiom-document-4core-2026-11-24` (formal), `pinned-verus-f2-cnf-axiom-document-4core-2026-11-24` (runtime)
+- **Gate evidence:** `pinned-verus-f2-cnf-axiom-document-4core-2026-11-24` (formal), `pinned-verus-f2-cnf-axiom-document-4core-2026-11-24` (runtime), `pinned-verus-release-2027-01-01-actual-ir-cone` (formal)
 - **Corpus evidence:** scope_only — `supported-dag-regressions-14`; Corpus replay covers the new host dispatch; the general positional guarantee follows from the verifier contract.
 - **Support-manifest assertions:**
   - `/limits/wire_dag_indexed_input_kind_tag = 21`
@@ -804,6 +830,16 @@ This is a current evidence index, not a proof artifact or self-authenticating at
 - **Checked source paths:** 39
 - **Gate configuration:** Detected physical cores: 2; Verus threads: 2; mutation workers: 2; available memory report 14464 MiB (recommended mutation workers: 2); NixOS WSL Nix dev shell (`nix develop .#verus`) with pinned Rust 1.100.1 and Verus 0.2026.12.06.d8ac11a; First-order core SMT rlimit: 60; slow closure-composition runtime mutation rlimit: 240; compile ceiling: 900 seconds; Clean committed source baseline d068759a330b06870ba837113ebdc9bdbb297541; cargo check, cargo clippy --all -- -D warnings, cargo fmt --all --check and cargo test --workspace passed before commit
 - **Qualification:** Fresh complete pinned gate at committed source baseline d068759a330b06870ba837113ebdc9bdbb297541 for the assurance-metadata repair that added first-class ledger entries for the cone, n-ary and AC pilots, corrected supported-rules.json first_order_core_smt_rlimit_per_query from 30 to 60, and regenerated formal-evidence.md. Current verify.sh verifies nine modules in order with counts 5 / 12 / 17 / 729 / 5 / 5 / 3 / 9 / 3 (target_rigidity, n-ary, identity-hygiene, first-order core, superposition checker, variable superposition, cone, AC, AVATAR roll-up), passes reproducible verified runtime and DAG regressions, and rejects 76 verifier-negative plus 57 compiled-runtime mutations. The three pilot claims remain proved standalone with no production dispatch or protocol, resource, certificate-policy or acceptance change; the two newer pilots are checked by this gate but are not promoted as production claims. Host cone construction/remapping, parser/lowering, AVATAR marker erasure and production certification remain trusted/outside these theorems. The base gate passed before commit; independent-runner reproduction was not run.
+
+### pinned-verus-release-2027-01-01-actual-ir-cone
+
+- **Result:** passed (pinned_verus_gate)
+- **Source commit:** `7c630b479e7f7e7a965ee3096e9ddd3f28d0200e` (the exact checked files are separately identity-bound)
+- **Log:** [`docs/results/verus-release-20270101-actual-ir-cone/verus-verification.log`](../../docs/results/verus-release-20270101-actual-ir-cone/verus-verification.log) — SHA-256 `1d74ccc14f7e68570db6ec93b35b0aa0bf16f69e8306e78a4ba5a7bef3eef75b`
+- **Source identity file:** [`docs/results/verus-release-20270101-actual-ir-cone/source-identities.sha256`](../../docs/results/verus-release-20270101-actual-ir-cone/source-identities.sha256) — SHA-256 `4e6124b0cb2fe533b857cb0a123919fdd5a39af1aef24ff23803ffe6837ee279`
+- **Checked source paths:** 42
+- **Gate configuration:** Detected physical cores: 2; Verus threads: 2; mutation workers: 2; available memory report: 14404 MiB; recommended mutation workers: 2; NixOS WSL Nix Verus shell (`nix develop .#verus`) with pinned Rust 1.100.1 and Verus 0.2026.12.06.d8ac11a; First-order core SMT rlimit: 60; closure-composition and subsumption literal-comparison runtime mutation SMT rlimit: 240; compile ceiling: 900 seconds; Committed source baseline 7c630b479e7f7e7a965ee3096e9ddd3f28d0200e; cargo check, cargo clippy --all -- -D warnings, cargo fmt --all --check and cargo test --workspace passed before its commit
+- **Qualification:** Fresh complete pinned gate at source commit 7c630b479e7f7e7a965ee3096e9ddd3f28d0200e for the C1 actual decoded-IR root-cone implementation committed as e22ffba8213316ee95751940dbef1c3abc8798f0 plus the per-case SMT-budget fix for the subsumption literal-comparison runtime mutation. The run tree contained pending formal assurance metadata; the 42-file identity manifest binds the exact checked Rust, formal, support-manifest, mutation-inventory and script inputs present during verification. The nine modules verify in order at 5 / 12 / 17 / 737 / 5 / 5 / 3 / 9 / 3, the reproducible verified runtime and DAG regressions pass, and 77 verifier-negative plus 60 compiled-runtime mutations are rejected in one complete run. The C1 actual-IR theorem validates marked cone nodes, proves backward-closed root-cone soundness, and charges initialization, cursor traversal, parent edges and coverage to the shared work counter, capped by 1,048,576 nodes. Production acceptance still marks every received node and therefore retains the full-buffer closure policy. Host root selection, cone construction/slicing/remapping, parser/lowering, V1/TSTP syntax, binary process and original proof identity remain trusted and unchanged; the abstract cone pilot remains separate, and this gate does not promote C2 or establish end-to-end TPTP certification. The base gate passed before the tooling fix commit; independent-runner reproduction was not run.
 
 ## Exact corpus identities
 
