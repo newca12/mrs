@@ -782,7 +782,7 @@ pub fn mutation_check(args: MutationCheckArgs) -> ToolResult<()> {
     let source = fs::read_to_string(&source_path)?;
     let verifier_mutations: Vec<VerifierMutation> = serde_json::from_str(VERIFIER_MUTATIONS)?;
     let runtime_mutations: Vec<RuntimeMutation> = serde_json::from_str(RUNTIME_MUTATIONS)?;
-    if verifier_mutations.len() != 76 || runtime_mutations.len() != 57 {
+    if verifier_mutations.len() != 77 || runtime_mutations.len() != 60 {
         return Err(format!(
             "mutation inventory changed: verifier-negative={}, compiled-runtime={}",
             verifier_mutations.len(),
@@ -941,7 +941,7 @@ pub fn mutation_check(args: MutationCheckArgs) -> ToolResult<()> {
         result.map_err(|error| -> Box<dyn Error> { error.into() })?;
     }
     if args.mutation.is_empty() {
-        println!("mutation gate passed: verifier_negative=76 compiled_runtime=57");
+        println!("mutation gate passed: verifier_negative=77 compiled_runtime=60");
     } else {
         println!(
             "mutation profile passed: verifier_negative={} compiled_runtime={}",
@@ -1314,7 +1314,7 @@ run_check "$VERUS_BIN" --no-cheating --triggers-mode silent \
     #[test]
     fn verifier_mutation_inventory_is_unique_and_complete() {
         let mutations: Vec<VerifierMutation> = serde_json::from_str(VERIFIER_MUTATIONS).unwrap();
-        assert_eq!(mutations.len(), 76);
+        assert_eq!(mutations.len(), 77);
         let source = formal_source();
         for mutation in mutations {
             let position = source
@@ -1338,7 +1338,7 @@ run_check "$VERUS_BIN" --no-cheating --triggers-mode silent \
     #[test]
     fn runtime_mutation_inventory_has_unique_anchors() {
         let mutations: Vec<RuntimeMutation> = serde_json::from_str(RUNTIME_MUTATIONS).unwrap();
-        assert_eq!(mutations.len(), 57);
+        assert_eq!(mutations.len(), 60);
         let mut source_files = HashSet::new();
         let mut binary_names = HashSet::new();
         for mutation in &mutations {

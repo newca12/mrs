@@ -70,6 +70,12 @@
     "if false { return DagVerdict::Rejected; }"
   ],
   [
+    "actual-IR cone theorem drops empty-root obligation",
+    "proof_dag_root_cone(dag, in_cone) && dag_proves_empty(dag)",
+    "proof_dag_root_cone(dag, in_cone)",
+    "validated_proof_dag_cone_has_no_model"
+  ],
+  [
     "resolution checker accepts a forged conclusion",
     "let Some(same) = same_clause_exact_with_work(\n        &expected, conclusion, work, work_limit,\n    ) else { return false; };",
     "let Some(same) = Some(true) else { return false; };"

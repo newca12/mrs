@@ -4241,6 +4241,10 @@ pub struct ExecClause {
 }
 
 const MAX_ALPHA_RENAMING_SWAPS: usize = 512;
+/// Explicit allocation bound for the root-closure membership vector. The
+/// certifier fails closed before running closure when a received DAG exceeds
+/// this bound, and closure preserves the same storage bound in its postcondition.
+const MAX_ROOT_CLOSURE_NODES: usize = 1_048_576;
 
 pub struct SuperpositionCertificate {
     source: ExecClause,
@@ -4491,6 +4495,49 @@ spec fn dag_proves_empty(dag: ProofDag) -> bool {
         && empty_clause(view_clause(dag.nodes@[dag.root as int].clause))
 }
 
+/// Parent closure for marked nodes at indices at or above `start`. Every
+/// marked node has only earlier marked parents.
+spec fn proof_dag_parent_closed_below(
+    dag: ProofDag,
+    in_cone: Seq<bool>,
+    start: int,
+) -> bool {
+    forall|i: int| start <= i < dag.nodes@.len() && in_cone[i] ==> {
+        forall|j: int| 0 <= j < dag.nodes@[i].parents@.len() ==> {
+            let p = #[trigger] dag.nodes@[i].parents@[j];
+            p < i && in_cone[p as int]
+        }
+    }
+}
+
+/// A marked node set is a backward-closed cone rooted at `dag.root`: every
+/// marked node is in range and every parent of a marked node precedes it and is
+/// itself marked. The root membership fact is independent of its emptiness;
+/// `proof_dag_cone_well_formed` adds the empty-root proof obligation.
+spec fn proof_dag_root_cone(dag: ProofDag, in_cone: Seq<bool>) -> bool {
+    in_cone.len() == dag.nodes@.len()
+        && dag.nodes@.len() > 0
+        && dag.root < dag.nodes@.len()
+        && in_cone[dag.root as int]
+        && proof_dag_parent_closed_below(dag, in_cone, 0)
+}
+
+spec fn proof_dag_cone_well_formed(dag: ProofDag, in_cone: Seq<bool>) -> bool {
+    proof_dag_root_cone(dag, in_cone) && dag_proves_empty(dag)
+}
+
+/// Current production acceptance policy: the received V1 buffer is exactly the
+/// root cone, so every received node is marked.
+spec fn proof_dag_full_cone(dag: ProofDag, in_cone: Seq<bool>) -> bool {
+    proof_dag_cone_well_formed(dag, in_cone)
+        && forall|i: int| 0 <= i < dag.nodes@.len() ==> in_cone[i]
+}
+
+spec fn proof_dag_cone_nodes_validated<D>(dag: ProofDag, in_cone: Seq<bool>) -> bool {
+    forall|i: int| 0 <= i < dag.nodes@.len() && in_cone[i]
+        ==> validated_dag_node::<D>(dag, i)
+}
+
 proof fn proof_dag_nodes_follow_from_local_rule_soundness<D>(
     nodes: Seq<ProofNode>,
     inputs: Seq<ExecClause>,
@@ -4553,6 +4600,99 @@ proof fn proof_dag_nodes_follow_from_local_rule_soundness<D>(
                 assert(local_node_entails_from_parents(node, nodes, interp));
             }
         }
+    }
+}
+
+proof fn proof_dag_cone_nodes_follow_from_local_rule_soundness<D>(
+    dag: ProofDag,
+    in_cone: Seq<bool>,
+    interp: Interpretation<D>,
+    count: nat,
+)
+    requires
+        interpretation_well_formed(interp),
+        proof_dag_root_cone(dag, in_cone),
+        count <= dag.nodes@.len(),
+        forall|i: int| 0 <= i < count as int && in_cone[i]
+            ==> validated_dag_node::<D>(dag, i),
+        forall|i: int| 0 <= i < dag.input_clauses@.len()
+            ==> clause_valid(view_clause(dag.input_clauses@[i]), interp),
+    ensures forall|i: int| 0 <= i < count as int && in_cone[i]
+        ==> clause_valid(view_clause(dag.nodes@[i].clause), interp)
+    decreases count
+{
+    if count == 0 {
+    } else {
+        proof_dag_cone_nodes_follow_from_local_rule_soundness::<D>(
+            dag, in_cone, interp, (count - 1) as nat,
+        );
+        let last = count - 1;
+        let node = dag.nodes@[last as int];
+        if in_cone[last as int] {
+            assert(validated_dag_node::<D>(dag, last as int));
+            if is_input_node(node.kind) {
+                assert(input_leaf_is_validated(node, dag.input_clauses@));
+                let input_index = match node.kind {
+                    ProofNodeKind::IndexedInput(index) => index as int,
+                    _ => choose|k: int| 0 <= k < dag.input_clauses@.len()
+                        && clause_equal(view_clause(node.clause), view_clause(dag.input_clauses@[k])),
+                };
+                assert(0 <= input_index < dag.input_clauses@.len());
+                assert(clause_equal(view_clause(node.clause),
+                    view_clause(dag.input_clauses@[input_index])));
+                assert forall|valuation: Valuation<D>|
+                    valuation_well_formed(interp, valuation)
+                        implies clause_holds(view_clause(node.clause), interp, valuation) by {
+                    assert(clause_holds(view_clause(dag.input_clauses@[input_index]),
+                        interp, valuation));
+                }
+            } else {
+                assert(supported_inference(node.kind));
+                assert(local_node_entails_from_parents(node, dag.nodes@, interp));
+                assert forall|j: int| 0 <= j < node.parents@.len()
+                    implies clause_valid(
+                        view_clause(dag.nodes@[node.parents@[j] as int].clause), interp,
+                    ) by {
+                    let parent = node.parents@[j] as int;
+                    assert(parent < last as int);
+                    assert(in_cone[parent]);
+                    assert(clause_valid(view_clause(dag.nodes@[parent].clause), interp));
+                }
+                assert(clause_valid(view_clause(node.clause), interp));
+            }
+        }
+    }
+}
+
+/// Actual-IR cone soundness. Only marked nodes must satisfy the executable
+/// local-node contract; unmarked received nodes contribute no semantic premise.
+proof fn validated_proof_dag_cone_has_no_model<D>(dag: ProofDag, in_cone: Seq<bool>)
+    requires
+        proof_dag_cone_well_formed(dag, in_cone),
+        proof_dag_cone_nodes_validated::<D>(dag, in_cone),
+    ensures dag_inputs_unsatisfiable::<D>(dag)
+{
+    assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
+        && (forall|i: int| 0 <= i < dag.input_clauses@.len()
+            ==> clause_valid(view_clause(dag.input_clauses@[i]), interp))
+        implies false by {
+        proof_dag_cone_nodes_follow_from_local_rule_soundness::<D>(
+            dag, in_cone, interp, dag.nodes@.len(),
+        );
+        assert(in_cone[dag.root as int]);
+        assert(dag.root < dag.nodes@.len());
+        assert(empty_clause(view_clause(dag.nodes@[dag.root as int].clause)));
+        assert(clause_valid(view_clause(dag.nodes@[dag.root as int].clause), interp));
+        let element = choose|element: D| interp.domain.contains(element);
+        let valuation = Valuation { values: IMap::total(|v: u64| element) };
+        assert(valuation.values.is_full());
+        assert forall|v: u64| interp.domain.contains(valuation.values[v]) by {
+            assert(valuation.values[v] == element);
+        }
+        assert(valuation_well_formed(interp, valuation));
+        assert(clause_holds(view_clause(dag.nodes@[dag.root as int].clause), interp, valuation));
+        assert(view_clause(dag.nodes@[dag.root as int].clause).literals.len() == 0);
+        assert(!clause_holds(view_clause(dag.nodes@[dag.root as int].clause), interp, valuation));
     }
 }
 
@@ -15615,40 +15755,35 @@ fn validate_dag_node<D>(dag: &ProofDag, index: usize, work_limit: usize) -> (ok:
     validate_dag_node_with_work::<D>(dag, index, &mut work, work_limit)
 }
 
+/// Whole-DAG compatibility wrapper around the actual-IR cone theorem. Its
+/// premise that every received node is validated supplies the all-marked cone.
 proof fn validated_dag_has_no_model<D>(dag: ProofDag)
     requires dag_proves_empty(dag),
         forall|i: int| 0 <= i < dag.nodes@.len() ==> validated_dag_node::<D>(dag, i),
     ensures dag_inputs_unsatisfiable::<D>(dag),
 {
-    assert forall|interp: Interpretation<D>| interpretation_well_formed(interp)
-        && (forall|i: int| 0 <= i < dag.input_clauses@.len()
-            ==> clause_valid(view_clause(dag.input_clauses@[i]), interp))
-        implies false by {
-        assert forall|i: int| 0 <= i < dag.nodes@.len()
-            implies (is_input_node(dag.nodes@[i].kind)
-                    && input_leaf_is_validated(dag.nodes@[i], dag.input_clauses@)
-                || supported_inference(dag.nodes@[i].kind)
-                    && local_node_entails_from_parents(dag.nodes@[i], dag.nodes@, interp)) by {
-            assert(validated_dag_node::<D>(dag, i));
+    let all_nodes: Seq<bool> = Seq::new(dag.nodes@.len(), |i: int| true);
+    assert forall|i: int| 0 <= i < dag.nodes@.len() && all_nodes[i] implies {
+        forall|j: int| 0 <= j < dag.nodes@[i].parents@.len() ==> {
+            let p = #[trigger] dag.nodes@[i].parents@[j];
+            p < i && all_nodes[p as int]
         }
-        assert forall|i: int, j: int| 0 <= i < dag.nodes@.len()
-            && 0 <= j < dag.nodes@[i].parents@.len()
-            implies dag.nodes@[i].parents@[j] < i as usize by {
-            assert(validated_dag_node::<D>(dag, i));
+    } by {
+        assert(validated_dag_node::<D>(dag, i));
+        assert forall|j: int| 0 <= j < dag.nodes@[i].parents@.len() implies {
+            let p = #[trigger] dag.nodes@[i].parents@[j];
+            p < i && all_nodes[p as int]
+        } by {
+            let p = dag.nodes@[i].parents@[j];
+            assert(p < i);
+            assert(all_nodes[p as int]);
         }
-        proof_dag_nodes_follow_from_local_rule_soundness(
-            dag.nodes@, dag.input_clauses@, interp, dag.nodes@.len(),
-        );
-        let element = choose|element: D| interp.domain.contains(element);
-        let valuation = Valuation { values: IMap::total(|v: u64| element) };
-        assert(valuation.values.is_full());
-        assert forall|v: u64| interp.domain.contains(valuation.values[v]) by {
-            assert(valuation.values[v] == element);
-        }
-        assert(valuation_well_formed(interp, valuation));
-        assert(clause_valid(view_clause(dag.nodes@[dag.root as int].clause), interp));
-        assert(clause_holds(view_clause(dag.nodes@[dag.root as int].clause), interp, valuation));
-    }
+    };
+    assert(proof_dag_parent_closed_below(dag, all_nodes, 0));
+    assert(proof_dag_root_cone(dag, all_nodes));
+    assert(proof_dag_full_cone(dag, all_nodes));
+    assert(proof_dag_cone_nodes_validated::<D>(dag, all_nodes));
+    validated_proof_dag_cone_has_no_model::<D>(dag, all_nodes);
 }
 
 /// Certification is relative to the supplied finite input clause set. No
@@ -15670,6 +15805,7 @@ fn certify_dag_with_work<D>(
     if dag.nodes.len() > node_limit || dag.input_clauses.len() > node_limit {
         return DagVerdict::Rejected;
     }
+    if dag.nodes.len() > MAX_ROOT_CLOSURE_NODES { return DagVerdict::Rejected; }
     // One caller-owned meter spans structural preflight, root closure, and
     // every topological node validation. A phase cannot replenish work used by
     // an earlier phase or by a preceding node.
@@ -15681,11 +15817,14 @@ fn certify_dag_with_work<D>(
     if dag.nodes.len() == 0 || dag.root >= dag.nodes.len() { return DagVerdict::Rejected; }
     if !consume_work(work, work_limit) { return DagVerdict::Unknown; }
     if dag.nodes[dag.root].clause.literals.len() != 0 { return DagVerdict::Rejected; }
-    match check_root_ancestor_closure_with_work(dag, work, work_limit) {
+    assert(dag.nodes@.len() <= MAX_ROOT_CLOSURE_NODES);
+    let closure = check_root_ancestor_closure_with_work(dag, work, work_limit);
+    match closure.closed {
         Some(true) => {},
         Some(false) => return DagVerdict::Rejected,
         None => return DagVerdict::Unknown,
     }
+    assert(closure.closed == Some(true));
     let mut i: usize = 0;
     while i < dag.nodes.len()
         invariant i <= dag.nodes.len(), dag_proves_empty(*dag),
@@ -15699,7 +15838,18 @@ fn certify_dag_with_work<D>(
         }
         i += 1;
     }
-    proof { validated_dag_has_no_model::<D>(*dag); }
+    proof {
+        assert(proof_dag_parent_closed_below(*dag, closure.marked@, 0));
+        assert(proof_dag_root_cone(*dag, closure.marked@));
+        assert(proof_dag_full_cone(*dag, closure.marked@));
+        assert forall|j: int| 0 <= j < dag.nodes@.len() && closure.marked@[j]
+            implies validated_dag_node::<D>(*dag, j) by {
+            assert(closure.marked@[j]);
+            assert(validated_dag_node::<D>(*dag, j));
+        }
+        assert(proof_dag_cone_nodes_validated::<D>(*dag, closure.marked@));
+        validated_proof_dag_cone_has_no_model::<D>(*dag, closure.marked@);
+    }
     assert forall|i: int| 0 <= i < dag.nodes@.len()
         && dag.nodes@[i].kind is IndexedInput
         implies input_leaf_is_validated(dag.nodes@[i], dag.input_clauses@) by {
@@ -15723,77 +15873,387 @@ fn certify_dag<D>(dag: &ProofDag, node_limit: usize, work_limit: usize) -> (verd
 /// traversal budget was exhausted. Parent order was checked by the structural
 /// preflight, so a reverse topological walk visits every newly discovered parent
 /// only after its children have been processed.
+struct RootClosureResult {
+    closed: Option<bool>,
+    marked: Vec<bool>,
+}
+
 fn check_root_ancestor_closure_with_work(
     dag: &ProofDag,
     work: &mut usize,
     work_limit: usize,
-) -> (closed: Option<bool>)
-    requires dag.nodes.len() > 0, dag.root < dag.nodes.len(), *old(work) <= work_limit,
-    ensures *final(work) <= work_limit,
+) -> (result: RootClosureResult)
+    requires
+        dag.nodes.len() > 0,
+        dag.root < dag.nodes.len(),
+        dag.nodes@.len() <= MAX_ROOT_CLOSURE_NODES,
+        *old(work) <= work_limit,
+    ensures
+        *final(work) <= work_limit,
+        result.marked@.len() <= dag.nodes@.len(),
+        result.marked@.len() <= MAX_ROOT_CLOSURE_NODES,
+        result.closed == Some(true) ==> proof_dag_root_cone(*dag, result.marked@),
+        result.closed == Some(true) ==> forall|i: int|
+            0 <= i < dag.nodes@.len() ==> result.marked@[i],
 {
     let mut reachable: Vec<bool> = Vec::new();
     let mut initialized: usize = 0;
     while initialized < dag.nodes.len()
-        invariant initialized <= dag.nodes.len(),
+        invariant
+            initialized <= dag.nodes.len(),
+            dag.nodes@.len() <= MAX_ROOT_CLOSURE_NODES,
             reachable@.len() == initialized as int,
+            reachable@.len() <= MAX_ROOT_CLOSURE_NODES,
             *work <= work_limit,
+            forall|i: int| 0 <= i < initialized as int ==> !reachable@[i],
         decreases dag.nodes.len() - initialized
     {
-        if !consume_work(work, work_limit) { return None; }
+        if !consume_work(work, work_limit) {
+            return RootClosureResult { closed: None, marked: reachable };
+        }
+        assert(initialized < dag.nodes.len());
+        assert(dag.nodes@.len() <= MAX_ROOT_CLOSURE_NODES);
+        assert(initialized as int + 1 <= dag.nodes@.len());
+        assert(initialized as int + 1 <= MAX_ROOT_CLOSURE_NODES);
         reachable.push(false);
         initialized += 1;
+        assert(reachable@.len() == initialized as int);
+        assert(reachable@.len() <= MAX_ROOT_CLOSURE_NODES);
     }
+    assert(reachable@.len() == dag.nodes@.len());
+    assert(forall|i: int| 0 <= i < dag.nodes@.len() ==> !reachable@[i]);
     reachable[dag.root] = true;
+    assert(reachable@[dag.root as int]);
 
     let mut cursor: usize = dag.root + 1;
+    assert(proof_dag_parent_closed_below(*dag, reachable@, cursor as int));
     while cursor > 0
-        invariant cursor <= dag.root + 1,
+        invariant
+            cursor <= dag.root + 1,
             dag.root < dag.nodes.len(),
-            reachable@.len() == dag.nodes.len(),
+            dag.nodes@.len() <= MAX_ROOT_CLOSURE_NODES,
+            reachable@.len() == dag.nodes@.len(),
+            reachable@.len() <= MAX_ROOT_CLOSURE_NODES,
+            reachable@[dag.root as int],
             *work <= work_limit,
+            proof_dag_parent_closed_below(*dag, reachable@, cursor as int),
         decreases cursor
     {
         cursor -= 1;
-        if !consume_work(work, work_limit) { return None; }
+        if !consume_work(work, work_limit) {
+            return RootClosureResult { closed: None, marked: reachable };
+        }
+        assert(proof_dag_parent_closed_below(*dag, reachable@, cursor as int + 1));
         if reachable[cursor] {
             let node = &dag.nodes[cursor];
             let mut parent_index: usize = 0;
             while parent_index < node.parents.len()
-                invariant parent_index <= node.parents.len(),
+                invariant
+                    parent_index <= node.parents.len(),
                     cursor < dag.nodes.len(),
-                    reachable@.len() == dag.nodes.len(),
+                    dag.nodes@.len() <= MAX_ROOT_CLOSURE_NODES,
+                    reachable@.len() == dag.nodes@.len(),
+                    reachable@.len() <= MAX_ROOT_CLOSURE_NODES,
+                    reachable@[dag.root as int],
                     *work <= work_limit,
+                    proof_dag_parent_closed_below(*dag, reachable@, cursor as int + 1),
+                    forall|j: int| 0 <= j < parent_index as int ==> {
+                        let p = #[trigger] node.parents@[j];
+                        p < cursor && reachable@[p as int]
+                    },
                 decreases node.parents.len() - parent_index
             {
-                if !consume_work(work, work_limit) { return None; }
+                if !consume_work(work, work_limit) {
+                    return RootClosureResult { closed: None, marked: reachable };
+                }
                 let parent = node.parents[parent_index];
-                if parent >= cursor { return Some(false); }
+                if parent >= cursor {
+                    return RootClosureResult { closed: Some(false), marked: reachable };
+                }
                 reachable[parent] = true;
                 parent_index += 1;
             }
+            assert(forall|j: int| 0 <= j < dag.nodes@[cursor as int].parents@.len() ==> {
+                let p = #[trigger] dag.nodes@[cursor as int].parents@[j];
+                p < cursor && reachable@[p as int]
+            });
+            assert(proof_dag_parent_closed_below(*dag, reachable@, cursor as int));
+        } else {
+            assert(proof_dag_parent_closed_below(*dag, reachable@, cursor as int));
         }
     }
+    assert(proof_dag_parent_closed_below(*dag, reachable@, 0));
+    assert(proof_dag_root_cone(*dag, reachable@));
 
     let mut i: usize = 0;
     while i < dag.nodes.len()
-        invariant i <= dag.nodes.len(),
-            reachable@.len() == dag.nodes.len(),
+        invariant
+            i <= dag.nodes.len(),
+            dag.nodes@.len() <= MAX_ROOT_CLOSURE_NODES,
+            reachable@.len() == dag.nodes@.len(),
+            reachable@.len() <= MAX_ROOT_CLOSURE_NODES,
+            reachable@[dag.root as int],
             *work <= work_limit,
+            proof_dag_parent_closed_below(*dag, reachable@, 0),
             forall|j: int| 0 <= j < i as int ==> reachable@[j],
         decreases dag.nodes.len() - i
     {
-        if !consume_work(work, work_limit) { return None; }
-        if !reachable[i] { return Some(false); }
+        if !consume_work(work, work_limit) {
+            return RootClosureResult { closed: None, marked: reachable };
+        }
+        if !reachable[i] {
+            return RootClosureResult { closed: Some(false), marked: reachable };
+        }
         i += 1;
     }
-    Some(true)
+    assert(proof_dag_root_cone(*dag, reachable@));
+    assert forall|j: int| 0 <= j < dag.nodes@.len() implies reachable@[j] by {
+        assert(j < i as int);
+    }
+    RootClosureResult { closed: Some(true), marked: reachable }
 }
 
 fn check_root_ancestor_closure(dag: &ProofDag, work_limit: usize) -> (closed: Option<bool>)
-    requires dag.nodes.len() > 0, dag.root < dag.nodes.len(),
+    requires
+        dag.nodes.len() > 0,
+        dag.root < dag.nodes.len(),
+        dag.nodes@.len() <= MAX_ROOT_CLOSURE_NODES,
 {
     let mut work: usize = 0;
-    check_root_ancestor_closure_with_work(dag, &mut work, work_limit)
+    check_root_ancestor_closure_with_work(dag, &mut work, work_limit).closed
+}
+
+fn cone_input_node(id: u64, clause: ExecClause) -> ProofNode {
+    ProofNode {
+        id,
+        clause,
+        kind: ProofNodeKind::Input,
+        parents: Vec::new(),
+        step: None,
+        res_step: None,
+        eq_step: None,
+        fact_step: None,
+        eq_fact_step: None,
+        sub_step: None,
+        weaken_step: None,
+        demod_step: None,
+        inst_step: None,
+        cond_step: None,
+    }
+}
+
+fn cone_resolution_node(id: u64, clause: ExecClause, parents: Vec<usize>) -> ProofNode {
+    ProofNode {
+        id,
+        clause,
+        kind: ProofNodeKind::Resolution(0, 0),
+        parents,
+        step: None,
+        res_step: None,
+        eq_step: None,
+        fact_step: None,
+        eq_fact_step: None,
+        sub_step: None,
+        weaken_step: None,
+        demod_step: None,
+        inst_step: None,
+        cond_step: None,
+    }
+}
+
+fn cone_disjunction(
+    left_predicate: u64,
+    left_positive: bool,
+    right_predicate: u64,
+    right_positive: bool,
+) -> ExecClause {
+    ExecClause {
+        literals: vec![
+            ExecLiteral {
+                positive: left_positive,
+                atom: ExecAtom::Pred0(left_predicate),
+            },
+            ExecLiteral {
+                positive: right_positive,
+                atom: ExecAtom::Pred0(right_predicate),
+            },
+        ],
+    }
+}
+
+/// Shared-ancestry refutation: node 2 (`q`) is a parent of both node 4 (`r`)
+/// and node 6 (`~r`), and both feed root 7 (`false`). The graph has 8 nodes and
+/// 8 parent edges, so exact full-closure work is 3*N + E = 32.
+fn shared_root_cone_dag() -> (dag: ProofDag)
+    ensures
+        dag.nodes@.len() == 8,
+        dag.input_clauses@.len() == 4,
+        dag.root == 7,
+        dag.nodes@.len() <= MAX_ROOT_CLOSURE_NODES,
+{
+    ProofDag {
+        nodes: vec![
+            cone_input_node(1, cone_disjunction(9, true, 10, true)),
+            cone_input_node(2, resolution_unit(9, false)),
+            cone_resolution_node(3, resolution_unit(10, true), vec![0usize, 1usize]),
+            cone_input_node(4, cone_disjunction(10, false, 11, true)),
+            cone_resolution_node(5, resolution_unit(11, true), vec![2usize, 3usize]),
+            cone_input_node(6, cone_disjunction(10, false, 11, false)),
+            cone_resolution_node(7, resolution_unit(11, false), vec![2usize, 5usize]),
+            cone_resolution_node(8, ExecClause { literals: Vec::new() }, vec![4usize, 6usize]),
+        ],
+        input_clauses: vec![
+            cone_disjunction(9, true, 10, true),
+            resolution_unit(9, false),
+            cone_disjunction(10, false, 11, true),
+            cone_disjunction(10, false, 11, false),
+        ],
+        root: 7,
+    }
+}
+
+fn executable_actual_root_cone_examples<D>() -> bool {
+    if MAX_ROOT_CLOSURE_NODES != 1_048_576
+        || WIRE_MAX_NODES != MAX_ROOT_CLOSURE_NODES
+    {
+        return false;
+    }
+    let shared = shared_root_cone_dag();
+    // Exact closure work 32, including initialization, cursor visits, the two
+    // shared-ancestry parent edges and final coverage. One-short exhaustion
+    // returns None, and zero budget returns None without initializing storage.
+    let mut closure_work: usize = 0;
+    let closure = check_root_ancestor_closure_with_work(&shared, &mut closure_work, 32);
+    if closure.closed != Some(true)
+        || closure.marked.len() != 8
+        || closure_work != 32
+        || !closure.marked[0] || !closure.marked[1] || !closure.marked[2]
+        || !closure.marked[3] || !closure.marked[4] || !closure.marked[5]
+        || !closure.marked[6] || !closure.marked[7]
+    {
+        return false;
+    }
+    let mut extra_closure_work: usize = 0;
+    let extra_closure = check_root_ancestor_closure_with_work(
+        &shared, &mut extra_closure_work, 33,
+    );
+    if extra_closure.closed != Some(true)
+        || extra_closure.marked.len() != 8
+        || extra_closure_work != 32
+    {
+        return false;
+    }
+    let mut short_closure_work: usize = 0;
+    let short_closure = check_root_ancestor_closure_with_work(
+        &shared, &mut short_closure_work, 31,
+    );
+    if short_closure.closed != None
+        || short_closure.marked.len() != 8
+        || short_closure_work != 31
+    {
+        return false;
+    }
+    let mut zero_closure_work: usize = 0;
+    let zero_closure = check_root_ancestor_closure_with_work(
+        &shared, &mut zero_closure_work, 0,
+    );
+    if zero_closure.closed != None
+        || zero_closure.marked.len() != 0
+        || zero_closure_work != 0
+    {
+        return false;
+    }
+    // Exact node limit 8, one-over 9, and one-short 7.
+    if certify_dag::<D>(&shared, 8, 100_000) != DagVerdict::Certified
+        || certify_dag::<D>(&shared, 9, 100_000) != DagVerdict::Certified
+        || certify_dag::<D>(&shared, 7, 100_000) != DagVerdict::Rejected
+    {
+        return false;
+    }
+    // Exact input count is also bounded by node_limit.
+    let single = ProofDag {
+        nodes: vec![cone_input_node(1, ExecClause { literals: Vec::new() })],
+        input_clauses: vec![ExecClause { literals: Vec::new() }],
+        root: 0,
+    };
+    let two_inputs = ProofDag {
+        nodes: vec![cone_input_node(1, ExecClause { literals: Vec::new() })],
+        input_clauses: vec![
+            ExecClause { literals: Vec::new() },
+            resolution_unit(12, true),
+        ],
+        root: 0,
+    };
+    if certify_dag::<D>(&single, 1, 1000) != DagVerdict::Certified
+        || certify_dag::<D>(&two_inputs, 2, 1000) != DagVerdict::Certified
+        || certify_dag::<D>(&two_inputs, 1, 1000) != DagVerdict::Rejected
+    {
+        return false;
+    }
+    // Missing required parent: shared node 2 remains reachable through node 6,
+    // so closure still marks every node, but local validation rejects node 4.
+    let mut missing_parent = shared_root_cone_dag();
+    missing_parent.nodes[4].parents = vec![3usize];
+    let mut missing_work: usize = 0;
+    let missing_closure = check_root_ancestor_closure_with_work(
+        &missing_parent, &mut missing_work, 1000,
+    );
+    if missing_closure.closed != Some(true)
+        || certify_dag::<D>(&missing_parent, 10, 100_000) != DagVerdict::Unknown
+    {
+        return false;
+    }
+    // Missing out-of-range parent is rejected structurally.
+    let mut missing_index = shared_root_cone_dag();
+    missing_index.nodes[4].parents = vec![2usize, 99usize];
+    if certify_dag::<D>(&missing_index, 10, 100_000) != DagVerdict::Rejected {
+        return false;
+    }
+    // Forward parent is rejected structurally.
+    let mut forward_parent = shared_root_cone_dag();
+    forward_parent.nodes[4].parents = vec![5usize, 3usize];
+    if certify_dag::<D>(&forward_parent, 10, 100_000) != DagVerdict::Rejected {
+        return false;
+    }
+    // Forged conclusion on a locally checked resolution node.
+    let mut forged_conclusion = shared_root_cone_dag();
+    forged_conclusion.nodes[4].clause = resolution_unit(12, true);
+    if certify_dag::<D>(&forged_conclusion, 10, 100_000) != DagVerdict::Unknown {
+        return false;
+    }
+    // Nonempty root is rejected structurally.
+    let mut nonempty_root = shared_root_cone_dag();
+    nonempty_root.nodes[7].clause = resolution_unit(11, true);
+    if certify_dag::<D>(&nonempty_root, 10, 100_000) != DagVerdict::Rejected {
+        return false;
+    }
+    // Invalid local rule data passes closure but fails node validation.
+    let mut invalid_node = shared_root_cone_dag();
+    invalid_node.nodes[4].kind = ProofNodeKind::Resolution(1, 0);
+    if certify_dag::<D>(&invalid_node, 10, 100_000) != DagVerdict::Unknown {
+        return false;
+    }
+    // Disconnected node outside the root cone: closure reports false and marks
+    // only the root cone; full-closure certification rejects the received DAG.
+    let mut disconnected = shared_root_cone_dag();
+    disconnected.nodes.push(cone_input_node(9, resolution_unit(12, true)));
+    disconnected.input_clauses.push(resolution_unit(12, true));
+    let mut disconnected_work: usize = 0;
+    let disconnected_closure = check_root_ancestor_closure_with_work(
+        &disconnected, &mut disconnected_work, 1000,
+    );
+    if disconnected_closure.closed != Some(false)
+        || disconnected_closure.marked.len() != 9
+        || !disconnected_closure.marked[0] || !disconnected_closure.marked[1]
+        || !disconnected_closure.marked[2] || !disconnected_closure.marked[3]
+        || !disconnected_closure.marked[4] || !disconnected_closure.marked[5]
+        || !disconnected_closure.marked[6] || !disconnected_closure.marked[7]
+        || disconnected_closure.marked[8]
+        || certify_dag::<D>(&disconnected, 10, 100_000) != DagVerdict::Rejected
+    {
+        return false;
+    }
+    true
 }
 
 fn executable_dag_certification_examples<D>() -> bool {
@@ -15950,9 +16410,11 @@ fn executable_dag_global_work_budget_example<D>() -> bool
     {
         return false;
     }
-    match check_root_ancestor_closure_with_work(&dag, &mut measured_work, 100_000) {
-        Some(true) => {},
-        Some(false) | None => return false,
+    let closure = check_root_ancestor_closure_with_work(&dag, &mut measured_work, 100_000);
+    if closure.closed != Some(true)
+        || closure.marked.len() != dag.nodes.len()
+    {
+        return false;
     }
     let mut index: usize = 0;
     while index < dag.nodes.len()
@@ -15968,13 +16430,24 @@ fn executable_dag_global_work_budget_example<D>() -> bool
     }
     if measured_work == 0 { return false; }
     let exact_limit = measured_work;
+    let mut zero_work: usize = 0;
+    if certify_dag_with_work::<D>(&dag, 10, &mut zero_work, 0)
+            != DagVerdict::Unknown
+        || zero_work != 0
+    {
+        return false;
+    }
     let mut exact_work: usize = 0;
     let exact = certify_dag_with_work::<D>(&dag, 10, &mut exact_work, exact_limit);
+    let mut extra_work: usize = 0;
+    let extra = certify_dag_with_work::<D>(&dag, 10, &mut extra_work, exact_limit + 1);
     let mut short_work: usize = 0;
     let short = certify_dag_with_work::<D>(&dag, 10, &mut short_work, exact_limit - 1);
     exact == DagVerdict::Certified
         && exact_work == exact_limit
-        && short != DagVerdict::Certified
+        && extra == DagVerdict::Certified
+        && extra_work == exact_limit
+        && short == DagVerdict::Unknown
         && short_work == exact_limit - 1
 }
 
@@ -24419,6 +24892,7 @@ fn run_examples<D>() -> bool {
     // constant 9. Domain validity and simultaneous application are checked.
     if !executable_dag_certification_examples::<D>() { return false; }
     if !executable_dag_global_work_budget_example::<D>() { return false; }
+    if !executable_actual_root_cone_examples::<D>() { return false; }
     if !executable_input_leaf_comparison_budget_example::<D>() { return false; }
     if !executable_nullary_resolution_examples::<D>() { return false; }
     if !executable_first_order_resolution_examples::<D>() { return false; }
@@ -24549,6 +25023,8 @@ fn regression_main<D>() {
     assert!(executable_dag_certification_examples::<D>(), "base DAG certification regression failed");
     assert!(executable_dag_global_work_budget_example::<D>(),
         "DAG cumulative work composition regression failed");
+    assert!(executable_actual_root_cone_examples::<D>(),
+        "actual root cone closure regression failed");
     assert!(executable_input_leaf_comparison_budget_example::<D>(),
         "input leaf comparison budget regression failed");
     assert!(executable_nullary_resolution_examples::<D>(), "nullary resolution regression failed");

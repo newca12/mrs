@@ -45,8 +45,8 @@
     "binary_name": "first-order-core-resets-work-after-dag-closure",
     "edits": [
       {
-        "anchor": "    match check_root_ancestor_closure_with_work(dag, work, work_limit) {\n",
-        "replacement": "    let mut isolated_closure_work: usize = 0;\n    match check_root_ancestor_closure_with_work(\n        dag, &mut isolated_closure_work, work_limit,\n    ) {\n"
+        "anchor": "    let closure = check_root_ancestor_closure_with_work(dag, work, work_limit);\n",
+        "replacement": "    let mut isolated_closure_work: usize = 0;\n    let closure = check_root_ancestor_closure_with_work(\n        dag, &mut isolated_closure_work, work_limit,\n    );\n"
       }
     ],
     "expected_failure": "DAG cumulative work composition regression failed",
@@ -696,13 +696,65 @@
     "binary_name": "first-order-core-without-root-closure",
     "edits": [
       {
-        "anchor": "    match check_root_ancestor_closure_with_work(dag, work, work_limit) {\n        Some(true) => {},\n        Some(false) => return DagVerdict::Rejected,\n        None => return DagVerdict::Unknown,\n    }\n",
-        "replacement": "    \n"
+        "anchor": "    let closure = check_root_ancestor_closure_with_work(dag, work, work_limit);\n    match closure.closed {\n        Some(true) => {},\n        Some(false) => return DagVerdict::Rejected,\n        None => return DagVerdict::Unknown,\n    }\n    assert(closure.closed == Some(true));\n",
+        "replacement": "    // Mutant omits root-closure acceptance and falls back to the all-node proof.\n"
+      },
+      {
+        "anchor": "    proof {\n        assert(proof_dag_parent_closed_below(*dag, closure.marked@, 0));\n        assert(proof_dag_root_cone(*dag, closure.marked@));\n        assert(proof_dag_full_cone(*dag, closure.marked@));\n        assert forall|j: int| 0 <= j < dag.nodes@.len() && closure.marked@[j]\n            implies validated_dag_node::<D>(*dag, j) by {\n            assert(closure.marked@[j]);\n            assert(validated_dag_node::<D>(*dag, j));\n        }\n        assert(proof_dag_cone_nodes_validated::<D>(*dag, closure.marked@));\n        validated_proof_dag_cone_has_no_model::<D>(*dag, closure.marked@);\n    }\n",
+        "replacement": "    proof { validated_dag_has_no_model::<D>(*dag); }\n"
       }
     ],
     "expected_failure": null,
     "wire": false,
     "no_cheating": false,
+    "timeout_compile_s": 900,
+    "timeout_run_s": 30
+  },
+  {
+    "name": "first_order_core_resets_work_before_dag_node_validation",
+    "source_file": "first_order_core_resets_work_before_dag_node_validation.rs",
+    "binary_name": "first-order-core-resets-work-before-dag-node-validation",
+    "edits": [
+      {
+        "anchor": "    assert(closure.closed == Some(true));\n    let mut i: usize = 0;\n",
+        "replacement": "    assert(closure.closed == Some(true));\n    *work = 0;\n    let mut i: usize = 0;\n"
+      }
+    ],
+    "expected_failure": "DAG cumulative work composition regression failed",
+    "wire": false,
+    "no_cheating": true,
+    "timeout_compile_s": 900,
+    "timeout_run_s": 30
+  },
+  {
+    "name": "first_order_core_without_dag_closure_coverage_charge",
+    "source_file": "first_order_core_without_dag_closure_coverage_charge.rs",
+    "binary_name": "first-order-core-without-dag-closure-coverage-charge",
+    "edits": [
+      {
+        "anchor": "        if !consume_work(work, work_limit) {\n            return RootClosureResult { closed: None, marked: reachable };\n        }\n        if !reachable[i] {\n            return RootClosureResult { closed: Some(false), marked: reachable };\n        }\n",
+        "replacement": "        if !reachable[i] {\n            return RootClosureResult { closed: Some(false), marked: reachable };\n        }\n"
+      }
+    ],
+    "expected_failure": "base DAG certification regression failed",
+    "wire": false,
+    "no_cheating": true,
+    "timeout_compile_s": 900,
+    "timeout_run_s": 30
+  },
+  {
+    "name": "first_order_core_without_dag_closure_parent_charge",
+    "source_file": "first_order_core_without_dag_closure_parent_charge.rs",
+    "binary_name": "first-order-core-without-dag-closure-parent-charge",
+    "edits": [
+      {
+        "anchor": "                if !consume_work(work, work_limit) {\n                    return RootClosureResult { closed: None, marked: reachable };\n                }\n                let parent = node.parents[parent_index];\n",
+        "replacement": "                let parent = node.parents[parent_index];\n"
+      }
+    ],
+    "expected_failure": "actual root cone closure regression failed",
+    "wire": false,
+    "no_cheating": true,
     "timeout_compile_s": 900,
     "timeout_run_s": 30
   },
