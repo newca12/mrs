@@ -1359,6 +1359,11 @@ run_check "$VERUS_BIN" --no-cheating --triggers-mode silent \
             .find(|mutation| mutation.name == "first_order_core_resets_work_before_replay")
             .unwrap();
         assert_eq!(before_replay.compile_smt_rlimit, Some(60));
+        let subsumption_charge = mutations
+            .iter()
+            .find(|mutation| mutation.name == "first_order_core_without_subsumption_literal_charge")
+            .unwrap();
+        assert_eq!(subsumption_charge.compile_smt_rlimit, Some(240));
         for mutation in mutations {
             if let Some(rlimit) = mutation.compile_smt_rlimit {
                 assert!(
