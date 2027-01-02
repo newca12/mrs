@@ -23,6 +23,7 @@ hardware, and environment.
 | Know what is known-broken and not being fixed | [Unresolved issues](policies/unresolved-issues.md) |
 | Measure search speed on this machine | [Fixed-work performance probe](results/perf/README.md) |
 | Verify TSTP proofs | [ProoVer guide](guides/proover.md) |
+| Study proof verification and DAG robustness | [Proof verification study](research/proof-verification.md) |
 | Understand the trust boundary | [Trust and verification](reference/trust-and-verification.md) |
 | Know the actual formal guarantees and missing proofs | [Formal guarantee inventory](reference/formal-guarantees.md) |
 | Implement the remaining formal assurance work | [Formal assurance roadmap](research/formal-assurance-roadmap.md) |

@@ -16,3 +16,5 @@ runtime contracts unless a current reference page explicitly adopts a result.
 | [Competition selection](competition-selection.md) | TPTP/CASC corpus selection and permutation studies. |
 | [Hardware](hardware.md) | Historical hardware, ISA, and scaling measurements. |
 | [Pre-phase boundary modulation](prephase-boundary-modulation.md) | Default-on structural plans for active pre-phase routes, with an explicit historical-boundary control, while preserving hard safety and certification limits. |
+| [Proof verification study](proof-verification.md) | Research study on semantic consequence checking vs. inference rule replay, parent bloat, proof grafting, and `mrs-proover` architecture. |
+| [EuroProofNet WG2 transcript](europroofnet-wg2-geoff-sutcliffe-transcript.md) | Primary research transcript of Geoff Sutcliffe's address on GDV, proof verification, CASC pathologies, and ProoVer. |
